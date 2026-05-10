@@ -9,6 +9,7 @@ public record RoleRequest(
 		@NotNull UUID tenantId,
 		@NotBlank @Size(max = 50) String code,
 		@NotBlank @Size(max = 100) String name,
+		@Size(max = 500) String description,
 		Boolean systemRole,
 		Boolean active) {
 }
