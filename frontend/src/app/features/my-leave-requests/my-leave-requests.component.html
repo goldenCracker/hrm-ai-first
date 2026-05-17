@@ -1,0 +1,52 @@
+<section class="kt-container-fixed py-4 my-leave-requests-page" aria-labelledby="my-leave-requests-title">
+  <div class="my-leave-requests-layout">
+    <header class="my-leave-requests-header">
+      <div class="my-leave-requests-heading">
+        <span class="my-leave-requests-eyebrow">{{ i18n.t('nav.personal') }}</span>
+        <h1 id="my-leave-requests-title" class="my-leave-requests-title">{{ i18n.t('myLeaveRequests.title') }}</h1>
+        <p class="my-leave-requests-subtitle">{{ i18n.t('myLeaveRequests.subtitle') }}</p>
+      </div>
+    </header>
+
+    <div class="my-leave-requests-grid">
+      <section class="kt-card my-leave-requests-card" aria-labelledby="my-leave-requests-create-title">
+        <h2 id="my-leave-requests-create-title" class="my-leave-requests-card-title">
+          {{ i18n.t('myLeaveRequests.overview.createTitle') }}
+        </h2>
+        <p class="my-leave-requests-card-copy">{{ i18n.t('myLeaveRequests.overview.createDescription') }}</p>
+
+        @if (modulePermissions().canCreate) {
+          <div class="my-leave-requests-card-actions">
+            <app-button
+              variant="primary"
+              icon="ki-filled ki-plus"
+              [label]="i18n.t('myLeaveRequests.actions.create')"
+              [disabled]="loading()"
+              (pressed)="openCreateForm()" />
+          </div>
+        } @else {
+          <p class="my-leave-requests-card-note">{{ i18n.t('myLeaveRequests.overview.createReadOnly') }}</p>
+        }
+      </section>
+
+      <section class="kt-card my-leave-requests-card" aria-labelledby="my-leave-requests-guidance-title">
+        <h2 id="my-leave-requests-guidance-title" class="my-leave-requests-card-title">
+          {{ i18n.t('myLeaveRequests.overview.guidanceTitle') }}
+        </h2>
+        <ul class="my-leave-requests-guidance-list">
+          <li>{{ i18n.t('myLeaveRequests.overview.guidanceType') }}</li>
+          <li>{{ i18n.t('myLeaveRequests.overview.guidanceDates') }}</li>
+          <li>{{ i18n.t('myLeaveRequests.overview.guidanceNotes') }}</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="kt-card my-leave-requests-notice" role="alert" aria-labelledby="my-leave-requests-notice-title">
+      <h2 id="my-leave-requests-notice-title" class="my-leave-requests-card-title">
+        {{ i18n.t('myLeaveRequests.overview.listUnavailableTitle') }}
+      </h2>
+      <p class="my-leave-requests-card-copy">{{ i18n.t('myLeaveRequests.overview.listUnavailableMessage') }}</p>
+      <p class="my-leave-requests-card-note">{{ i18n.t('myLeaveRequests.overview.listUnavailableHint') }}</p>
+    </section>
+  </div>
+</section>

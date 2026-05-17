@@ -21,6 +21,13 @@ describe('AppHeaderComponent', () => {
           { path: '', component: DummyRouteComponent },
           { path: 'master-data', component: DummyRouteComponent },
           {
+            path: 'my',
+            children: [
+              { path: 'leave-requests', component: DummyRouteComponent },
+              { path: 'leave-requests/new', component: DummyRouteComponent }
+            ]
+          },
+          {
             path: 'admin',
             children: [
               { path: 'devices', component: DummyRouteComponent },
@@ -144,6 +151,17 @@ describe('AppHeaderComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Richieste permessi');
+    expect(fixture.nativeElement.textContent).not.toContain('Home');
+  });
+
+  it('shows the my leave requests title for the self-service route', async () => {
+    const fixture = TestBed.createComponent(AppHeaderComponent);
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/my/leave-requests/new');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Le mie richieste');
     expect(fixture.nativeElement.textContent).not.toContain('Home');
   });
 });

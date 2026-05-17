@@ -17,6 +17,8 @@ import { LeaveRequestAdministrationComponent } from './features/leave-request-ad
 import { LeaveRequestAdministrationDetailComponent } from './features/leave-request-administration/leave-request-administration-detail.component';
 import { LeaveRequestAdministrationFormComponent } from './features/leave-request-administration/leave-request-administration-form.component';
 import { MasterDataAdminComponent } from './features/master-data/master-data-admin.component';
+import { MyLeaveRequestFormComponent } from './features/my-leave-requests/my-leave-request-form.component';
+import { MyLeaveRequestsComponent } from './features/my-leave-requests/my-leave-requests.component';
 import { RoleAdministrationComponent } from './features/role-administration/role-administration.component';
 import { RolePermissionMatrixComponent } from './features/role-permissions/role-permission-matrix.component';
 import { TenantAdministrationComponent } from './features/tenant-administration/tenant-administration.component';
@@ -48,6 +50,29 @@ export const routes: Routes = [
           permissionModule: 'master-data',
           requiredAction: 'view'
         }
+      },
+      {
+        path: 'my',
+        children: [
+          {
+            path: 'leave-requests',
+            component: MyLeaveRequestsComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'leave-requests',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'leave-requests/new',
+            component: MyLeaveRequestFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'leave-requests',
+              requiredAction: 'create'
+            }
+          }
+        ]
       },
       {
         path: 'admin',

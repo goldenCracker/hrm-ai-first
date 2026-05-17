@@ -36,6 +36,19 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
     ]
   },
   {
+    id: 'personal',
+    titleKey: 'nav.personal',
+    initial: 'P',
+    children: [
+      {
+        id: 'personal-my-leave-requests',
+        titleKey: 'nav.myLeaveRequests',
+        route: '/my/leave-requests',
+        permissionModule: 'leave-requests'
+      }
+    ]
+  },
+  {
     id: 'hr-operations',
     titleKey: 'nav.hrOperations',
     initial: 'O',
@@ -471,7 +484,7 @@ export class AppSidebarComponent {
   }>({ modules: new Set<PermissionModuleId>() });
   protected readonly searchTerm = signal('');
   protected readonly sidebarCollapsed = signal(false);
-  protected readonly expandedNodeIds = signal<ReadonlySet<string>>(new Set(['people', 'hr-operations', 'governance', 'governance-security']));
+  protected readonly expandedNodeIds = signal<ReadonlySet<string>>(new Set(['people', 'personal', 'hr-operations', 'governance', 'governance-security']));
   protected readonly visibleNavigationTree = computed(() => {
     const query = this.normalize(this.searchTerm());
     if (!query) {

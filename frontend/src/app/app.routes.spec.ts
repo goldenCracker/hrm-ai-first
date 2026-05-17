@@ -84,6 +84,22 @@ describe('app routes', () => {
       requiredAction: 'view'
     });
   });
+
+  it('registers self-service leave request routes with leave request permissions', () => {
+    const rootChildren = findChildren(routes, '');
+    const myChildren = findChildren(rootChildren, 'my');
+    const leaveRequestsRoute = findRoute(myChildren, 'leave-requests');
+    const leaveRequestsCreateRoute = findRoute(myChildren, 'leave-requests/new');
+
+    expect(leaveRequestsRoute?.data).toEqual({
+      permissionModule: 'leave-requests',
+      requiredAction: 'view'
+    });
+    expect(leaveRequestsCreateRoute?.data).toEqual({
+      permissionModule: 'leave-requests',
+      requiredAction: 'create'
+    });
+  });
 });
 
 function findChildren(routeList: readonly Route[], path: string): readonly Route[] {

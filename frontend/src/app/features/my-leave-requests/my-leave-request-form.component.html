@@ -1,0 +1,120 @@
+<section class="kt-container-fixed py-4 my-leave-request-form-page" aria-labelledby="my-leave-request-form-title">
+  <div class="my-leave-request-form-layout">
+    <header class="my-leave-request-form-header">
+      <div class="my-leave-request-form-heading">
+        <span class="my-leave-request-form-eyebrow">{{ i18n.t('nav.personal') }}</span>
+        <h1 id="my-leave-request-form-title" class="my-leave-request-form-title">
+          {{ i18n.t('myLeaveRequests.form.title') }}
+        </h1>
+        <p class="my-leave-request-form-subtitle">{{ i18n.t('myLeaveRequests.form.subtitle') }}</p>
+      </div>
+
+      <app-button
+        variant="secondary"
+        size="sm"
+        icon="ki-filled ki-arrow-left"
+        [label]="i18n.t('myLeaveRequests.actions.back')"
+        (pressed)="goBack()" />
+    </header>
+
+    @if (loading()) {
+      <section class="kt-card my-leave-request-form-state" role="status" aria-live="polite">
+        {{ i18n.t('myLeaveRequests.form.loading') }}
+      </section>
+    } @else if (hasError()) {
+      <section class="kt-card my-leave-request-form-state my-leave-request-form-state-error" role="alert">
+        {{ i18n.t('myLeaveRequests.form.errors.load') }}
+      </section>
+    } @else {
+      <section class="kt-card my-leave-request-form-notice" role="alert" aria-labelledby="my-leave-request-submit-unavailable-title">
+        <h2 id="my-leave-request-submit-unavailable-title" class="my-leave-request-form-card-title">
+          {{ i18n.t('myLeaveRequests.form.submitUnavailableTitle') }}
+        </h2>
+        <p class="my-leave-request-form-copy">{{ i18n.t('myLeaveRequests.form.submitUnavailableMessage') }}</p>
+        <p class="my-leave-request-form-note">{{ i18n.t('myLeaveRequests.form.submitUnavailableDetail') }}</p>
+      </section>
+
+      <form class="my-leave-request-form-grid" [formGroup]="form">
+        <section class="kt-card my-leave-request-form-card" aria-labelledby="my-leave-request-type-title">
+          <h2 id="my-leave-request-type-title" class="my-leave-request-form-card-title">
+            {{ i18n.t('myLeaveRequests.form.sections.request') }}
+          </h2>
+
+          <app-lookup-select
+            formControlName="leaveRequestTypeId"
+            [label]="i18n.t('leaveRequestAdministration.fields.leaveRequestType')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('myLeaveRequests.form.placeholders.leaveRequestType')"
+            [searchPlaceholder]="i18n.t('lookupSelect.searchPlaceholder')"
+            [loadPage]="leaveRequestTypeLookup"
+            [errorText]="validationMessage('leaveRequestTypeId')"
+            (optionChange)="rememberLeaveRequestType($event)" />
+        </section>
+
+        <section class="kt-card my-leave-request-form-card" aria-labelledby="my-leave-request-period-title">
+          <h2 id="my-leave-request-period-title" class="my-leave-request-form-card-title">
+            {{ i18n.t('myLeaveRequests.form.sections.period') }}
+          </h2>
+
+          <div class="my-leave-request-form-period-grid">
+            <app-date-time-field
+              formControlName="startDate"
+              mode="date"
+              [label]="i18n.t('leaveRequestAdministration.fields.startDate')"
+              [labelRequired]="true"
+              [required]="true"
+              [errorText]="validationMessage('startDate')" />
+
+            <app-date-time-field
+              formControlName="endDate"
+              mode="date"
+              [label]="i18n.t('leaveRequestAdministration.fields.endDate')"
+              [labelRequired]="true"
+              [required]="true"
+              [errorText]="validationMessage('endDate')" />
+          </div>
+        </section>
+
+        <section class="kt-card my-leave-request-form-card" aria-labelledby="my-leave-request-notes-title">
+          <h2 id="my-leave-request-notes-title" class="my-leave-request-form-card-title">
+            {{ i18n.t('myLeaveRequests.form.sections.notes') }}
+          </h2>
+
+          <label class="my-leave-request-notes-field" for="my-leave-request-notes">
+            <span class="my-leave-request-notes-label">{{ i18n.t('myLeaveRequests.form.fields.notes') }}</span>
+            <textarea
+              id="my-leave-request-notes"
+              class="my-leave-request-notes-textarea"
+              formControlName="notes"
+              rows="5"
+              maxlength="1000"
+              [attr.aria-invalid]="notesErrorText().length > 0"
+              [attr.placeholder]="i18n.t('myLeaveRequests.form.placeholders.notes')"></textarea>
+          </label>
+
+          <div class="my-leave-request-notes-meta">
+            <p class="my-leave-request-form-note">{{ i18n.t('myLeaveRequests.form.notesHelper') }}</p>
+            <span class="my-leave-request-notes-count">{{ noteLength() }}/{{ notesMaxLength }}</span>
+          </div>
+
+          @if (notesErrorText()) {
+            <p class="my-leave-request-notes-error">{{ notesErrorText() }}</p>
+          }
+        </section>
+
+        <div class="my-leave-request-form-actions">
+          <app-button
+            variant="secondary"
+            [label]="i18n.t('masterData.form.cancel')"
+            (pressed)="goBack()" />
+          <app-button
+            variant="primary"
+            icon="ki-filled ki-check"
+            [label]="i18n.t('myLeaveRequests.form.actions.submit')"
+            [disabled]="submitDisabled()" />
+        </div>
+      </form>
+    }
+  </div>
+</section>

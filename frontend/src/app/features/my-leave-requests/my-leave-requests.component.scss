@@ -1,0 +1,87 @@
+:host {
+  display: block;
+  color: var(--color-mono-900, #1a1d21);
+  font-family: inherit;
+}
+
+.my-leave-requests-layout {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.my-leave-requests-heading {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 48rem;
+}
+
+.my-leave-requests-eyebrow {
+  color: var(--color-primary, #203070);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.my-leave-requests-title,
+.my-leave-requests-card-title {
+  margin: 0;
+}
+
+.my-leave-requests-title {
+  font-size: clamp(1.75rem, 2vw, 2.25rem);
+  line-height: 1.15;
+}
+
+.my-leave-requests-subtitle,
+.my-leave-requests-card-copy,
+.my-leave-requests-card-note {
+  color: var(--color-text-muted, #64748b);
+  margin: 0;
+}
+
+.my-leave-requests-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.my-leave-requests-card,
+.my-leave-requests-notice {
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 1rem;
+  box-shadow: 0 12px 30px rgb(15 23 42 / 6%);
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.25rem;
+}
+
+.my-leave-requests-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.my-leave-requests-guidance-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.my-leave-requests-guidance-list li {
+  color: var(--color-mono-900, #1a1d21);
+}
+
+.my-leave-requests-notice {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 96%) 0%, rgb(240 244 255 / 92%) 100%);
+  border-color: rgb(32 48 112 / 12%);
+}
+
+@media (max-width: 768px) {
+  .my-leave-requests-card,
+  .my-leave-requests-notice {
+    padding: 1rem;
+  }
+}

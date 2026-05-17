@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 2.90
+Versione: 2.91
 Ultimo aggiornamento: 2026-05-17
 Stato: In avanzamento
 
@@ -168,8 +168,9 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-068.6` completato lato frontend: pagina dettaglio LeaveRequest dedicata con route `/admin/leave-requests/:id`, `DetailActionBar` con `Back` sempre disponibile ed `Edit` solo per stati mutabili con permesso update, notice read-only per `CANCELLED`, nessuna azione `approve/reject/cancel`, i18n `it` / `fr` / `en` e test/build frontend verdi.
 - `TASK-068.8` completato lato backend: aggiunti gli endpoint reali `POST /api/admin/leave-requests/{leaveRequestId}/approve` e `POST /api/admin/leave-requests/{leaveRequestId}/reject`, transizioni `SUBMITTED -> APPROVED/REJECTED`, response detail aggiornata, RBAC baseline `UPDATE/MANAGE` e test backend Maven verdi.
 - `TASK-068.7` completato lato frontend: il dettaglio admin LeaveRequest mostra `Approva` e `Rifiuta` solo per stato `SUBMITTED`, usa confirm dialog shared, aggiorna lo stato con la response backend reale, rispetta i permessi `UPDATE/MANAGE`, mantiene `DELETE` come cancel logico `CANCELLED` e non introduce rejection note finche il backend non le persiste.
+- `TASK-068.9` completato lato frontend: foundation self-service con menu `Personale > Le mie richieste`, route `/my/leave-requests` e `/my/leave-requests/new`, form guidato con lookup reale `LeaveRequestType`, `app-date-time-field`, note, validazioni e i18n `it` / `fr` / `en`; confermata l assenza di API personali create/update/submit/read, quindi la lista resta informativa e il submit e disabilitato con messaggio esplicito.
 - Prossimi passi operativi: `TASK-067.4` Git worktree workflow foundation come follow-up documentale e `TASK-067.8` QA Holiday Calendar come prossimo step di validazione dedicata.
-- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.9` self-service request form, `TASK-068.10` calendar/absence overview, `TASK-068.11` rejection note backend/frontend support, `TASK-068.12` QA hardening, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` Audit UI / compliance explorer, `TASK-072` Security Admin UI completion/hardening, `TASK-073` UI Employee management enterprise
+- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.10` calendar/absence overview, `TASK-068.11` rejection note backend/frontend support, `TASK-068.12` QA hardening, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` Audit UI / compliance explorer, `TASK-072` Security Admin UI completion/hardening, `TASK-073` UI Employee management enterprise
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
 
 ---
@@ -481,6 +482,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 2.91 | 2026-05-17 | `TASK-068.9` completato in roadmap lato frontend con foundation self-service `Personale > Le mie richieste`, nuove route `/my/leave-requests` e `/my/leave-requests/new`, form guidato con lookup reale `LeaveRequestType`, `app-date-time-field`, note, validazioni e build/test frontend verdi; verificata l assenza di API personali create/update/submit/read, quindi la lista resta informativa e il submit e disabilitato senza salvataggi finti. |
 | 2.90 | 2026-05-17 | `TASK-068.7` completato in roadmap lato frontend con azioni approve/reject solo nel dettaglio admin, confirm dialog shared, endpoint reali di `TASK-068.8`, i18n/test/build frontend verdi e nessuna rejection note persistente; inserito il follow-up `TASK-068.11` per il supporto rejection note e rinumerato il QA a `TASK-068.12`. |
 | 2.89 | 2026-05-17 | `TASK-068.8` completato in roadmap con endpoint backend reali LeaveRequest `POST /approve` e `POST /reject`, transizioni `SUBMITTED -> APPROVED/REJECTED`, RBAC baseline `UPDATE/MANAGE` e test Maven verdi; `TASK-068.7` segnato tecnicamente sbloccato ma ancora non completato lato UI. |
 | 2.88 | 2026-05-17 | Inserito in roadmap il nuovo `TASK-068.8` backend LeaveRequest approve/reject come prerequisito di sblocco per `TASK-068.7`; riallineata la sequenza LeaveRequest successiva con self-service `TASK-068.9`, calendario `TASK-068.10` e QA `TASK-068.11`, senza modifiche applicative. |

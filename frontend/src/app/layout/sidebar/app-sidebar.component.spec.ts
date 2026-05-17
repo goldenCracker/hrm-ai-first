@@ -44,6 +44,12 @@ describe('AppSidebarComponent', () => {
           { path: '', component: DummyRouteComponent },
           { path: 'master-data', component: DummyRouteComponent },
           {
+            path: 'my',
+            children: [
+              { path: 'leave-requests', component: DummyRouteComponent }
+            ]
+          },
+          {
             path: 'admin',
             children: [
               { path: 'devices', component: DummyRouteComponent },
@@ -80,7 +86,9 @@ describe('AppSidebarComponent', () => {
     expect(compiled.querySelector('input[type="search"]')).toBeTruthy();
     expect(compiled.textContent).toContain('Home');
     expect(compiled.textContent).toContain('Persone');
+    expect(compiled.textContent).toContain('Personale');
     expect(compiled.textContent).toContain('Dati di base');
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/devices"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/master-data"]')).toBeTruthy();
@@ -182,6 +190,12 @@ describe('AppSidebarComponent', () => {
         provideRouter([
           { path: '', component: DummyRouteComponent },
           { path: 'master-data', component: DummyRouteComponent },
+          {
+            path: 'my',
+            children: [
+              { path: 'leave-requests', component: DummyRouteComponent }
+            ]
+          },
           {
             path: 'admin',
             children: [
