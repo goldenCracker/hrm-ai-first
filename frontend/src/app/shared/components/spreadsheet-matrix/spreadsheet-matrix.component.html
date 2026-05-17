@@ -1,0 +1,106 @@
+@if (hasRows()) {
+  <div
+    class="spreadsheet-matrix-shell"
+    [class.spreadsheet-matrix-shell--compact]="normalizedOptions().compact"
+  >
+    <div class="spreadsheet-matrix-wrapper">
+      <table class="spreadsheet-matrix-table" role="grid">
+        <thead [class.spreadsheet-matrix-head--sticky]="normalizedOptions().stickyHeader">
+          <tr>
+            <th
+              scope="col"
+              class="spreadsheet-matrix-corner"
+              [class.spreadsheet-matrix-corner--sticky]="normalizedOptions().stickyHeader || normalizedOptions().stickyFirstColumn"
+            >
+              {{ rowHeaderLabel }}
+            </th>
+            @for (column of columnsState(); track column.key) {
+              <th
+                scope="col"
+                class="spreadsheet-matrix-header"
+                [ngClass]="column.cssClass"
+                [ngStyle]="columnStyles(column)"
+              >
+                <span class="spreadsheet-matrix-header-label">{{ column.label }}</span>
+                @if (column.subtitle?.trim()) {
+                  <span class="spreadsheet-matrix-header-subtitle">{{ column.subtitle }}</span>
+                }
+              </th>
+            }
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (row of rowsState(); track row.id) {
+            <tr class="spreadsheet-matrix-row">
+              <th
+                scope="row"
+                class="spreadsheet-matrix-row-header"
+                [class.spreadsheet-matrix-row-header--sticky]="normalizedOptions().stickyFirstColumn"
+              >
+                <span class="spreadsheet-matrix-row-label">{{ row.label }}</span>
+                @if (row.subtitle?.trim()) {
+                  <span class="spreadsheet-matrix-row-subtitle">{{ row.subtitle }}</span>
+                }
+              </th>
+
+              @for (column of columnsState(); track column.key) {
+                @let cell = cellFor(row, column);
+                <td class="spreadsheet-matrix-data-cell" [ngClass]="column.cssClass" [ngStyle]="columnStyles(column)">
+                  <div
+                    #matrixCell
+                    role="gridcell"
+                    class="spreadsheet-matrix-cell"
+                    [ngClass]="cellClasses(row, column, cell)"
+                    [attr.data-cell-id]="cellId(row.id, column.key)"
+                    [attr.tabindex]="isSelected(row.id, column.key) ? 0 : -1"
+                    [attr.aria-selected]="isSelected(row.id, column.key)"
+                    [attr.title]="cellTitle(row, column, cell)"
+                    (click)="handleCellClick(row, column, cell)"
+                    (keydown)="handleCellKeydown($event, row, column, cell)"
+                  >
+                    @if (isEditing(row.id, column.key)) {
+                      <input
+                        class="spreadsheet-matrix-editor"
+                        [value]="editingValue()"
+                        (input)="updateEditingValue($event)"
+                        (blur)="confirmEdit(row, column, cell)"
+                      />
+                    } @else if ((cell.items?.length ?? 0) > 0) {
+                      <div class="spreadsheet-matrix-item-list">
+                        @for (item of cell.items; track item.id) {
+                          @if (item.placeholder) {
+                            <span class="spreadsheet-matrix-item-placeholder" aria-hidden="true"></span>
+                          } @else {
+                            <button
+                              class="spreadsheet-matrix-item"
+                              type="button"
+                              [ngClass]="itemClasses(item)"
+                              [class.spreadsheet-matrix-item--neutral]="cellTone(item.status) === 'neutral'"
+                              [class.spreadsheet-matrix-item--info]="cellTone(item.status) === 'info'"
+                              [class.spreadsheet-matrix-item--success]="cellTone(item.status) === 'success'"
+                              [class.spreadsheet-matrix-item--danger]="cellTone(item.status) === 'danger'"
+                              [class.spreadsheet-matrix-item--warning]="cellTone(item.status) === 'warning'"
+                              [attr.title]="itemTitle(item)"
+                              (click)="handleItemClick($event, row, column, cell, item)"
+                            >
+                              @if (itemHasVisibleLabel(item)) {
+                                <span class="spreadsheet-matrix-item-label">{{ item.label }}</span>
+                              }
+                            </button>
+                          }
+                        }
+                      </div>
+                    } @else if (cellHasContent(cell)) {
+                      <span class="spreadsheet-matrix-value">{{ cellDisplayValue(cell) }}</span>
+                    }
+                  </div>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+}

@@ -1,6 +1,7 @@
 import { Route } from '@angular/router';
 
 import { routes } from './app.routes';
+import { LeaveRequestAbsenceOverviewComponent } from './features/leave-request-administration/leave-request-absence-overview.component';
 import { LeaveRequestAdministrationDetailComponent } from './features/leave-request-administration/leave-request-administration-detail.component';
 
 describe('app routes', () => {
@@ -60,11 +61,17 @@ describe('app routes', () => {
     const rootChildren = findChildren(routes, '');
     const adminChildren = findChildren(rootChildren, 'admin');
     const leaveRequestsRoute = findRoute(adminChildren, 'leave-requests');
+    const leaveRequestsOverviewRoute = findRoute(adminChildren, 'leave-requests/overview');
     const leaveRequestsCreateRoute = findRoute(adminChildren, 'leave-requests/new');
     const leaveRequestsEditRoute = findRoute(adminChildren, 'leave-requests/:id/edit');
     const leaveRequestsDetailRoute = findRoute(adminChildren, 'leave-requests/:id');
 
     expect(leaveRequestsRoute?.data).toEqual({
+      permissionModule: 'leave-requests',
+      requiredAction: 'view'
+    });
+    expect(leaveRequestsOverviewRoute?.component).toBe(LeaveRequestAbsenceOverviewComponent);
+    expect(leaveRequestsOverviewRoute?.data).toEqual({
       permissionModule: 'leave-requests',
       requiredAction: 'view'
     });

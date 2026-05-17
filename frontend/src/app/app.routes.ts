@@ -13,6 +13,7 @@ import { DeviceAdministrationFormComponent } from './features/device-administrat
 import { HolidayCalendarAdministrationComponent } from './features/holiday-calendar-administration/holiday-calendar-administration.component';
 import { HolidayCalendarAdministrationDetailComponent } from './features/holiday-calendar-administration/holiday-calendar-administration-detail.component';
 import { HolidayCalendarAdministrationFormComponent } from './features/holiday-calendar-administration/holiday-calendar-administration-form.component';
+import { LeaveRequestAbsenceOverviewComponent } from './features/leave-request-administration/leave-request-absence-overview.component';
 import { LeaveRequestAdministrationComponent } from './features/leave-request-administration/leave-request-administration.component';
 import { LeaveRequestAdministrationDetailComponent } from './features/leave-request-administration/leave-request-administration-detail.component';
 import { LeaveRequestAdministrationFormComponent } from './features/leave-request-administration/leave-request-administration-form.component';
@@ -206,6 +207,15 @@ export const routes: Routes = [
           {
             path: 'leave-requests',
             component: LeaveRequestAdministrationComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'leave-requests',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'leave-requests/overview',
+            component: LeaveRequestAbsenceOverviewComponent,
             canActivate: [permissionGuard],
             data: {
               permissionModule: 'leave-requests',

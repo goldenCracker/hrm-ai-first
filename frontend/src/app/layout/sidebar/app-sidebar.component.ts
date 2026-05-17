@@ -64,6 +64,12 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
         permissionModule: 'leave-requests'
       },
       {
+        id: 'hr-leave-overview',
+        titleKey: 'nav.leaveRequestOverview',
+        route: '/admin/leave-requests/overview',
+        permissionModule: 'leave-requests'
+      },
+      {
         id: 'hr-holidays',
         titleKey: 'nav.holidayCalendar',
         route: '/admin/holiday-calendars',

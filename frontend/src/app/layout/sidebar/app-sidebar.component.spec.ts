@@ -54,6 +54,7 @@ describe('AppSidebarComponent', () => {
             children: [
               { path: 'devices', component: DummyRouteComponent },
               { path: 'leave-requests', component: DummyRouteComponent },
+              { path: 'leave-requests/overview', component: DummyRouteComponent },
               { path: 'holiday-calendars', component: DummyRouteComponent },
               { path: 'tenants', component: DummyRouteComponent },
               { path: 'company-profiles', component: DummyRouteComponent },
@@ -91,6 +92,7 @@ describe('AppSidebarComponent', () => {
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/devices"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/leave-requests"]')).toBeTruthy();
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/leave-requests/overview"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/master-data"]')).toBeTruthy();
     const masterDataLink = compiled.querySelector<HTMLAnchorElement>('a[href="/master-data"]');
     const companyProfilesLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/company-profiles"]');
@@ -201,6 +203,7 @@ describe('AppSidebarComponent', () => {
             children: [
               { path: 'devices', component: DummyRouteComponent },
               { path: 'leave-requests', component: DummyRouteComponent },
+              { path: 'leave-requests/overview', component: DummyRouteComponent },
               { path: 'holiday-calendars', component: DummyRouteComponent },
               { path: 'tenants', component: DummyRouteComponent },
               { path: 'company-profiles', component: DummyRouteComponent },

@@ -1,0 +1,161 @@
+<section class="kt-container-fixed py-4 leave-request-overview-page" aria-labelledby="leave-request-overview-title">
+  <div class="leave-request-overview-layout">
+    <header class="leave-request-overview-header">
+      <div class="leave-request-overview-heading">
+        <span class="leave-request-overview-eyebrow">{{ i18n.t('nav.hrOperations') }}</span>
+        <h1 id="leave-request-overview-title" class="text-xl font-semibold text-mono">
+          {{ i18n.t('leaveRequestOverview.title') }}
+        </h1>
+        <p class="leave-request-overview-subtitle">{{ i18n.t('leaveRequestOverview.subtitle') }}</p>
+      </div>
+
+      <div class="leave-request-overview-actions" role="group" [attr.aria-label]="i18n.t('leaveRequestOverview.actions.toolbar')">
+        <app-button
+          variant="outline"
+          size="sm"
+          icon="ki-filled ki-notepad-bookmark"
+          [label]="i18n.t('leaveRequestOverview.actions.openList')"
+          [disabled]="loading()"
+          (pressed)="openLeaveRequestList()" />
+
+        @if (modulePermissions().canCreate) {
+          <app-button
+            variant="primary"
+            size="sm"
+            icon="ki-filled ki-plus"
+            [label]="i18n.t('leaveRequestAdministration.actions.create')"
+            [disabled]="loading()"
+            (pressed)="createLeaveRequest()" />
+        }
+      </div>
+    </header>
+
+    <section class="kt-card leave-request-overview-card" aria-labelledby="leave-request-overview-matrix-title">
+      <div class="leave-request-overview-toolbar">
+        <div class="leave-request-overview-month">
+          <h2 id="leave-request-overview-matrix-title" class="leave-request-overview-month-title">
+            {{ monthLabel() }}
+          </h2>
+          <p class="leave-request-overview-month-meta">
+            {{ visibleEmployees().length }} {{ i18n.t('leaveRequestOverview.meta.employees') }}
+            •
+            {{ requestCount() }} {{ i18n.t('leaveRequestOverview.meta.requests') }}
+          </p>
+        </div>
+
+        <div class="leave-request-overview-month-actions">
+          <app-button
+            variant="outline"
+            size="sm"
+            icon="ki-filled ki-left"
+            [label]="i18n.t('leaveRequestOverview.actions.previousMonth')"
+            [disabled]="loading()"
+            (pressed)="goToPreviousMonth()" />
+          <app-button
+            variant="outline"
+            size="sm"
+            icon="ki-filled ki-right"
+            [label]="i18n.t('leaveRequestOverview.actions.nextMonth')"
+            [disabled]="loading()"
+            (pressed)="goToNextMonth()" />
+        </div>
+      </div>
+
+      <app-filter-panel [activeFilterCount]="activeFilterCount()" [disabled]="loading()">
+        <div class="leave-request-overview-filters-panel">
+          <div class="leave-request-overview-filters">
+            <label class="leave-request-overview-filter-item">
+              <span class="leave-request-overview-filter-label">{{ i18n.t('leaveRequestOverview.filters.employee') }}</span>
+              <input
+                class="kt-input leave-request-overview-filter-input"
+                type="search"
+                [disabled]="loading()"
+                [value]="employeeFilter()"
+                [placeholder]="i18n.t('leaveRequestOverview.filters.placeholders.employee')"
+                (input)="updateEmployeeFilterFromEvent($event)" />
+            </label>
+
+            <div class="leave-request-overview-filter-item">
+              <app-lookup-select
+                [label]="i18n.t('leaveRequestOverview.filters.status')"
+                [placeholder]="i18n.t('leaveRequestOverview.filters.placeholders.status')"
+                [searchPlaceholder]="i18n.t('lookupSelect.searchPlaceholder')"
+                [options]="statusLookupOptions()"
+                [clearable]="true"
+                [disabled]="loading()"
+                [ngModel]="statusFilter()"
+                (ngModelChange)="updateStatusFilter($event)" />
+            </div>
+
+            <div class="leave-request-overview-filter-item">
+              <app-lookup-select
+                [label]="i18n.t('leaveRequestOverview.filters.type')"
+                [placeholder]="i18n.t('leaveRequestOverview.filters.placeholders.type')"
+                [searchPlaceholder]="i18n.t('lookupSelect.searchPlaceholder')"
+                [options]="leaveRequestTypeOptions()"
+                [clearable]="true"
+                [disabled]="loading()"
+                [ngModel]="typeFilter()"
+                (ngModelChange)="updateTypeFilter($event)" />
+            </div>
+          </div>
+
+          @if (activeFilterCount() > 0) {
+            <div class="leave-request-overview-filters-actions">
+              <app-button
+                variant="outline"
+                size="sm"
+                icon="ki-filled ki-cross"
+                [label]="i18n.t('leaveRequestOverview.filters.reset')"
+                [disabled]="loading()"
+                (pressed)="resetFilters()" />
+            </div>
+          }
+        </div>
+      </app-filter-panel>
+
+      <div class="leave-request-overview-legend" role="list" [attr.aria-label]="i18n.t('leaveRequestOverview.legend.title')">
+        <span class="leave-request-overview-legend-title">{{ i18n.t('leaveRequestOverview.legend.title') }}</span>
+        @for (item of legendItems(); track item.status) {
+          <span
+            role="listitem"
+            class="leave-request-overview-legend-badge"
+            [class.leave-request-overview-legend-badge--neutral]="statusBadgeTone(item.status) === 'neutral'"
+            [class.leave-request-overview-legend-badge--info]="statusBadgeTone(item.status) === 'info'"
+            [class.leave-request-overview-legend-badge--success]="statusBadgeTone(item.status) === 'success'"
+            [class.leave-request-overview-legend-badge--danger]="statusBadgeTone(item.status) === 'danger'"
+            [class.leave-request-overview-legend-badge--warning]="statusBadgeTone(item.status) === 'warning'"
+          >
+            {{ item.label }}
+          </span>
+        }
+      </div>
+
+      @if (loading()) {
+        <div class="leave-request-overview-state" aria-live="polite">
+          {{ i18n.t('leaveRequestOverview.loading') }}
+        </div>
+      } @else if (hasError()) {
+        <div class="leave-request-overview-state leave-request-overview-state--error" aria-live="assertive">
+          <p class="leave-request-overview-state-message">{{ i18n.t('leaveRequestOverview.error') }}</p>
+          <app-button
+            variant="outline"
+            size="sm"
+            [label]="i18n.t('rolePermissions.actions.retry')"
+            (pressed)="retryLoad()" />
+        </div>
+      } @else if (matrixRows().length === 0) {
+        <div class="leave-request-overview-state" aria-live="polite">
+          {{ i18n.t(emptyMessageKey()) }}
+        </div>
+      } @else {
+        <app-spreadsheet-matrix
+          [rowHeaderLabel]="i18n.t('leaveRequestOverview.matrix.employee')"
+          [columns]="monthColumns()"
+          [rows]="matrixRows()"
+          [options]="matrixOptions"
+          (cellClick)="handleMatrixCellClick($event)" />
+      }
+    </section>
+  </div>
+</section>
