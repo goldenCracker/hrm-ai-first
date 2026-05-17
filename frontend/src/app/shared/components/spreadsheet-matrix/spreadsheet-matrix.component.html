@@ -3,11 +3,12 @@
     class="spreadsheet-matrix-shell"
     [class.spreadsheet-matrix-shell--compact]="normalizedOptions().compact"
   >
-    <div class="spreadsheet-matrix-wrapper">
+    <div #matrixWrapper class="spreadsheet-matrix-wrapper">
       <table class="spreadsheet-matrix-table" role="grid">
         <thead [class.spreadsheet-matrix-head--sticky]="normalizedOptions().stickyHeader">
           <tr>
             <th
+              #matrixCorner
               scope="col"
               class="spreadsheet-matrix-corner"
               [class.spreadsheet-matrix-corner--sticky]="normalizedOptions().stickyHeader || normalizedOptions().stickyFirstColumn"
@@ -16,10 +17,12 @@
             </th>
             @for (column of columnsState(); track column.key) {
               <th
+                #matrixHeaderCell
                 scope="col"
                 class="spreadsheet-matrix-header"
                 [ngClass]="column.cssClass"
                 [ngStyle]="columnStyles(column)"
+                [attr.data-column-key]="column.key"
               >
                 <span class="spreadsheet-matrix-header-label">{{ column.label }}</span>
                 @if (column.subtitle?.trim()) {

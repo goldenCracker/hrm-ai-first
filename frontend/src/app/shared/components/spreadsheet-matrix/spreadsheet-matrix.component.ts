@@ -1,5 +1,6 @@
 import { NgClass, NgStyle } from '@angular/common';
 import {
+  AfterViewChecked,
   Component,
   ElementRef,
   EventEmitter,
@@ -9,6 +10,7 @@ import {
   SimpleChanges,
   computed,
   signal,
+  viewChild,
   viewChildren
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -42,29 +44,40 @@ const DEFAULT_OPTIONS: Required<SpreadsheetMatrixOptions> = {
   templateUrl: './spreadsheet-matrix.component.html',
   styleUrl: './spreadsheet-matrix.component.scss'
 })
-export class SpreadsheetMatrixComponent implements OnChanges {
+export class SpreadsheetMatrixComponent implements OnChanges, AfterViewChecked {
   private readonly cellElements = viewChildren<ElementRef<HTMLElement>>('matrixCell');
+  private readonly wrapperElement = viewChild<ElementRef<HTMLDivElement>>('matrixWrapper');
+  private readonly cornerElement = viewChild<ElementRef<HTMLElement>>('matrixCorner');
+  private readonly headerElements = viewChildren<ElementRef<HTMLElement>>('matrixHeaderCell');
   private readonly columnsValue = signal<readonly SpreadsheetMatrixColumn[]>([]);
   private readonly rowsValue = signal<readonly SpreadsheetMatrixRow[]>([]);
   private readonly optionsValue = signal<SpreadsheetMatrixOptions>({});
+  private readonly initialScrollColumnKeyValue = signal<string | null>(null);
 
   protected readonly selectedRowId = signal<string | null>(null);
   protected readonly selectedColumnKey = signal<string | null>(null);
   protected readonly editingCellId = signal<string | null>(null);
   protected readonly editingValue = signal('');
+  private pendingInitialScroll = false;
 
   @Input() rowHeaderLabel = '';
   @Input() set columns(value: readonly SpreadsheetMatrixColumn[] | null | undefined) {
     this.columnsValue.set(value ?? []);
     this.ensureSelectionState();
+    this.scheduleInitialScroll();
   }
   @Input() set rows(value: readonly SpreadsheetMatrixRow[] | null | undefined) {
     this.rowsValue.set(value ?? []);
     this.ensureSelectionState();
+    this.scheduleInitialScroll();
   }
   @Input() set options(value: SpreadsheetMatrixOptions | null | undefined) {
     this.optionsValue.set(value ?? {});
     this.ensureSelectionState();
+  }
+  @Input() set initialScrollColumnKey(value: string | null | undefined) {
+    this.initialScrollColumnKeyValue.set(value?.trim() || null);
+    this.scheduleInitialScroll();
   }
 
   @Output() cellClick = new EventEmitter<SpreadsheetMatrixCellClickEvent>();
@@ -80,6 +93,11 @@ export class SpreadsheetMatrixComponent implements OnChanges {
 
   ngOnChanges(_changes: SimpleChanges): void {
     this.ensureSelectionState();
+    this.scheduleInitialScroll();
+  }
+
+  ngAfterViewChecked(): void {
+    this.performInitialScrollIfNeeded();
   }
 
   protected rowCells(row: SpreadsheetMatrixRow): readonly SpreadsheetMatrixCell[] {
@@ -341,6 +359,41 @@ export class SpreadsheetMatrixComponent implements OnChanges {
 
     this.selectedRowId.set(rows[0]?.id ?? null);
     this.selectedColumnKey.set(columns[0]?.key ?? null);
+  }
+
+  private scheduleInitialScroll(): void {
+    this.pendingInitialScroll = Boolean(this.initialScrollColumnKeyValue()) && this.columnsState().length > 0;
+  }
+
+  private performInitialScrollIfNeeded(): void {
+    if (!this.pendingInitialScroll) {
+      return;
+    }
+
+    const columnKey = this.initialScrollColumnKeyValue();
+    const wrapper = this.wrapperElement()?.nativeElement;
+    if (!columnKey || !wrapper) {
+      this.pendingInitialScroll = false;
+      return;
+    }
+
+    const targetHeader = this.headerElements()
+      .find((element) => element.nativeElement.dataset['columnKey'] === columnKey)
+      ?.nativeElement;
+
+    if (!targetHeader) {
+      return;
+    }
+
+    const stickyWidth = this.cornerElement()?.nativeElement.offsetWidth ?? 0;
+    const availableWidth = Math.max(wrapper.clientWidth - stickyWidth, targetHeader.offsetWidth);
+    const targetScrollLeft = Math.max(
+      targetHeader.offsetLeft - stickyWidth - Math.max((availableWidth - targetHeader.offsetWidth) / 2, 0),
+      0
+    );
+
+    wrapper.scrollLeft = targetScrollLeft;
+    this.pendingInitialScroll = false;
   }
 
   private focusSelectedCell(): void {

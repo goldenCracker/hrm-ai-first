@@ -154,6 +154,7 @@
           [columns]="monthColumns()"
           [rows]="matrixRows()"
           [options]="matrixOptions"
+          [initialScrollColumnKey]="monthColumns().find((column) => column.cssClass?.includes('spreadsheet-matrix-today-column'))?.key ?? null"
           (cellClick)="handleMatrixCellClick($event)" />
       }
     </section>
