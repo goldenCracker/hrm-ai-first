@@ -6071,7 +6071,7 @@ Fuori scope:
 
 #### TASK-068.10 - LeaveRequest calendar/absence overview foundation
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend
 
