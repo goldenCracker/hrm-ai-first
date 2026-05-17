@@ -1,0 +1,66 @@
+@if (open) {
+  <div class="reject-leave-request-dialog-overlay" role="presentation">
+    <section
+      class="reject-leave-request-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reject-leave-request-dialog-title">
+      <header class="reject-leave-request-dialog-header">
+        <div>
+          <h2 id="reject-leave-request-dialog-title" class="reject-leave-request-dialog-title">
+            {{ i18n.t('leaveRequestAdministration.reject.dialog.title') }}
+          </h2>
+        </div>
+
+        <app-button
+          variant="ghost"
+          size="sm"
+          icon="ki-filled ki-cross"
+          [iconOnly]="true"
+          [ariaLabel]="i18n.t('masterData.form.cancel')"
+          [label]="i18n.t('masterData.form.cancel')"
+          [disabled]="loading"
+          (pressed)="cancel()" />
+      </header>
+
+      <form class="reject-leave-request-dialog-body" [formGroup]="form" (ngSubmit)="confirm()">
+        <label class="reject-leave-request-dialog-field" for="leave-request-rejection-note">
+          <span class="reject-leave-request-dialog-label">
+            {{ i18n.t('leaveRequestAdministration.reject.dialog.textareaLabel') }}
+          </span>
+          <textarea
+            id="leave-request-rejection-note"
+            class="reject-leave-request-dialog-textarea"
+            formControlName="rejectionNote"
+            rows="5"
+            maxlength="1000"
+            [attr.aria-invalid]="errorText().length > 0"
+            [attr.placeholder]="i18n.t('leaveRequestAdministration.reject.dialog.textareaPlaceholder')"></textarea>
+          <div class="reject-leave-request-dialog-field-meta">
+            <span>{{ form.controls.rejectionNote.getRawValue().length }}/1000</span>
+          </div>
+          @if (errorText()) {
+            <p class="reject-leave-request-dialog-error">{{ errorText() }}</p>
+          }
+        </label>
+
+        <div class="reject-leave-request-dialog-actions">
+          <app-button
+            variant="secondary"
+            type="button"
+            [label]="i18n.t('masterData.form.cancel')"
+            [disabled]="loading"
+            (pressed)="cancel()" />
+          <app-button
+            type="submit"
+            variant="destructive"
+            icon="ki-filled ki-cross-circle"
+            [label]="i18n.t('leaveRequestAdministration.actions.reject')"
+            [loadingLabel]="i18n.t('leaveRequestAdministration.actions.reject')"
+            [loading]="loading"
+            [disabled]="confirmDisabled()" />
+        </div>
+      </form>
+    </section>
+  </div>
+}

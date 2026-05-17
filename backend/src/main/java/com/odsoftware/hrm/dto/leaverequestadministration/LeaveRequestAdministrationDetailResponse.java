@@ -21,8 +21,10 @@ public record LeaveRequestAdministrationDetailResponse(
 		LeaveRequestStatus status,
 		LeaveRequestAdministrationReferenceResponse approver,
 		String comments,
+		String rejectionNote,
 		Boolean urgent,
 		String urgentReason,
 		OffsetDateTime createdAt,
+		OffsetDateTime requestedAt,
 		OffsetDateTime updatedAt) {
 }

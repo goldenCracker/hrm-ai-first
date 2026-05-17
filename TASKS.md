@@ -6129,13 +6129,13 @@ Fuori scope:
 
 #### TASK-068.11 - LeaveRequest rejection note backend/frontend support
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend + Frontend
 
 Obiettivo:
 
-Introdurre supporto reale a motivazione obbligatoria o opzionale per il rifiuto LeaveRequest.
+Introdurre supporto reale a motivazione obbligatoria persistente per il rifiuto LeaveRequest.
 
 Scope:
 
@@ -6152,7 +6152,7 @@ Vincoli e dipendenze:
 
 - da fare in task dedicato;
 - non usare `comments` come workaround;
-- decidere obbligatorieta della nota nel task dedicato;
+- obbligatorieta della nota formalizzata in `DEC-049`;
 - mantenere separati il contratto API backend e l adeguamento UI.
 
 Fuori scope:
@@ -6160,6 +6160,32 @@ Fuori scope:
 - workaround su campi esistenti;
 - nuove decisioni RBAC non richieste;
 - funzionalita approvative multi-step.
+
+Esito:
+
+- task completato con `rejectionNote` dedicata, obbligatoria in reject e persistita su `LeaveRequest`;
+- `comments` resta invariato e non viene usato come workaround;
+- nessun `rejectedBy` / `rejectedAt` introdotto, mantenendo coerenza con il modello audit esistente;
+- il dettaglio admin espone e visualizza la motivazione solo quando la richiesta e `REJECTED` e la nota e valorizzata.
+
+Output realizzato:
+
+- aggiunto il campo entity `rejectionNote` con migration Flyway `V44__add_leave_request_rejection_note.sql`;
+- introdotto il DTO backend `LeaveRequestAdministrationRejectRequest` con validazioni `@NotBlank` e `@Size(max = 1000)`;
+- aggiornato `POST /api/admin/leave-requests/{leaveRequestId}/reject` per richiedere body JSON validato e salvare la nota;
+- estesa la response detail admin con `rejectionNote`;
+- aggiornato il service frontend per inviare `{ rejectionNote }` al reject backend;
+- sostituito il reject via `ConfirmDialog` con una modale dedicata feature-specific dotata di textarea obbligatoria, max length 1000, loading state e i18n `it` / `fr` / `en`;
+- aggiornati test backend e frontend, inclusa la suite completa frontend dopo riallineamento di 5 spec disallineati ai titoli/lable i18n correnti.
+
+Validazione:
+
+- eseguito `backend\\.\\mvnw.cmd -Dtest=LeaveRequestAdministrationControllerTests test` con `BUILD SUCCESS`;
+- eseguito `frontend\\npm.cmd test -- --include src/app/features/leave-request-administration/leave-request-administration.service.spec.ts --include src/app/features/leave-request-administration/leave-request-administration-detail.component.spec.ts --include src/app/features/leave-request-administration/leave-request-administration-form.component.spec.ts --include src/app/features/leave-request-administration/reject-leave-request-dialog/reject-leave-request-dialog.component.spec.ts` con `42` test passati;
+- eseguito `frontend\\npm.cmd test` con `481` test passati;
+- eseguito `frontend\\npm.cmd run build` con successo;
+- eseguito `backend\\.\\mvnw.cmd test` con `BUILD SUCCESS`;
+- warning build noto ancora presente: budget iniziale Angular superato e dipendenza `qrcode` CommonJS gia fuori scope del task.
 
 #### TASK-068.12 - LeaveRequest QA hardening and documentation
 
@@ -6249,6 +6275,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 2.89 | 2026-05-17 | `TASK-068.11` completato lato backend/frontend con `rejectionNote` obbligatoria e persistente, migration Flyway `V44`, DTO reject validato, detail admin aggiornato, modale reject dedicata, i18n `it` / `fr` / `en`, suite frontend completa verde (`481` test) e suite backend Maven verde; mantenuti fuori scope audit dedicato `rejectedBy/rejectedAt` e workaround su `comments`. |
 | 2.88 | 2026-05-17 | `TASK-068.9` completato lato frontend con foundation self-service `Personale > Le mie richieste`: nuove route `/my/leave-requests` e `/my/leave-requests/new`, form guidato con lookup reale `LeaveRequestType`, `app-date-time-field`, note, validazioni e test/build frontend verdi; confermata l assenza di API personali create/update/submit/read, quindi la lista resta informativa e il submit e disabilitato con messaggio esplicito. |
 | 2.87 | 2026-05-17 | `TASK-068.7` completato lato frontend con azioni approve/reject solo nel dettaglio admin, confirm dialog shared, endpoint reali `POST /approve` e `POST /reject`, i18n/test/build frontend verdi e nessuna rejection note persistente; inserito inoltre `TASK-068.11` dedicato al futuro supporto rejection note e rinumerato il QA hardening a `TASK-068.12`. |
 | 2.86 | 2026-05-17 | `TASK-068.8` completato lato backend con endpoint reali `POST /approve` e `POST /reject`, transizioni consentite solo `SUBMITTED -> APPROVED/REJECTED`, RBAC baseline `UPDATE/MANAGE`, nessun nuovo DTO o migration e test Maven reali verdi; `TASK-068.7` aggiornato da bloccato a tecnicamente sbloccato ma ancora TODO lato UI. |

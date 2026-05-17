@@ -88,6 +88,10 @@ public class LeaveRequest {
 	@Column(name = "comments", length = 1000)
 	private String comments;
 
+	@Size(max = 1000)
+	@Column(name = "rejection_note", length = 1000)
+	private String rejectionNote;
+
 	@NotNull
 	@Column(name = "is_urgent", nullable = false)
 	private Boolean urgent = false;
@@ -229,6 +233,14 @@ public class LeaveRequest {
 
 	public void setComments(String comments) {
 		this.comments = comments;
+	}
+
+	public String getRejectionNote() {
+		return rejectionNote;
+	}
+
+	public void setRejectionNote(String rejectionNote) {
+		this.rejectionNote = rejectionNote;
 	}
 
 	public Boolean getUrgent() {

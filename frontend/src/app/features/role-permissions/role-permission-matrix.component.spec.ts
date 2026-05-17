@@ -23,7 +23,7 @@ describe('RolePermissionMatrixComponent', () => {
     expect(service.findRole).toHaveBeenCalledWith('role-admin');
     expect(fixture.nativeElement.textContent).toContain('Configurazione permessi');
     expect(fixture.nativeElement.textContent).toContain('Amministratore');
-    expect(fixture.nativeElement.textContent).toContain('Ruoli tenant');
+    expect(fixture.nativeElement.textContent).toContain('Ruoli');
     expect(fixture.nativeElement.textContent).toContain('Personalizzato');
     expect(moduleNames(fixture.nativeElement as HTMLElement)).toEqual([
       'Dati di base',

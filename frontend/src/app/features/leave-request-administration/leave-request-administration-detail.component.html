@@ -179,6 +179,12 @@
           (confirmed)="confirmPendingAction()"
           (cancelled)="cancelPendingAction()" />
       }
+
+      <app-reject-leave-request-dialog
+        [open]="rejectDialogOpen()"
+        [loading]="actionSaving()"
+        (confirmed)="confirmRejectDialog($event)"
+        (cancelled)="cancelRejectDialog()" />
     }
   </div>
 </section>

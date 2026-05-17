@@ -79,9 +79,11 @@ describe('LeaveRequestAdministrationFormComponent', () => {
       status: 'CANCELLED',
       approver: null,
       comments: 'Cancelled request',
+      rejectionNote: null,
       urgent: false,
       urgentReason: null,
       createdAt: '2026-05-10T09:00:00Z',
+      requestedAt: '2026-05-10T09:00:00Z',
       updatedAt: '2026-05-11T09:00:00Z'
     };
 
@@ -342,6 +344,7 @@ function createService(
       urgent: false,
       urgentReason: null,
       createdAt: '2026-05-01T09:00:00Z',
+      requestedAt: '2026-05-01T09:00:00Z',
       updatedAt: '2026-05-02T09:00:00Z'
     })),
     createLeaveRequest: vi.fn(() => of({ id: 'leave-9' })),

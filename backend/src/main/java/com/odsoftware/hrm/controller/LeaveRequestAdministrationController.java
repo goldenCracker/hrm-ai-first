@@ -2,6 +2,7 @@ package com.odsoftware.hrm.controller;
 
 import com.odsoftware.hrm.dto.leaverequestadministration.LeaveRequestAdministrationCreateRequest;
 import com.odsoftware.hrm.dto.leaverequestadministration.LeaveRequestAdministrationDetailResponse;
+import com.odsoftware.hrm.dto.leaverequestadministration.LeaveRequestAdministrationRejectRequest;
 import com.odsoftware.hrm.dto.leaverequestadministration.LeaveRequestAdministrationUpdateRequest;
 import com.odsoftware.hrm.service.LeaveRequestAdministrationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -54,8 +55,10 @@ public class LeaveRequestAdministrationController {
 
 	@PostMapping("/{leaveRequestId}/reject")
 	@Operation(summary = "Reject leave request from status SUBMITTED")
-	public LeaveRequestAdministrationDetailResponse rejectLeaveRequest(@PathVariable UUID leaveRequestId) {
-		return leaveRequestAdministrationService.rejectLeaveRequest(leaveRequestId);
+	public LeaveRequestAdministrationDetailResponse rejectLeaveRequest(
+			@PathVariable UUID leaveRequestId,
+			@Valid @RequestBody LeaveRequestAdministrationRejectRequest request) {
+		return leaveRequestAdministrationService.rejectLeaveRequest(leaveRequestId, request);
 	}
 
 	@PutMapping("/{leaveRequestId}")

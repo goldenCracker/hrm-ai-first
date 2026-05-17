@@ -42,13 +42,20 @@ export interface LeaveRequestAdministrationListItem extends DataTableRow {
   readonly status: LeaveRequestAdministrationStatus;
   readonly approver: LeaveRequestAdministrationReference | null;
   readonly urgent: boolean | null;
+  readonly requestedAt: string | null;
 }
 
 export interface LeaveRequestAdministrationDetail extends LeaveRequestAdministrationListItem {
   readonly comments: string | null;
+  readonly rejectionNote: string | null;
   readonly urgentReason: string | null;
   readonly createdAt: string;
+  readonly requestedAt: string;
   readonly updatedAt: string;
+}
+
+export interface LeaveRequestAdministrationRejectRequest {
+  readonly rejectionNote: string;
 }
 
 export interface LeaveRequestAdministrationCreateRequest {

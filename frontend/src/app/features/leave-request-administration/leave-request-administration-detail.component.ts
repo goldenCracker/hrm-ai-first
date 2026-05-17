@@ -18,9 +18,11 @@ import {
 import { NotificationService } from '../../shared/feedback/notification.service';
 import {
   LeaveRequestAdministrationDetail,
+  LeaveRequestAdministrationRejectRequest,
   LeaveRequestAdministrationReference,
   LeaveRequestAdministrationStatus
 } from './leave-request-administration.models';
+import { RejectLeaveRequestDialogComponent } from './reject-leave-request-dialog/reject-leave-request-dialog.component';
 import { LeaveRequestAdministrationService } from './leave-request-administration.service';
 
 interface ReadOnlyField {
@@ -33,7 +35,7 @@ interface PendingLeaveRequestConfirmation {
   readonly config: ConfirmDialogConfig;
 }
 
-type PendingLeaveRequestAction = 'approveRequest' | 'cancelRequest' | 'rejectRequest';
+type PendingLeaveRequestAction = 'approveRequest' | 'cancelRequest';
 
 const LEAVE_REQUEST_STATUS_BADGE_TONES: Record<
   LeaveRequestAdministrationStatus,
@@ -52,7 +54,7 @@ function isMutableStatus(status: LeaveRequestAdministrationStatus): boolean {
 
 @Component({
   selector: 'app-leave-request-administration-detail',
-  imports: [ConfirmDialogComponent, DetailActionBarComponent],
+  imports: [ConfirmDialogComponent, DetailActionBarComponent, RejectLeaveRequestDialogComponent],
   templateUrl: './leave-request-administration-detail.component.html',
   styleUrl: './leave-request-administration-detail.component.scss'
 })
@@ -73,6 +75,7 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly leaveRequest = signal<LeaveRequestAdministrationDetail | null>(null);
   protected readonly pendingConfirmation = signal<PendingLeaveRequestConfirmation | null>(null);
+  protected readonly rejectDialogOpen = signal(false);
 
   constructor() {
     this.load();
@@ -146,9 +149,9 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
       actions.push({
         id: 'rejectRequest',
         label: this.i18n.t('leaveRequestAdministration.actions.reject'),
-        loadingLabel: this.i18n.t('leaveRequestAdministration.reject.confirmAction'),
+        loadingLabel: this.i18n.t('leaveRequestAdministration.actions.reject'),
         disabled: this.actionSaving(),
-        loading: this.isPendingAction('rejectRequest') && this.actionSaving(),
+        loading: this.rejectDialogOpen() && this.actionSaving(),
         icon: 'ki-filled ki-cross-circle',
         variant: 'destructive'
       });
@@ -214,7 +217,7 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
     }
 
     fields.push(
-      { labelKey: 'userAdministration.detail.createdAt', value: this.dateTimeValue(detail.createdAt) },
+      { labelKey: 'leaveRequestAdministration.fields.requestedAt', value: this.dateTimeValue(detail.requestedAt) },
       { labelKey: 'masterData.columns.updatedAt', value: this.dateTimeValue(detail.updatedAt) }
     );
 
@@ -288,6 +291,13 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
       });
     }
 
+    if (detail.status === 'REJECTED' && detail.rejectionNote?.trim()) {
+      fields.push({
+        labelKey: 'leaveRequestAdministration.fields.rejectionNote',
+        value: detail.rejectionNote.trim()
+      });
+    }
+
     if (detail.urgentReason?.trim()) {
       fields.push({
         labelKey: 'leaveRequestAdministration.fields.urgentReason',
@@ -348,9 +358,6 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
       case 'approveRequest':
         this.approveLeaveRequest(detail.id);
         return;
-      case 'rejectRequest':
-        this.rejectLeaveRequest(detail.id);
-        return;
       case 'cancelRequest':
       default:
         this.cancelLeaveRequest(detail.id);
@@ -371,6 +378,7 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
     this.hasError.set(false);
     this.leaveRequest.set(null);
     this.pendingConfirmation.set(null);
+    this.rejectDialogOpen.set(false);
 
     this.loadSubscription = forkJoin({
       authenticatedUser: this.authService.loadAuthenticatedUser().pipe(take(1)),
@@ -421,7 +429,7 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
       return;
     }
 
-    this.pendingConfirmation.set(this.confirmationConfigForAction('rejectRequest'));
+    this.rejectDialogOpen.set(true);
   }
 
   private triggerCancelAction(): void {
@@ -435,17 +443,35 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
 
   private approveLeaveRequest(leaveRequestId: string): void {
     this.executeMutation(
-      'approveRequest',
       this.leaveRequestAdministrationService.approveLeaveRequest(leaveRequestId),
       'leaveRequestAdministration.feedback.approveSuccess',
       'leaveRequestAdministration.errors.approve'
     );
   }
 
-  private rejectLeaveRequest(leaveRequestId: string): void {
+  protected cancelRejectDialog(): void {
+    if (this.actionSaving()) {
+      return;
+    }
+
+    this.rejectDialogOpen.set(false);
+  }
+
+  protected confirmRejectDialog(rejectionNote: string): void {
+    const detail = this.leaveRequest();
+    if (!detail || !this.canReject(detail) || this.actionSaving()) {
+      return;
+    }
+
+    this.rejectLeaveRequestWithNote(detail.id, { rejectionNote });
+  }
+
+  private rejectLeaveRequestWithNote(
+    leaveRequestId: string,
+    payload: LeaveRequestAdministrationRejectRequest
+  ): void {
     this.executeMutation(
-      'rejectRequest',
-      this.leaveRequestAdministrationService.rejectLeaveRequest(leaveRequestId),
+      this.leaveRequestAdministrationService.rejectLeaveRequest(leaveRequestId, payload),
       'leaveRequestAdministration.feedback.rejectSuccess',
       'leaveRequestAdministration.errors.reject'
     );
@@ -477,13 +503,11 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
   }
 
   private executeMutation(
-    action: PendingLeaveRequestAction,
     request$: Observable<LeaveRequestAdministrationDetail>,
     successKey: I18nKey,
     errorKey: I18nKey
   ): void {
     this.actionSaving.set(true);
-    this.pendingConfirmation.set(this.confirmationConfigForAction(action));
     this.loadSubscription?.unsubscribe();
     this.loadSubscription = request$
       .subscribe({
@@ -491,13 +515,13 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
           this.actionSaving.set(false);
           this.leaveRequest.set(detail);
           this.pendingConfirmation.set(null);
+          this.rejectDialogOpen.set(false);
           this.notificationService.success(this.i18n.t(successKey), {
             titleKey: 'alert.title.success'
           });
         },
         error: (error) => {
           this.actionSaving.set(false);
-          this.pendingConfirmation.set(this.confirmationConfigForAction(action));
           this.notificationService.error(this.resolveApiMessage(error, errorKey), {
             titleKey: 'alert.title.danger',
             dismissible: true
@@ -520,21 +544,6 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
             confirmLabelKey: 'leaveRequestAdministration.approve.confirmAction',
             cancelLabelKey: 'confirmDialog.actions.cancel',
             severity: 'success',
-            mode: 'confirm',
-            targetLabelKey: 'confirmDialog.target.selectedEntity',
-            targetValue,
-            loading: this.actionSaving()
-          }
-        };
-      case 'rejectRequest':
-        return {
-          action,
-          config: {
-            titleKey: 'leaveRequestAdministration.reject.confirmTitle',
-            messageKey: 'leaveRequestAdministration.reject.confirmMessage',
-            confirmLabelKey: 'leaveRequestAdministration.reject.confirmAction',
-            cancelLabelKey: 'confirmDialog.actions.cancel',
-            severity: 'danger',
             mode: 'confirm',
             targetLabelKey: 'confirmDialog.target.selectedEntity',
             targetValue,

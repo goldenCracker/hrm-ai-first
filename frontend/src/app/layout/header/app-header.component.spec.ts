@@ -150,7 +150,7 @@ describe('AppHeaderComponent', () => {
     await router.navigateByUrl('/admin/leave-requests');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Richieste permessi');
+    expect(fixture.nativeElement.textContent).toContain('Richieste ferie e permessi');
     expect(fixture.nativeElement.textContent).not.toContain('Home');
   });
 

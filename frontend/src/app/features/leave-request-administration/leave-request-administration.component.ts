@@ -106,6 +106,12 @@ export class LeaveRequestAdministrationComponent {
       formatter: (_value, row) => this.formatReference((row as LeaveRequestAdministrationListItem).leaveRequestType)
     },
     {
+      key: 'requestedAt',
+      labelKey: 'leaveRequestAdministration.fields.requestedAt',
+      minWidth: '10rem',
+      formatter: (_value, row) => this.formatDateTime((row as LeaveRequestAdministrationListItem).requestedAt)
+    },
+    {
       key: 'period',
       labelKey: 'leaveRequestAdministration.fields.period',
       minWidth: '13rem',
@@ -125,12 +131,6 @@ export class LeaveRequestAdministrationComponent {
       badgeTone: (value) => this.statusBadgeTone(String(value ?? '')),
       formatter: (value) => this.statusLabel(String(value ?? ''))
     },
-    {
-      key: 'requestedAt',
-      labelKey: 'leaveRequestAdministration.fields.requestedAt',
-      minWidth: '10rem',
-      formatter: () => this.i18n.t('leaveRequestAdministration.values.notAvailable')
-    }
   ]);
   protected readonly rowActions = computed<readonly LeaveRequestAdministrationRowAction[]>(() => [
     {
@@ -461,6 +461,22 @@ export class LeaveRequestAdministrationComponent {
     }
 
     return new Intl.DateTimeFormat(this.i18n.language(), { dateStyle: 'short' }).format(parsedDate);
+  }
+
+  private formatDateTime(value: string | null | undefined): string {
+    if (!value) {
+      return this.i18n.t('leaveRequestAdministration.values.notAvailable');
+    }
+
+    const parsedDate = new Date(value);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return value;
+    }
+
+    return new Intl.DateTimeFormat(this.i18n.language(), {
+      dateStyle: 'short',
+      timeStyle: 'short'
+    }).format(parsedDate);
   }
 
   private statusLabel(status: string): string {

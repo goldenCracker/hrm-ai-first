@@ -2,6 +2,7 @@ package com.odsoftware.hrm.service;
 
 import com.odsoftware.hrm.dto.leaverequestadministration.LeaveRequestAdministrationCreateRequest;
 import com.odsoftware.hrm.dto.leaverequestadministration.LeaveRequestAdministrationDetailResponse;
+import com.odsoftware.hrm.dto.leaverequestadministration.LeaveRequestAdministrationRejectRequest;
 import com.odsoftware.hrm.dto.leaverequestadministration.LeaveRequestAdministrationReferenceResponse;
 import com.odsoftware.hrm.dto.leaverequestadministration.LeaveRequestAdministrationUpdateRequest;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
@@ -111,10 +112,13 @@ public class LeaveRequestAdministrationService {
 	}
 
 	@Transactional
-	public LeaveRequestAdministrationDetailResponse rejectLeaveRequest(UUID leaveRequestId) {
+	public LeaveRequestAdministrationDetailResponse rejectLeaveRequest(
+			UUID leaveRequestId,
+			LeaveRequestAdministrationRejectRequest request) {
 		LeaveRequest leaveRequest = lockLeaveRequestForAdministration(leaveRequestId);
 		assertLeaveRequestIsSubmittedForWorkflow(leaveRequest, "rejected");
 		leaveRequest.setStatus(LeaveRequestStatus.REJECTED);
+		leaveRequest.setRejectionNote(clean(request.rejectionNote()));
 		return toDetailResponse(leaveRequestRepository.saveAndFlush(leaveRequest));
 	}
 
@@ -225,8 +229,10 @@ public class LeaveRequestAdministrationService {
 				leaveRequest.getStatus(),
 				toEmployeeReference(leaveRequest.getApprover()),
 				leaveRequest.getComments(),
+				leaveRequest.getRejectionNote(),
 				leaveRequest.getUrgent(),
 				leaveRequest.getUrgentReason(),
+				leaveRequest.getCreatedAt(),
 				leaveRequest.getCreatedAt(),
 				leaveRequest.getUpdatedAt());
 	}

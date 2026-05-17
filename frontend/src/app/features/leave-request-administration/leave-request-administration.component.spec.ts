@@ -22,11 +22,13 @@ describe('LeaveRequestAdministrationComponent', () => {
     fixture.detectChanges();
 
     expect(service.findLeaveRequests).toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('Richieste permessi');
+    expect(fixture.nativeElement.textContent).toContain('Richieste ferie e permessi');
     expect(fixture.nativeElement.textContent).toContain('Mario Rossi');
     expect(fixture.nativeElement.textContent).toContain('Nuova richiesta');
     expect(fixture.nativeElement.textContent).toContain('Filtri');
-  });
+    expect(fixture.nativeElement.textContent).toContain('Data richiesta');
+    expect(fixture.nativeElement.textContent).toContain('01/05/26');
+  }, 15000);
 
   it('shows the active filters count in the shared filter panel and keeps reset behavior', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
@@ -338,7 +340,8 @@ function createRows() {
       reason: 'Vacanza',
       status: 'DRAFT',
       approver: null,
-      urgent: false
+      urgent: false,
+      requestedAt: '2026-05-01T09:00:00Z'
     },
     {
       id: 'leave-2',
@@ -354,7 +357,8 @@ function createRows() {
       reason: 'Visita',
       status: 'APPROVED',
       approver: { id: 'employee-9', code: 'EMP009', name: 'Manager' },
-      urgent: true
+      urgent: true,
+      requestedAt: '2026-05-03T10:30:00Z'
     }
   ] as const;
 }

@@ -270,7 +270,8 @@ public class CoreHrReadService {
 				leaveRequest.getReason(),
 				leaveRequest.getStatus(),
 				toReference(leaveRequest.getApprover()),
-				leaveRequest.getUrgent());
+				leaveRequest.getUrgent(),
+				leaveRequest.getCreatedAt());
 	}
 
 	private HolidayCalendarResponse toHolidayCalendarResponse(HolidayCalendar holidayCalendar) {

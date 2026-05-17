@@ -26,12 +26,34 @@ describe('LeaveRequestAdministrationService', () => {
   });
 
   it('requests leave requests from the core hr read-only endpoint', () => {
-    service.findLeaveRequests().subscribe();
+    let result: unknown;
+
+    service.findLeaveRequests().subscribe((response) => {
+      result = response;
+    });
 
     const request = httpTestingController.expectOne('/api/core-hr/leave-requests');
 
     expect(request.request.method).toBe('GET');
-    request.flush([]);
+    request.flush([{
+      id: 'leave-1',
+      tenant: null,
+      companyProfile: null,
+      employee: null,
+      leaveRequestType: null,
+      startDate: '2026-05-10',
+      endDate: '2026-05-11',
+      durationDays: 2,
+      deductFromBalance: true,
+      deductedDays: 2,
+      reason: 'Vacation',
+      status: 'SUBMITTED',
+      approver: null,
+      urgent: false,
+      requestedAt: '2026-05-01T09:00:00Z'
+    }]);
+
+    expect(result).toEqual([expect.objectContaining({ requestedAt: '2026-05-01T09:00:00Z' })]);
   });
 
   it('requests admin leave request detail by id', () => {
@@ -105,13 +127,15 @@ describe('LeaveRequestAdministrationService', () => {
     request.flush({});
   });
 
-  it('posts to reject without a request body and returns updated detail', () => {
-    service.rejectLeaveRequest('leave-1').subscribe();
+  it('posts to reject with the rejection note payload and returns updated detail', () => {
+    const payload = { rejectionNote: 'Missing documentation' };
+
+    service.rejectLeaveRequest('leave-1', payload).subscribe();
 
     const request = httpTestingController.expectOne('/api/admin/leave-requests/leave-1/reject');
 
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toBeNull();
+    expect(request.request.body).toEqual(payload);
     request.flush({});
   });
 

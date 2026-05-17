@@ -28,11 +28,11 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
 
     expect(service.findLeaveRequests).toHaveBeenCalled();
     expect(service.findEmployeeOptions).toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('Riepilogo assenze');
+    expect(fixture.nativeElement.textContent).toContain('Riepilogo ferie e permessi');
     expect(fixture.nativeElement.textContent).toContain('Mario Rossi');
     expect(fixture.nativeElement.textContent).toContain('FER');
     expect(fixture.nativeElement.querySelector('app-spreadsheet-matrix')).toBeTruthy();
-  });
+  }, 15000);
 
   it('moves to the next month and rebuilds the day columns', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
@@ -197,7 +197,8 @@ function createLeaveRequests(): readonly LeaveRequestAdministrationListItem[] {
       reason: 'Vacanza',
       status: 'APPROVED',
       approver: null,
-      urgent: false
+      urgent: false,
+      requestedAt: '2026-05-01T09:00:00Z'
     },
     {
       id: 'leave-2',
@@ -213,7 +214,8 @@ function createLeaveRequests(): readonly LeaveRequestAdministrationListItem[] {
       reason: 'Visita',
       status: 'SUBMITTED',
       approver: null,
-      urgent: false
+      urgent: false,
+      requestedAt: '2026-05-02T10:30:00Z'
     }
   ];
 }

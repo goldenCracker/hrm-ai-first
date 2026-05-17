@@ -124,7 +124,7 @@ describe('AppSidebarComponent', () => {
     fixture.detectChanges();
 
     const textContent = fixture.nativeElement.textContent as string;
-    expect(textContent).toContain('Richieste permessi');
+    expect(textContent).toContain('Richieste ferie e permessi');
     expect(textContent).not.toContain('Documenti paga');
   });
 

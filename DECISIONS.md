@@ -1943,10 +1943,42 @@ I prompt operativi futuri devono rispettare questo workflow salvo istruzione uma
 
 ---
 
+### DEC-049 - LeaveRequest reject requires dedicated rejectionNote
+
+Data: 2026-05-17
+Stato: Approvata
+
+Decisione:
+
+Per il workflow amministrativo di rifiuto `LeaveRequest` nel perimetro MVP:
+
+- il reject richiede sempre una motivazione obbligatoria;
+- la motivazione deve essere salvata nel campo persistente dedicato `rejectionNote`;
+- il campo legacy `comments` non deve essere usato come workaround per memorizzare la motivazione di rifiuto.
+
+Motivazione:
+
+- distinguere in modo esplicito le note generiche della richiesta dalla motivazione formale del rifiuto;
+- evitare workaround ambigui lato API, persistenza e UI;
+- mantenere il contratto di reject coerente tra backend e frontend con validazione obbligatoria.
+
+Alternative escluse:
+
+- reject senza motivazione;
+- motivazione opzionale;
+- riuso di `comments` o di altri campi generici per rappresentare il rifiuto.
+
+Impatto:
+
+`TASK-068.11` deve introdurre una request dedicata per `POST /api/admin/leave-requests/{id}/reject`, persistenza esplicita di `rejectionNote`, esposizione nel detail admin e una UI con modale dedicata che richiede la motivazione. I task successivi devono mantenere questa semantica senza reintrodurre fallback su `comments`.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.51 | 2026-05-17 | Aggiunta DEC-049 per formalizzare che il reject amministrativo di `LeaveRequest` richiede una motivazione obbligatoria persistita nel campo dedicato `rejectionNote`, con divieto di usare `comments` come workaround. |
 | 1.50 | 2026-05-17 | Aggiunta DEC-048 per formalizzare il workflow operativo ChatGPT -> Claude/Cursor -> Codex -> QA, con separazione tra governance/prompt, analisi mirata, implementazione controllata e QA, confermando un task per branch/PR e divieto di commit/push senza richiesta esplicita. |
 | 1.49 | 2026-05-17 | Aggiunta DEC-047 per formalizzare il lifecycle amministrativo LeaveRequest nel MVP: `DELETE /api/admin/leave-requests/{id}` mappa a cancel logico via `LeaveRequestStatus.CANCELLED`, il CRUD admin accetta solo `DRAFT` e `SUBMITTED` e gli stati `APPROVED` / `REJECTED` / `CANCELLED` restano read-only. |
 | 1.48 | 2026-05-17 | Riallineati i riferimenti backlog di `DEC-045` dopo l inserimento di `TASK-067.6` per il CRUD frontend del calendario: `TASK-067.7` copre la gestione festivita e `TASK-067.8` la QA finale, senza modifiche alla decisione di dominio. |

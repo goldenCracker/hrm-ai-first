@@ -3,6 +3,7 @@ package com.odsoftware.hrm.dto.corehr;
 import com.odsoftware.hrm.entity.leave.LeaveRequestStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record LeaveRequestResponse(
@@ -19,5 +20,6 @@ public record LeaveRequestResponse(
 		String reason,
 		LeaveRequestStatus status,
 		CoreHrReferenceResponse approver,
-		Boolean urgent) {
+		Boolean urgent,
+		OffsetDateTime requestedAt) {
 }

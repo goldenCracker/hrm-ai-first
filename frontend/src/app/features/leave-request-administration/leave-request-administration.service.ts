@@ -9,6 +9,7 @@ import {
   LeaveRequestAdministrationDetail,
   LeaveRequestAdministrationEmployeeOption,
   LeaveRequestAdministrationListItem,
+  LeaveRequestAdministrationRejectRequest,
   LeaveRequestAdministrationReference,
   LeaveRequestAdministrationUpdateRequest
 } from './leave-request-administration.models';
@@ -68,8 +69,11 @@ export class LeaveRequestAdministrationService {
     return this.http.post<LeaveRequestAdministrationDetail>(`/api/admin/leave-requests/${leaveRequestId}/approve`, null);
   }
 
-  rejectLeaveRequest(leaveRequestId: string): Observable<LeaveRequestAdministrationDetail> {
-    return this.http.post<LeaveRequestAdministrationDetail>(`/api/admin/leave-requests/${leaveRequestId}/reject`, null);
+  rejectLeaveRequest(
+    leaveRequestId: string,
+    payload: LeaveRequestAdministrationRejectRequest
+  ): Observable<LeaveRequestAdministrationDetail> {
+    return this.http.post<LeaveRequestAdministrationDetail>(`/api/admin/leave-requests/${leaveRequestId}/reject`, payload);
   }
 
   cancelLeaveRequest(leaveRequestId: string): Observable<void> {

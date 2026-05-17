@@ -161,6 +161,7 @@ class LeaveRequestAdministrationControllerTests {
 		LeaveRequest leaveRequest = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
 		leaveRequest.setApprover(approver);
 		leaveRequest.setComments("Reviewed by admin");
+		leaveRequest.setRejectionNote("Missing supporting documentation");
 		leaveRequest.setUrgent(true);
 		leaveRequest.setUrgentReason("Urgent family matter");
 		leaveRequestRepository.saveAndFlush(leaveRequest);
@@ -174,9 +175,33 @@ class LeaveRequestAdministrationControllerTests {
 				.andExpect(jsonPath("$.leaveRequestType.id").value(leaveRequestType.getId().toString()))
 				.andExpect(jsonPath("$.status").value("SUBMITTED"))
 				.andExpect(jsonPath("$.comments").value("Reviewed by admin"))
+				.andExpect(jsonPath("$.rejectionNote").value("Missing supporting documentation"))
 				.andExpect(jsonPath("$.urgent").value(true))
 				.andExpect(jsonPath("$.urgentReason").value("Urgent family matter"))
+				.andExpect(jsonPath("$.requestedAt").isNotEmpty())
 				.andExpect(jsonPath("$.approver.id").value(approver.getId().toString()));
+	}
+
+	@Test
+	@WithMockUser
+	void coreHrLeaveRequestListExposesRequestedAt() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06811_LIST_EMPLOYEE_1",
+				"List",
+				"RequestedAt",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06811_LIST_TYPE_1",
+				"Task 068.11 List Requested At",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
+
+		mockMvc.perform(get("/api/core-hr/leave-requests").with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.id=='" + leaveRequest.getId() + "')].requestedAt").isNotEmpty());
 	}
 
 	@Test
@@ -349,13 +374,115 @@ class LeaveRequestAdministrationControllerTests {
 				"Task 068.8 Reject",
 				true);
 		LeaveRequest leaveRequest = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
+		String rejectionNote = "Insufficient leave balance for requested period";
 
-		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/reject", leaveRequest.getId()).with(leaveRequestTenantCaller()))
+		mockMvc.perform(postJson(
+						"/api/admin/leave-requests/" + leaveRequest.getId() + "/reject",
+						rejectRequest(rejectionNote))
+						.with(leaveRequestTenantCaller()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(leaveRequest.getId().toString()))
-				.andExpect(jsonPath("$.status").value("REJECTED"));
+				.andExpect(jsonPath("$.status").value("REJECTED"))
+				.andExpect(jsonPath("$.requestedAt").isNotEmpty())
+				.andExpect(jsonPath("$.rejectionNote").value(rejectionNote));
 
 		assertThat(leaveRequestRepository.findById(leaveRequest.getId()).orElseThrow().getStatus()).isEqualTo(LeaveRequestStatus.REJECTED);
+		assertThat(leaveRequestRepository.findById(leaveRequest.getId()).orElseThrow().getRejectionNote()).isEqualTo(rejectionNote);
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationRejectsRejectWithoutBody() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06811_EMPLOYEE_1",
+				"Reject",
+				"NoBody",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06811_TYPE_1",
+				"Task 068.11 No Body",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
+
+		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/reject", leaveRequest.getId())
+						.contentType(MediaType.APPLICATION_JSON)
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationRejectsRejectWithNullRejectionNote() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06811_EMPLOYEE_2",
+				"Reject",
+				"NullNote",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06811_TYPE_2",
+				"Task 068.11 Null Note",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
+
+		mockMvc.perform(postJson(
+						"/api/admin/leave-requests/" + leaveRequest.getId() + "/reject",
+						rejectRequest(null))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationRejectsRejectWithBlankRejectionNote() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06811_EMPLOYEE_3",
+				"Reject",
+				"BlankNote",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06811_TYPE_3",
+				"Task 068.11 Blank Note",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
+
+		mockMvc.perform(postJson(
+						"/api/admin/leave-requests/" + leaveRequest.getId() + "/reject",
+						rejectRequest("   "))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationRejectsRejectWithTooLongRejectionNote() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06811_EMPLOYEE_4",
+				"Reject",
+				"TooLongNote",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06811_TYPE_4",
+				"Task 068.11 Too Long Note",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
+
+		mockMvc.perform(postJson(
+						"/api/admin/leave-requests/" + leaveRequest.getId() + "/reject",
+						rejectRequest("A".repeat(1001)))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isBadRequest());
 	}
 
 	@ParameterizedTest
@@ -400,7 +527,10 @@ class LeaveRequestAdministrationControllerTests {
 				true);
 		LeaveRequest leaveRequest = saveLeaveRequest(employee, leaveRequestType, initialStatus);
 
-		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/reject", leaveRequest.getId()).with(leaveRequestTenantCaller()))
+		mockMvc.perform(postJson(
+						"/api/admin/leave-requests/" + leaveRequest.getId() + "/reject",
+						rejectRequest("Rejected from invalid status test"))
+						.with(leaveRequestTenantCaller()))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value(
 						"Leave request can be rejected only from status: SUBMITTED. Current status: " + initialStatus));
@@ -417,7 +547,10 @@ class LeaveRequestAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void leaveRequestAdministrationRejectsRejectForMissingRequest() throws Exception {
-		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/reject", MISSING_ID).with(leaveRequestTenantCaller()))
+		mockMvc.perform(postJson(
+						"/api/admin/leave-requests/" + MISSING_ID + "/reject",
+						rejectRequest("Missing request"))
+						.with(leaveRequestTenantCaller()))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.message").value("Leave request not found: " + MISSING_ID));
 	}
@@ -783,7 +916,9 @@ class LeaveRequestAdministrationControllerTests {
 				.andExpect(status().isNoContent());
 
 		LeaveRequest submittedForManage = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
-		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/reject", submittedForManage.getId())
+		mockMvc.perform(postJson(
+						"/api/admin/leave-requests/" + submittedForManage.getId() + "/reject",
+						rejectRequest("Managed rejection"))
 						.with(leaveRequestPlatformCaller("PLATFORM.LEAVE_REQUEST.MANAGE")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("REJECTED"));
@@ -1103,6 +1238,12 @@ class LeaveRequestAdministrationControllerTests {
 		request.put("comments", " Updated by admin ");
 		request.put("urgent", true);
 		request.put("urgentReason", " Urgent schedule change ");
+		return request;
+	}
+
+	private Map<String, Object> rejectRequest(String rejectionNote) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("rejectionNote", rejectionNote);
 		return request;
 	}
 
