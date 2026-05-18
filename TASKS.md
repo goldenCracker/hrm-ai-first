@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 2.92
+Versione: 2.99
 Ultimo aggiornamento: 2026-05-18
 Stato: In avanzamento
 
@@ -5699,7 +5699,10 @@ Subtask successivi raffinati:
 - `TASK-068.13`: UI LeaveRequest self-service collegata alle API reali personali per lista, nuova richiesta, submit, eventuale edit/cancel e stati operativi completi.
 - `TASK-068.14`: shared status badge foundation, per estrarre un pattern shared coerente di badge stato riusabile tra lista self-service LeaveRequest, tracking, storico e future schermate HR senza cambiare logica o API.
 - `TASK-068.15`: analisi calcolo durata LeaveRequest su giorni lavorativi/business day, con assessment documentale di fonti dati, calendari festivita, fallback e impatti su API/UI senza implementazione runtime.
-- `TASK-068.16`: QA hardening su build/test frontend, browser manuale, i18n, permessi/stati, sidebar/routing e regressioni `DataTableComponent`.
+- `TASK-068.16`: Company Profile working week configuration, per configurare i giorni lavorativi settimanali e preparare calcolo business day LeaveRequest e UX della vista riepilogo assenze mensile.
+- `TASK-068.17`: backend LeaveRequest business day duration calculation, con backend fonte autoritativa, `BusinessDayService`, working week Company Profile e test backend.
+- `TASK-068.18`: frontend LeaveRequest business day duration preview, con preview non autoritativa, i18n e test frontend.
+- `TASK-068.19`: QA hardening su coerenza working week, calcolo backend, preview frontend, absence overview, admin/self-service e documentazione.
 
 Fuori scope:
 
@@ -6376,7 +6379,7 @@ Follow-up emerso:
 
 #### TASK-068.15 - LeaveRequest duration business day calculation analysis
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Analisi / Documentazione
 
@@ -6405,7 +6408,116 @@ Fuori scope:
 - nuove API o endpoint;
 - change request su logica submit/create/edit.
 
-#### TASK-068.16 - LeaveRequest QA hardening and documentation
+Output:
+
+- creato `docs/analysis/leave-request-business-day-duration-analysis.md`;
+- confermato che `durationDays` oggi e input/persistito lato backend e che solo il form self-service calcola una durata calendario inclusiva come preview/invio;
+- confermato che `LeaveRequest` non e ancora integrato con `BusinessDayService`;
+- raccomandata evoluzione backend-authoritative tramite `BusinessDayService`, con frontend solo preview/UX;
+- identificata come decisione aperta la regola company profile/calendario da applicare alla richiesta.
+
+Backlog follow-up proposto:
+
+- `TASK-068.16` aggiunto per configurare la working week a livello di Company Profile;
+- `TASK-068.17` aggiunto per il futuro calcolo backend autoritativo della durata business day;
+- `TASK-068.18` aggiunto per la futura preview frontend della durata business day;
+- `TASK-068.19` riallineato come QA/documentazione LeaveRequest a valle dei task precedenti;
+- decisione `DECISIONS.md` su company profile/calendario da formalizzare dentro `TASK-068.17` o in task documentale dedicato.
+
+#### TASK-068.16 - Company Profile working week configuration
+
+Stato: TODO
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Aggiungere una configurazione della settimana lavorativa a livello di Company Profile, permettendo di selezionare quali giorni della settimana sono considerati lavorativi.
+
+Questa configurazione sarà propedeutica al futuro calcolo business day delle LeaveRequest e alla rappresentazione corretta dei giorni non lavorativi nella vista riepilogo assenze.
+
+Scope:
+
+- aggiungere una configurazione dei giorni lavorativi sul Company Profile;
+- prevedere sette toggle UI: lunedì, martedì, mercoledì, giovedì, venerdì, sabato, domenica;
+- usare default lunedì-venerdì attivi e sabato-domenica disattivi;
+- impedire o validare il caso in cui nessun giorno sia selezionato;
+- aggiornare DTO/API Company Profile;
+- aggiornare UI Company Profile con una card dedicata “Settimana lavorativa”;
+- aggiornare i18n `it` / `fr` / `en`;
+- aggiungere test backend e frontend;
+- documentare la regola di fallback;
+- valutare impatto sulla vista riepilogo assenze mensile / LeaveRequest absence overview;
+- predisporre la UI affinché i giorni non lavorativi configurati sul Company Profile possano essere evidenziati nella matrice calendario;
+- prevedere styling dedicato per giorni non lavorativi, ad esempio celle con sfondo rosso/attenuato o stato “non lavorativo”;
+- distinguere giorni non lavorativi settimanali da festività provenienti da HolidayCalendar;
+- mantenere distinta la rappresentazione tra giorni non lavorativi, festività e assenze.
+
+Vincoli:
+
+- non modificare ancora il calcolo `LeaveRequest`;
+- non integrare ancora `BusinessDayService` con LeaveRequest;
+- non introdurre logiche per turni, part-time o calendario individuale dipendente;
+- non gestire override per sede / Office Location in questo task;
+- non cambiare ancora il comportamento della LeaveRequest duration calculation;
+- l’evidenza grafica dei giorni non lavorativi nella absence overview è preparatoria;
+- mantenere fallback compatibile con lunedì-venerdì se la configurazione non è presente.
+
+
+#### TASK-068.17 - Backend LeaveRequest business day duration calculation
+
+Stato: TODO
+
+Tipo: Backend
+
+Obiettivo:
+
+Implementare il calcolo ufficiale di `durationDays` per LeaveRequest tramite `BusinessDayService`, usando giorni lavorativi/business day.
+
+Scope:
+
+- usare il backend come fonte autoritativa del calcolo;
+- integrare `BusinessDayService` nei flussi LeaveRequest admin e self-service;
+- usare la working week del Company Profile quando disponibile;
+- definire la regola per risoluzione company profile/calendario;
+- chiarire il rapporto tra `durationDays` e `deductedDays`;
+- aggiornare DTO/API se necessario;
+- aggiungere test backend;
+- considerare l’impatto sui giorni non lavorativi evidenziati nella absence overview.
+
+Vincoli:
+
+- non introdurre preview frontend in questo task;
+- non modificare UX oltre quanto necessario;
+- formalizzare eventuale decisione in `DECISIONS.md`.
+
+#### TASK-068.18 - Frontend LeaveRequest business day duration preview
+
+Stato: TODO
+
+Tipo: Frontend
+
+Obiettivo:
+
+Aggiungere una preview UI della durata LeaveRequest in giorni lavorativi, lasciando il backend come fonte ufficiale.
+
+Scope:
+
+- mostrare preview nel form self-service;
+- valutare preview anche nel form admin;
+- distinguere chiaramente giorni calendario e giorni lavorativi;
+- mostrare eventuale warning se il periodo selezionato contiene 0 giorni lavorativi;
+- aggiornare i18n `it` / `fr` / `en`;
+- aggiungere test frontend;
+- verificare coerenza UX con la vista riepilogo assenze mensile, dove i giorni non lavorativi possono essere evidenziati.
+
+Vincoli:
+
+- il frontend non deve essere fonte autoritativa;
+- non duplicare logica business complessa se e disponibile endpoint backend;
+- non cambiare persistenza o workflow.
+
+#### TASK-068.19 - LeaveRequest QA hardening and documentation
 
 Stato: TODO
 
@@ -6413,30 +6525,21 @@ Tipo: QA / Documentazione
 
 Obiettivo:
 
-Consolidare QA, regressioni e documentazione del modulo LeaveRequest UI.
+Eseguire QA finale e hardening documentale del flusso LeaveRequest dopo i task precedenti.
 
 Scope:
 
-- build frontend;
-- test frontend;
-- validazione manuale browser;
-- verifica i18n;
-- verifica permessi e azioni per stato;
-- verifica regressioni su sidebar, routing e `DataTableComponent`;
-- aggiornamento `docs/qa/QA-REPORTS.md` se previsto dal task;
-- aggiornamento `TASKS.md` e `ROADMAP.md`.
+- verificare coerenza tra configurazione working week, calcolo backend, preview frontend e absence overview;
+- verificare che giorni non lavorativi, festività e assenze siano distinguibili nella UX;
+- verificare regressioni su admin list/detail/form;
+- verificare regressioni su self-service list/form;
+- aggiornare documentazione QA se previsto.
 
-Vincoli e dipendenze:
+Vincoli:
 
-- non introdurre nuove funzionalita durante QA;
-- registrare il report in `docs/qa/QA-REPORTS.md` se il task QA viene eseguito;
-- verificare esplicitamente gap API, i18n `it` / `fr` / `en`, route/sidebar e mapping permessi `LEAVE_REQUEST`.
-
-Fuori scope:
-
-- nuove funzionalita;
-- refactoring non autorizzati;
-- nuove API backend.
+- non introdurre nuove funzionalità;
+- non fare refactoring;
+- limitarsi a QA, documentazione e bugfix minimi se autorizzati.
 
 ### TASK-069 - UI PayrollDocument foundation
 
@@ -6534,6 +6637,9 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 2.99 | 2026-05-18 | Backlog post `TASK-068.15` aggiornato con `TASK-068.16 - Company Profile working week configuration`, propedeutico a business day LeaveRequest e UX della vista riepilogo assenze; `TASK-068.17` / `TASK-068.18` riallineati a working week e absence overview; QA LeaveRequest rinumerato a `TASK-068.19`. |
+| 2.98 | 2026-05-18 | Backlog follow-up di `TASK-068.15` allineato: `TASK-068.17` definito come task backend per calcolo ufficiale `durationDays` via `BusinessDayService`, `TASK-068.18` definito come task frontend per preview non autoritativa, mantenendo i test dentro i rispettivi task e senza aggiornare `DECISIONS.md` in questa patch. |
+| 2.97 | 2026-05-18 | `TASK-068.15` completato come analisi documentale: creato `docs/analysis/leave-request-business-day-duration-analysis.md`, confermato stato attuale `durationDays` input/persistito con preview calendario inclusiva solo self-service, raccomandato backend autoritativo tramite `BusinessDayService`, identificata decisione aperta su company profile/calendario e aggiunti follow-up `TASK-068.17` / `TASK-068.18`. |
 | 2.96 | 2026-05-18 | Follow-up self-service LeaveRequest chiuso senza modifiche API/workflow: label utente aggiornate da `Richieste aperte` a `Richieste attive` in `it` / `fr` / `en`, copy correlate riallineate e test frontend resi deterministici sul boundary `APPROVED` (`endDate > oggi`, `= oggi`, `< oggi`). |
 | 2.95 | 2026-05-18 | `TASK-068.14` completato lato frontend: introdotti `app-status-badge` shared puramente presentazionale e mapping shared LeaveRequest con i18n `it` / `fr` / `en`, sostituiti i badge duplicati in admin/self-service/overview, estesa in modo additivo `SpreadsheetMatrix`, test frontend verdi (`504` test) e build frontend verde; registrato follow-up sulla possibile rinomina self-service `Richieste aperte` -> `Richieste attive`. |
 | 2.94 | 2026-05-18 | Inserito il nuovo task autonomo `TASK-071 - LeaveRequest duration units and hourly permissions`; rinumerati i task top-level successivi (`Audit UI`, `Security Admin`, `Employee management enterprise`, `Platform Operator`, `Cross-tenant admin UI`, `Logging/Monitoring/Audit hardening`, `Test integrato MVP`) a `TASK-072` .. `TASK-078`; riallineati i riferimenti interni correlati. |

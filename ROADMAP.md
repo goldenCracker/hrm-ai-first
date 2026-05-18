@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 2.95
+Versione: 3.01
 Ultimo aggiornamento: 2026-05-18
 Stato: In avanzamento
 
@@ -174,10 +174,12 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-068.12` completato lato backend: introdotte API self-service reali `GET/POST/PUT` + `submit/cancel` su `/api/my/leave-requests`, DTO espliciti dedicati, `SelfServiceContextService`, filtro obbligatorio `tenant + employee + id`, `rejectionNote` read-only, conflitti lifecycle su `409` e test backend Maven verdi.
 - `TASK-068.13` completato lato frontend: UI `Le mie richieste` collegata alle API personali reali, card-based senza datatable, create/edit DRAFT, submit/cancel reali, storico/tracking, i18n `it` / `fr` / `en` e test frontend verdi.
 - `TASK-068.14` completato lato frontend: introdotti `app-status-badge` shared puramente presentazionale e mapping shared LeaveRequest con i18n `it` / `fr` / `en`, sostituiti i badge duplicati in admin/self-service/overview e aggiunto supporto additivo di `tone` in `SpreadsheetMatrix`, senza cambiare logica o API.
-- `TASK-068.15` pianificato come analisi del futuro calcolo durata LeaveRequest su business day, con assessment di dipendenze `HolidayCalendar` / `BusinessDayService`, casi limite e impatti su backend/frontend senza implementazione runtime.
+- `TASK-068.15` completato come analisi documentale del futuro calcolo durata LeaveRequest su business day: creato `docs/analysis/leave-request-business-day-duration-analysis.md`, confermato che `durationDays` oggi e input/persistito con preview calendario inclusiva solo nel self-service, raccomandato backend autoritativo tramite `BusinessDayService` e lasciata aperta la decisione company profile/calendario.
+- `TASK-068.16` pianificato come configurazione working week a livello Company Profile, propedeutica al calcolo business day LeaveRequest e alla futura evidenza dei giorni non lavorativi nella vista `LeaveRequestAbsenceOverviewComponent`.
+- `TASK-068.17` e `TASK-068.18` pianificati come follow-up: backend LeaveRequest business day duration calculation con working week Company Profile e frontend LeaveRequest business day duration preview.
 - `TASK-071` pianificato come evoluzione autonoma del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, con analisi di validazioni, DTO/entity/API, UI e possibile formalizzazione in `DECISIONS.md`, evitando logiche basate sul nome della tipologia.
 - Prossimi passi operativi: `TASK-067.4` Git worktree workflow foundation come follow-up documentale e `TASK-067.8` QA Holiday Calendar come prossimo step di validazione dedicata.
-- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.15` duration business day analysis, `TASK-068.16` QA hardening, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` LeaveRequest duration units and hourly permissions, `TASK-072` Audit UI / compliance explorer, `TASK-073` Security Admin UI completion/hardening, `TASK-074` UI Employee management enterprise
+- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.16` Company Profile working week configuration, `TASK-068.17` Backend LeaveRequest business day duration calculation, `TASK-068.18` Frontend LeaveRequest business day duration preview, `TASK-068.19` LeaveRequest QA hardening and documentation, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` LeaveRequest duration units and hourly permissions, `TASK-072` Audit UI / compliance explorer, `TASK-073` Security Admin UI completion/hardening, `TASK-074` UI Employee management enterprise
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
@@ -491,6 +493,8 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.01 | 2026-05-18 | Backlog post `TASK-068.15` aggiornato: aggiunto `TASK-068.16 - Company Profile working week configuration`, riallineati `TASK-068.17` / `TASK-068.18` a working week e absence overview, e rinumerato QA LeaveRequest a `TASK-068.19`. |
+| 3.00 | 2026-05-18 | `TASK-068.15` completato: aggiunta analisi `docs/analysis/leave-request-business-day-duration-analysis.md` su durata LeaveRequest business day, stato attuale `durationDays`, dipendenze `HolidayCalendar` / `BusinessDayService`, decisione aperta company profile/calendario e follow-up `TASK-068.17` / `TASK-068.18`. |
 | 2.99 | 2026-05-18 | Follow-up self-service LeaveRequest chiuso in roadmap senza modifiche backend/API: label utente aggiornate da `Richieste aperte` a `Richieste attive` in `it` / `fr` / `en`, copy correlate riallineate e test frontend resi deterministici sul boundary `APPROVED` rispetto a oggi. |
 | 2.98 | 2026-05-18 | `TASK-068.14` completato in roadmap lato frontend: introdotti `app-status-badge` shared puramente presentazionale e mapping shared LeaveRequest con i18n `it` / `fr` / `en`, sostituiti i badge duplicati in admin/self-service/overview, aggiunto supporto additivo `tone` in `SpreadsheetMatrix`, test frontend verdi (`504` test) e build frontend verde; registrato follow-up sulla possibile rinomina self-service `Richieste aperte` -> `Richieste attive`. |
 | 2.97 | 2026-05-18 | Inserito il nuovo task autonomo `TASK-071 - LeaveRequest duration units and hourly permissions` tra le evoluzioni future del modulo LeaveRequest; rinumerati i task top-level successivi in roadmap (`Audit UI`, `Security Admin`, `Employee`, `Platform Operations`, `Cross-tenant`, `Stabilization`) a `TASK-072` .. `TASK-078` e riallineati i range di fase correlati. |
