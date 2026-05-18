@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 2.90
-Ultimo aggiornamento: 2026-05-17
+Versione: 2.91
+Ultimo aggiornamento: 2026-05-18
 Stato: In avanzamento
 
 ---
@@ -6191,7 +6191,7 @@ Validazione:
 
 #### TASK-068.12 - Backend LeaveRequest self-service APIs
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend
 
@@ -6238,6 +6238,32 @@ Fuori scope:
 - notifiche email;
 - workflow approvativo avanzato;
 - calendario assenze.
+
+Completato:
+
+- introdotti gli endpoint self-service reali `GET /api/my/leave-requests`, `GET /api/my/leave-requests/{id}`, `POST /api/my/leave-requests`, `PUT /api/my/leave-requests/{id}`, `POST /api/my/leave-requests/{id}/submit` e `POST /api/my/leave-requests/{id}/cancel`;
+- introdotti DTO espliciti dedicati al contesto self-service, senza esposizione di `tenantId`, `employeeId`, `companyProfileId`, `status`, `approver`, `comments` o `rejectionNote` nei request payload;
+- introdotto `SelfServiceContextService` per risolvere l `Employee` corrente dal `CurrentCaller` tramite `UserAccount`, con `403` quando il caller non ha employee collegato o il link non e coerente col tenant del token;
+- introdotte query repository ownership-aware su `LeaveRequest` con filtro obbligatorio `id + tenantId + employeeId`, usando lock pessimistico sulle mutazioni self-service;
+- create forzata sempre in stato `DRAFT`, con `tenant`, `employee` e `companyProfile` dedotti dal dipendente autenticato;
+- update consentito solo per richieste `DRAFT`, mantenendo sempre `status = DRAFT` e impedendo modifiche a ownership, approver, comments, rejection note e stato;
+- submit implementato come transizione `DRAFT -> SUBMITTED` senza body;
+- cancel implementato come annullamento logico `DRAFT|SUBMITTED -> CANCELLED`, mantenendo immutabili `APPROVED`, `REJECTED` e `CANCELLED`;
+- lista e dettaglio self-service limitati alle sole richieste del dipendente autenticato, includendo anche storico `APPROVED`, `REJECTED` e `CANCELLED`;
+- `rejectionNote` esposta in sola lettura nella response self-service;
+- security config aggiornata per mappare `/api/my/leave-requests**` alle authority esistenti `TENANT|PLATFORM.LEAVE_REQUEST.READ/CREATE/UPDATE`, mantenendo l isolamento reale lato service/repository;
+- aggiunta suite `LeaveRequestSelfServiceControllerTests` con copertura happy path, RBAC, IDOR/tenant isolation, utente senza employee, validazioni e conflitti di lifecycle.
+
+Validazione:
+
+- eseguito `backend\\.\\mvnw.cmd test -Dtest=LeaveRequestSelfServiceControllerTests` con `BUILD SUCCESS`;
+- eseguito `backend\\.\\mvnw.cmd test -Dtest=LeaveRequestAdministrationControllerTests` con `BUILD SUCCESS`;
+- eseguito `backend\\.\\mvnw.cmd test` con `BUILD SUCCESS`.
+
+Follow-up:
+
+- verificare con task separato l esposizione read-only di `LeaveRequest` sotto `CoreHrReadController` / `CoreHrReadService`, che oggi non applica ownership filter per employee corrente;
+- valutare task dedicato seed/ruoli self-service se i dipendenti reali non ricevono ancora le permission `TENANT.LEAVE_REQUEST.*` necessarie al nuovo namespace `/api/my/leave-requests`.
 
 #### TASK-068.13 - UI LeaveRequest self-service list/form real APIs
 
@@ -6376,6 +6402,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 2.91 | 2026-05-18 | `TASK-068.12` completato lato backend con API self-service reali `GET/POST/PUT` + `submit/cancel` su `/api/my/leave-requests`, DTO dedicati, `SelfServiceContextService`, filtro ownership `tenant + employee + id`, `rejectionNote` read-only, test MockMvc dedicati e suite Maven completa verde; registrati follow-up su Core HR read filter e seed/ruoli self-service. |
 | 2.90 | 2026-05-17 | Backlog LeaveRequest self-service riallineato: inseriti `TASK-068.12` backend self-service APIs e `TASK-068.13` UI self-service real APIs subito dopo `TASK-068.11`; QA hardening rinumerato da `TASK-068.12` a `TASK-068.14`, senza modifiche applicative. |
 | 2.89 | 2026-05-17 | `TASK-068.11` completato lato backend/frontend con `rejectionNote` obbligatoria e persistente, migration Flyway `V44`, DTO reject validato, detail admin aggiornato, modale reject dedicata, i18n `it` / `fr` / `en`, suite frontend completa verde (`481` test) e suite backend Maven verde; mantenuti fuori scope audit dedicato `rejectedBy/rejectedAt` e workaround su `comments`. |
 | 2.88 | 2026-05-17 | `TASK-068.9` completato lato frontend con foundation self-service `Personale > Le mie richieste`: nuove route `/my/leave-requests` e `/my/leave-requests/new`, form guidato con lookup reale `LeaveRequestType`, `app-date-time-field`, note, validazioni e test/build frontend verdi; confermata l assenza di API personali create/update/submit/read, quindi la lista resta informativa e il submit e disabilitato con messaggio esplicito. |

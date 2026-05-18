@@ -14,6 +14,11 @@ import static jakarta.persistence.LockModeType.PESSIMISTIC_WRITE;
 
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID> {
 
+	@EntityGraph(attributePaths = {
+			"leaveRequestType"
+	})
+	List<LeaveRequest> findByTenant_IdAndEmployee_IdOrderByCreatedAtDescIdDesc(UUID tenantId, UUID employeeId);
+
 	List<LeaveRequest> findByTenant_IdAndEmployee_Id(UUID tenantId, UUID employeeId);
 
 	List<LeaveRequest> findByTenant_IdAndEmployee_IdAndStatus(UUID tenantId, UUID employeeId, LeaveRequestStatus status);
@@ -21,6 +26,27 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID
 	List<LeaveRequest> findByTenant_IdAndCompanyProfile_Id(UUID tenantId, UUID companyProfileId);
 
 	boolean existsByLeaveRequestType_Id(UUID leaveRequestTypeId);
+
+	@EntityGraph(attributePaths = {
+			"leaveRequestType"
+	})
+	Optional<LeaveRequest> findWithSelfServiceGraphByIdAndTenant_IdAndEmployee_Id(UUID id, UUID tenantId, UUID employeeId);
+
+	@Lock(PESSIMISTIC_WRITE)
+	@EntityGraph(attributePaths = {
+			"leaveRequestType"
+	})
+	@Query("""
+			select leaveRequest
+			from LeaveRequest leaveRequest
+			where leaveRequest.id = :id
+				and leaveRequest.tenant.id = :tenantId
+				and leaveRequest.employee.id = :employeeId
+			""")
+	Optional<LeaveRequest> findWithSelfServiceGraphByIdAndTenant_IdAndEmployee_IdForUpdate(
+			UUID id,
+			UUID tenantId,
+			UUID employeeId);
 
 	@EntityGraph(attributePaths = {
 			"tenant",

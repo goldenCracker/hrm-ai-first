@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 2.93
-Ultimo aggiornamento: 2026-05-17
+Versione: 2.94
+Ultimo aggiornamento: 2026-05-18
 Stato: In avanzamento
 
 ---
@@ -171,10 +171,11 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-068.9` completato lato frontend: foundation self-service con menu `Personale > Le mie richieste`, route `/my/leave-requests` e `/my/leave-requests/new`, form guidato con lookup reale `LeaveRequestType`, `app-date-time-field`, note, validazioni e i18n `it` / `fr` / `en`; confermata l assenza di API personali create/update/submit/read, quindi la lista resta informativa e il submit e disabilitato con messaggio esplicito.
 - `TASK-068.10` completato lato frontend: introdotta la vista `Riepilogo ferie e permessi` con route `/admin/leave-requests/overview`, menu dedicato sotto `Operazioni HR`, nuova `SpreadsheetMatrixComponent` shared Excel-like con sticky header/prima colonna, selezione e navigazione tastiera base, barre multi-giorno stile Gantt con corsie stabili, tooltip/click al dettaglio reale LeaveRequest, filtri client-side, i18n `it` / `fr` / `en` e test/build frontend verdi.
 - `TASK-068.11` completato lato backend/frontend: reject admin LeaveRequest con `rejectionNote` obbligatoria e persistente, migration Flyway `V44`, request DTO validato, detail response aggiornata, modale dedicata con textarea obbligatoria, i18n `it` / `fr` / `en`, suite frontend completa verde e backend Maven verde.
-- `TASK-068.12` pianificato: backend LeaveRequest self-service APIs dedicate per lista/detail/create/update/submit/cancel delle sole richieste personali, con DTO espliciti, filtro obbligatorio sul dipendente autenticato e test backend reali.
+- `TASK-068.12` completato lato backend: introdotte API self-service reali `GET/POST/PUT` + `submit/cancel` su `/api/my/leave-requests`, DTO espliciti dedicati, `SelfServiceContextService`, filtro obbligatorio `tenant + employee + id`, `rejectionNote` read-only, conflitti lifecycle su `409` e test backend Maven verdi.
 - `TASK-068.13` pianificato: UI LeaveRequest self-service collegata alle API personali reali per `Le mie richieste` e nuova richiesta, con submit reale, eventuale edit/cancel coerente col backend, stati operativi, i18n e test/build frontend.
 - Prossimi passi operativi: `TASK-067.4` Git worktree workflow foundation come follow-up documentale e `TASK-067.8` QA Holiday Calendar come prossimo step di validazione dedicata.
-- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.12` backend self-service APIs, `TASK-068.13` UI self-service real APIs, `TASK-068.14` QA hardening, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` Audit UI / compliance explorer, `TASK-072` Security Admin UI completion/hardening, `TASK-073` UI Employee management enterprise
+- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.13` UI self-service real APIs, `TASK-068.14` QA hardening, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` Audit UI / compliance explorer, `TASK-072` Security Admin UI completion/hardening, `TASK-073` UI Employee management enterprise
+- Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
 
 ---
@@ -486,6 +487,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 2.94 | 2026-05-18 | `TASK-068.12` completato in roadmap lato backend con API self-service reali `/api/my/leave-requests`, DTO dedicati, `SelfServiceContextService`, filtro ownership `tenant + employee + id`, `rejectionNote` read-only, suite Maven verde e follow-up registrati su Core HR read filter e seed/ruoli self-service. |
 | 2.93 | 2026-05-17 | Backlog roadmap LeaveRequest self-service riallineato: inseriti `TASK-068.12` backend self-service APIs e `TASK-068.13` UI self-service real APIs prima del QA hardening, ora rinumerato a `TASK-068.14`; nessuna attivita applicativa segnata come completata. |
 | 2.92 | 2026-05-17 | `TASK-068.11` completato in roadmap lato backend/frontend con `rejectionNote` obbligatoria e persistente, migration Flyway `V44`, endpoint reject con body validato, detail admin aggiornato, modale dedicata, i18n `it` / `fr` / `en`, suite frontend completa verde (`481` test) e suite backend Maven verde; il prossimo step LeaveRequest passa a `TASK-068.12` backend self-service APIs. |
 | 2.91 | 2026-05-17 | `TASK-068.9` completato in roadmap lato frontend con foundation self-service `Personale > Le mie richieste`, nuove route `/my/leave-requests` e `/my/leave-requests/new`, form guidato con lookup reale `LeaveRequestType`, `app-date-time-field`, note, validazioni e build/test frontend verdi; verificata l assenza di API personali create/update/submit/read, quindi la lista resta informativa e il submit e disabilitato senza salvataggi finti. |

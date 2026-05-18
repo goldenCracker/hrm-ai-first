@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 public interface UserAccountRepository extends JpaRepository<UserAccount, UUID>, JpaSpecificationExecutor<UserAccount> {
 
+	Optional<UserAccount> findByIdAndTenant_Id(UUID id, UUID tenantId);
+
 	Optional<UserAccount> findByTenant_IdAndEmail(UUID tenantId, String email);
 
 	Optional<UserAccount> findByEmailIgnoreCase(String email);

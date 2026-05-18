@@ -1,0 +1,991 @@
+package com.odsoftware.hrm;
+
+import com.odsoftware.hrm.entity.core.CompanyProfile;
+import com.odsoftware.hrm.entity.core.Tenant;
+import com.odsoftware.hrm.entity.employee.Employee;
+import com.odsoftware.hrm.entity.identity.UserAccount;
+import com.odsoftware.hrm.entity.leave.LeaveRequest;
+import com.odsoftware.hrm.entity.leave.LeaveRequestStatus;
+import com.odsoftware.hrm.entity.master.LeaveRequestType;
+import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
+import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.employee.EmployeeRepository;
+import com.odsoftware.hrm.repository.identity.UserAccountRepository;
+import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
+import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
+import com.odsoftware.hrm.repository.master.LeaveRequestTypeRepository;
+import com.odsoftware.hrm.repository.master.UserTypeRepository;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+@Transactional
+class LeaveRequestSelfServiceControllerTests {
+
+	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+	private static final UUID FOUNDATION_COMPANY_PROFILE_ID = UUID.fromString("80000000-0000-0000-0000-000000000001");
+	private static final UUID EMPLOYEE_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000004");
+	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
+	private static final UUID MISSING_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private ObjectMapper objectMapper;
+
+	@Autowired
+	private TenantRepository tenantRepository;
+
+	@Autowired
+	private CompanyProfileRepository companyProfileRepository;
+
+	@Autowired
+	private EmployeeRepository employeeRepository;
+
+	@Autowired
+	private UserAccountRepository userAccountRepository;
+
+	@Autowired
+	private UserTypeRepository userTypeRepository;
+
+	@Autowired
+	private AuthenticationMethodRepository authenticationMethodRepository;
+
+	@Autowired
+	private LeaveRequestRepository leaveRequestRepository;
+
+	@Autowired
+	private LeaveRequestTypeRepository leaveRequestTypeRepository;
+
+	@Test
+	void leaveRequestSelfServiceListsOnlyOwnRequestsIncludingHistory() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_1",
+				"Ada",
+				"Lovelace",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.list.self@example.com");
+		LeaveRequestType ownType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_1",
+				"Task 068.12 Vacation",
+				true);
+		LeaveRequest ownDraft = saveLeaveRequest(callerEmployee, ownType, LeaveRequestStatus.DRAFT);
+		LeaveRequest ownSubmitted = saveLeaveRequest(callerEmployee, ownType, LeaveRequestStatus.SUBMITTED);
+		LeaveRequest ownApproved = saveLeaveRequest(callerEmployee, ownType, LeaveRequestStatus.APPROVED);
+		LeaveRequest ownRejected = saveLeaveRequest(callerEmployee, ownType, LeaveRequestStatus.REJECTED);
+		ownRejected.setRejectionNote("Missing overlap justification");
+		leaveRequestRepository.saveAndFlush(ownRejected);
+		LeaveRequest ownCancelled = saveLeaveRequest(callerEmployee, ownType, LeaveRequestStatus.CANCELLED);
+
+		Employee otherEmployee = saveEmployee(
+				callerEmployee.getTenant(),
+				callerEmployee.getCompany(),
+				"TASK06812_EMPLOYEE_2",
+				"Grace",
+				"Hopper",
+				true);
+		LeaveRequestType sameTenantOtherType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_2",
+				"Task 068.12 Same Tenant Other Employee",
+				true);
+		LeaveRequest sameTenantOtherEmployeeRequest = saveLeaveRequest(otherEmployee, sameTenantOtherType, LeaveRequestStatus.DRAFT);
+
+		Tenant otherTenant = saveTenant("TASK06812_OTHER_TENANT_1");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK06812_OTHER_COMPANY_1");
+		Employee otherTenantEmployee = saveEmployee(
+				otherTenant,
+				otherCompanyProfile,
+				"TASK06812_EMPLOYEE_3",
+				"Katherine",
+				"Johnson",
+				true);
+		LeaveRequestType otherTenantType = saveLeaveRequestType(
+				otherTenant,
+				"TASK06812_TYPE_3",
+				"Task 068.12 Other Tenant",
+				true);
+		LeaveRequest otherTenantRequest = saveLeaveRequest(otherTenantEmployee, otherTenantType, LeaveRequestStatus.DRAFT);
+
+		mockMvc.perform(get("/api/my/leave-requests")
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(5)))
+				.andExpect(jsonPath("$[?(@.id=='" + ownDraft.getId() + "')]", hasSize(1)))
+				.andExpect(jsonPath("$[?(@.id=='" + ownSubmitted.getId() + "')]", hasSize(1)))
+				.andExpect(jsonPath("$[?(@.id=='" + ownApproved.getId() + "')]", hasSize(1)))
+				.andExpect(jsonPath("$[?(@.id=='" + ownRejected.getId() + "')]", hasSize(1)))
+				.andExpect(jsonPath("$[?(@.id=='" + ownRejected.getId() + "')].rejectionNote").value(hasSize(1)))
+				.andExpect(jsonPath("$[?(@.id=='" + ownCancelled.getId() + "')]", hasSize(1)))
+				.andExpect(jsonPath("$[?(@.id=='" + sameTenantOtherEmployeeRequest.getId() + "')]", hasSize(0)))
+				.andExpect(jsonPath("$[?(@.id=='" + otherTenantRequest.getId() + "')]", hasSize(0)));
+	}
+
+	@Test
+	void leaveRequestSelfServiceReturnsOwnDetailWithoutAdminFieldsAndWithRejectionNote() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_4",
+				"Dorothy",
+				"Vaughan",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.detail.self@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_4",
+				"Task 068.12 Detail",
+				true);
+		Employee approver = saveEmployee(
+				callerEmployee.getTenant(),
+				callerEmployee.getCompany(),
+				"TASK06812_EMPLOYEE_5",
+				"Barbara",
+				"Liskov",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(callerEmployee, leaveRequestType, LeaveRequestStatus.REJECTED);
+		leaveRequest.setApprover(approver);
+		leaveRequest.setComments("Admin-only comment");
+		leaveRequest.setRejectionNote("Rejected due to overlapping approved absence");
+		leaveRequestRepository.saveAndFlush(leaveRequest);
+
+		mockMvc.perform(get("/api/my/leave-requests/{leaveRequestId}", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(leaveRequest.getId().toString()))
+				.andExpect(jsonPath("$.leaveRequestType.id").value(leaveRequestType.getId().toString()))
+				.andExpect(jsonPath("$.status").value("REJECTED"))
+				.andExpect(jsonPath("$.rejectionNote").value("Rejected due to overlapping approved absence"))
+				.andExpect(jsonPath("$.createdAt").isNotEmpty())
+				.andExpect(jsonPath("$.updatedAt").isNotEmpty())
+				.andExpect(jsonPath("$.comments").doesNotExist())
+				.andExpect(jsonPath("$.approver").doesNotExist());
+	}
+
+	@Test
+	void leaveRequestSelfServiceCreatesDraftAndDerivesOwnershipFromCurrentEmployee() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_6",
+				"Frances",
+				"Allen",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.create.self@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_5",
+				"Task 068.12 Create",
+				true);
+
+		MvcResult result = mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						leaveRequestType.getId(),
+						" Planned leave ",
+						true,
+						" Family matter "))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.leaveRequestType.id").value(leaveRequestType.getId().toString()))
+				.andExpect(jsonPath("$.status").value("DRAFT"))
+				.andExpect(jsonPath("$.reason").value("Planned leave"))
+				.andExpect(jsonPath("$.urgent").value(true))
+				.andExpect(jsonPath("$.urgentReason").value("Family matter"))
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getTenant().getId()).isEqualTo(callerEmployee.getTenant().getId());
+		assertThat(persisted.getCompanyProfile().getId()).isEqualTo(callerEmployee.getCompany().getId());
+		assertThat(persisted.getEmployee().getId()).isEqualTo(callerEmployee.getId());
+		assertThat(persisted.getStatus()).isEqualTo(LeaveRequestStatus.DRAFT);
+		assertThat(persisted.getRejectionNote()).isNull();
+		assertThat(persisted.getComments()).isNull();
+	}
+
+	@Test
+	void leaveRequestSelfServiceUpdatesDraftOnlyAndKeepsDraftStatus() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_7",
+				"Margaret",
+				"Hamilton",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.update.self@example.com");
+		LeaveRequestType initialType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_6A",
+				"Task 068.12 Initial Type",
+				true);
+		LeaveRequestType updatedType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_6B",
+				"Task 068.12 Updated Type",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(callerEmployee, initialType, LeaveRequestStatus.DRAFT);
+
+		mockMvc.perform(putJson("/api/my/leave-requests/" + leaveRequest.getId(), updateRequest(
+						updatedType.getId(),
+						" Updated leave reason ",
+						true,
+						" Urgent schedule change "))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(leaveRequest.getId().toString()))
+				.andExpect(jsonPath("$.leaveRequestType.id").value(updatedType.getId().toString()))
+				.andExpect(jsonPath("$.status").value("DRAFT"))
+				.andExpect(jsonPath("$.reason").value("Updated leave reason"))
+				.andExpect(jsonPath("$.urgent").value(true))
+				.andExpect(jsonPath("$.urgentReason").value("Urgent schedule change"));
+
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequest.getId()).orElseThrow();
+		assertThat(persisted.getEmployee().getId()).isEqualTo(callerEmployee.getId());
+		assertThat(persisted.getCompanyProfile().getId()).isEqualTo(callerEmployee.getCompany().getId());
+		assertThat(persisted.getStatus()).isEqualTo(LeaveRequestStatus.DRAFT);
+		assertThat(persisted.getLeaveRequestType().getId()).isEqualTo(updatedType.getId());
+	}
+
+	@Test
+	void leaveRequestSelfServiceSubmitsDraftRequest() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_8",
+				"Adele",
+				"Goldberg",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.submit.self@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_7",
+				"Task 068.12 Submit",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(callerEmployee, leaveRequestType, LeaveRequestStatus.DRAFT);
+
+		mockMvc.perform(post("/api/my/leave-requests/{leaveRequestId}/submit", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("SUBMITTED"));
+
+		assertThat(leaveRequestRepository.findById(leaveRequest.getId()).orElseThrow().getStatus()).isEqualTo(LeaveRequestStatus.SUBMITTED);
+	}
+
+	@Test
+	void leaveRequestSelfServiceCancelsDraftRequest() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_9",
+				"Mary",
+				"Keller",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.cancel.draft@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_8",
+				"Task 068.12 Cancel Draft",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(callerEmployee, leaveRequestType, LeaveRequestStatus.DRAFT);
+
+		mockMvc.perform(post("/api/my/leave-requests/{leaveRequestId}/cancel", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("CANCELLED"));
+
+		assertThat(leaveRequestRepository.findById(leaveRequest.getId()).orElseThrow().getStatus()).isEqualTo(LeaveRequestStatus.CANCELLED);
+	}
+
+	@Test
+	void leaveRequestSelfServiceCancelsSubmittedRequest() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_10",
+				"Reject",
+				"CancelSubmitted",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.cancel.submitted@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_9",
+				"Task 068.12 Cancel Submitted",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(callerEmployee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
+
+		mockMvc.perform(post("/api/my/leave-requests/{leaveRequestId}/cancel", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("CANCELLED"));
+
+		assertThat(leaveRequestRepository.findById(leaveRequest.getId()).orElseThrow().getStatus()).isEqualTo(LeaveRequestStatus.CANCELLED);
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsListWithoutAuthentication() throws Exception {
+		mockMvc.perform(get("/api/my/leave-requests"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsCreateWithoutRequiredAuthority() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_11",
+				"ReadOnly",
+				"Caller",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.read.only@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_10",
+				"Task 068.12 Read Only",
+				true);
+
+		mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						leaveRequestType.getId(),
+						"Planned leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"));
+	}
+
+	@Test
+	void leaveRequestSelfServiceReturnsForbiddenWhenCallerHasNoEmployeeLink() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfile companyProfile = companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow();
+		UserAccount callerUser = saveUser(tenant, companyProfile, null, "task06812.no-employee@example.com");
+
+		mockMvc.perform(get("/api/my/leave-requests")
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Current caller is not linked to an employee"));
+	}
+
+	@Test
+	void leaveRequestSelfServiceReturnsNotFoundForOtherEmployeeDetail() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_12",
+				"Caller",
+				"Employee",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.other-employee.detail@example.com");
+		Employee otherEmployee = saveEmployee(
+				callerEmployee.getTenant(),
+				callerEmployee.getCompany(),
+				"TASK06812_EMPLOYEE_13",
+				"Other",
+				"Employee",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_11",
+				"Task 068.12 Other Employee Detail",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(otherEmployee, leaveRequestType, LeaveRequestStatus.DRAFT);
+
+		mockMvc.perform(get("/api/my/leave-requests/{leaveRequestId}", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Leave request not found: " + leaveRequest.getId()));
+	}
+
+	@Test
+	void leaveRequestSelfServiceReturnsNotFoundForOtherTenantDetail() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_14",
+				"Tenant",
+				"Caller",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.other-tenant.detail@example.com");
+		Tenant otherTenant = saveTenant("TASK06812_OTHER_TENANT_2");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK06812_OTHER_COMPANY_2");
+		Employee otherTenantEmployee = saveEmployee(
+				otherTenant,
+				otherCompanyProfile,
+				"TASK06812_EMPLOYEE_15",
+				"OtherTenant",
+				"Employee",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				otherTenant,
+				"TASK06812_TYPE_12",
+				"Task 068.12 Other Tenant Detail",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(otherTenantEmployee, leaveRequestType, LeaveRequestStatus.DRAFT);
+
+		mockMvc.perform(get("/api/my/leave-requests/{leaveRequestId}", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Leave request not found: " + leaveRequest.getId()));
+	}
+
+	@Test
+	void leaveRequestSelfServiceReturnsNotFoundForOtherEmployeeUpdate() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_16",
+				"Update",
+				"Caller",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.other-employee.update@example.com");
+		Employee otherEmployee = saveEmployee(
+				callerEmployee.getTenant(),
+				callerEmployee.getCompany(),
+				"TASK06812_EMPLOYEE_17",
+				"Update",
+				"Other",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_13",
+				"Task 068.12 Other Employee Update",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(otherEmployee, leaveRequestType, LeaveRequestStatus.DRAFT);
+
+		mockMvc.perform(putJson("/api/my/leave-requests/" + leaveRequest.getId(), updateRequest(
+						leaveRequestType.getId(),
+						"Updated leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Leave request not found: " + leaveRequest.getId()));
+	}
+
+	@Test
+	void leaveRequestSelfServiceReturnsNotFoundForOtherEmployeeSubmit() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_18",
+				"Submit",
+				"Caller",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.other-employee.submit@example.com");
+		Employee otherEmployee = saveEmployee(
+				callerEmployee.getTenant(),
+				callerEmployee.getCompany(),
+				"TASK06812_EMPLOYEE_19",
+				"Submit",
+				"Other",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_14",
+				"Task 068.12 Other Employee Submit",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(otherEmployee, leaveRequestType, LeaveRequestStatus.DRAFT);
+
+		mockMvc.perform(post("/api/my/leave-requests/{leaveRequestId}/submit", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Leave request not found: " + leaveRequest.getId()));
+	}
+
+	@Test
+	void leaveRequestSelfServiceReturnsNotFoundForOtherEmployeeCancel() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_20",
+				"Cancel",
+				"Caller",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.other-employee.cancel@example.com");
+		Employee otherEmployee = saveEmployee(
+				callerEmployee.getTenant(),
+				callerEmployee.getCompany(),
+				"TASK06812_EMPLOYEE_21",
+				"Cancel",
+				"Other",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_15",
+				"Task 068.12 Other Employee Cancel",
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(otherEmployee, leaveRequestType, LeaveRequestStatus.DRAFT);
+
+		mockMvc.perform(post("/api/my/leave-requests/{leaveRequestId}/cancel", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Leave request not found: " + leaveRequest.getId()));
+	}
+
+	@ParameterizedTest
+	@EnumSource(
+			value = LeaveRequestStatus.class,
+			names = {"SUBMITTED", "APPROVED", "REJECTED", "CANCELLED"})
+	void leaveRequestSelfServiceRejectsUpdateOutsideDraft(LeaveRequestStatus statusValue) throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_22_" + statusValue.name(),
+				"Update",
+				statusValue.name(),
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.update." + statusValue.name().toLowerCase(Locale.ROOT) + "@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_16_" + statusValue.name(),
+				"Task 068.12 Update " + statusValue.name(),
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(callerEmployee, leaveRequestType, statusValue);
+
+		mockMvc.perform(putJson("/api/my/leave-requests/" + leaveRequest.getId(), updateRequest(
+						leaveRequestType.getId(),
+						"Updated leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value(
+						"Leave request can be updated only from status: DRAFT. Current status: " + statusValue));
+	}
+
+	@ParameterizedTest
+	@EnumSource(
+			value = LeaveRequestStatus.class,
+			names = {"SUBMITTED", "APPROVED", "REJECTED", "CANCELLED"})
+	void leaveRequestSelfServiceRejectsSubmitOutsideDraft(LeaveRequestStatus statusValue) throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_23_" + statusValue.name(),
+				"Submit",
+				statusValue.name(),
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.submit." + statusValue.name().toLowerCase(Locale.ROOT) + "@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_17_" + statusValue.name(),
+				"Task 068.12 Submit " + statusValue.name(),
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(callerEmployee, leaveRequestType, statusValue);
+
+		mockMvc.perform(post("/api/my/leave-requests/{leaveRequestId}/submit", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value(
+						"Leave request can be submitted only from status: DRAFT. Current status: " + statusValue));
+	}
+
+	@ParameterizedTest
+	@EnumSource(
+			value = LeaveRequestStatus.class,
+			names = {"APPROVED", "REJECTED", "CANCELLED"})
+	void leaveRequestSelfServiceRejectsCancelFromClosedStates(LeaveRequestStatus statusValue) throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_24_" + statusValue.name(),
+				"Cancel",
+				statusValue.name(),
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.cancel." + statusValue.name().toLowerCase(Locale.ROOT) + "@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_18_" + statusValue.name(),
+				"Task 068.12 Cancel " + statusValue.name(),
+				true);
+		LeaveRequest leaveRequest = saveLeaveRequest(callerEmployee, leaveRequestType, statusValue);
+
+		mockMvc.perform(post("/api/my/leave-requests/{leaveRequestId}/cancel", leaveRequest.getId())
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value(
+						"Leave request can be cancelled only from status: DRAFT or SUBMITTED. Current status: " + statusValue));
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsCreateWithoutLeaveRequestTypeId() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_25",
+				"Validation",
+				"MissingType",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.validation.missing-type@example.com");
+		Map<String, Object> request = createRequest(null, "Planned leave", false, null);
+
+		mockMvc.perform(postJson("/api/my/leave-requests", request)
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Validation failed"))
+				.andExpect(jsonPath("$.validationErrors.leaveRequestTypeId").value("must not be null"));
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsCreateWithUnknownLeaveRequestType() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_26",
+				"Validation",
+				"MissingLookup",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.validation.missing-lookup@example.com");
+
+		mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						MISSING_ID,
+						"Planned leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Leave request type not found: " + MISSING_ID));
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsCreateWithInactiveLeaveRequestType() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_27",
+				"Validation",
+				"InactiveType",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.validation.inactive@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_19",
+				"Task 068.12 Inactive Type",
+				false);
+
+		mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						leaveRequestType.getId(),
+						"Planned leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value(
+						"Leave request type is inactive and cannot be used: " + leaveRequestType.getId()));
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsCreateWithOtherTenantLeaveRequestType() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_28",
+				"Validation",
+				"CrossTenantType",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.validation.cross-tenant-type@example.com");
+		Tenant otherTenant = saveTenant("TASK06812_OTHER_TENANT_3");
+		LeaveRequestType otherTenantType = saveLeaveRequestType(
+				otherTenant,
+				"TASK06812_TYPE_20",
+				"Task 068.12 Other Tenant Type",
+				true);
+
+		mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						otherTenantType.getId(),
+						"Planned leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value(
+						"Leave request type does not belong to tenant: " + otherTenantType.getId()));
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsCreateWithEndDateBeforeStartDate() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_29",
+				"Validation",
+				"DateRange",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.validation.date-range@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_21",
+				"Task 068.12 Date Range",
+				true);
+		Map<String, Object> request = createRequest(leaveRequestType.getId(), "Planned leave", false, null);
+		request.put("startDate", "2026-09-12");
+		request.put("endDate", "2026-09-10");
+
+		mockMvc.perform(postJson("/api/my/leave-requests", request)
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Leave request end date must be on or after start date"));
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsCreateWhenUrgentReasonIsMissing() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_30",
+				"Validation",
+				"UrgentReason",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.validation.urgent@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_22",
+				"Task 068.12 Urgent",
+				true);
+
+		mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						leaveRequestType.getId(),
+						"Planned leave",
+						true,
+						"   "))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Urgent reason is required when urgent is true"));
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsCreateWhenReasonIsTooLong() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06812_EMPLOYEE_31",
+				"Validation",
+				"LongReason",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06812.validation.long-reason@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06812_TYPE_23",
+				"Task 068.12 Long Reason",
+				true);
+		String longReason = "x".repeat(1001);
+
+		mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						leaveRequestType.getId(),
+						longReason,
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Validation failed"))
+				.andExpect(jsonPath("$.validationErrors.reason").value("size must be between 0 and 1000"));
+	}
+
+	@Test
+	void openApiIncludesLeaveRequestSelfServiceEndpoints() throws Exception {
+		mockMvc.perform(get("/v3/api-docs"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}'].put").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}/submit']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}/submit'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}/cancel']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}/cancel'].post").exists());
+	}
+
+	private Tenant saveTenant(String code) {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		Tenant tenant = new Tenant();
+		tenant.setCode(code);
+		tenant.setName(code);
+		tenant.setLegalName(code + " Legal");
+		tenant.setDefaultCountry(foundationTenant.getDefaultCountry());
+		tenant.setDefaultCurrency(foundationTenant.getDefaultCurrency());
+		tenant.setActive(true);
+		return tenantRepository.saveAndFlush(tenant);
+	}
+
+	private CompanyProfile saveCompanyProfile(Tenant tenant, String code) {
+		CompanyProfile baseCompanyProfile = companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow();
+		CompanyProfile companyProfile = new CompanyProfile();
+		companyProfile.setTenant(tenant);
+		companyProfile.setCompanyProfileType(baseCompanyProfile.getCompanyProfileType());
+		companyProfile.setCode(code);
+		companyProfile.setLegalName(code + " Legal");
+		companyProfile.setTradeName(code);
+		companyProfile.setCountry(baseCompanyProfile.getCountry());
+		companyProfile.setStreet("Task 068.12 Street");
+		companyProfile.setStreetNumber("1");
+		companyProfile.setActive(true);
+		return companyProfileRepository.saveAndFlush(companyProfile);
+	}
+
+	private Employee saveEmployee(
+			Tenant tenant,
+			CompanyProfile companyProfile,
+			String employeeCode,
+			String firstName,
+			String lastName,
+			boolean active) {
+		Employee employee = new Employee();
+		employee.setTenant(tenant);
+		employee.setCompany(companyProfile);
+		employee.setEmployeeCode(employeeCode);
+		employee.setFirstName(firstName);
+		employee.setLastName(lastName);
+		employee.setEmail(employeeCode.toLowerCase(Locale.ROOT) + "@example.com");
+		employee.setEmploymentStatus("ACTIVE");
+		employee.setActive(active);
+		return employeeRepository.saveAndFlush(employee);
+	}
+
+	private UserAccount saveEmployeeUser(Employee employee, String email) {
+		return saveUser(employee.getTenant(), employee.getCompany(), employee, email);
+	}
+
+	private UserAccount saveUser(Tenant tenant, CompanyProfile companyProfile, Employee employee, String email) {
+		UserAccount userAccount = new UserAccount();
+		userAccount.setTenant(tenant);
+		userAccount.setPrimaryTenant(tenant);
+		userAccount.setCompanyProfile(companyProfile);
+		userAccount.setEmployee(employee);
+		userAccount.setUserType(userTypeRepository.findById(EMPLOYEE_USER_TYPE_ID).orElseThrow());
+		userAccount.setAuthenticationMethod(authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow());
+		userAccount.setEmail(email);
+		userAccount.setActive(true);
+		userAccount.setLocked(false);
+		return userAccountRepository.saveAndFlush(userAccount);
+	}
+
+	private LeaveRequestType saveLeaveRequestType(Tenant tenant, String code, String name, boolean active) {
+		LeaveRequestType leaveRequestType = new LeaveRequestType();
+		leaveRequestType.setTenantId(tenant.getId());
+		leaveRequestType.setCode(code);
+		leaveRequestType.setName(name);
+		leaveRequestType.setRequiresApproval(true);
+		leaveRequestType.setActive(active);
+		return leaveRequestTypeRepository.saveAndFlush(leaveRequestType);
+	}
+
+	private LeaveRequest saveLeaveRequest(Employee employee, LeaveRequestType leaveRequestType, LeaveRequestStatus status) {
+		LeaveRequest leaveRequest = new LeaveRequest();
+		leaveRequest.setTenant(employee.getTenant());
+		leaveRequest.setCompanyProfile(employee.getCompany());
+		leaveRequest.setEmployee(employee);
+		leaveRequest.setLeaveRequestType(leaveRequestType);
+		leaveRequest.setStartDate(LocalDate.of(2026, 10, 1));
+		leaveRequest.setEndDate(LocalDate.of(2026, 10, 3));
+		leaveRequest.setDurationDays(new BigDecimal("3.00"));
+		leaveRequest.setDeductFromBalance(true);
+		leaveRequest.setDeductedDays(new BigDecimal("3.000"));
+		leaveRequest.setReason("Initial leave request");
+		leaveRequest.setStatus(status);
+		leaveRequest.setUrgent(false);
+		return leaveRequestRepository.saveAndFlush(leaveRequest);
+	}
+
+	private Map<String, Object> createRequest(
+			UUID leaveRequestTypeId,
+			String reason,
+			boolean urgent,
+			String urgentReason) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("leaveRequestTypeId", leaveRequestTypeId);
+		request.put("startDate", "2026-09-10");
+		request.put("endDate", "2026-09-12");
+		request.put("durationDays", "3.00");
+		request.put("deductFromBalance", true);
+		request.put("deductedDays", "3.000");
+		request.put("reason", reason);
+		request.put("urgent", urgent);
+		request.put("urgentReason", urgentReason);
+		return request;
+	}
+
+	private Map<String, Object> updateRequest(
+			UUID leaveRequestTypeId,
+			String reason,
+			boolean urgent,
+			String urgentReason) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("leaveRequestTypeId", leaveRequestTypeId);
+		request.put("startDate", "2026-11-01");
+		request.put("endDate", "2026-11-02");
+		request.put("durationDays", "2.00");
+		request.put("deductFromBalance", true);
+		request.put("deductedDays", "2.000");
+		request.put("reason", reason);
+		request.put("urgent", urgent);
+		request.put("urgentReason", urgentReason);
+		return request;
+	}
+
+	private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder postJson(String path, Object request) throws Exception {
+		return post(path)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(request));
+	}
+
+	private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder putJson(String path, Object request) throws Exception {
+		return put(path)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(request));
+	}
+
+	private JwtRequestPostProcessor selfServiceCaller(UserAccount userAccount, String... authorities) {
+		String[] effectiveAuthorities = authorities.length == 0
+				? new String[] {
+						"TENANT.LEAVE_REQUEST.READ",
+						"TENANT.LEAVE_REQUEST.CREATE",
+						"TENANT.LEAVE_REQUEST.UPDATE"
+				}
+				: authorities;
+		var grantedAuthorities = Stream.of(effectiveAuthorities)
+				.map(SimpleGrantedAuthority::new)
+				.map(authority -> (GrantedAuthority) authority)
+				.toList();
+		return jwt().jwt(jwt -> jwt
+						.subject(userAccount.getEmail())
+						.claim("userId", userAccount.getId().toString())
+						.claim("tenantId", userAccount.getTenant().getId().toString())
+						.claim("userType", "EMPLOYEE"))
+				.authorities(grantedAuthorities);
+	}
+}

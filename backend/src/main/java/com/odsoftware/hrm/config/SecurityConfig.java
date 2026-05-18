@@ -194,6 +194,33 @@ public class SecurityConfig {
 								"TENANT.LEAVE_REQUEST.MANAGE",
 								"PLATFORM.LEAVE_REQUEST.DELETE",
 								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.requestMatchers(HttpMethod.GET, "/api/my/leave-requests", "/api/my/leave-requests/*")
+						.access(hasAnyAuthority(
+								"TENANT.LEAVE_REQUEST.READ",
+								"TENANT.LEAVE_REQUEST.MANAGE",
+								"PLATFORM.LEAVE_REQUEST.READ",
+								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.requestMatchers(
+								HttpMethod.POST,
+								"/api/my/leave-requests/*/submit",
+								"/api/my/leave-requests/*/cancel")
+						.access(hasAnyAuthority(
+								"TENANT.LEAVE_REQUEST.UPDATE",
+								"TENANT.LEAVE_REQUEST.MANAGE",
+								"PLATFORM.LEAVE_REQUEST.UPDATE",
+								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.requestMatchers(HttpMethod.POST, "/api/my/leave-requests")
+						.access(hasAnyAuthority(
+								"TENANT.LEAVE_REQUEST.CREATE",
+								"TENANT.LEAVE_REQUEST.MANAGE",
+								"PLATFORM.LEAVE_REQUEST.CREATE",
+								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.requestMatchers(HttpMethod.PUT, "/api/my/leave-requests/*")
+						.access(hasAnyAuthority(
+								"TENANT.LEAVE_REQUEST.UPDATE",
+								"TENANT.LEAVE_REQUEST.MANAGE",
+								"PLATFORM.LEAVE_REQUEST.UPDATE",
+								"PLATFORM.LEAVE_REQUEST.MANAGE"))
 						.requestMatchers(
 								HttpMethod.GET,
 								"/api/admin/holiday-calendars",
