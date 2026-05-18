@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 2.88
+Versione: 2.90
 Ultimo aggiornamento: 2026-05-17
 Stato: In avanzamento
 
@@ -5695,7 +5695,9 @@ Subtask successivi raffinati:
 - `TASK-068.9`: foundation self-service completata con route `/my/leave-requests` e `/my/leave-requests/new`, menu `Personale > Le mie richieste`, form guidato con lookup reale `LeaveRequestType`, `app-date-time-field`, note e validazioni; submit bloccato finche non esistono API personali create/update/submit/read dedicate, senza salvataggi finti.
 - `TASK-068.10`: griglia mensile assenze, senza librerie esterne, preferendo componenti nostri; dipende da dati LeaveRequest filtrabili per periodo o accetta esplicitamente una foundation limitata.
 - `TASK-068.11`: supporto backend/frontend dedicato alla rejection note persistente o obbligatoria, da affrontare senza workaround su `comments`.
-- `TASK-068.12`: QA hardening su build/test frontend, browser manuale, i18n, permessi/stati, sidebar/routing e regressioni `DataTableComponent`.
+- `TASK-068.12`: backend LeaveRequest self-service APIs dedicate per consultazione, create/update, submit e cancel delle sole richieste dell utente autenticato, con test backend reali.
+- `TASK-068.13`: UI LeaveRequest self-service collegata alle API reali personali per lista, nuova richiesta, submit, eventuale edit/cancel e stati operativi completi.
+- `TASK-068.14`: QA hardening su build/test frontend, browser manuale, i18n, permessi/stati, sidebar/routing e regressioni `DataTableComponent`.
 
 Fuori scope:
 
@@ -6187,7 +6189,106 @@ Validazione:
 - eseguito `backend\\.\\mvnw.cmd test` con `BUILD SUCCESS`;
 - warning build noto ancora presente: budget iniziale Angular superato e dipendenza `qrcode` CommonJS gia fuori scope del task.
 
-#### TASK-068.12 - LeaveRequest QA hardening and documentation
+#### TASK-068.12 - Backend LeaveRequest self-service APIs
+
+Stato: TODO
+
+Tipo: Backend
+
+Obiettivo:
+
+Introdurre API self-service reali per consentire all utente/dipendente autenticato di consultare, creare, modificare, inviare e annullare le proprie richieste permesso/assenza.
+
+Scope:
+
+- endpoint `GET /api/my/leave-requests`;
+- endpoint `GET /api/my/leave-requests/{id}`;
+- endpoint `POST /api/my/leave-requests`;
+- endpoint `PUT /api/my/leave-requests/{id}`;
+- endpoint `POST /api/my/leave-requests/{id}/submit`;
+- endpoint `POST /api/my/leave-requests/{id}/cancel` oppure delete/cancel logico equivalente se piu coerente con i pattern esistenti;
+- DTO request/response dedicati al contesto self-service;
+- risoluzione dell employee collegato all utente autenticato secondo il modello esistente;
+- filtro obbligatorio sulle sole richieste dell utente/dipendente corrente;
+- create iniziale in stato `DRAFT`;
+- submit con transizione `DRAFT -> SUBMITTED`;
+- update consentito solo su richieste `DRAFT`;
+- cancel consentito solo su `DRAFT` / `SUBMITTED`, se coerente con il dominio esistente;
+- validazioni su tipo richiesta, date, note e stato;
+- uso reale di `LeaveRequestType`;
+- RBAC/security coerenti con accesso self-service, senza esporre dati di altri dipendenti;
+- test backend reali.
+
+Vincoli e dipendenze:
+
+- dipende dalla foundation frontend di `TASK-068.9`;
+- non riusare endpoint admin per il self-service;
+- non esporre richieste di altri dipendenti;
+- non introdurre calcolo saldo ferie/permessi se non gia supportato;
+- non introdurre mezza giornata/orari finche non sono modellati da backend/API;
+- non introdurre workflow approvativo multi-step;
+- non introdurre nuove decisioni RBAC granulari senza task/decisione dedicata;
+- mantenere controller thin, DTO espliciti e service layer coerente con i pattern backend esistenti.
+
+Fuori scope:
+
+- UI frontend;
+- allegati;
+- saldo ferie/permessi;
+- notifiche email;
+- workflow approvativo avanzato;
+- calendario assenze.
+
+#### TASK-068.13 - UI LeaveRequest self-service list/form real APIs
+
+Stato: TODO
+
+Tipo: Frontend
+
+Obiettivo:
+
+Collegare la foundation self-service LeaveRequest alle API reali personali, rendendo operativa la lista `Le mie richieste` e il form nuova richiesta.
+
+Scope:
+
+- collegare `/my/leave-requests` a `GET /api/my/leave-requests`;
+- collegare eventuale detail personale a `GET /api/my/leave-requests/{id}` se previsto dal routing esistente o necessario;
+- collegare `/my/leave-requests/new` a `POST /api/my/leave-requests`;
+- supportare submit reale tramite `POST /api/my/leave-requests/{id}/submit`;
+- supportare edit tramite `PUT /api/my/leave-requests/{id}` solo se previsto dal backend e solo per `DRAFT`;
+- supportare cancel tramite endpoint dedicato solo se previsto dal backend;
+- mostrare solo richieste personali restituite dalle API self-service;
+- usare `app-lookup-select` con lookup reale `LeaveRequestType`;
+- usare `app-date-time-field` in modalita date;
+- validazioni frontend coerenti con backend;
+- gestione loading, saving, error, empty state e success notification;
+- i18n `it` / `fr` / `en`;
+- test frontend;
+- build frontend.
+
+Vincoli e dipendenze:
+
+- dipende da `TASK-068.12` o API self-service equivalenti gia disponibili;
+- non usare endpoint admin o Core HR read-only per operazioni self-service;
+- non simulare salvataggi o submit fake;
+- non mostrare dati di altri dipendenti;
+- non introdurre mezza giornata/orari;
+- non introdurre allegati;
+- non introdurre calcolo saldo ferie/permessi;
+- riusare componenti shared esistenti: `app-lookup-select`, `app-date-time-field`, `app-button`, notification service e pattern form gia approvati;
+- non duplicare componenti shared;
+- non fare redesign globale.
+
+Fuori scope:
+
+- nuove API backend;
+- workflow approve/reject;
+- calendario assenze;
+- allegati;
+- saldo ferie/permessi;
+- refactoring generale della self-service area.
+
+#### TASK-068.14 - LeaveRequest QA hardening and documentation
 
 Stato: TODO
 
@@ -6275,9 +6376,10 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 2.90 | 2026-05-17 | Backlog LeaveRequest self-service riallineato: inseriti `TASK-068.12` backend self-service APIs e `TASK-068.13` UI self-service real APIs subito dopo `TASK-068.11`; QA hardening rinumerato da `TASK-068.12` a `TASK-068.14`, senza modifiche applicative. |
 | 2.89 | 2026-05-17 | `TASK-068.11` completato lato backend/frontend con `rejectionNote` obbligatoria e persistente, migration Flyway `V44`, DTO reject validato, detail admin aggiornato, modale reject dedicata, i18n `it` / `fr` / `en`, suite frontend completa verde (`481` test) e suite backend Maven verde; mantenuti fuori scope audit dedicato `rejectedBy/rejectedAt` e workaround su `comments`. |
 | 2.88 | 2026-05-17 | `TASK-068.9` completato lato frontend con foundation self-service `Personale > Le mie richieste`: nuove route `/my/leave-requests` e `/my/leave-requests/new`, form guidato con lookup reale `LeaveRequestType`, `app-date-time-field`, note, validazioni e test/build frontend verdi; confermata l assenza di API personali create/update/submit/read, quindi la lista resta informativa e il submit e disabilitato con messaggio esplicito. |
-| 2.87 | 2026-05-17 | `TASK-068.7` completato lato frontend con azioni approve/reject solo nel dettaglio admin, confirm dialog shared, endpoint reali `POST /approve` e `POST /reject`, i18n/test/build frontend verdi e nessuna rejection note persistente; inserito inoltre `TASK-068.11` dedicato al futuro supporto rejection note e rinumerato il QA hardening a `TASK-068.12`. |
+| 2.87 | 2026-05-17 | `TASK-068.7` completato lato frontend con azioni approve/reject solo nel dettaglio admin, confirm dialog shared, endpoint reali `POST /approve` e `POST /reject`, i18n/test/build frontend verdi e nessuna rejection note persistente; inserito inoltre `TASK-068.11` dedicato al futuro supporto rejection note e mantenuto il follow-up QA hardening poi riallineato all attuale `TASK-068.14`. |
 | 2.86 | 2026-05-17 | `TASK-068.8` completato lato backend con endpoint reali `POST /approve` e `POST /reject`, transizioni consentite solo `SUBMITTED -> APPROVED/REJECTED`, RBAC baseline `UPDATE/MANAGE`, nessun nuovo DTO o migration e test Maven reali verdi; `TASK-068.7` aggiornato da bloccato a tecnicamente sbloccato ma ancora TODO lato UI. |
 | 2.85 | 2026-05-17 | Inserito `TASK-068.8 - Backend LeaveRequest approve/reject workflow endpoints` subito dopo `TASK-068.7` bloccato e slittati i task LeaveRequest successivi: self-service a `TASK-068.9`, calendario assenze a `TASK-068.10` e QA hardening a `TASK-068.11`; aggiornati i riferimenti interni del blocco `TASK-068`, senza modifiche applicative. |
 | 2.84 | 2026-05-17 | `TASK-068.7` marcato `BLOCKED` dopo verifica repository: non esistono endpoint backend reali `approve/reject` per LeaveRequest admin, `DELETE` resta solo `cancel => CANCELLED`; aggiornati task e dipendenza documentale verso futuro task backend separato, senza modifiche frontend/backend. |

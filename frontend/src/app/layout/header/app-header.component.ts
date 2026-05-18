@@ -49,6 +49,10 @@ export class AppHeaderComponent {
       return 'nav.myLeaveRequests';
     }
 
+    if (normalizedPath.startsWith('/admin/leave-requests/overview')) {
+      return 'nav.leaveRequestOverview';
+    }
+
     if (normalizedPath.startsWith('/admin/leave-requests')) {
       return 'nav.leaveRequests';
     }

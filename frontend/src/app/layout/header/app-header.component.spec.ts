@@ -33,6 +33,7 @@ describe('AppHeaderComponent', () => {
               { path: 'devices', component: DummyRouteComponent },
               { path: 'devices/:id', component: DummyRouteComponent },
               { path: 'leave-requests', component: DummyRouteComponent },
+              { path: 'leave-requests/overview', component: DummyRouteComponent },
               { path: 'holiday-calendars', component: DummyRouteComponent },
               { path: 'holiday-calendars/:id', component: DummyRouteComponent },
               { path: 'roles', component: DummyRouteComponent },
@@ -152,6 +153,17 @@ describe('AppHeaderComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Richieste ferie e permessi');
     expect(fixture.nativeElement.textContent).not.toContain('Home');
+  });
+
+  it('shows the leave request overview title for the overview route', async () => {
+    const fixture = TestBed.createComponent(AppHeaderComponent);
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/admin/leave-requests/overview');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Riepilogo ferie e permessi');
+    expect(fixture.nativeElement.textContent).not.toContain('Richieste ferie e permessi');
   });
 
   it('shows the my leave requests title for the self-service route', async () => {
