@@ -1,28 +1,42 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { take } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription, finalize, forkJoin, take } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
+import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
+import { AppCheckboxComponent } from '../../shared/components/checkbox/app-checkbox.component';
 import { AppDateTimeFieldComponent } from '../../shared/components/date-time-field/app-date-time-field.component';
 import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
+import { NotificationService } from '../../shared/feedback/notification.service';
 import { LookupOption } from '../../shared/lookup/lookup.models';
-import { LeaveRequestAdministrationService } from '../leave-request-administration/leave-request-administration.service';
+import { MyLeaveRequest, MyLeaveRequestCreateRequest } from './my-leave-requests.models';
+import { MyLeaveRequestsService } from './my-leave-requests.service';
 
-const SELF_SERVICE_NOTES_MAX_LENGTH = 1000;
+type MyLeaveRequestFormMode = 'create' | 'edit';
+
+const SELF_SERVICE_TEXT_MAX_LENGTH = 1000;
 
 function myLeaveRequestFormValidator(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const startDate = String(control.get('startDate')?.value ?? '').trim();
     const endDate = String(control.get('endDate')?.value ?? '').trim();
+    const urgent = control.get('urgent')?.value === true;
+    const urgentReason = String(control.get('urgentReason')?.value ?? '').trim();
+    const errors: ValidationErrors = {};
 
     if (startDate && endDate && endDate < startDate) {
-      return { invalidDateRange: true };
+      errors['invalidDateRange'] = true;
     }
 
-    return null;
+    if (urgent && !urgentReason) {
+      errors['urgentReasonRequired'] = true;
+    }
+
+    return Object.keys(errors).length > 0 ? errors : null;
   };
 }
 
@@ -30,6 +44,7 @@ function myLeaveRequestFormValidator(): ValidatorFn {
   selector: 'app-my-leave-request-form',
   imports: [
     AppButtonComponent,
+    AppCheckboxComponent,
     AppDateTimeFieldComponent,
     LookupSelectComponent,
     ReactiveFormsModule
@@ -37,56 +52,156 @@ function myLeaveRequestFormValidator(): ValidatorFn {
   templateUrl: './my-leave-request-form.component.html',
   styleUrl: './my-leave-request-form.component.scss'
 })
-export class MyLeaveRequestFormComponent {
+export class MyLeaveRequestFormComponent implements OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
-  private readonly leaveRequestAdministrationService = inject(LeaveRequestAdministrationService);
+  private readonly myLeaveRequestsService = inject(MyLeaveRequestsService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly i18n = inject(I18nService);
 
+  private loadSubscription?: Subscription;
+  private saveSubscription?: Subscription;
+
+  protected readonly mode = signal<MyLeaveRequestFormMode>(this.resolveFormMode());
   protected readonly loading = signal(true);
+  protected readonly saving = signal(false);
   protected readonly hasError = signal(false);
+  protected readonly nonDraftEdit = signal(false);
+  protected readonly submitted = signal(false);
   protected readonly tenantId = signal<string | null>(null);
-  protected readonly submitUnavailable = true;
-  protected readonly notesMaxLength = SELF_SERVICE_NOTES_MAX_LENGTH;
+  protected readonly leaveRequest = signal<MyLeaveRequest | null>(null);
+  protected readonly selectedLeaveRequestTypeOption = signal<LookupOption | null>(null);
+  protected readonly textMaxLength = SELF_SERVICE_TEXT_MAX_LENGTH;
   protected readonly form = this.formBuilder.group({
     leaveRequestTypeId: ['', [Validators.required]],
     startDate: ['', [Validators.required]],
     endDate: ['', [Validators.required]],
-    notes: ['', [Validators.maxLength(SELF_SERVICE_NOTES_MAX_LENGTH)]]
+    reason: ['', [Validators.maxLength(SELF_SERVICE_TEXT_MAX_LENGTH)]],
+    urgent: [false],
+    urgentReason: ['', [Validators.maxLength(SELF_SERVICE_TEXT_MAX_LENGTH)]]
   }, {
     validators: myLeaveRequestFormValidator()
   });
   protected readonly leaveRequestTypeLookup = (query: { page: number; size: number; search?: string }) =>
-    this.leaveRequestAdministrationService.findLeaveRequestTypeLookups(query, this.tenantId());
-  protected readonly noteLength = computed(() => this.form.controls.notes.value.length);
+    this.myLeaveRequestsService.findLeaveRequestTypeLookups(query, this.tenantId());
+  protected readonly reasonLength = computed(() => this.form.controls.reason.value.length);
+  protected readonly urgentReasonLength = computed(() => this.form.controls.urgentReason.value.length);
 
   constructor() {
-    this.authService.loadAuthenticatedUser()
-      .pipe(take(1))
-      .subscribe({
-        next: (user) => {
-          this.tenantId.set(user.tenantId?.trim() || null);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.hasError.set(true);
-          this.loading.set(false);
-        }
-      });
+    this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.loadSubscription?.unsubscribe();
+    this.saveSubscription?.unsubscribe();
+  }
+
+  protected titleKey(): I18nKey {
+    return this.mode() === 'edit'
+      ? 'myLeaveRequests.form.editTitle'
+      : 'myLeaveRequests.form.title';
+  }
+
+  protected subtitleKey(): I18nKey {
+    return this.mode() === 'edit'
+      ? 'myLeaveRequests.form.editSubtitle'
+      : 'myLeaveRequests.form.subtitle';
   }
 
   protected goBack(): void {
     void this.router.navigate(['/my/leave-requests']);
   }
 
-  protected submitDisabled(): boolean {
-    return this.submitUnavailable;
+  protected retry(): void {
+    this.load();
   }
 
-  protected validationMessage(controlName: 'leaveRequestTypeId' | 'startDate' | 'endDate' | 'notes'): string {
+  protected submitDisabled(): boolean {
+    return this.loading() || this.saving() || this.nonDraftEdit() || this.form.invalid;
+  }
+
+  protected submitLabelKey(): I18nKey {
+    return this.mode() === 'edit'
+      ? 'myLeaveRequests.form.actions.save'
+      : 'myLeaveRequests.form.actions.create';
+  }
+
+  protected submitLoadingLabelKey(): I18nKey {
+    return this.mode() === 'edit'
+      ? 'myLeaveRequests.form.actions.saving'
+      : 'myLeaveRequests.form.actions.creating';
+  }
+
+  protected durationLabel(): string {
+    const durationDays = this.computedDurationDays();
+    if (durationDays == null) {
+      return this.i18n.t('myLeaveRequests.values.notAvailable');
+    }
+
+    const unitKey: I18nKey = durationDays === 1
+      ? 'myLeaveRequests.values.day'
+      : 'myLeaveRequests.values.days';
+    return `${durationDays} ${this.i18n.t(unitKey)}`;
+  }
+
+  protected handleUrgentChange(urgent: boolean): void {
+    if (!urgent) {
+      this.form.controls.urgentReason.setValue('');
+    }
+    this.form.updateValueAndValidity({ emitEvent: false });
+  }
+
+  protected submit(): void {
+    this.submitted.set(true);
+    this.form.markAllAsTouched();
+
+    if (this.submitDisabled()) {
+      return;
+    }
+
+    this.saving.set(true);
+    this.saveSubscription?.unsubscribe();
+
+    const payload = this.buildPayload();
+    if (this.mode() === 'edit') {
+      const leaveRequestId = this.leaveRequest()?.id;
+      if (!leaveRequestId) {
+        this.saving.set(false);
+        return;
+      }
+
+      this.saveSubscription = this.myLeaveRequestsService.updateLeaveRequest(leaveRequestId, payload)
+        .pipe(finalize(() => this.saving.set(false)))
+        .subscribe({
+          next: () => {
+            this.notificationService.success(this.i18n.t('myLeaveRequests.feedback.updated'), {
+              titleKey: 'alert.title.success'
+            });
+            this.goBack();
+          },
+          error: (error) => this.notifyApiError(error, 'myLeaveRequests.errors.save')
+        });
+      return;
+    }
+
+    this.saveSubscription = this.myLeaveRequestsService.createLeaveRequest(payload)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: () => {
+          this.notificationService.success(this.i18n.t('myLeaveRequests.feedback.created'), {
+            titleKey: 'alert.title.success'
+          });
+          this.goBack();
+        },
+        error: (error) => this.notifyApiError(error, 'myLeaveRequests.errors.save')
+      });
+  }
+
+  protected validationMessage(controlName: 'leaveRequestTypeId' | 'startDate' | 'endDate' | 'reason' | 'urgentReason'): string {
     const control = this.form.controls[controlName];
-    if (!(control.touched || control.dirty)) {
+    if (!(this.submitted() || control.touched || control.dirty)) {
       return '';
     }
 
@@ -102,23 +217,171 @@ export class MyLeaveRequestFormComponent {
       return this.i18n.t('myLeaveRequests.form.validation.dateRange');
     }
 
-    return '';
-  }
-
-  protected notesErrorText(): string {
-    const control = this.form.controls.notes;
-    if (!(control.touched || control.dirty)) {
-      return '';
-    }
-
-    if (control.hasError('maxlength')) {
-      return this.i18n.t('myLeaveRequests.form.validation.maxLength');
+    if (controlName === 'urgentReason' && this.form.hasError('urgentReasonRequired')) {
+      return this.i18n.t('myLeaveRequests.form.validation.urgentReasonRequired');
     }
 
     return '';
   }
 
-  protected rememberLeaveRequestType(_option: LookupOption | null): void {
-    // lookup-select keeps the current option internally; no extra state is needed until submit APIs exist
+  protected rememberLeaveRequestType(option: LookupOption | null): void {
+    this.selectedLeaveRequestTypeOption.set(option);
+  }
+
+  private load(): void {
+    const leaveRequestId = this.route.snapshot.paramMap.get('id');
+    this.loading.set(true);
+    this.hasError.set(false);
+    this.nonDraftEdit.set(false);
+    this.submitted.set(false);
+    this.leaveRequest.set(null);
+    this.selectedLeaveRequestTypeOption.set(null);
+    this.loadSubscription?.unsubscribe();
+
+    if (this.mode() === 'edit' && leaveRequestId) {
+      this.loadSubscription = forkJoin({
+        user: this.authService.loadAuthenticatedUser().pipe(take(1)),
+        leaveRequest: this.myLeaveRequestsService.findMyLeaveRequestById(leaveRequestId)
+      })
+        .pipe(finalize(() => this.loading.set(false)))
+        .subscribe({
+          next: ({ user, leaveRequest }) => {
+            this.tenantId.set(user.tenantId?.trim() || null);
+            this.leaveRequest.set(leaveRequest);
+            this.populateEditForm(leaveRequest);
+          },
+          error: () => this.hasError.set(true)
+        });
+      return;
+    }
+
+    this.loadSubscription = this.authService.loadAuthenticatedUser()
+      .pipe(
+        take(1),
+        finalize(() => this.loading.set(false))
+      )
+      .subscribe({
+        next: (user) => {
+          this.tenantId.set(user.tenantId?.trim() || null);
+          this.populateCreateForm();
+        },
+        error: () => this.hasError.set(true)
+      });
+  }
+
+  private populateCreateForm(): void {
+    this.form.reset({
+      leaveRequestTypeId: '',
+      startDate: '',
+      endDate: '',
+      reason: '',
+      urgent: false,
+      urgentReason: ''
+    });
+    this.form.enable({ emitEvent: false });
+  }
+
+  private populateEditForm(leaveRequest: MyLeaveRequest): void {
+    this.form.reset({
+      leaveRequestTypeId: leaveRequest.leaveRequestType?.id ?? '',
+      startDate: leaveRequest.startDate,
+      endDate: leaveRequest.endDate,
+      reason: leaveRequest.reason ?? '',
+      urgent: leaveRequest.urgent ?? false,
+      urgentReason: leaveRequest.urgentReason ?? ''
+    });
+    this.selectedLeaveRequestTypeOption.set(leaveRequest.leaveRequestType
+      ? {
+          id: leaveRequest.leaveRequestType.id,
+          code: leaveRequest.leaveRequestType.code,
+          name: leaveRequest.leaveRequestType.name
+        }
+      : null);
+
+    if (leaveRequest.status !== 'DRAFT') {
+      this.nonDraftEdit.set(true);
+      this.form.disable({ emitEvent: false });
+      return;
+    }
+
+    this.form.enable({ emitEvent: false });
+  }
+
+  private buildPayload(): MyLeaveRequestCreateRequest {
+    const value = this.form.getRawValue();
+    const urgent = value.urgent === true;
+    const durationDays = this.computedDurationDays();
+
+    return {
+      leaveRequestTypeId: value.leaveRequestTypeId,
+      startDate: value.startDate,
+      endDate: value.endDate,
+      durationDays,
+      deductFromBalance: true,
+      deductedDays: null,
+      reason: this.optionalValue(value.reason),
+      urgent,
+      urgentReason: urgent ? this.optionalValue(value.urgentReason) : null
+    };
+  }
+
+  private notifyApiError(error: unknown, fallbackKey: I18nKey): void {
+    this.notificationService.error(resolveApiErrorMessage(this.i18n, error, {
+      fallbackKey,
+      statusKeys: {
+        400: fallbackKey,
+        404: fallbackKey,
+        409: fallbackKey
+      }
+    }), {
+      titleKey: 'alert.title.danger',
+      dismissible: true
+    });
+  }
+
+  private optionalValue(value: string | null | undefined): string | null {
+    const normalized = value?.trim();
+    return normalized ? normalized : null;
+  }
+
+  private computedDurationDays(): number | null {
+    const startDate = String(this.form.controls.startDate.value ?? '').trim();
+    const endDate = String(this.form.controls.endDate.value ?? '').trim();
+    if (!startDate || !endDate || endDate < startDate) {
+      return null;
+    }
+
+    const startTimestamp = this.isoDateTimestamp(startDate);
+    const endTimestamp = this.isoDateTimestamp(endDate);
+    if (startTimestamp == null || endTimestamp == null || endTimestamp < startTimestamp) {
+      return null;
+    }
+
+    return Math.floor((endTimestamp - startTimestamp) / (24 * 60 * 60 * 1000)) + 1;
+  }
+
+  private isoDateTimestamp(value: string): number | null {
+    const normalized = value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+      return null;
+    }
+
+    const [year, month, day] = normalized.split('-').map((part) => Number(part));
+    const timestamp = Date.UTC(year, month - 1, day);
+    const parsedDate = new Date(timestamp);
+    if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 || parsedDate.getUTCDate() !== day) {
+      return null;
+    }
+
+    return timestamp;
+  }
+
+  private resolveFormMode(): MyLeaveRequestFormMode {
+    const routeMode = this.route.snapshot.data['formMode'];
+    if (routeMode === 'edit') {
+      return 'edit';
+    }
+
+    return this.route.snapshot.paramMap.get('id') ? 'edit' : 'create';
   }
 }

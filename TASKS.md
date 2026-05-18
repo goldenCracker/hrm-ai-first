@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 2.91
+Versione: 2.92
 Ultimo aggiornamento: 2026-05-18
 Stato: In avanzamento
 
@@ -5168,7 +5168,7 @@ Completato:
 - formalizzato il contratto shared per le azioni standard `back`, `edit`, `save`, `cancel`, `activate`, `deactivate`, `deletePhysical`, mantenendo `id: string` aperto per azioni custom di dominio;
 - estesi i test del componente per coprire visibilita, back disabled, varianti bottone e assenza di emissione per azioni non visibili o non cliccabili;
 - applicato il pattern solo al dettaglio Device, riallineando l action bar a id espliciti `activate` / `deactivate` e mantenendo le azioni custom `assign` / `reassign` / `return`;
-- lasciata fuori scope la migrazione completa di `Company Profile`, `User Administration` ed `Employee`, demandandola rispettivamente a `TASK-066.10` e `TASK-073`;
+- lasciata fuori scope la migrazione completa di `Company Profile`, `User Administration` ed `Employee`, demandandola rispettivamente a `TASK-066.10` e `TASK-074`;
 - eseguiti fix prerequisiti build preesistenti e minimi per poter validare il task: chiavi i18n mancanti per `deviceAdministration.label.*` e typing browser-safe del timer in `AlertMessageComponent`, senza refactoring o cambi funzionali fuori scope.
 
 Validazione:
@@ -5697,7 +5697,9 @@ Subtask successivi raffinati:
 - `TASK-068.11`: supporto backend/frontend dedicato alla rejection note persistente o obbligatoria, da affrontare senza workaround su `comments`.
 - `TASK-068.12`: backend LeaveRequest self-service APIs dedicate per consultazione, create/update, submit e cancel delle sole richieste dell utente autenticato, con test backend reali.
 - `TASK-068.13`: UI LeaveRequest self-service collegata alle API reali personali per lista, nuova richiesta, submit, eventuale edit/cancel e stati operativi completi.
-- `TASK-068.14`: QA hardening su build/test frontend, browser manuale, i18n, permessi/stati, sidebar/routing e regressioni `DataTableComponent`.
+- `TASK-068.14`: shared status badge foundation, per estrarre un pattern shared coerente di badge stato riusabile tra lista self-service LeaveRequest, tracking, storico e future schermate HR senza cambiare logica o API.
+- `TASK-068.15`: analisi calcolo durata LeaveRequest su giorni lavorativi/business day, con assessment documentale di fonti dati, calendari festivita, fallback e impatti su API/UI senza implementazione runtime.
+- `TASK-068.16`: QA hardening su build/test frontend, browser manuale, i18n, permessi/stati, sidebar/routing e regressioni `DataTableComponent`.
 
 Fuori scope:
 
@@ -6267,7 +6269,7 @@ Follow-up:
 
 #### TASK-068.13 - UI LeaveRequest self-service list/form real APIs
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend
 
@@ -6314,7 +6316,78 @@ Fuori scope:
 - saldo ferie/permessi;
 - refactoring generale della self-service area.
 
-#### TASK-068.14 - LeaveRequest QA hardening and documentation
+Validazione:
+
+- aggiunto `MyLeaveRequestsService` feature-scoped con sole mutation personali sotto `/api/my/leave-requests`;
+- `/my/leave-requests` sostituita con UI self-service card-based senza datatable, con pannello operativo, tracking richiesta selezionata, storico e card "Come funziona";
+- create/edit DRAFT collegati a `POST /api/my/leave-requests` e `PUT /api/my/leave-requests/{id}`;
+- submit/cancel collegati a `POST /api/my/leave-requests/{id}/submit` e `POST /api/my/leave-requests/{id}/cancel`;
+- lookup `LeaveRequestType` reale mantenuta su Master Data HR/business e form con `app-lookup-select`, `app-date-time-field` in mode `date`, `app-button`, `NotificationService`;
+- i18n `it` / `fr` / `en` aggiornata;
+- test frontend aggiornati per service, lista, form e route edit self-service.
+
+#### TASK-068.14 - Shared status badge foundation
+
+Stato: TODO
+
+Tipo: Frontend / Shared UI
+
+Obiettivo:
+
+Definire una foundation shared per badge di stato coerenti e riusabili, partendo dai casi gia presenti nel modulo LeaveRequest.
+
+Scope:
+
+- analizzare i badge stato gia presenti in lista self-service, tracking, storico e amministrazione LeaveRequest;
+- definire naming, varianti visuali e boundary di riuso per un eventuale componente/pattern shared;
+- documentare stati minimi supportati e mapping visuale coerente;
+- pianificare una futura estrazione shared senza modificare API, model o logica funzionale;
+- aggiornare backlog e dipendenze dei task UI che potranno riusare la foundation.
+
+Vincoli e dipendenze:
+
+- non implementare codice runtime in questo task;
+- non introdurre redesign globale dei badge applicativi;
+- mantenere il focus sulla foundation LeaveRequest con possibile riuso futuro cross-feature.
+
+Fuori scope:
+
+- refactor dei componenti esistenti;
+- nuove API backend;
+- cambio di logica stati o workflow.
+
+#### TASK-068.15 - LeaveRequest duration business day calculation analysis
+
+Stato: TODO
+
+Tipo: Analisi / Documentazione
+
+Obiettivo:
+
+Preparare l analisi funzionale e tecnica per un futuro calcolo durata LeaveRequest basato su giorni lavorativi/business day, senza implementarlo.
+
+Scope:
+
+- analizzare differenza tra durata inclusiva calendario e durata business day;
+- valutare dipendenze con `HolidayCalendar`, `BusinessDayService` e scope `GLOBAL` / `TENANT` / `COMPANY_PROFILE`;
+- identificare casi limite: weekend, festivita, range inversi, calendario assente, company profile non valorizzato;
+- chiarire se il calcolo debba vivere lato backend, lato frontend o in combinazione, con relativi tradeoff;
+- documentare impatti attesi su DTO/API/UI/test e possibili prerequisiti;
+- produrre backlog di follow-up senza introdurre comportamento nuovo nel prodotto.
+
+Vincoli e dipendenze:
+
+- non implementare calcolo business day in questo task;
+- non cambiare il calcolo durata attuale gia esposto in UI;
+- usare come input documentale le foundation Holiday Calendar e BusinessDayService gia presenti nel repository.
+
+Fuori scope:
+
+- modifiche backend/frontend runtime;
+- nuove API o endpoint;
+- change request su logica submit/create/edit.
+
+#### TASK-068.16 - LeaveRequest QA hardening and documentation
 
 Stato: TODO
 
@@ -6355,15 +6428,56 @@ Stato: TODO
 
 Stato: TODO
 
-### TASK-071 - Audit UI / compliance explorer
+### TASK-071 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
-### TASK-072 - Security Admin UI completion/hardening
+Tipo: Analysis / Backend / Frontend
+
+Obiettivo:
+Definire e implementare la gestione delle unità di durata per le richieste di assenza, distinguendo richieste a giorni da richieste a ore.
+
+Contesto:
+Oggi LeaveRequestType è un valore tabellare semplice, ma non basta distinguere ferie, permessi o ROL solo dal nome.
+Alcune tipologie, come ferie, lavorano normalmente a giorni.
+Altre, come permessi/ROL, lavorano normalmente a ore, ad esempio da 1 ora a 7 ore, con possibile limitazione a scaglioni configurabili.
+
+Scope analisi:
+- estendere il concetto di LeaveRequestType con configurazioni di durata;
+- valutare campi come:
+  - durationUnit: DAYS / HOURS;
+  - minDuration;
+  - maxDurationPerDay;
+  - durationStep;
+  - allowMultiDay;
+  - requireStartEndTime;
+- definire comportamento UI:
+  - ferie: data inizio, data fine, durata in giorni;
+  - permessi: data, ora inizio, ora fine oppure ore richieste;
+- definire validazioni frontend e backend;
+- valutare impatto su DTO, entity, API, test e UI;
+- evitare logiche basate sul nome del tipo richiesta;
+- valutare se documentare la decisione in DECISIONS.md.
+
+Fuori scope iniziale:
+- saldo ferie/permessi completo;
+- regole contrattuali avanzate;
+- gestione turni complessa;
+- approvazioni avanzate;
+- payroll.
+
+Note:
+Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come “Permesso” o “Ferie”.
+
+### TASK-072 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-073 - UI Employee management enterprise
+### TASK-073 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-074 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -6378,21 +6492,21 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-074 - Implementare Platform Operator / Super Admin governance
+### TASK-075 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-075 - Implementare Cross-tenant admin UI
+### TASK-076 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-076 - Configurare logging, monitoring e observability enterprise
+### TASK-077 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-077 - Test integrato MVP enterprise completo
+### TASK-078 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
@@ -6402,11 +6516,14 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 2.94 | 2026-05-18 | Inserito il nuovo task autonomo `TASK-071 - LeaveRequest duration units and hourly permissions`; rinumerati i task top-level successivi (`Audit UI`, `Security Admin`, `Employee management enterprise`, `Platform Operator`, `Cross-tenant admin UI`, `Logging/Monitoring/Audit hardening`, `Test integrato MVP`) a `TASK-072` .. `TASK-078`; riallineati i riferimenti interni correlati. |
+| 2.93 | 2026-05-18 | Backlog `TASK-068` riallineato a valle del self-service reale: inseriti i futuri `TASK-068.14` shared status badge foundation e `TASK-068.15` analisi business day duration, con QA hardening rinumerato da `TASK-068.14` a `TASK-068.16`, senza modifiche applicative. |
+| 2.92 | 2026-05-18 | `TASK-068.13` completato lato frontend: `Le mie richieste` ora usa API self-service reali `/api/my/leave-requests`, UI card-based senza datatable, create/edit DRAFT reali, submit/cancel reali, storico/tracking, i18n `it` / `fr` / `en` e test frontend verdi. |
 | 2.91 | 2026-05-18 | `TASK-068.12` completato lato backend con API self-service reali `GET/POST/PUT` + `submit/cancel` su `/api/my/leave-requests`, DTO dedicati, `SelfServiceContextService`, filtro ownership `tenant + employee + id`, `rejectionNote` read-only, test MockMvc dedicati e suite Maven completa verde; registrati follow-up su Core HR read filter e seed/ruoli self-service. |
 | 2.90 | 2026-05-17 | Backlog LeaveRequest self-service riallineato: inseriti `TASK-068.12` backend self-service APIs e `TASK-068.13` UI self-service real APIs subito dopo `TASK-068.11`; QA hardening rinumerato da `TASK-068.12` a `TASK-068.14`, senza modifiche applicative. |
 | 2.89 | 2026-05-17 | `TASK-068.11` completato lato backend/frontend con `rejectionNote` obbligatoria e persistente, migration Flyway `V44`, DTO reject validato, detail admin aggiornato, modale reject dedicata, i18n `it` / `fr` / `en`, suite frontend completa verde (`481` test) e suite backend Maven verde; mantenuti fuori scope audit dedicato `rejectedBy/rejectedAt` e workaround su `comments`. |
 | 2.88 | 2026-05-17 | `TASK-068.9` completato lato frontend con foundation self-service `Personale > Le mie richieste`: nuove route `/my/leave-requests` e `/my/leave-requests/new`, form guidato con lookup reale `LeaveRequestType`, `app-date-time-field`, note, validazioni e test/build frontend verdi; confermata l assenza di API personali create/update/submit/read, quindi la lista resta informativa e il submit e disabilitato con messaggio esplicito. |
-| 2.87 | 2026-05-17 | `TASK-068.7` completato lato frontend con azioni approve/reject solo nel dettaglio admin, confirm dialog shared, endpoint reali `POST /approve` e `POST /reject`, i18n/test/build frontend verdi e nessuna rejection note persistente; inserito inoltre `TASK-068.11` dedicato al futuro supporto rejection note e mantenuto il follow-up QA hardening poi riallineato all attuale `TASK-068.14`. |
+| 2.87 | 2026-05-17 | `TASK-068.7` completato lato frontend con azioni approve/reject solo nel dettaglio admin, confirm dialog shared, endpoint reali `POST /approve` e `POST /reject`, i18n/test/build frontend verdi e nessuna rejection note persistente; inserito inoltre `TASK-068.11` dedicato al futuro supporto rejection note e mantenuto il follow-up QA hardening poi riallineato all attuale `TASK-068.16`. |
 | 2.86 | 2026-05-17 | `TASK-068.8` completato lato backend con endpoint reali `POST /approve` e `POST /reject`, transizioni consentite solo `SUBMITTED -> APPROVED/REJECTED`, RBAC baseline `UPDATE/MANAGE`, nessun nuovo DTO o migration e test Maven reali verdi; `TASK-068.7` aggiornato da bloccato a tecnicamente sbloccato ma ancora TODO lato UI. |
 | 2.85 | 2026-05-17 | Inserito `TASK-068.8 - Backend LeaveRequest approve/reject workflow endpoints` subito dopo `TASK-068.7` bloccato e slittati i task LeaveRequest successivi: self-service a `TASK-068.9`, calendario assenze a `TASK-068.10` e QA hardening a `TASK-068.11`; aggiornati i riferimenti interni del blocco `TASK-068`, senza modifiche applicative. |
 | 2.84 | 2026-05-17 | `TASK-068.7` marcato `BLOCKED` dopo verifica repository: non esistono endpoint backend reali `approve/reject` per LeaveRequest admin, `DELETE` resta solo `cancel => CANCELLED`; aggiornati task e dipendenza documentale verso futuro task backend separato, senza modifiche frontend/backend. |

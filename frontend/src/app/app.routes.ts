@@ -72,6 +72,16 @@ export const routes: Routes = [
               permissionModule: 'leave-requests',
               requiredAction: 'create'
             }
+          },
+          {
+            path: 'leave-requests/:id/edit',
+            component: MyLeaveRequestFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'leave-requests',
+              requiredAction: 'update',
+              formMode: 'edit'
+            }
           }
         ]
       },

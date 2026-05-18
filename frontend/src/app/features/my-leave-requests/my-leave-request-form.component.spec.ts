@@ -1,53 +1,42 @@
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { LeaveRequestAdministrationService } from '../leave-request-administration/leave-request-administration.service';
+import { AppDateTimeFieldComponent } from '../../shared/components/date-time-field/app-date-time-field.component';
+import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
+import { MyLeaveRequest } from './my-leave-requests.models';
 import { MyLeaveRequestFormComponent } from './my-leave-request-form.component';
+import { MyLeaveRequestsService } from './my-leave-requests.service';
 
 describe('MyLeaveRequestFormComponent', () => {
+  let service: {
+    findLeaveRequestTypeLookups: ReturnType<typeof vi.fn>;
+    findMyLeaveRequestById: ReturnType<typeof vi.fn>;
+    createLeaveRequest: ReturnType<typeof vi.fn>;
+    updateLeaveRequest: ReturnType<typeof vi.fn>;
+  };
+
   beforeEach(async () => {
     window.localStorage.setItem('hrflow.language', 'it');
+    service = {
+      findLeaveRequestTypeLookups: vi.fn(() => of({
+        content: [{ id: 'type-1', code: 'FER', name: 'Ferie' }],
+        page: 0,
+        size: 25,
+        totalElements: 1,
+        totalPages: 1,
+        first: true,
+        last: true
+      })),
+      findMyLeaveRequestById: vi.fn(() => of(leaveRequestFixture('leave-1', 'DRAFT'))),
+      createLeaveRequest: vi.fn(() => of(leaveRequestFixture('leave-1', 'DRAFT'))),
+      updateLeaveRequest: vi.fn(() => of(leaveRequestFixture('leave-1', 'DRAFT')))
+    };
 
-    await TestBed.configureTestingModule({
-      imports: [MyLeaveRequestFormComponent],
-      providers: [
-        provideRouter([]),
-        {
-          provide: AuthService,
-          useValue: {
-            loadAuthenticatedUser: () => of({
-              id: 'user-1',
-              tenantId: 'tenant-1',
-              email: 'employee@example.com',
-              userType: 'TENANT_USER',
-              permissions: ['TENANT.LEAVE_REQUEST.CREATE']
-            })
-          }
-        },
-        {
-          provide: LeaveRequestAdministrationService,
-          useValue: {
-            findLeaveRequestTypeLookups: vi.fn(() => of({
-              content: [
-                {
-                  id: 'type-1',
-                  code: 'FERIE',
-                  name: 'Ferie'
-                }
-              ],
-              page: 0,
-              size: 25,
-              totalElements: 1,
-              totalPages: 1,
-              first: true,
-              last: true
-            }))
-          }
-        }
-      ]
-    }).compileComponents();
+    await configureTestingModule();
   });
 
   afterEach(() => {
@@ -55,25 +44,14 @@ describe('MyLeaveRequestFormComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('renders the self-service form with submit disabled when self-service APIs are missing', () => {
+  it('validates required fields, date range, and urgent reason', () => {
     const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Invio richiesta non ancora disponibile');
-
-    const submitButton = Array.from(compiled.querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('Invia richiesta')) as HTMLButtonElement | undefined;
-
-    expect(submitButton?.disabled).toBe(true);
-  });
-
-  it('validates required fields and date range', () => {
-    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const component = fixture.componentInstance as any;
-
     fixture.detectChanges();
 
+    component.submitted.set(true);
     component.form.controls.leaveRequestTypeId.markAsTouched();
     component.form.controls.startDate.markAsTouched();
     component.form.controls.endDate.markAsTouched();
@@ -85,37 +63,206 @@ describe('MyLeaveRequestFormComponent', () => {
 
     component.form.controls.startDate.setValue('2026-05-20');
     component.form.controls.endDate.setValue('2026-05-19');
-    component.form.controls.endDate.markAsTouched();
+    component.form.controls.urgent.setValue(true);
     component.form.updateValueAndValidity();
-    fixture.detectChanges();
 
     expect(component.validationMessage('endDate')).toBe('La data fine deve essere uguale o successiva alla data inizio.');
+    expect(component.validationMessage('urgentReason')).toBe('Il motivo urgenza e obbligatorio quando la richiesta e urgente.');
+    expect(component.durationLabel()).toBe('Non disponibile');
   });
 
-  it('validates the notes max length', () => {
+  it('shows duration as not available when period dates are incomplete', () => {
     const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const component = fixture.componentInstance as any;
-
     fixture.detectChanges();
 
-    component.form.controls.notes.setValue('x'.repeat(1001));
-    component.form.controls.notes.markAsTouched();
+    expect(component.durationLabel()).toBe('Non disponibile');
+
+    component.form.controls.startDate.setValue('2026-05-19');
+    component.form.controls.endDate.setValue('');
+    expect(component.durationLabel()).toBe('Non disponibile');
+  });
+
+  it('calculates inclusive duration as one day when start and end dates are equal', () => {
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance as any;
+    fixture.detectChanges();
+
+    component.form.controls.startDate.setValue('2026-05-19');
+    component.form.controls.endDate.setValue('2026-05-19');
     component.form.updateValueAndValidity();
-    fixture.detectChanges();
 
-    expect(component.notesErrorText()).toBe('Il valore supera la lunghezza massima consentita.');
+    expect(component.durationLabel()).toBe('1 giorno');
   });
 
-  it('uses the authenticated tenant when loading leave request type options', () => {
+  it('calculates inclusive duration for a three-day range', () => {
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance as any;
+    fixture.detectChanges();
+
+    component.form.controls.startDate.setValue('2026-05-19');
+    component.form.controls.endDate.setValue('2026-05-21');
+    component.form.updateValueAndValidity();
+
+    expect(component.durationLabel()).toBe('3 giorni');
+  });
+
+  it('uses the real LeaveRequestType lookup and date fields in date mode', () => {
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance as any;
+    fixture.detectChanges();
+
+    component.leaveRequestTypeLookup({ page: 0, size: 25, search: 'fe' });
+    expect(service.findLeaveRequestTypeLookups).toHaveBeenCalledWith({ page: 0, size: 25, search: 'fe' }, 'tenant-1');
+
+    const lookup = fixture.debugElement.query(By.directive(LookupSelectComponent));
+    const dateFields = fixture.debugElement.queryAll(By.directive(AppDateTimeFieldComponent));
+
+    expect(lookup).toBeTruthy();
+    expect(dateFields).toHaveLength(2);
+    expect(dateFields.map((field) => field.componentInstance.mode)).toEqual(['date', 'date']);
+  });
+
+  it('creates a real draft through the self-service API', () => {
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance as any;
+    fixture.detectChanges();
+
+    component.form.setValue({
+      leaveRequestTypeId: 'type-1',
+      startDate: '2026-06-01',
+      endDate: '2026-06-03',
+      reason: 'Family event',
+      urgent: false,
+      urgentReason: ''
+    });
+    component.submit();
+
+    expect(service.createLeaveRequest).toHaveBeenCalledWith({
+      leaveRequestTypeId: 'type-1',
+      startDate: '2026-06-01',
+      endDate: '2026-06-03',
+      durationDays: 3,
+      deductFromBalance: true,
+      deductedDays: null,
+      reason: 'Family event',
+      urgent: false,
+      urgentReason: null
+    });
+  });
+
+  it('updates only a DRAFT request through the self-service API', async () => {
+    TestBed.resetTestingModule();
+    window.localStorage.setItem('hrflow.language', 'it');
+    await configureTestingModule({
+      snapshot: {
+        data: { formMode: 'edit' },
+        paramMap: convertToParamMap({ id: 'leave-1' })
+      }
+    });
+
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance as any;
+    fixture.detectChanges();
+
+    component.form.controls.reason.setValue('Updated reason');
+    component.submit();
+
+    expect(service.findMyLeaveRequestById).toHaveBeenCalledWith('leave-1');
+    expect(service.updateLeaveRequest).toHaveBeenCalledWith('leave-1', expect.objectContaining({
+      leaveRequestTypeId: 'type-1',
+      reason: 'Updated reason',
+      deductFromBalance: true
+    }));
+  });
+
+  it('blocks edit when the personal request is not DRAFT', async () => {
+    TestBed.resetTestingModule();
+    window.localStorage.setItem('hrflow.language', 'it');
+    service.findMyLeaveRequestById.mockReturnValue(of(leaveRequestFixture('leave-1', 'SUBMITTED')));
+    await configureTestingModule({
+      snapshot: {
+        data: { formMode: 'edit' },
+        paramMap: convertToParamMap({ id: 'leave-1' })
+      }
+    });
+
     const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
     const component = fixture.componentInstance as any;
-    const service = TestBed.inject(LeaveRequestAdministrationService) as unknown as {
-      findLeaveRequestTypeLookups: ReturnType<typeof vi.fn>;
-    };
-
     fixture.detectChanges();
-    component.leaveRequestTypeLookup({ page: 0, size: 25, search: 'fe' });
 
-    expect(service.findLeaveRequestTypeLookups).toHaveBeenCalledWith({ page: 0, size: 25, search: 'fe' }, 'tenant-1');
+    expect(component.nonDraftEdit()).toBe(true);
+    component.submit();
+    expect(service.updateLeaveRequest).not.toHaveBeenCalled();
   });
+
+  async function configureTestingModule(route: Record<string, unknown> = {}) {
+    await TestBed.configureTestingModule({
+      imports: [MyLeaveRequestFormComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              data: {},
+              paramMap: convertToParamMap({})
+            },
+            ...route
+          }
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            loadAuthenticatedUser: () => of({
+              id: 'user-1',
+              tenantId: 'tenant-1',
+              email: 'employee@example.com',
+              userType: 'TENANT_USER',
+              permissions: ['TENANT.LEAVE_REQUEST.CREATE', 'TENANT.LEAVE_REQUEST.UPDATE']
+            })
+          }
+        },
+        {
+          provide: MyLeaveRequestsService,
+          useValue: service
+        }
+      ]
+    }).compileComponents();
+  }
 });
+
+function leaveRequestFixture(id: string, status: MyLeaveRequest['status']): MyLeaveRequest {
+  return {
+    id,
+    leaveRequestType: {
+      id: 'type-1',
+      code: 'FER',
+      name: 'Ferie'
+    },
+    startDate: '2026-06-01',
+    endDate: '2026-06-03',
+    durationDays: '3.00',
+    deductFromBalance: true,
+    deductedDays: '3.000',
+    reason: 'Family event',
+    status,
+    urgent: false,
+    urgentReason: null,
+    rejectionNote: null,
+    createdAt: '2026-05-18T08:00:00Z',
+    updatedAt: '2026-05-18T08:00:00Z'
+  };
+}

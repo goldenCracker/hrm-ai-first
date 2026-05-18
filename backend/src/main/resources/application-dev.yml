@@ -13,6 +13,10 @@ hrm:
       enabled: ${HRM_DEV_PLATFORM_ADMIN_ENABLED:false}
       email: ${HRM_DEV_PLATFORM_ADMIN_EMAIL:ottavio.lucifero@igesa.it}
       password: ${HRM_DEV_PLATFORM_ADMIN_PASSWORD:}
+    self-service-employee:
+      enabled: ${HRM_DEV_SELF_SERVICE_EMPLOYEE_ENABLED:false}
+      email: ${HRM_DEV_SELF_SERVICE_EMPLOYEE_EMAIL:employee.selfservice@foundation.local}
+      password: ${HRM_DEV_SELF_SERVICE_EMPLOYEE_PASSWORD:}
 
 management:
   endpoint:

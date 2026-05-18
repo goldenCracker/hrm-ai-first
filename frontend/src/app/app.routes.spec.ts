@@ -97,6 +97,7 @@ describe('app routes', () => {
     const myChildren = findChildren(rootChildren, 'my');
     const leaveRequestsRoute = findRoute(myChildren, 'leave-requests');
     const leaveRequestsCreateRoute = findRoute(myChildren, 'leave-requests/new');
+    const leaveRequestsEditRoute = findRoute(myChildren, 'leave-requests/:id/edit');
 
     expect(leaveRequestsRoute?.data).toEqual({
       permissionModule: 'leave-requests',
@@ -105,6 +106,11 @@ describe('app routes', () => {
     expect(leaveRequestsCreateRoute?.data).toEqual({
       permissionModule: 'leave-requests',
       requiredAction: 'create'
+    });
+    expect(leaveRequestsEditRoute?.data).toEqual({
+      permissionModule: 'leave-requests',
+      requiredAction: 'update',
+      formMode: 'edit'
     });
   });
 });

@@ -2,11 +2,11 @@
   <div class="my-leave-request-form-layout">
     <header class="my-leave-request-form-header">
       <div class="my-leave-request-form-heading">
-        <span class="my-leave-request-form-eyebrow">{{ i18n.t('nav.personal') }}</span>
+        <span class="my-leave-request-form-eyebrow">{{ i18n.t('myLeaveRequests.eyebrow') }}</span>
         <h1 id="my-leave-request-form-title" class="my-leave-request-form-title">
-          {{ i18n.t('myLeaveRequests.form.title') }}
+          {{ i18n.t(titleKey()) }}
         </h1>
-        <p class="my-leave-request-form-subtitle">{{ i18n.t('myLeaveRequests.form.subtitle') }}</p>
+        <p class="my-leave-request-form-subtitle">{{ i18n.t(subtitleKey()) }}</p>
       </div>
 
       <app-button
@@ -23,83 +23,124 @@
       </section>
     } @else if (hasError()) {
       <section class="kt-card my-leave-request-form-state my-leave-request-form-state-error" role="alert">
-        {{ i18n.t('myLeaveRequests.form.errors.load') }}
+        <p>{{ i18n.t('myLeaveRequests.form.errors.load') }}</p>
+        <app-button
+          variant="secondary"
+          size="sm"
+          icon="ki-filled ki-arrows-circle"
+          [label]="i18n.t('myLeaveRequests.actions.retry')"
+          (pressed)="retry()" />
       </section>
     } @else {
-      <section class="kt-card my-leave-request-form-notice" role="alert" aria-labelledby="my-leave-request-submit-unavailable-title">
-        <h2 id="my-leave-request-submit-unavailable-title" class="my-leave-request-form-card-title">
-          {{ i18n.t('myLeaveRequests.form.submitUnavailableTitle') }}
-        </h2>
-        <p class="my-leave-request-form-copy">{{ i18n.t('myLeaveRequests.form.submitUnavailableMessage') }}</p>
-        <p class="my-leave-request-form-note">{{ i18n.t('myLeaveRequests.form.submitUnavailableDetail') }}</p>
-      </section>
-
-      <form class="my-leave-request-form-grid" [formGroup]="form">
-        <section class="kt-card my-leave-request-form-card" aria-labelledby="my-leave-request-type-title">
-          <h2 id="my-leave-request-type-title" class="my-leave-request-form-card-title">
-            {{ i18n.t('myLeaveRequests.form.sections.request') }}
-          </h2>
-
-          <app-lookup-select
-            formControlName="leaveRequestTypeId"
-            [label]="i18n.t('leaveRequestAdministration.fields.leaveRequestType')"
-            [labelRequired]="true"
-            [required]="true"
-            [placeholder]="i18n.t('myLeaveRequests.form.placeholders.leaveRequestType')"
-            [searchPlaceholder]="i18n.t('lookupSelect.searchPlaceholder')"
-            [loadPage]="leaveRequestTypeLookup"
-            [errorText]="validationMessage('leaveRequestTypeId')"
-            (optionChange)="rememberLeaveRequestType($event)" />
+      @if (nonDraftEdit()) {
+        <section class="kt-card my-leave-request-form-state my-leave-request-form-state-error" role="alert">
+          {{ i18n.t('myLeaveRequests.form.errors.nonDraftEdit') }}
         </section>
+      }
 
-        <section class="kt-card my-leave-request-form-card" aria-labelledby="my-leave-request-period-title">
-          <h2 id="my-leave-request-period-title" class="my-leave-request-form-card-title">
-            {{ i18n.t('myLeaveRequests.form.sections.period') }}
-          </h2>
+      <form class="my-leave-request-form-grid" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="my-leave-request-form-top-grid">
+          <section class="kt-card my-leave-request-form-card my-leave-request-form-card-request" aria-labelledby="my-leave-request-request-title">
+            <h2 id="my-leave-request-request-title" class="my-leave-request-form-card-title">
+              {{ i18n.t('myLeaveRequests.form.sections.request') }}
+            </h2>
 
-          <div class="my-leave-request-form-period-grid">
-            <app-date-time-field
-              formControlName="startDate"
-              mode="date"
-              [label]="i18n.t('leaveRequestAdministration.fields.startDate')"
+            <app-lookup-select
+              formControlName="leaveRequestTypeId"
+              [label]="i18n.t('myLeaveRequests.fields.type')"
               [labelRequired]="true"
               [required]="true"
-              [errorText]="validationMessage('startDate')" />
+              [placeholder]="i18n.t('myLeaveRequests.form.placeholders.leaveRequestType')"
+              [searchPlaceholder]="i18n.t('lookupSelect.searchPlaceholder')"
+              [loadPage]="leaveRequestTypeLookup"
+              [initialOption]="selectedLeaveRequestTypeOption()"
+              [errorText]="validationMessage('leaveRequestTypeId')"
+              (optionChange)="rememberLeaveRequestType($event)" />
 
-            <app-date-time-field
-              formControlName="endDate"
-              mode="date"
-              [label]="i18n.t('leaveRequestAdministration.fields.endDate')"
-              [labelRequired]="true"
-              [required]="true"
-              [errorText]="validationMessage('endDate')" />
-          </div>
-        </section>
+            <div class="my-leave-request-form-period-grid">
+              <app-date-time-field
+                formControlName="startDate"
+                mode="date"
+                [label]="i18n.t('myLeaveRequests.fields.startDate')"
+                [labelRequired]="true"
+                [required]="true"
+                [errorText]="validationMessage('startDate')" />
 
-        <section class="kt-card my-leave-request-form-card" aria-labelledby="my-leave-request-notes-title">
-          <h2 id="my-leave-request-notes-title" class="my-leave-request-form-card-title">
-            {{ i18n.t('myLeaveRequests.form.sections.notes') }}
+              <app-date-time-field
+                formControlName="endDate"
+                mode="date"
+                [label]="i18n.t('myLeaveRequests.fields.endDate')"
+                [labelRequired]="true"
+                [required]="true"
+                [errorText]="validationMessage('endDate')" />
+            </div>
+
+            <div class="my-leave-request-form-readonly-field" aria-live="polite">
+              <span class="my-leave-request-form-readonly-label">{{ i18n.t('myLeaveRequests.fields.duration') }}</span>
+              <span class="my-leave-request-form-readonly-value">{{ durationLabel() }}</span>
+            </div>
+          </section>
+
+          <section class="kt-card my-leave-request-form-card my-leave-request-form-card-reason" aria-labelledby="my-leave-request-reason-title">
+            <h2 id="my-leave-request-reason-title" class="my-leave-request-form-card-title">
+              {{ i18n.t('myLeaveRequests.form.sections.reason') }}
+            </h2>
+
+            <label class="my-leave-request-form-textarea-field my-leave-request-form-textarea-field-grow" for="my-leave-request-reason">
+              <span class="my-leave-request-form-textarea-label">{{ i18n.t('myLeaveRequests.fields.reason') }}</span>
+              <textarea
+                id="my-leave-request-reason"
+                class="my-leave-request-form-textarea my-leave-request-form-textarea-grow"
+                formControlName="reason"
+                rows="5"
+                maxlength="1000"
+                [attr.aria-invalid]="validationMessage('reason').length > 0"
+                [attr.placeholder]="i18n.t('myLeaveRequests.form.placeholders.reason')"></textarea>
+            </label>
+
+            <div class="my-leave-request-form-meta">
+              <p class="my-leave-request-form-note">{{ i18n.t('myLeaveRequests.form.reasonHelper') }}</p>
+              <span class="my-leave-request-form-count">{{ reasonLength() }}/{{ textMaxLength }}</span>
+            </div>
+
+            @if (validationMessage('reason')) {
+              <p class="my-leave-request-form-error">{{ validationMessage('reason') }}</p>
+            }
+          </section>
+        </div>
+
+        <section class="kt-card my-leave-request-form-card" aria-labelledby="my-leave-request-urgent-title">
+          <h2 id="my-leave-request-urgent-title" class="my-leave-request-form-card-title">
+            {{ i18n.t('myLeaveRequests.form.sections.urgent') }}
           </h2>
 
-          <label class="my-leave-request-notes-field" for="my-leave-request-notes">
-            <span class="my-leave-request-notes-label">{{ i18n.t('myLeaveRequests.form.fields.notes') }}</span>
-            <textarea
-              id="my-leave-request-notes"
-              class="my-leave-request-notes-textarea"
-              formControlName="notes"
-              rows="5"
-              maxlength="1000"
-              [attr.aria-invalid]="notesErrorText().length > 0"
-              [attr.placeholder]="i18n.t('myLeaveRequests.form.placeholders.notes')"></textarea>
-          </label>
+          <app-checkbox
+            formControlName="urgent"
+            [label]="i18n.t('myLeaveRequests.fields.urgent')"
+            [helpText]="i18n.t('myLeaveRequests.form.urgentHelper')"
+            (checkedChange)="handleUrgentChange($event)" />
 
-          <div class="my-leave-request-notes-meta">
-            <p class="my-leave-request-form-note">{{ i18n.t('myLeaveRequests.form.notesHelper') }}</p>
-            <span class="my-leave-request-notes-count">{{ noteLength() }}/{{ notesMaxLength }}</span>
-          </div>
+          @if (form.controls.urgent.value) {
+            <label class="my-leave-request-form-textarea-field" for="my-leave-request-urgent-reason">
+              <span class="my-leave-request-form-textarea-label">{{ i18n.t('myLeaveRequests.fields.urgentReason') }}</span>
+              <textarea
+                id="my-leave-request-urgent-reason"
+                class="my-leave-request-form-textarea"
+                formControlName="urgentReason"
+                rows="4"
+                maxlength="1000"
+                [attr.aria-invalid]="validationMessage('urgentReason').length > 0"
+                [attr.placeholder]="i18n.t('myLeaveRequests.form.placeholders.urgentReason')"></textarea>
+            </label>
 
-          @if (notesErrorText()) {
-            <p class="my-leave-request-notes-error">{{ notesErrorText() }}</p>
+            <div class="my-leave-request-form-meta">
+              <p class="my-leave-request-form-note">{{ i18n.t('myLeaveRequests.form.urgentReasonHelper') }}</p>
+              <span class="my-leave-request-form-count">{{ urgentReasonLength() }}/{{ textMaxLength }}</span>
+            </div>
+
+            @if (validationMessage('urgentReason')) {
+              <p class="my-leave-request-form-error">{{ validationMessage('urgentReason') }}</p>
+            }
           }
         </section>
 
@@ -107,11 +148,15 @@
           <app-button
             variant="secondary"
             [label]="i18n.t('masterData.form.cancel')"
+            [disabled]="saving()"
             (pressed)="goBack()" />
           <app-button
+            type="submit"
             variant="primary"
             icon="ki-filled ki-check"
-            [label]="i18n.t('myLeaveRequests.form.actions.submit')"
+            [label]="i18n.t(submitLabelKey())"
+            [loading]="saving()"
+            [loadingLabel]="i18n.t(submitLoadingLabelKey())"
             [disabled]="submitDisabled()" />
         </div>
       </form>
