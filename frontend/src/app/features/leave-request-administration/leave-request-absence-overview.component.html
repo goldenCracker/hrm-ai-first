@@ -117,16 +117,11 @@
       <div class="leave-request-overview-legend" role="list" [attr.aria-label]="i18n.t('leaveRequestOverview.legend.title')">
         <span class="leave-request-overview-legend-title">{{ i18n.t('leaveRequestOverview.legend.title') }}</span>
         @for (item of legendItems(); track item.status) {
-          <span
-            role="listitem"
-            class="leave-request-overview-legend-badge"
-            [class.leave-request-overview-legend-badge--neutral]="statusBadgeTone(item.status) === 'neutral'"
-            [class.leave-request-overview-legend-badge--info]="statusBadgeTone(item.status) === 'info'"
-            [class.leave-request-overview-legend-badge--success]="statusBadgeTone(item.status) === 'success'"
-            [class.leave-request-overview-legend-badge--danger]="statusBadgeTone(item.status) === 'danger'"
-            [class.leave-request-overview-legend-badge--warning]="statusBadgeTone(item.status) === 'warning'"
-          >
-            {{ item.label }}
+          <span role="listitem">
+            <app-status-badge
+              [label]="item.label"
+              [tone]="statusBadgeTone(item.status)"
+              size="sm" />
           </span>
         }
       </div>

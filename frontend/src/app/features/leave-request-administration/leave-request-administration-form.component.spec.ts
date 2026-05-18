@@ -108,7 +108,7 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     expect(component.form.disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Annullato');
     expect(fixture.nativeElement.textContent).toContain('Questa richiesta e consultabile in sola lettura.');
-    expect(fixture.nativeElement.querySelector('[data-status-tone="warning"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-status-tone="purple"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('button[type="submit"]')).toBeNull();
   });
 

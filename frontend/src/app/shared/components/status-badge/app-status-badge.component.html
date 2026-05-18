@@ -1,0 +1,10 @@
+<span
+  class="app-status-badge"
+  [class.app-status-badge--sm]="size === 'sm'"
+  [class.app-status-badge--md]="size === 'md'"
+  [attr.data-status-tone]="tone">
+  @if (showDot) {
+    <span class="app-status-badge__dot" aria-hidden="true"></span>
+  }
+  {{ label }}
+</span>

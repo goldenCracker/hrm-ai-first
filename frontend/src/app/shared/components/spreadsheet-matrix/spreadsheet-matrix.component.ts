@@ -24,6 +24,7 @@ import {
   SpreadsheetMatrixOptions,
   SpreadsheetMatrixRow
 } from './spreadsheet-matrix.models';
+import { StatusBadgeTone } from '../status-badge/status-badge.models';
 
 const DEFAULT_OPTIONS: Required<SpreadsheetMatrixOptions> = {
   readonly: false,
@@ -267,7 +268,15 @@ export class SpreadsheetMatrixComponent implements OnChanges, AfterViewChecked {
     return (cell.items?.length ?? 0) > 0 || this.cellDisplayValue(cell).trim().length > 0;
   }
 
-  protected cellTone(status?: string | null): string {
+  protected cellTone(item: SpreadsheetMatrixCellItem): StatusBadgeTone {
+    if (item.tone) {
+      return item.tone;
+    }
+
+    return this.statusTone(item.status);
+  }
+
+  private statusTone(status?: string | null): StatusBadgeTone {
     switch ((status ?? '').trim().toUpperCase()) {
       case 'SUBMITTED':
         return 'info';

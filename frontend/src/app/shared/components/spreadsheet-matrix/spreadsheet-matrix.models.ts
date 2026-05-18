@@ -1,3 +1,5 @@
+import { StatusBadgeTone } from '../status-badge/status-badge.models';
+
 export interface SpreadsheetMatrixOptions {
   readonly?: boolean;
   editable?: boolean;
@@ -49,6 +51,7 @@ export interface SpreadsheetMatrixCellItem {
   description?: string;
   status?: string;
   statusLabel?: string;
+  tone?: StatusBadgeTone;
   continuesFromPrevious?: boolean;
   continuesToNext?: boolean;
   placeholder?: boolean;

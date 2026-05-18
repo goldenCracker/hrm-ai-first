@@ -1,5 +1,6 @@
 import { I18nKey } from '../../../core/i18n/i18n.messages';
 import { ConfirmDialogMode, ConfirmDialogSeverity } from '../confirm-dialog/confirm-dialog.models';
+import { StatusBadgeTone } from '../status-badge/status-badge.models';
 
 export type DataTableColumnType =
   | 'text'
@@ -14,7 +15,7 @@ export type DataTableColumnType =
 
 export type DataTableColumnAlign = 'left' | 'center' | 'right';
 export type DataTableColumnSticky = 'left' | 'right';
-export type DataTableBadgeTone = 'neutral' | 'info' | 'success' | 'danger' | 'warning';
+export type DataTableBadgeTone = StatusBadgeTone;
 
 export type DataTableRow = Record<string, unknown>;
 

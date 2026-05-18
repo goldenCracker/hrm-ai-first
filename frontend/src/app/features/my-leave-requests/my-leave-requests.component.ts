@@ -9,7 +9,12 @@ import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
+import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
+import {
+  getLeaveRequestStatusLabelKey,
+  getLeaveRequestStatusTone
+} from '../leave-request/shared/leave-request-status-badge.config';
 import { MyLeaveRequest, MyLeaveRequestStatus } from './my-leave-requests.models';
 import { MyLeaveRequestsService } from './my-leave-requests.service';
 
@@ -35,7 +40,7 @@ interface WorkflowTimelineStep {
 
 @Component({
   selector: 'app-my-leave-requests',
-  imports: [AppButtonComponent],
+  imports: [AppButtonComponent, AppStatusBadgeComponent],
   templateUrl: './my-leave-requests.component.html',
   styleUrl: './my-leave-requests.component.scss'
 })
@@ -167,12 +172,11 @@ export class MyLeaveRequestsComponent {
   }
 
   protected statusLabel(status: MyLeaveRequestStatus): string {
-    const key = `myLeaveRequests.status.${status}` as I18nKey;
-    return this.i18n.t(key);
+    return this.i18n.t(getLeaveRequestStatusLabelKey(status));
   }
 
-  protected statusClass(status: MyLeaveRequestStatus): string {
-    return `my-leave-requests__status-badge--${status.toLowerCase()}`;
+  protected statusBadgeTone(status: MyLeaveRequestStatus) {
+    return getLeaveRequestStatusTone(status);
   }
 
   protected formatPeriod(request: MyLeaveRequest): string {

@@ -185,9 +185,9 @@ describe('LeaveRequestAdministrationComponent', () => {
       { label: 'Inviato', tone: 'info' },
       { label: 'Approvato', tone: 'success' },
       { label: 'Rifiutato', tone: 'danger' },
-      { label: 'Annullato', tone: 'warning' }
+      { label: 'Annullato', tone: 'purple' }
     ]));
-    expect(fixture.nativeElement.querySelectorAll('.data-table-status-dot').length).toBe(badges.length);
+    expect(fixture.nativeElement.querySelectorAll('.app-status-badge__dot').length).toBe(badges.length);
   });
 
   it('renders the cancel action with a trash icon and opens the confirm dialog', async () => {

@@ -11,6 +11,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { FilterPanelComponent } from '../../shared/components/filter-panel/filter-panel.component';
 import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
+import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import {
   SpreadsheetMatrixCell,
   SpreadsheetMatrixCellClickEvent,
@@ -22,16 +23,16 @@ import {
 import { SpreadsheetMatrixComponent } from '../../shared/components/spreadsheet-matrix/spreadsheet-matrix.component';
 import { LookupOption } from '../../shared/lookup/lookup.models';
 import {
+  getLeaveRequestStatusLabelKey,
+  getLeaveRequestStatusTone,
+  LEAVE_REQUEST_STATUSES
+} from '../leave-request/shared/leave-request-status-badge.config';
+import {
   LeaveRequestAdministrationEmployeeOption,
   LeaveRequestAdministrationListItem,
   LeaveRequestAdministrationStatus
 } from './leave-request-administration.models';
 import { LeaveRequestAdministrationService } from './leave-request-administration.service';
-
-interface LeaveRequestOverviewStatusOption {
-  readonly id: LeaveRequestAdministrationStatus;
-  readonly labelKey: I18nKey;
-}
 
 interface PositionedLeaveRequest {
   readonly request: LeaveRequestAdministrationListItem;
@@ -39,14 +40,6 @@ interface PositionedLeaveRequest {
   readonly visibleStart: string;
   readonly visibleEnd: string;
 }
-
-const STATUS_OPTIONS: readonly LeaveRequestOverviewStatusOption[] = [
-  { id: 'DRAFT', labelKey: 'leaveRequestAdministration.status.DRAFT' },
-  { id: 'SUBMITTED', labelKey: 'leaveRequestAdministration.status.SUBMITTED' },
-  { id: 'APPROVED', labelKey: 'leaveRequestAdministration.status.APPROVED' },
-  { id: 'REJECTED', labelKey: 'leaveRequestAdministration.status.REJECTED' },
-  { id: 'CANCELLED', labelKey: 'leaveRequestAdministration.status.CANCELLED' }
-] as const;
 
 const MATRIX_OPTIONS: SpreadsheetMatrixOptions = {
   readonly: true,
@@ -74,6 +67,7 @@ const LOCALE_BY_LANGUAGE = {
     AppButtonComponent,
     FilterPanelComponent,
     LookupSelectComponent,
+    AppStatusBadgeComponent,
     SpreadsheetMatrixComponent
   ],
   templateUrl: './leave-request-absence-overview.component.html',
@@ -117,10 +111,10 @@ export class LeaveRequestAbsenceOverviewComponent {
     return count;
   });
   protected readonly statusLookupOptions = computed<readonly LookupOption[]>(() =>
-    STATUS_OPTIONS.map((option) => ({
-      id: option.id,
-      code: option.id,
-      name: this.i18n.t(option.labelKey)
+    LEAVE_REQUEST_STATUSES.map((status) => ({
+      id: status,
+      code: status,
+      name: this.i18n.t(getLeaveRequestStatusLabelKey(status))
     }))
   );
   protected readonly leaveRequestTypeOptions = computed<readonly LookupOption[]>(() => {
@@ -219,9 +213,9 @@ export class LeaveRequestAbsenceOverviewComponent {
     this.visibleEmployees().map((employee) => this.buildMatrixRow(employee, this.requestMapByEmployeeId().get(employee.id) ?? []))
   );
   protected readonly legendItems = computed(() =>
-    STATUS_OPTIONS.map((option) => ({
-      status: option.id,
-      label: this.i18n.t(option.labelKey)
+    LEAVE_REQUEST_STATUSES.map((status) => ({
+      status,
+      label: this.i18n.t(getLeaveRequestStatusLabelKey(status))
     }))
   );
   protected readonly emptyMessageKey = computed<I18nKey>(() => {
@@ -292,19 +286,8 @@ export class LeaveRequestAbsenceOverviewComponent {
     void this.router.navigate(detailRoute as readonly unknown[]);
   }
 
-  protected statusBadgeTone(status: LeaveRequestAdministrationStatus): string {
-    switch (status) {
-      case 'SUBMITTED':
-        return 'info';
-      case 'APPROVED':
-        return 'success';
-      case 'REJECTED':
-        return 'danger';
-      case 'CANCELLED':
-        return 'warning';
-      default:
-        return 'neutral';
-    }
+  protected statusBadgeTone(status: LeaveRequestAdministrationStatus) {
+    return getLeaveRequestStatusTone(status);
   }
 
   private loadOverview(): void {
@@ -388,7 +371,8 @@ export class LeaveRequestAbsenceOverviewComponent {
         : '',
       description: request.leaveRequestType?.name || undefined,
       status: request.status,
-      statusLabel: this.i18n.t(this.statusLabelKey(request.status)),
+      statusLabel: this.i18n.t(getLeaveRequestStatusLabelKey(request.status)),
+      tone: getLeaveRequestStatusTone(request.status),
       continuesFromPrevious: currentDateIso > visibleStart,
       continuesToNext: currentDateIso < visibleEnd,
       detailRoute: ['/admin/leave-requests', request.id]
@@ -415,21 +399,6 @@ export class LeaveRequestAbsenceOverviewComponent {
     }
 
     return true;
-  }
-
-  private statusLabelKey(status: LeaveRequestAdministrationStatus): I18nKey {
-    switch (status) {
-      case 'DRAFT':
-        return 'leaveRequestAdministration.status.DRAFT';
-      case 'SUBMITTED':
-        return 'leaveRequestAdministration.status.SUBMITTED';
-      case 'APPROVED':
-        return 'leaveRequestAdministration.status.APPROVED';
-      case 'REJECTED':
-        return 'leaveRequestAdministration.status.REJECTED';
-      case 'CANCELLED':
-        return 'leaveRequestAdministration.status.CANCELLED';
-    }
   }
 
   private formatMonthLabel(month: Date): string {

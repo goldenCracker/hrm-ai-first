@@ -5,12 +5,11 @@
         <span class="leave-request-form-eyebrow">{{ i18n.t('nav.hrOperations') }}</span>
         <h1 id="leave-request-form-title" class="text-xl font-semibold text-mono">{{ i18n.t(titleKey()) }}</h1>
         @if (leaveRequest(); as detail) {
-          <span
-            [class]="'leave-request-form-status-badge leave-request-form-status-badge-' + currentStatusTone()"
-            [attr.data-status-tone]="currentStatusTone()">
-            <span class="leave-request-form-status-dot" aria-hidden="true"></span>
-            {{ currentStatusLabel() }}
-          </span>
+          <app-status-badge
+            [label]="currentStatusLabel()"
+            [tone]="currentStatusTone()"
+            size="sm"
+            [showDot]="true" />
         }
         <p class="leave-request-form-subtitle">{{ i18n.t(subtitleKey()) }}</p>
       </div>

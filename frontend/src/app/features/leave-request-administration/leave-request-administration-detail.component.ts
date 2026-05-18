@@ -15,12 +15,17 @@ import {
   DetailActionBarAction,
   DetailActionBarComponent
 } from '../../shared/components/detail-action-bar/detail-action-bar.component';
+import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
+import {
+  getLeaveRequestStatusLabelKey,
+  getLeaveRequestStatusTone,
+  isMutableLeaveRequestStatus
+} from '../leave-request/shared/leave-request-status-badge.config';
 import {
   LeaveRequestAdministrationDetail,
   LeaveRequestAdministrationRejectRequest,
-  LeaveRequestAdministrationReference,
-  LeaveRequestAdministrationStatus
+  LeaveRequestAdministrationReference
 } from './leave-request-administration.models';
 import { RejectLeaveRequestDialogComponent } from './reject-leave-request-dialog/reject-leave-request-dialog.component';
 import { LeaveRequestAdministrationService } from './leave-request-administration.service';
@@ -37,24 +42,9 @@ interface PendingLeaveRequestConfirmation {
 
 type PendingLeaveRequestAction = 'approveRequest' | 'cancelRequest';
 
-const LEAVE_REQUEST_STATUS_BADGE_TONES: Record<
-  LeaveRequestAdministrationStatus,
-  'neutral' | 'info' | 'success' | 'danger' | 'warning'
-> = {
-  DRAFT: 'neutral',
-  SUBMITTED: 'info',
-  APPROVED: 'success',
-  REJECTED: 'danger',
-  CANCELLED: 'warning'
-};
-
-function isMutableStatus(status: LeaveRequestAdministrationStatus): boolean {
-  return status === 'DRAFT' || status === 'SUBMITTED';
-}
-
 @Component({
   selector: 'app-leave-request-administration-detail',
-  imports: [ConfirmDialogComponent, DetailActionBarComponent, RejectLeaveRequestDialogComponent],
+  imports: [AppStatusBadgeComponent, ConfirmDialogComponent, DetailActionBarComponent, RejectLeaveRequestDialogComponent],
   templateUrl: './leave-request-administration-detail.component.html',
   styleUrl: './leave-request-administration-detail.component.scss'
 })
@@ -331,12 +321,12 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
     return detail.status === 'CANCELLED';
   }
 
-  protected statusBadgeTone(detail: LeaveRequestAdministrationDetail): 'neutral' | 'info' | 'success' | 'danger' | 'warning' {
-    return LEAVE_REQUEST_STATUS_BADGE_TONES[detail.status];
+  protected statusBadgeTone(detail: LeaveRequestAdministrationDetail) {
+    return getLeaveRequestStatusTone(detail.status);
   }
 
   protected statusLabel(detail: LeaveRequestAdministrationDetail): string {
-    return this.i18n.t(`leaveRequestAdministration.status.${detail.status}` as I18nKey);
+    return this.i18n.t(getLeaveRequestStatusLabelKey(detail.status));
   }
 
   protected cancelPendingAction(): void {
@@ -399,7 +389,7 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
   }
 
   private canEdit(detail: LeaveRequestAdministrationDetail): boolean {
-    return this.modulePermissions().canUpdate && isMutableStatus(detail.status);
+    return this.modulePermissions().canUpdate && isMutableLeaveRequestStatus(detail.status);
   }
 
   private canApprove(detail: LeaveRequestAdministrationDetail): boolean {
@@ -411,7 +401,7 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
   }
 
   private canCancel(detail: LeaveRequestAdministrationDetail): boolean {
-    return this.modulePermissions().canDelete && isMutableStatus(detail.status);
+    return this.modulePermissions().canDelete && isMutableLeaveRequestStatus(detail.status);
   }
 
   private triggerApproveAction(): void {

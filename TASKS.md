@@ -6328,33 +6328,51 @@ Validazione:
 
 #### TASK-068.14 - Shared status badge foundation
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / Shared UI
 
 Obiettivo:
 
-Definire una foundation shared per badge di stato coerenti e riusabili, partendo dai casi gia presenti nel modulo LeaveRequest.
+Implementare una foundation shared minima e puramente presentazionale per i badge di stato LeaveRequest, centralizzando mapping tecnico/i18n/tone e sostituendo i duplicati gia presenti in amministrazione, self-service e overview senza cambiare logica funzionale, API o model.
 
 Scope:
 
-- analizzare i badge stato gia presenti in lista self-service, tracking, storico e amministrazione LeaveRequest;
-- definire naming, varianti visuali e boundary di riuso per un eventuale componente/pattern shared;
-- documentare stati minimi supportati e mapping visuale coerente;
-- pianificare una futura estrazione shared senza modificare API, model o logica funzionale;
-- aggiornare backlog e dipendenze dei task UI che potranno riusare la foundation.
+- introdotto `app-status-badge` shared standalone con input presentazionali `label`, `tone`, `size` e `showDot`;
+- centralizzato il mapping LeaveRequest in helper/config dedicato fuori dal componente, con stati minimi `DRAFT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `CANCELLED` e fallback sicuro `UNKNOWN`;
+- aggiunte chiavi i18n shared `leaveRequest.status.*` in `it` / `fr` / `en`;
+- sostituiti i badge duplicati LeaveRequest in lista amministrazione, dettaglio amministrazione, form amministrazione, overview/legend e viste self-service (`aperte`, tracking, storico);
+- estesa in modo additivo e minimo `SpreadsheetMatrix` per accettare un tone esplicito LeaveRequest senza redesign del componente shared;
+- aggiornati test frontend dedicati e verificati `npm.cmd test` e `npm.cmd run build` nel progetto `frontend`.
 
 Vincoli e dipendenze:
 
-- non implementare codice runtime in questo task;
-- non introdurre redesign globale dei badge applicativi;
-- mantenere il focus sulla foundation LeaveRequest con possibile riuso futuro cross-feature.
+- componente shared mantenuto puramente presentazionale, senza i18n o mapping interni;
+- nessuna migrazione di badge non-LeaveRequest in questo task;
+- nessun redesign globale dei badge applicativi;
+- nessuna modifica a API backend, DTO o model;
+- riuso limitato al dominio LeaveRequest, con possibile evoluzione futura solo tramite task dedicati.
 
 Fuori scope:
 
-- refactor dei componenti esistenti;
-- nuove API backend;
-- cambio di logica stati o workflow.
+- migrazione di badge `active/inactive`, `yes/no`, ruolo, categoria o conteggio non collegati a LeaveRequest;
+- refactor generico cross-feature verso un ipotetico `app-badge`;
+- redesign della sezione self-service o del workflow di lifecycle;
+- nuove API backend o cambio di logica stati/workflow.
+
+Validazione:
+
+- nuovo componente shared `app-status-badge` introdotto sotto `frontend/src/app/shared/components/status-badge/`;
+- nuovo helper shared LeaveRequest introdotto sotto `frontend/src/app/features/leave-request/shared/`;
+- `DataTableComponent` aggiornato per riusare `app-status-badge` nei casi `status` / `badge` senza cambiare il contratto delle colonne;
+- `SpreadsheetMatrixComponent` esteso in modo additivo con `tone` opzionale per item, mantenendo il fallback legacy basato su `status`;
+- badge LeaveRequest duplicati rimossi da admin list/detail/form, overview e self-service;
+- i18n `it` / `fr` / `en` aggiornata con chiavi shared `leaveRequest.status.*`;
+- suite frontend verde con `504` test e build frontend verde; restano solo warning preesistenti su budget bundle iniziale e dipendenza CommonJS `qrcode`.
+
+Follow-up emerso:
+
+- follow-up self-service chiuso: la classificazione attive/storico era gia implementata lato frontend; la terminologia utente e stata riallineata da `Richieste aperte` a `Richieste attive` con test deterministici sul boundary `APPROVED` rispetto a oggi.
 
 #### TASK-068.15 - LeaveRequest duration business day calculation analysis
 
@@ -6516,6 +6534,8 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 2.96 | 2026-05-18 | Follow-up self-service LeaveRequest chiuso senza modifiche API/workflow: label utente aggiornate da `Richieste aperte` a `Richieste attive` in `it` / `fr` / `en`, copy correlate riallineate e test frontend resi deterministici sul boundary `APPROVED` (`endDate > oggi`, `= oggi`, `< oggi`). |
+| 2.95 | 2026-05-18 | `TASK-068.14` completato lato frontend: introdotti `app-status-badge` shared puramente presentazionale e mapping shared LeaveRequest con i18n `it` / `fr` / `en`, sostituiti i badge duplicati in admin/self-service/overview, estesa in modo additivo `SpreadsheetMatrix`, test frontend verdi (`504` test) e build frontend verde; registrato follow-up sulla possibile rinomina self-service `Richieste aperte` -> `Richieste attive`. |
 | 2.94 | 2026-05-18 | Inserito il nuovo task autonomo `TASK-071 - LeaveRequest duration units and hourly permissions`; rinumerati i task top-level successivi (`Audit UI`, `Security Admin`, `Employee management enterprise`, `Platform Operator`, `Cross-tenant admin UI`, `Logging/Monitoring/Audit hardening`, `Test integrato MVP`) a `TASK-072` .. `TASK-078`; riallineati i riferimenti interni correlati. |
 | 2.93 | 2026-05-18 | Backlog `TASK-068` riallineato a valle del self-service reale: inseriti i futuri `TASK-068.14` shared status badge foundation e `TASK-068.15` analisi business day duration, con QA hardening rinumerato da `TASK-068.14` a `TASK-068.16`, senza modifiche applicative. |
 | 2.92 | 2026-05-18 | `TASK-068.13` completato lato frontend: `Le mie richieste` ora usa API self-service reali `/api/my/leave-requests`, UI card-based senza datatable, create/edit DRAFT reali, submit/cancel reali, storico/tracking, i18n `it` / `fr` / `en` e test frontend verdi. |

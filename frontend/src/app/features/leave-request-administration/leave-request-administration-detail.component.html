@@ -45,12 +45,11 @@
                 </h2>
               </div>
 
-              <span
-                [class]="'leave-request-detail-status-badge leave-request-detail-status-badge-' + statusBadgeTone(detail)"
-                [attr.data-status-tone]="statusBadgeTone(detail)">
-                <span class="leave-request-detail-status-dot" aria-hidden="true"></span>
-                {{ statusLabel(detail) }}
-              </span>
+              <app-status-badge
+                [label]="statusLabel(detail)"
+                [tone]="statusBadgeTone(detail)"
+                size="sm"
+                [showDot]="true" />
             </header>
 
             <div class="leave-request-detail-card-body">

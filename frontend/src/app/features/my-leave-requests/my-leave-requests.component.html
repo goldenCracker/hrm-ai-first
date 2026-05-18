@@ -103,9 +103,10 @@
                         </span>
                       </span>
                       <span class="my-leave-requests__request-item-side">
-                        <span class="my-leave-requests__status-badge {{ statusClass(request.status) }}">
-                          {{ statusLabel(request.status) }}
-                        </span>
+                        <app-status-badge
+                          [label]="statusLabel(request.status)"
+                          [tone]="statusBadgeTone(request.status)"
+                          size="md" />
                         <span class="my-leave-requests__request-item-meta">
                           @if (request.durationDays == null || request.durationDays === '') {
                             {{ i18n.t('myLeaveRequests.values.notAvailable') }}
@@ -134,9 +135,10 @@
                   </h2>
                   <p>{{ formatPeriod(request) }}</p>
                 </div>
-                <span class="my-leave-requests__status-badge {{ statusClass(request.status) }}">
-                  {{ statusLabel(request.status) }}
-                </span>
+                <app-status-badge
+                  [label]="statusLabel(request.status)"
+                  [tone]="statusBadgeTone(request.status)"
+                  size="md" />
               </div>
 
               <article class="my-leave-requests__tracker-preview">
@@ -290,9 +292,10 @@
                 <div class="my-leave-requests__history-item-main">
                   <div class="my-leave-requests__history-item-top">
                     <strong>{{ requestTypeName(request) }}</strong>
-                    <span class="my-leave-requests__status-badge {{ statusClass(request.status) }}">
-                      {{ statusLabel(request.status) }}
-                    </span>
+                    <app-status-badge
+                      [label]="statusLabel(request.status)"
+                      [tone]="statusBadgeTone(request.status)"
+                      size="md" />
                   </div>
                   <div class="my-leave-requests__history-meta">
                     <span class="my-leave-requests__history-chip">
@@ -304,7 +307,9 @@
                       {{ durationLabel(request) }}
                     </span>
                   </div>
-                  @if (request.reason || (request.status === 'REJECTED' && request.rejectionNote)) {
+                </div>
+                @if (request.reason || (request.status === 'REJECTED' && request.rejectionNote)) {
+                  <div class="my-leave-requests__history-note">
                     <div class="my-leave-requests__history-copy">
                       @if (request.reason) {
                         <p class="my-leave-requests__history-reason">{{ request.reason }}</p>
@@ -313,8 +318,8 @@
                         <p class="my-leave-requests__history-rejection">{{ request.rejectionNote }}</p>
                       }
                     </div>
-                  }
-                </div>
+                  </div>
+                }
                 <div class="my-leave-requests__history-side">
                   <span class="my-leave-requests__history-side-label">{{ statusLabel(request.status) }}</span>
                   <strong class="my-leave-requests__history-side-date">{{ updatedLabel(request) }}</strong>

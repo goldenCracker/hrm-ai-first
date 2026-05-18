@@ -13,8 +13,14 @@ import { AppCheckboxComponent } from '../../shared/components/checkbox/app-check
 import { AppDateTimeFieldComponent } from '../../shared/components/date-time-field/app-date-time-field.component';
 import { AppInputComponent } from '../../shared/components/input/app-input.component';
 import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
+import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LookupOption } from '../../shared/lookup/lookup.models';
+import {
+  getLeaveRequestStatusLabelKey,
+  getLeaveRequestStatusTone,
+  isClosedLeaveRequestStatus
+} from '../leave-request/shared/leave-request-status-badge.config';
 import {
   LeaveRequestAdministrationCreateRequest,
   LeaveRequestAdministrationDetail,
@@ -33,23 +39,15 @@ interface LeaveRequestStatusOption {
 }
 
 const OPEN_STATUS_OPTIONS: readonly LeaveRequestStatusOption[] = [
-  { id: 'DRAFT', labelKey: 'leaveRequestAdministration.status.DRAFT' },
-  { id: 'SUBMITTED', labelKey: 'leaveRequestAdministration.status.SUBMITTED' }
+  { id: 'DRAFT', labelKey: 'leaveRequest.status.DRAFT' },
+  { id: 'SUBMITTED', labelKey: 'leaveRequest.status.SUBMITTED' }
 ] as const;
 
 const CLOSED_STATUS_OPTIONS: readonly LeaveRequestStatusOption[] = [
-  { id: 'APPROVED', labelKey: 'leaveRequestAdministration.status.APPROVED' },
-  { id: 'REJECTED', labelKey: 'leaveRequestAdministration.status.REJECTED' },
-  { id: 'CANCELLED', labelKey: 'leaveRequestAdministration.status.CANCELLED' }
+  { id: 'APPROVED', labelKey: 'leaveRequest.status.APPROVED' },
+  { id: 'REJECTED', labelKey: 'leaveRequest.status.REJECTED' },
+  { id: 'CANCELLED', labelKey: 'leaveRequest.status.CANCELLED' }
 ] as const;
-
-const LEAVE_REQUEST_STATUS_BADGE_TONES: Record<LeaveRequestAdministrationStatus, 'neutral' | 'info' | 'success' | 'danger' | 'warning'> = {
-  DRAFT: 'neutral',
-  SUBMITTED: 'info',
-  APPROVED: 'success',
-  REJECTED: 'danger',
-  CANCELLED: 'warning'
-};
 
 function optionalNonNegativeNumberValidator(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
@@ -87,10 +85,6 @@ function leaveRequestAdministrationFormValidator(): ValidatorFn {
   };
 }
 
-function isClosedStatus(status: LeaveRequestAdministrationStatus): boolean {
-  return status === 'APPROVED' || status === 'REJECTED' || status === 'CANCELLED';
-}
-
 const BALANCE_FIELDS_HELPER_KEY = 'leaveRequestAdministration.form.balanceHelper' as const;
 
 @Component({
@@ -101,6 +95,7 @@ const BALANCE_FIELDS_HELPER_KEY = 'leaveRequestAdministration.form.balanceHelper
     AppDateTimeFieldComponent,
     AppInputComponent,
     LookupSelectComponent,
+    AppStatusBadgeComponent,
     ReactiveFormsModule
   ],
   templateUrl: './leave-request-administration-form.component.html',
@@ -135,7 +130,7 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
     const currentStatus = this.leaveRequest()?.status;
     const options = [...OPEN_STATUS_OPTIONS];
 
-    if (currentStatus && isClosedStatus(currentStatus)) {
+    if (currentStatus && isClosedLeaveRequestStatus(currentStatus)) {
       const closedStatus = CLOSED_STATUS_OPTIONS.find((option) => option.id === currentStatus);
       if (closedStatus) {
         options.push(closedStatus);
@@ -405,12 +400,11 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       return '';
     }
 
-    return this.i18n.t(`leaveRequestAdministration.status.${status}` as I18nKey);
+    return this.i18n.t(getLeaveRequestStatusLabelKey(status));
   }
 
-  protected currentStatusTone(): 'neutral' | 'info' | 'success' | 'danger' | 'warning' {
-    const status = this.leaveRequest()?.status;
-    return status ? LEAVE_REQUEST_STATUS_BADGE_TONES[status] : 'neutral';
+  protected currentStatusTone() {
+    return getLeaveRequestStatusTone(this.leaveRequest()?.status);
   }
 
   protected selectedEmployeeOption(): LookupOption | null {
@@ -515,7 +509,7 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       urgentReason: leaveRequest.urgentReason ?? ''
     });
 
-    if (isClosedStatus(leaveRequest.status)) {
+    if (isClosedLeaveRequestStatus(leaveRequest.status)) {
       this.readOnlyClosed.set(true);
       this.form.disable({ emitEvent: false });
       return;

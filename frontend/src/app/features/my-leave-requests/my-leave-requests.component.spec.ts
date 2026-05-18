@@ -75,6 +75,7 @@ describe('MyLeaveRequestsComponent', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     window.localStorage.removeItem('hrflow.language');
     TestBed.resetTestingModule();
   });
@@ -120,6 +121,9 @@ describe('MyLeaveRequestsComponent', () => {
   });
 
   it('classifies open requests, drafts, and history without rendering a datatable', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-05-18T10:00:00Z'));
+
     const fixture = TestBed.createComponent(MyLeaveRequestsComponent);
     fixture.detectChanges();
 
@@ -136,6 +140,29 @@ describe('MyLeaveRequestsComponent', () => {
       'approved-past-1'
     ]);
     expect((fixture.nativeElement as HTMLElement).querySelector('app-data-table')).toBeNull();
+  });
+
+  it('classifies APPROVED requests deterministically around the today boundary', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-05-18T10:00:00Z'));
+
+    service.findMyLeaveRequests.mockReturnValue(of([
+      leaveRequestFixture('approved-future', 'APPROVED', '2026-05-19', '2026-05-19', '2026-05-19T08:00:00Z'),
+      leaveRequestFixture('approved-today', 'APPROVED', '2026-05-18', '2026-05-18', '2026-05-18T08:00:00Z'),
+      leaveRequestFixture('approved-past', 'APPROVED', '2026-05-17', '2026-05-17', '2026-05-17T08:00:00Z')
+    ] satisfies readonly MyLeaveRequest[]));
+
+    const fixture = TestBed.createComponent(MyLeaveRequestsComponent);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as any;
+    expect(component.openRequests().map((request: MyLeaveRequest) => request.id)).toEqual([
+      'approved-future',
+      'approved-today'
+    ]);
+    expect(component.historyRequests().map((request: MyLeaveRequest) => request.id)).toEqual([
+      'approved-past'
+    ]);
   });
 
   it('auto-selects DRAFT before SUBMITTED and updates tracking on click', () => {
@@ -193,6 +220,23 @@ describe('MyLeaveRequestsComponent', () => {
     expect(compiled.textContent).toContain('Non ci sono richieste nello storico');
   });
 
+  it('renders the active requests copy when only history items are available', () => {
+    service.findMyLeaveRequests.mockReturnValue(of([
+      leaveRequestFixture('approved-past-1', 'APPROVED', '2026-05-17', '2026-05-17', '2026-05-17T08:00:00Z'),
+      leaveRequestFixture('rejected-1', 'REJECTED', '2026-05-16', '2026-05-16', '2026-05-16T08:00:00Z')
+    ] satisfies readonly MyLeaveRequest[]));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-05-18T10:00:00Z'));
+
+    const fixture = TestBed.createComponent(MyLeaveRequestsComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Richieste attive');
+    expect(compiled.textContent).toContain('Nessuna richiesta attiva');
+    expect(compiled.textContent).toContain('seleziona una richiesta attiva');
+  });
+
   it('shows load errors from the service', async () => {
     service.findMyLeaveRequests.mockReturnValue(throwError(() => new Error('failed')));
     const fixture = TestBed.createComponent(MyLeaveRequestsComponent);
@@ -212,19 +256,19 @@ describe('MyLeaveRequestsComponent', () => {
     const rejectedTimeline = component.workflowTimeline(leaveRequestFixture('rejected', 'REJECTED'));
     const cancelledTimeline = component.workflowTimeline(leaveRequestFixture('cancelled', 'CANCELLED'));
 
-    expect(draftTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviata', 'Esito']);
+    expect(draftTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviato', 'Esito']);
     expect(draftTimeline.find((step: any) => step.current)?.id).toBe('DRAFT');
 
-    expect(submittedTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviata', 'Esito']);
+    expect(submittedTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviato', 'Esito']);
     expect(submittedTimeline.find((step: any) => step.current)?.id).toBe('SUBMITTED');
 
-    expect(approvedTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviata', 'Approvata']);
+    expect(approvedTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviato', 'Approvato']);
     expect(approvedTimeline.find((step: any) => step.current)?.tone).toBe('approved');
 
-    expect(rejectedTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviata', 'Rifiutata']);
+    expect(rejectedTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviato', 'Rifiutato']);
     expect(rejectedTimeline.find((step: any) => step.current)?.tone).toBe('rejected');
 
-    expect(cancelledTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviata', 'Annullata']);
+    expect(cancelledTimeline.map((step: any) => step.label)).toEqual(['Bozza', 'Inviato', 'Annullato']);
     expect(cancelledTimeline.find((step: any) => step.current)?.tone).toBe('cancelled');
   });
 });

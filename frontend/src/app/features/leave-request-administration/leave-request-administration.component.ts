@@ -17,6 +17,12 @@ import { LookupSelectComponent } from '../../shared/components/lookup-select/loo
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LookupOption } from '../../shared/lookup/lookup.models';
 import {
+  getLeaveRequestStatusLabelKey,
+  getLeaveRequestStatusTone,
+  isMutableLeaveRequestStatus,
+  LEAVE_REQUEST_STATUSES
+} from '../leave-request/shared/leave-request-status-badge.config';
+import {
   DEFAULT_LEAVE_REQUEST_ADMIN_PAGE_SIZE,
   EMPTY_LEAVE_REQUEST_ADMIN_PAGE,
   LeaveRequestAdministrationColumn,
@@ -28,31 +34,6 @@ import {
   LeaveRequestAdministrationStatus
 } from './leave-request-administration.models';
 import { LeaveRequestAdministrationService } from './leave-request-administration.service';
-
-interface LeaveRequestStatusOption {
-  readonly id: LeaveRequestAdministrationStatus;
-  readonly labelKey: I18nKey;
-}
-
-const LEAVE_REQUEST_STATUS_OPTIONS: readonly LeaveRequestStatusOption[] = [
-  { id: 'DRAFT', labelKey: 'leaveRequestAdministration.status.DRAFT' },
-  { id: 'SUBMITTED', labelKey: 'leaveRequestAdministration.status.SUBMITTED' },
-  { id: 'APPROVED', labelKey: 'leaveRequestAdministration.status.APPROVED' },
-  { id: 'REJECTED', labelKey: 'leaveRequestAdministration.status.REJECTED' },
-  { id: 'CANCELLED', labelKey: 'leaveRequestAdministration.status.CANCELLED' }
-] as const;
-
-const LEAVE_REQUEST_STATUS_BADGE_TONES: Record<LeaveRequestAdministrationStatus, 'neutral' | 'info' | 'success' | 'danger' | 'warning'> = {
-  DRAFT: 'neutral',
-  SUBMITTED: 'info',
-  APPROVED: 'success',
-  REJECTED: 'danger',
-  CANCELLED: 'warning'
-};
-
-function isMutableStatus(status: LeaveRequestAdministrationStatus): boolean {
-  return status === 'DRAFT' || status === 'SUBMITTED';
-}
 
 @Component({
   selector: 'app-leave-request-administration',
@@ -172,10 +153,10 @@ export class LeaveRequestAdministrationComponent {
     }
   ]);
   protected readonly statusOptions = computed<readonly LookupOption[]>(() =>
-    LEAVE_REQUEST_STATUS_OPTIONS.map((option) => ({
-      id: option.id,
-      code: option.id,
-      name: this.i18n.t(option.labelKey)
+    LEAVE_REQUEST_STATUSES.map((status) => ({
+      id: status,
+      code: status,
+      name: this.i18n.t(getLeaveRequestStatusLabelKey(status))
     }))
   );
   protected readonly leaveRequestTypeLookup = (query: { page: number; size: number; search?: string }) =>
@@ -480,12 +461,11 @@ export class LeaveRequestAdministrationComponent {
   }
 
   private statusLabel(status: string): string {
-    const key = `leaveRequestAdministration.status.${status}` as I18nKey;
-    return this.i18n.t(key);
+    return this.i18n.t(getLeaveRequestStatusLabelKey(status));
   }
 
-  private statusBadgeTone(status: string): 'neutral' | 'info' | 'success' | 'danger' | 'warning' {
-    return LEAVE_REQUEST_STATUS_BADGE_TONES[status as LeaveRequestAdministrationStatus] ?? 'neutral';
+  private statusBadgeTone(status: string) {
+    return getLeaveRequestStatusTone(status);
   }
 
   private canView(_row: LeaveRequestAdministrationListItem): boolean {
@@ -493,11 +473,11 @@ export class LeaveRequestAdministrationComponent {
   }
 
   private canEdit(row: LeaveRequestAdministrationListItem): boolean {
-    return this.modulePermissions().canUpdate && isMutableStatus(row.status);
+    return this.modulePermissions().canUpdate && isMutableLeaveRequestStatus(row.status);
   }
 
   private canCancel(row: LeaveRequestAdministrationListItem): boolean {
-    return this.modulePermissions().canDelete && isMutableStatus(row.status);
+    return this.modulePermissions().canDelete && isMutableLeaveRequestStatus(row.status);
   }
 
   private referenceToLookupOption(reference: LeaveRequestAdministrationReference | null): LookupOption | null {

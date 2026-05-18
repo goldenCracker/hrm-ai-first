@@ -119,6 +119,28 @@ describe('SpreadsheetMatrixComponent', () => {
     }));
   });
 
+  it('prefers an explicit item tone over the legacy status fallback', () => {
+    const localFixture = TestBed.createComponent(SpreadsheetMatrixHostComponent);
+    const localHost = localFixture.componentInstance;
+    localHost.rows = [
+      {
+        id: 'employee-1',
+        label: 'Mario Rossi',
+        cells: {
+          'day-1': {
+            items: [{ id: 'leave-1', label: 'FER', status: 'APPROVED', tone: 'warning' }]
+          },
+          'day-2': {}
+        }
+      }
+    ];
+    localFixture.detectChanges();
+
+    const itemButton = localFixture.nativeElement.querySelector('.spreadsheet-matrix-item') as HTMLButtonElement;
+    expect(itemButton.classList.contains('spreadsheet-matrix-item--warning')).toBe(true);
+    expect(itemButton.classList.contains('spreadsheet-matrix-item--success')).toBe(false);
+  });
+
   it('moves selection with keyboard arrows', () => {
     const cells = fixture.nativeElement.querySelectorAll('.spreadsheet-matrix-cell') as NodeListOf<HTMLElement>;
     const firstCell = cells[0];

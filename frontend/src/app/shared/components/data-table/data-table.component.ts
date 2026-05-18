@@ -6,6 +6,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../button/app-button.component';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { ConfirmDialogConfig } from '../confirm-dialog/confirm-dialog.models';
+import { AppStatusBadgeComponent } from '../status-badge/app-status-badge.component';
 import {
   DataTableAction,
   DataTableActionConfirmation,
@@ -28,7 +29,7 @@ interface PendingDataTableConfirmation {
 
 @Component({
   selector: 'app-data-table',
-  imports: [NgStyle, AppButtonComponent, ConfirmDialogComponent],
+  imports: [NgStyle, AppButtonComponent, AppStatusBadgeComponent, ConfirmDialogComponent],
   templateUrl: './data-table.component.html',
   styleUrl: './data-table.component.scss'
 })
@@ -241,13 +242,6 @@ export class DataTableComponent {
 
   protected isBooleanActive(row: DataTableRow, column: DataTableColumn): boolean {
     return this.resolveValue(row, column.key) === true;
-  }
-
-  protected statusBadgeClass(row: DataTableRow, column: DataTableColumn): string {
-    return [
-      'data-table-status-badge',
-      `data-table-status-badge-${this.statusBadgeTone(row, column)}`
-    ].join(' ');
   }
 
   protected statusBadgeTone(row: DataTableRow, column: DataTableColumn): DataTableBadgeTone {
