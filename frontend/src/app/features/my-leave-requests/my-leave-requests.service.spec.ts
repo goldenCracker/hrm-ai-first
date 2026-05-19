@@ -41,6 +41,10 @@ describe('MyLeaveRequestsService', () => {
       leaveRequestTypeId: 'type-1',
       startDate: '2026-06-01',
       endDate: '2026-06-03',
+      durationMode: 'FULL_DAY' as const,
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       deductFromBalance: true,
       reason: 'Family event',
       urgent: false,
@@ -62,6 +66,10 @@ describe('MyLeaveRequestsService', () => {
       leaveRequestTypeId: 'type-1',
       startDate: '2026-06-02',
       endDate: '2026-06-04',
+      durationMode: 'FULL_DAY' as const,
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       deductFromBalance: true,
       reason: null,
       urgent: true,
@@ -108,6 +116,7 @@ describe('MyLeaveRequestsService', () => {
             name: 'Ferie',
             metadata: {
               tenantId: 'tenant-1',
+              unitType: 'DAYS',
               active: 'true'
             }
           }
@@ -123,9 +132,9 @@ describe('MyLeaveRequestsService', () => {
     expect(request.request.method).toBe('GET');
     request.flush({
       content: [
-        { id: 'type-1', tenantId: 'tenant-1', code: 'FER', name: 'Ferie', active: true },
-        { id: 'type-2', tenantId: 'tenant-2', code: 'ROL', name: 'Rol', active: true },
-        { id: 'type-3', tenantId: 'tenant-1', code: 'OLD', name: 'Inactive', active: false }
+        { id: 'type-1', tenantId: 'tenant-1', code: 'FER', name: 'Ferie', unitType: 'DAYS', active: true },
+        { id: 'type-2', tenantId: 'tenant-2', code: 'ROL', name: 'Rol', unitType: 'HALF_DAY', active: true },
+        { id: 'type-3', tenantId: 'tenant-1', code: 'OLD', name: 'Inactive', unitType: 'HOURS', active: false }
       ],
       page: 0,
       size: 25,
@@ -147,7 +156,12 @@ function leaveRequestFixture(id: string, status: 'DRAFT' | 'SUBMITTED' | 'APPROV
     },
     startDate: '2026-06-01',
     endDate: '2026-06-03',
+    durationMode: 'FULL_DAY',
+    halfDayPeriod: null,
+    startTime: null,
+    endTime: null,
     durationDays: '3.00',
+    durationHours: null,
     deductFromBalance: true,
     deductedDays: '3.000',
     reason: 'Family event',

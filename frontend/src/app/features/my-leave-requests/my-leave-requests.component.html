@@ -108,12 +108,7 @@
                           [tone]="statusBadgeTone(request.status)"
                           size="md" />
                         <span class="my-leave-requests__request-item-meta">
-                          @if (request.durationDays == null || request.durationDays === '') {
-                            {{ i18n.t('myLeaveRequests.values.notAvailable') }}
-                          } @else {
-                            {{ request.durationDays }}
-                            {{ i18n.t(request.durationDays == 1 ? 'myLeaveRequests.values.day' : 'myLeaveRequests.values.days') }}
-                          }
+                          {{ durationLabel(request) }}
                         </span>
                       </span>
                     </button>

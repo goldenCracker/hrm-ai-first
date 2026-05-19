@@ -5,6 +5,10 @@ import {
   DataTableRow,
   DataTableRowActionEvent
 } from '../../shared/components/data-table/data-table.models';
+import {
+  LeaveRequestDurationMode,
+  LeaveRequestHalfDayPeriod
+} from '../leave-request/shared/leave-request-duration-mode';
 
 export const DEFAULT_LEAVE_REQUEST_ADMIN_PAGE_SIZE = 20;
 
@@ -19,6 +23,7 @@ export interface LeaveRequestAdministrationReference {
   readonly id: string;
   readonly code: string;
   readonly name: string;
+  readonly unitType?: string | null;
 }
 
 export interface LeaveRequestAdministrationEmployeeOption extends LeaveRequestAdministrationReference {
@@ -35,7 +40,12 @@ export interface LeaveRequestAdministrationListItem extends DataTableRow {
   readonly leaveRequestType: LeaveRequestAdministrationReference | null;
   readonly startDate: string;
   readonly endDate: string;
+  readonly durationMode: LeaveRequestDurationMode;
+  readonly halfDayPeriod: LeaveRequestHalfDayPeriod | null;
+  readonly startTime: string | null;
+  readonly endTime: string | null;
   readonly durationDays: number | string | null;
+  readonly durationHours: number | string | null;
   readonly deductFromBalance: boolean | null;
   readonly deductedDays: number | string | null;
   readonly reason: string | null;
@@ -64,6 +74,10 @@ export interface LeaveRequestAdministrationCreateRequest {
   readonly leaveRequestTypeId: string;
   readonly startDate: string;
   readonly endDate: string;
+  readonly durationMode: LeaveRequestDurationMode | null;
+  readonly halfDayPeriod: LeaveRequestHalfDayPeriod | null;
+  readonly startTime: string | null;
+  readonly endTime: string | null;
   readonly deductFromBalance: boolean;
   readonly deductedDays: number | null;
   readonly reason: string | null;
@@ -78,6 +92,10 @@ export interface LeaveRequestAdministrationUpdateRequest {
   readonly leaveRequestTypeId: string;
   readonly startDate: string;
   readonly endDate: string;
+  readonly durationMode: LeaveRequestDurationMode | null;
+  readonly halfDayPeriod: LeaveRequestHalfDayPeriod | null;
+  readonly startTime: string | null;
+  readonly endTime: string | null;
   readonly deductFromBalance: boolean;
   readonly deductedDays: number | null;
   readonly reason: string | null;

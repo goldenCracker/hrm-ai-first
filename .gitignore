@@ -5,4 +5,4 @@
 docs/design/stitch-templates/
 
 # Local raw data-source working files
-docs/data-sources/italian-zip-codes/
+docs/data-sources/italian-zip-codes/.claude/

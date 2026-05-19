@@ -57,23 +57,78 @@
               [errorText]="validationMessage('leaveRequestTypeId')"
               (optionChange)="rememberLeaveRequestType($event)" />
 
-            <div class="my-leave-request-form-period-grid">
-              <app-date-time-field
-                formControlName="startDate"
-                mode="date"
-                [label]="i18n.t('myLeaveRequests.fields.startDate')"
-                [labelRequired]="true"
-                [required]="true"
-                [errorText]="validationMessage('startDate')" />
-
-              <app-date-time-field
-                formControlName="endDate"
-                mode="date"
-                [label]="i18n.t('myLeaveRequests.fields.endDate')"
-                [labelRequired]="true"
-                [required]="true"
-                [errorText]="validationMessage('endDate')" />
+            <div class="my-leave-request-form-readonly-field">
+              <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.fields.durationMode') }}</span>
+              <span class="my-leave-request-form-readonly-value">{{ durationModeLabel() }}</span>
             </div>
+
+            @if (isHalfDayMode()) {
+              <div class="my-leave-request-form-period-grid">
+                <app-date-time-field
+                  formControlName="startDate"
+                  mode="date"
+                  [label]="i18n.t('myLeaveRequests.fields.startDate')"
+                  [labelRequired]="true"
+                  [required]="true"
+                  [errorText]="validationMessage('startDate')" />
+
+                <app-lookup-select
+                  formControlName="halfDayPeriod"
+                  [label]="i18n.t('leaveRequest.fields.halfDayPeriod')"
+                  [labelRequired]="true"
+                  [required]="true"
+                  [options]="[
+                    { id: 'AM', code: 'AM', name: i18n.t('leaveRequest.halfDayPeriod.am') },
+                    { id: 'PM', code: 'PM', name: i18n.t('leaveRequest.halfDayPeriod.pm') }
+                  ]"
+                  [placeholder]="i18n.t('leaveRequest.placeholders.halfDayPeriod')"
+                  [errorText]="validationMessage('halfDayPeriod')" />
+              </div>
+            } @else if (isHourlyMode()) {
+              <div class="my-leave-request-form-period-grid">
+                <app-date-time-field
+                  formControlName="startDate"
+                  mode="date"
+                  [label]="i18n.t('myLeaveRequests.fields.startDate')"
+                  [labelRequired]="true"
+                  [required]="true"
+                  [errorText]="validationMessage('startDate')" />
+
+                <app-input
+                  formControlName="startTime"
+                  type="time"
+                  [label]="i18n.t('leaveRequest.fields.startTime')"
+                  [labelRequired]="true"
+                  [required]="true"
+                  [errorText]="validationMessage('startTime')" />
+
+                <app-input
+                  formControlName="endTime"
+                  type="time"
+                  [label]="i18n.t('leaveRequest.fields.endTime')"
+                  [labelRequired]="true"
+                  [required]="true"
+                  [errorText]="validationMessage('endTime')" />
+              </div>
+            } @else {
+              <div class="my-leave-request-form-period-grid">
+                <app-date-time-field
+                  formControlName="startDate"
+                  mode="date"
+                  [label]="i18n.t('myLeaveRequests.fields.startDate')"
+                  [labelRequired]="true"
+                  [required]="true"
+                  [errorText]="validationMessage('startDate')" />
+
+                <app-date-time-field
+                  formControlName="endDate"
+                  mode="date"
+                  [label]="i18n.t('myLeaveRequests.fields.endDate')"
+                  [labelRequired]="true"
+                  [required]="true"
+                  [errorText]="validationMessage('endDate')" />
+              </div>
+            }
 
             <section class="my-leave-request-form-preview" aria-live="polite" data-testid="my-leave-request-duration-preview">
               <div class="my-leave-request-form-preview-header">
@@ -84,43 +139,65 @@
               </div>
 
               @let preview = durationPreview();
-              <div class="my-leave-request-form-preview-grid">
-                <div class="my-leave-request-form-readonly-field">
-                  <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.calendarDays') }}</span>
-                  <span class="my-leave-request-form-readonly-value">{{ previewValue(preview?.calendarDays) }}</span>
-                  <span class="my-leave-request-form-preview-field-help">{{ i18n.t('leaveRequest.preview.calendarDaysHelp') }}</span>
+              @if (isHalfDayMode()) {
+                <div class="my-leave-request-form-preview-grid">
+                  <div class="my-leave-request-form-readonly-field my-leave-request-form-readonly-field--accent">
+                    <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.halfDayDuration') }}</span>
+                    <span class="my-leave-request-form-readonly-value">0.5</span>
+                  </div>
+                  <div class="my-leave-request-form-readonly-field">
+                    <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.fields.halfDayPeriod') }}</span>
+                    <span class="my-leave-request-form-readonly-value">{{ halfDayPeriodPreview() }}</span>
+                  </div>
+                </div>
+              } @else if (isHourlyMode()) {
+                <div class="my-leave-request-form-preview-grid">
+                  <div class="my-leave-request-form-readonly-field my-leave-request-form-readonly-field--accent">
+                    <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.hourlyDuration') }}</span>
+                    <span class="my-leave-request-form-readonly-value">{{ hourlyDurationPreview() }}</span>
+                  </div>
+                </div>
+              } @else {
+                <div class="my-leave-request-form-preview-grid">
+                  <div class="my-leave-request-form-readonly-field">
+                    <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.calendarDays') }}</span>
+                    <span class="my-leave-request-form-readonly-value">{{ previewValue(preview?.calendarDays) }}</span>
+                    <span class="my-leave-request-form-preview-field-help">{{ i18n.t('leaveRequest.preview.calendarDaysHelp') }}</span>
+                  </div>
+
+                  <div class="my-leave-request-form-readonly-field my-leave-request-form-readonly-field--accent">
+                    <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.workingDays') }}</span>
+                    <span class="my-leave-request-form-readonly-value">{{ previewValue(preview?.workingDays) }}</span>
+                    <span class="my-leave-request-form-preview-field-help">{{ i18n.t('leaveRequest.preview.workingDaysHelp') }}</span>
+                  </div>
                 </div>
 
-                <div class="my-leave-request-form-readonly-field my-leave-request-form-readonly-field--accent">
-                  <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.workingDays') }}</span>
-                  <span class="my-leave-request-form-readonly-value">{{ previewValue(preview?.workingDays) }}</span>
-                  <span class="my-leave-request-form-preview-field-help">{{ i18n.t('leaveRequest.preview.workingDaysHelp') }}</span>
-                </div>
-              </div>
+                <div class="my-leave-request-form-preview-grid">
+                  <div class="my-leave-request-form-readonly-field">
+                    <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.excludedDays') }}</span>
+                    <span class="my-leave-request-form-readonly-value">{{ excludedDaysValue() }}</span>
+                  </div>
 
-              <div class="my-leave-request-form-preview-grid">
-                <div class="my-leave-request-form-readonly-field">
-                  <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.excludedDays') }}</span>
-                  <span class="my-leave-request-form-readonly-value">{{ excludedDaysValue() }}</span>
+                  <div class="my-leave-request-form-readonly-field">
+                    <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.holiday') }}</span>
+                    <span class="my-leave-request-form-readonly-value">{{ holidayDaysText() }}</span>
+                  </div>
                 </div>
-
-                <div class="my-leave-request-form-readonly-field">
-                  <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.holiday') }}</span>
-                  <span class="my-leave-request-form-readonly-value">{{ holidayDaysText() }}</span>
-                </div>
-              </div>
+              }
 
               @if (previewLoading()) {
                 <p class="my-leave-request-form-preview-note">
                   {{ i18n.t('leaveRequest.preview.backendConfirmation') }}
                 </p>
               } @else if (preview) {
-                <p class="my-leave-request-form-preview-note">
-                  {{ weeklyNonWorkingDaysText() }}
-                </p>
-                <p class="my-leave-request-form-preview-note">
-                  {{ i18n.t('leaveRequest.preview.holidayLimit') }}
-                </p>
+                @if (!isHourlyMode() && !isHalfDayMode()) {
+                  <p class="my-leave-request-form-preview-note">
+                    {{ weeklyNonWorkingDaysText() }}
+                  </p>
+                  <p class="my-leave-request-form-preview-note">
+                    {{ i18n.t('leaveRequest.preview.holidayLimit') }}
+                  </p>
+                }
               }
 
               @if (hasNoWorkingDaysError()) {

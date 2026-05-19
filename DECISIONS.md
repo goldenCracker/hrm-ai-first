@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.53
+Versione: 1.54
 Ultimo aggiornamento: 2026-05-19
 Stato: Attivo
 
@@ -2068,10 +2068,49 @@ Impatto:
 
 ---
 
+### DEC-052 - LeaveRequest partial and hourly requests bind to LeaveRequestType.unitType
+
+Data: 2026-05-19
+Stato: Approvata
+
+Decisione:
+
+Per il dominio `LeaveRequest` nel MVP:
+
+- ogni richiesta usa `durationMode` persistito con valori `FULL_DAY`, `HALF_DAY` o `HOURLY`;
+- `LeaveRequestType.unitType` e vincolante: `DAYS -> FULL_DAY`, `HALF_DAY -> HALF_DAY`, `HOURS -> HOURLY`;
+- le richieste legacy restano compatibili e vengono considerate `FULL_DAY`;
+- `HALF_DAY` richiede `startDate == endDate`, `halfDayPeriod` obbligatorio (`AM` / `PM`), `durationDays = 0.50` e `durationHours = null`;
+- `HOURLY` richiede `startDate == endDate`, `startTime` / `endTime` obbligatori con `endTime > startTime`, `durationHours` backend-authoritative e `durationDays = null`;
+- non e ammessa conversione automatica ore -> giorni in questo step;
+- `FULL_DAY` continua a usare il calcolo business day gia approvato in `DEC-051`;
+- overview, detail e liste devono rendere distinguibili full-day, half-day e hourly senza rompere i dati esistenti.
+
+Motivazione:
+
+- introdurre richieste parziali in modo additivo e compatibile con il foundation esistente;
+- evitare ambiguita tra configurazione del tipo richiesta e payload runtime;
+- mantenere il backend come fonte di verita per durata e validazioni;
+- rinviare volutamente balance engine, conversioni ore/giorni e policy avanzate a task successivi.
+
+Alternative escluse:
+
+- lasciare il frontend libero di scegliere una modalita incompatibile con `LeaveRequestType.unitType`;
+- convertire le ore in giorni equivalenti senza decisione di dominio approvata;
+- permettere range multi-day per richieste `HALF_DAY` o `HOURLY`;
+- introdurre nello stesso task logiche nuove di saldo, accrual o workflow approvativo.
+
+Impatto:
+
+`TASK-068.22` aggiorna entity, migration Flyway `V47`, DTO/API admin e self-service, overview mensile, i18n e test. I task successivi su balance engine, conflict engine e refinement overview devono preservare questo binding e la regola `durationHours` autorevole per `HOURLY`.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.54 | 2026-05-19 | Aggiunta DEC-052 per formalizzare `LeaveRequest.durationMode` (`FULL_DAY` / `HALF_DAY` / `HOURLY`), il binding obbligatorio con `LeaveRequestType.unitType`, la semantica same-day di partial/hourly e `durationHours` autorevole con `durationDays = null` per le richieste orarie. |
 | 1.53 | 2026-05-19 | Aggiunta DEC-051 per formalizzare che `LeaveRequest.durationDays` e sempre calcolato dal backend tramite `BusinessDayService.countWorkingDays`, con working week `CompanyProfile`, fallback lunedi-venerdi, periodi non lavorativi a `0` e regola distinta di `deductedDays` per admin e self-service. |
 | 1.52 | 2026-05-18 | Aggiunta DEC-050 per formalizzare la working week di `CompanyProfile` come sette booleani con fallback legacy lunedì-venerdì, response DTO sempre effettive, update conservativo e nessuna integrazione ancora con `LeaveRequest` o `BusinessDayService`. |
 | 1.51 | 2026-05-17 | Aggiunta DEC-049 per formalizzare che il reject amministrativo di `LeaveRequest` richiede una motivazione obbligatoria persistita nel campo dedicato `rejectionNote`, con divieto di usare `comments` come workaround. |

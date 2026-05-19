@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.06
+Versione: 3.08
 Ultimo aggiornamento: 2026-05-19
 Stato: In avanzamento
 
@@ -6611,7 +6611,7 @@ Output:
 
 #### TASK-068.21 - LeaveRequestType calculation policy foundation
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend
 
@@ -6631,9 +6631,20 @@ Note:
 
 Foundation configurativa solamente. Balance engine completo fuori scope.
 
+Output:
+
+- entity `LeaveRequestType` estesa con policy persistite e default coerenti per dati nuovi/esistenti;
+- CRUD backend HR/business aggiornato con DTO dedicati solo per `leave-request-types`, migration Flyway `V46` e test backend;
+- UI `/master-data` aggiornata con sezione dedicata, select/checkbox configurabili, i18n `it/fr/en` e test frontend.
+
+Validazione:
+
+- eseguiti `backend\\mvnw.cmd test`, `frontend\\npm.cmd run build` e `frontend\\npm.cmd test`;
+- nessuna integrazione runtime con balance engine, approval workflow dinamico o calcolo ore reali introdotta in questo task.
+
 #### TASK-068.22 - LeaveRequest partial day and hourly requests
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend
 
@@ -6653,6 +6664,13 @@ Scope indicativo:
 Note:
 
 Balance engine avanzato fuori scope.
+
+Validazione:
+
+- aggiunti `durationMode`, `halfDayPeriod`, `startTime`, `endTime`, `durationHours` su `LeaveRequest` con migration Flyway `V47`;
+- backend allineato a `LeaveRequestType.unitType` con validazioni full-day / half-day / hourly e compatibilita legacy `FULL_DAY`;
+- frontend admin/self-service allineato con form, preview, liste, detail, overview mensile e i18n `it/fr/en`;
+- eseguiti `backend\\mvnw.cmd test`, `frontend\\npm.cmd test -- --watch=false` e `frontend\\npm.cmd run build`.
 
 #### TASK-068.23 - HolidayCalendar governance and consistency hardening
 
@@ -6868,6 +6886,8 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.08 | 2026-05-19 | `TASK-068.22` completato: supporto LeaveRequest `FULL_DAY` / `HALF_DAY` / `HOURLY` con binding a `LeaveRequestType.unitType`, migration Flyway `V47`, validazioni backend/frontend, overview mensile aggiornata, i18n `it/fr/en` e test backend/frontend/build eseguiti. |
+| 3.07 | 2026-05-19 | `TASK-068.21` completato: foundation configurativa `LeaveRequestType` con policy persistite/backend CRUD dedicato, migration Flyway `V46`, UI Master Data aggiornata con select/checkbox, i18n `it/fr/en` e test backend/frontend/build eseguiti. |
 | 3.06 | 2026-05-19 | Aggiornato il backlog LeaveRequest post `TASK-068.20` con i nuovi subtasks `TASK-068.21`..`TASK-068.27`, distinguendo foundation configurativa, hardening/governance, overview UX e filoni enterprise/phase 2 senza modifiche applicative o decisioni architetturali nuove. |
 | 3.05 | 2026-05-19 | `TASK-068.20` completato: `HolidayCalendar` integrato nel calcolo LeaveRequest e nella preview/overview frontend con backend autoritativo, priorita `COMPANY_PROFILE > TENANT > GLOBAL`, endpoint read-only dedicato, `auth/me` esteso con `companyProfileId`, distinzione UX `holiday` / `weekly non-working day` / `absence`, test backend Maven verdi (`359` test) e test/build frontend verdi (`522` test). |
 | 3.04 | 2026-05-19 | Hardening post `TASK-068.18`: submit bloccato nei form LeaveRequest con `0` giorni lavorativi, copy preview chiarito come stima frontend con backend autoritativo, limite festivita esplicitato e aggiunto follow-up `TASK-068.20` per integrazione `HolidayCalendar`. |

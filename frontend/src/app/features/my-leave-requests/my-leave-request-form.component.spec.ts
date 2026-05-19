@@ -27,7 +27,7 @@ describe('MyLeaveRequestFormComponent', () => {
     window.localStorage.setItem('hrflow.language', 'it');
     service = {
       findLeaveRequestTypeLookups: vi.fn(() => of({
-        content: [{ id: 'type-1', code: 'FER', name: 'Ferie' }],
+        content: [{ id: 'type-1', code: 'FER', name: 'Ferie', metadata: { unitType: 'DAYS' } }],
         page: 0,
         size: 25,
         totalElements: 1,
@@ -227,20 +227,36 @@ describe('MyLeaveRequestFormComponent', () => {
     const component = fixture.componentInstance as any;
     fixture.detectChanges();
 
+    component.rememberLeaveRequestType({
+      id: 'type-1',
+      code: 'FER',
+      name: 'Ferie',
+      metadata: { unitType: 'DAYS' }
+    });
     component.form.setValue({
       leaveRequestTypeId: 'type-1',
       startDate: '2026-06-01',
       endDate: '2026-06-03',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: '',
+      startTime: '',
+      endTime: '',
       reason: 'Family event',
       urgent: false,
       urgentReason: ''
     });
+    component.form.updateValueAndValidity();
+    fixture.detectChanges();
     component.submit();
 
     expect(service.createLeaveRequest).toHaveBeenCalledWith({
       leaveRequestTypeId: 'type-1',
       startDate: '2026-06-01',
       endDate: '2026-06-03',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       deductFromBalance: true,
       reason: 'Family event',
       urgent: false,
@@ -270,6 +286,7 @@ describe('MyLeaveRequestFormComponent', () => {
     expect(service.findMyLeaveRequestById).toHaveBeenCalledWith('leave-1');
     expect(service.updateLeaveRequest).toHaveBeenCalledWith('leave-1', expect.objectContaining({
       leaveRequestTypeId: 'type-1',
+      durationMode: 'FULL_DAY',
       reason: 'Updated reason',
       deductFromBalance: true
     }));
@@ -346,7 +363,12 @@ function leaveRequestFixture(id: string, status: MyLeaveRequest['status']): MyLe
     },
     startDate: '2026-06-01',
     endDate: '2026-06-03',
+    durationMode: 'FULL_DAY',
+    halfDayPeriod: null,
+    startTime: null,
+    endTime: null,
     durationDays: '3.00',
+    durationHours: null,
     deductFromBalance: true,
     deductedDays: '3.000',
     reason: 'Family event',

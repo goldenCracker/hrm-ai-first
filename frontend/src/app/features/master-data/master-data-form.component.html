@@ -19,43 +19,162 @@
 
   <form class="kt-card-content master-data-form-body" [formGroup]="form" (ngSubmit)="submit()">
     <div class="master-data-form-fields">
-      @for (field of normalizedFields; track field.key) {
-      @if (fieldType(field) === 'boolean') {
-          <div class="master-data-form-field master-data-form-field--checkbox">
-            <app-checkbox
-              [label]="i18n.t(field.labelKey)"
-              [labelRequired]="!!field.required"
-              [required]="!!field.required"
-              [disabled]="isFieldDisabled(field)"
-              [formControlName]="field.key" />
-          </div>
-        } @else if (fieldType(field) === 'lookup') {
-          <div class="master-data-form-field">
-            <app-lookup-select
-              [label]="i18n.t(field.labelKey)"
-              [labelRequired]="!!field.required"
-              [required]="!!field.required"
-              [disabled]="isFieldDisabled(field)"
-              [readonly]="isFieldReadOnly(field)"
-              [placeholder]="field.placeholderKey ? i18n.t(field.placeholderKey) : ''"
-              [searchPlaceholder]="field.searchPlaceholderKey ? i18n.t(field.searchPlaceholderKey) : ''"
-              [errorText]="hasRequiredError(field) ? i18n.t('masterData.form.required') : ''"
-              [clearable]="field.clearable === true"
-              [loadPage]="lookupLoadPage(field)"
-              [initialOption]="initialLookupOption(field)"
-              [formControlName]="field.key" />
-          </div>
+      @for (group of groupedFields; track group.id; let i = $index) {
+        @if (group.iconClass) {
+          <section
+            class="kt-card master-data-form-card"
+            [attr.aria-labelledby]="'master-data-form-card-title-' + i">
+            <header class="master-data-form-card-header">
+              <div class="master-data-form-card-heading">
+                <span class="master-data-form-card-icon" aria-hidden="true">
+                  <i [class]="group.iconClass"></i>
+                </span>
+                <h3 [id]="'master-data-form-card-title-' + i" class="master-data-form-card-title">
+                  {{ i18n.t(group.titleKey!) }}
+                </h3>
+              </div>
+            </header>
+            <div class="master-data-form-card-body">
+              @if (group.descriptionKey) {
+                <p class="master-data-form-card-description">{{ i18n.t(group.descriptionKey) }}</p>
+              }
+              <div class="master-data-form-section-fields">
+                @for (field of group.fields; track field.key) {
+                  @if (fieldType(field) === 'boolean') {
+                    <div class="master-data-form-field master-data-form-field--checkbox">
+                      <app-checkbox
+                        [label]="i18n.t(field.labelKey)"
+                        [labelRequired]="!!field.required"
+                        [required]="!!field.required"
+                        [disabled]="isFieldDisabled(field)"
+                        [formControlName]="field.key" />
+                    </div>
+                  } @else if (fieldType(field) === 'lookup') {
+                    <div class="master-data-form-field">
+                      <app-lookup-select
+                        [label]="i18n.t(field.labelKey)"
+                        [labelRequired]="!!field.required"
+                        [required]="!!field.required"
+                        [disabled]="isFieldDisabled(field)"
+                        [readonly]="isFieldReadOnly(field)"
+                        [placeholder]="field.placeholderKey ? i18n.t(field.placeholderKey) : ''"
+                        [searchPlaceholder]="field.searchPlaceholderKey ? i18n.t(field.searchPlaceholderKey) : ''"
+                        [errorText]="hasRequiredError(field) ? i18n.t('masterData.form.required') : ''"
+                        [clearable]="field.clearable === true"
+                        [loadPage]="lookupLoadPage(field)"
+                        [initialOption]="initialLookupOption(field)"
+                        [formControlName]="field.key" />
+                    </div>
+                  } @else if (fieldType(field) === 'select') {
+                    <div class="master-data-form-field">
+                      <label class="master-data-form-select-label" [for]="field.key">
+                        {{ i18n.t(field.labelKey) }}
+                        @if (field.required) {
+                          <span class="master-data-form-required-marker" aria-hidden="true">*</span>
+                        }
+                      </label>
+                      <select
+                        class="kt-input master-data-form-select"
+                        [id]="field.key"
+                        [disabled]="isFieldDisabled(field) || isFieldReadOnly(field)"
+                        [formControlName]="field.key">
+                        @for (option of field.options ?? []; track option.value) {
+                          <option [value]="option.value">{{ i18n.t(option.labelKey) }}</option>
+                        }
+                      </select>
+                      @if (hasRequiredError(field)) {
+                        <p class="master-data-form-select-error">{{ i18n.t('masterData.form.required') }}</p>
+                      }
+                    </div>
+                  } @else {
+                    <div class="master-data-form-field">
+                      <app-input
+                        [label]="i18n.t(field.labelKey)"
+                        [labelRequired]="!!field.required"
+                        [required]="!!field.required"
+                        [type]="field.type === 'number' ? 'number' : 'text'"
+                        [disabled]="isFieldDisabled(field)"
+                        [errorText]="hasRequiredError(field) ? i18n.t('masterData.form.required') : ''"
+                        [formControlName]="field.key" />
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+          </section>
         } @else {
-          <div class="master-data-form-field">
-            <app-input
-              [label]="i18n.t(field.labelKey)"
-              [labelRequired]="!!field.required"
-              [required]="!!field.required"
-              [type]="field.type === 'number' ? 'number' : 'text'"
-              [disabled]="isFieldDisabled(field)"
-              [errorText]="hasRequiredError(field) ? i18n.t('masterData.form.required') : ''"
-              [formControlName]="field.key" />
-          </div>
+          <section class="master-data-form-section">
+            @if (group.titleKey) {
+              <div class="master-data-form-section-header">
+                <h3 class="master-data-form-section-title">{{ i18n.t(group.titleKey) }}</h3>
+                @if (group.descriptionKey) {
+                  <p class="master-data-form-section-description">{{ i18n.t(group.descriptionKey) }}</p>
+                }
+              </div>
+            }
+            <div class="master-data-form-section-fields">
+              @for (field of group.fields; track field.key) {
+                @if (fieldType(field) === 'boolean') {
+                  <div class="master-data-form-field master-data-form-field--checkbox">
+                    <app-checkbox
+                      [label]="i18n.t(field.labelKey)"
+                      [labelRequired]="!!field.required"
+                      [required]="!!field.required"
+                      [disabled]="isFieldDisabled(field)"
+                      [formControlName]="field.key" />
+                  </div>
+                } @else if (fieldType(field) === 'lookup') {
+                  <div class="master-data-form-field">
+                    <app-lookup-select
+                      [label]="i18n.t(field.labelKey)"
+                      [labelRequired]="!!field.required"
+                      [required]="!!field.required"
+                      [disabled]="isFieldDisabled(field)"
+                      [readonly]="isFieldReadOnly(field)"
+                      [placeholder]="field.placeholderKey ? i18n.t(field.placeholderKey) : ''"
+                      [searchPlaceholder]="field.searchPlaceholderKey ? i18n.t(field.searchPlaceholderKey) : ''"
+                      [errorText]="hasRequiredError(field) ? i18n.t('masterData.form.required') : ''"
+                      [clearable]="field.clearable === true"
+                      [loadPage]="lookupLoadPage(field)"
+                      [initialOption]="initialLookupOption(field)"
+                      [formControlName]="field.key" />
+                  </div>
+                } @else if (fieldType(field) === 'select') {
+                  <div class="master-data-form-field">
+                    <label class="master-data-form-select-label" [for]="field.key">
+                      {{ i18n.t(field.labelKey) }}
+                      @if (field.required) {
+                        <span class="master-data-form-required-marker" aria-hidden="true">*</span>
+                      }
+                    </label>
+                    <select
+                      class="kt-input master-data-form-select"
+                      [id]="field.key"
+                      [disabled]="isFieldDisabled(field) || isFieldReadOnly(field)"
+                      [formControlName]="field.key">
+                      @for (option of field.options ?? []; track option.value) {
+                        <option [value]="option.value">{{ i18n.t(option.labelKey) }}</option>
+                      }
+                    </select>
+                    @if (hasRequiredError(field)) {
+                      <p class="master-data-form-select-error">{{ i18n.t('masterData.form.required') }}</p>
+                    }
+                  </div>
+                } @else {
+                  <div class="master-data-form-field">
+                    <app-input
+                      [label]="i18n.t(field.labelKey)"
+                      [labelRequired]="!!field.required"
+                      [required]="!!field.required"
+                      [type]="field.type === 'number' ? 'number' : 'text'"
+                      [disabled]="isFieldDisabled(field)"
+                      [errorText]="hasRequiredError(field) ? i18n.t('masterData.form.required') : ''"
+                      [formControlName]="field.key" />
+                  </div>
+                }
+              }
+            </div>
+          </section>
         }
       }
     </div>

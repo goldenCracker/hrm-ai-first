@@ -52,12 +52,75 @@ describe('LeaveRequestAdministrationFormComponent', () => {
       leaveRequestTypeId: 'type-1',
       startDate: '2026-05-10',
       endDate: '2026-05-12',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: '',
+      startTime: '',
+      endTime: '',
       deductFromBalance: false,
       deductedDays: '',
       status: 'SUBMITTED',
       comments: 'Created by manager',
       urgent: false
     });
+  });
+
+  it('aligns edit mode to hourly leave request types and renders hourly preview copy', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const hourlyDetail: LeaveRequestAdministrationDetail = {
+      id: 'leave-2',
+      tenant: { id: 'tenant-1', code: 'TEN1', name: 'Tenant One' },
+      companyProfile: { id: 'company-1', code: 'CP001', name: 'HQ' },
+      employee: { id: 'employee-1', code: 'EMP001', name: 'Mario Rossi' },
+      leaveRequestType: { id: 'type-2', code: 'PER', name: 'Permesso orario', unitType: 'HOURS' },
+      startDate: '2026-05-20',
+      endDate: '2026-05-20',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: null,
+      startTime: '09:00:00',
+      endTime: '12:30:00',
+      durationDays: null,
+      durationHours: 3.5,
+      deductFromBalance: false,
+      deductedDays: null,
+      reason: 'Medical appointment',
+      status: 'DRAFT',
+      approver: null,
+      comments: null,
+      rejectionNote: null,
+      urgent: false,
+      urgentReason: null,
+      createdAt: '2026-05-10T09:00:00Z',
+      requestedAt: '2026-05-10T09:00:00Z',
+      updatedAt: '2026-05-11T09:00:00Z'
+    };
+
+    const fixture = await createFixture({
+      routeId: 'leave-2',
+      service: createService({
+        findLeaveRequestById: vi.fn(() => of(hourlyDetail))
+      })
+    });
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      form: {
+        getRawValue: () => Record<string, unknown>;
+      };
+      isHourlyMode: () => boolean;
+    };
+
+    expect(component.form.getRawValue()).toMatchObject({
+      durationMode: 'HOURLY',
+      startDate: '2026-05-20',
+      endDate: '2026-05-20',
+      startTime: '09:00',
+      endTime: '12:30'
+    });
+    expect(component.isHourlyMode()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Ore effettive deducibili');
+    expect(fixture.nativeElement.textContent).toContain('3.5 ore');
+    expect(fixture.nativeElement.textContent).not.toContain('Giorni effettivi richiesti');
   });
 
   it('loads a cancelled leave request in read-only detail mode', async () => {
@@ -71,7 +134,12 @@ describe('LeaveRequestAdministrationFormComponent', () => {
       leaveRequestType: { id: 'type-1', code: 'FER', name: 'Ferie' },
       startDate: '2026-05-18',
       endDate: '2026-05-18',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       durationDays: 1,
+      durationHours: null,
       deductFromBalance: false,
       deductedDays: 0,
       reason: 'Cancelled by admin',
@@ -157,10 +225,17 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     const component = fixture.componentInstance as unknown as {
       form: any;
       selectEmployee: (value: string) => void;
+      rememberLeaveRequestType: (option: { id: string; code: string; name: string; metadata?: Record<string, string> } | null) => void;
       submit: () => void;
     };
 
     component.selectEmployee('employee-2');
+    component.rememberLeaveRequestType({
+      id: 'type-2',
+      code: 'PER',
+      name: 'Permesso',
+      metadata: { unitType: 'DAYS' }
+    });
     component.form.controls.leaveRequestTypeId.setValue('type-2');
     component.form.controls.startDate.setValue('2026-05-20');
     component.form.controls.endDate.setValue('2026-05-21');
@@ -168,6 +243,8 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     component.form.controls.comments.setValue('Created in admin');
     component.form.controls.urgent.setValue(true);
     component.form.controls.urgentReason.setValue('Urgent replacement');
+    component.form.updateValueAndValidity();
+    fixture.detectChanges();
 
     component.submit();
 
@@ -177,6 +254,10 @@ describe('LeaveRequestAdministrationFormComponent', () => {
       leaveRequestTypeId: 'type-2',
       startDate: '2026-05-20',
       endDate: '2026-05-21',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       deductFromBalance: false,
       deductedDays: null,
       reason: 'Training',
@@ -198,16 +279,29 @@ describe('LeaveRequestAdministrationFormComponent', () => {
 
     const component = fixture.componentInstance as unknown as {
       form: any;
+      rememberLeaveRequestType: (option: { id: string; code: string; name: string; metadata?: Record<string, string> } | null) => void;
       submit: () => void;
     };
 
+    component.rememberLeaveRequestType({
+      id: 'type-1',
+      code: 'FER',
+      name: 'Ferie',
+      metadata: { unitType: 'DAYS' }
+    });
     component.form.controls.status.setValue('DRAFT');
     component.form.controls.comments.setValue('Updated in admin');
+    component.form.updateValueAndValidity();
+    fixture.detectChanges();
     component.submit();
 
     expect(service.updateLeaveRequest).toHaveBeenCalledWith('leave-1', expect.objectContaining({
       employeeId: 'employee-1',
       leaveRequestTypeId: 'type-1',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       deductFromBalance: false,
       deductedDays: null,
       status: 'DRAFT',
@@ -421,10 +515,15 @@ function createService(
       tenant: { id: 'tenant-1', code: 'TEN1', name: 'Tenant One' },
       companyProfile: { id: 'company-1', code: 'CP001', name: 'HQ' },
       employee: { id: 'employee-1', code: 'EMP001', name: 'Mario Rossi' },
-      leaveRequestType: { id: 'type-1', code: 'FER', name: 'Ferie' },
+      leaveRequestType: { id: 'type-1', code: 'FER', name: 'Ferie', unitType: 'DAYS' },
       startDate: '2026-05-10',
       endDate: '2026-05-12',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       durationDays: 3,
+      durationHours: null,
       deductFromBalance: true,
       deductedDays: 3,
       reason: 'Vacation',

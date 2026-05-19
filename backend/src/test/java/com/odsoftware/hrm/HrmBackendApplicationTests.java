@@ -16,6 +16,7 @@ import com.odsoftware.hrm.entity.disciplinary.EmployeeDisciplinaryAction;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.leave.LeaveRequest;
+import com.odsoftware.hrm.entity.leave.LeaveRequestDurationMode;
 import com.odsoftware.hrm.entity.leave.LeaveRequestStatus;
 import com.odsoftware.hrm.entity.master.Area;
 import com.odsoftware.hrm.entity.master.AuditActionType;
@@ -800,6 +801,7 @@ class HrmBackendApplicationTests {
 		assertThat(saved.getEmployee().getId()).isEqualTo(employee.getId());
 		assertThat(saved.getLeaveRequestType().getId()).isEqualTo(leaveRequestType.getId());
 		assertThat(saved.getStatus()).isEqualTo(LeaveRequestStatus.DRAFT);
+		assertThat(saved.getDurationMode()).isEqualTo(LeaveRequestDurationMode.FULL_DAY);
 		assertThat(saved.getStartDate()).isEqualTo(LocalDate.of(2026, 6, 1));
 		assertThat(saved.getEndDate()).isEqualTo(LocalDate.of(2026, 6, 3));
 		assertThat(saved.getDurationDays()).isEqualByComparingTo("3.00");
@@ -1232,6 +1234,7 @@ class HrmBackendApplicationTests {
 		mockMvc.perform(get("/api/core-hr/leave-requests/{id}", leaveRequest.getId()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.employee.code").value("EMP-CORE-HR-API"))
+				.andExpect(jsonPath("$.durationMode").value("FULL_DAY"))
 				.andExpect(jsonPath("$.status").value("DRAFT"));
 
 		mockMvc.perform(get("/api/core-hr/holiday-calendars"))
@@ -1461,6 +1464,7 @@ class HrmBackendApplicationTests {
 		leaveRequest.setLeaveRequestType(leaveRequestType);
 		leaveRequest.setStartDate(LocalDate.of(2026, 6, 1));
 		leaveRequest.setEndDate(LocalDate.of(2026, 6, 3));
+		leaveRequest.setDurationMode(LeaveRequestDurationMode.FULL_DAY);
 		leaveRequest.setDurationDays(new BigDecimal("3.00"));
 		leaveRequest.setDeductFromBalance(true);
 		leaveRequest.setDeductedDays(new BigDecimal("3.000"));

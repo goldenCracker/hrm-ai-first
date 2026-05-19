@@ -3,6 +3,8 @@ package com.odsoftware.hrm.service;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataAutoCodeRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataResponse;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataRequest;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
 import com.odsoftware.hrm.entity.common.BaseTenantMasterEntity;
 import com.odsoftware.hrm.entity.master.ContractType;
@@ -13,7 +15,9 @@ import com.odsoftware.hrm.entity.master.DeviceType;
 import com.odsoftware.hrm.entity.master.DocumentType;
 import com.odsoftware.hrm.entity.master.EmploymentStatus;
 import com.odsoftware.hrm.entity.master.JobTitle;
+import com.odsoftware.hrm.entity.master.LeaveRequestCalculationMode;
 import com.odsoftware.hrm.entity.master.LeaveRequestType;
+import com.odsoftware.hrm.entity.master.LeaveRequestUnitType;
 import com.odsoftware.hrm.entity.master.WorkMode;
 import com.odsoftware.hrm.exception.ResourceConflictException;
 import com.odsoftware.hrm.exception.ResourceNotFoundException;
@@ -241,22 +245,57 @@ public class MasterDataHrBusinessService {
 		deletePhysical(id, workModeRepository, this::isWorkModeReferenced, "Work mode");
 	}
 
-	public MasterDataPageResponse<TenantMasterDataResponse> findLeaveRequestTypes(Integer page, Integer size, String search) {
-		return findAll(leaveRequestTypeRepository, page, size, search);
+	public MasterDataPageResponse<LeaveRequestTypeMasterDataResponse> findLeaveRequestTypes(Integer page, Integer size, String search) {
+		return findPage(
+				leaveRequestTypeRepository,
+				page,
+				size,
+				search,
+				MasterDataQuerySupport.searchSpecification(search, "code", "name"),
+				this::toLeaveRequestTypeResponse);
 	}
 
-	public TenantMasterDataResponse findLeaveRequestTypeById(UUID id) {
-		return findById(id, leaveRequestTypeRepository, "Leave request type");
+	public LeaveRequestTypeMasterDataResponse findLeaveRequestTypeById(UUID id) {
+		return toLeaveRequestTypeResponse(findEntity(id, leaveRequestTypeRepository, "Leave request type"));
 	}
 
 	@Transactional
-	public TenantMasterDataResponse createLeaveRequestType(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, LeaveRequestType::new, leaveRequestTypeRepository, "Leave request type", "LR");
+	public LeaveRequestTypeMasterDataResponse createLeaveRequestType(LeaveRequestTypeMasterDataRequest request) {
+		validateTenant(request.tenantId());
+		String code = generateNextCode(request.tenantId(), "LR", leaveRequestTypeRepository, "Leave request type");
+		LeaveRequestType entity = new LeaveRequestType();
+		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
+		applyLeaveRequestTypePolicy(entity, request, false);
+		try {
+			return toLeaveRequestTypeResponse(leaveRequestTypeRepository.save(entity));
+		}
+		catch (DataIntegrityViolationException exception) {
+			throw new ResourceConflictException(
+					"Leave request type code generation collision for tenant. Retry create operation.");
+		}
 	}
 
 	@Transactional
-	public TenantMasterDataResponse updateLeaveRequestType(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, leaveRequestTypeRepository, leaveRequestTypeRepository::existsByTenantIdAndCodeAndIdNot, "Leave request type");
+	public LeaveRequestTypeMasterDataResponse updateLeaveRequestType(UUID id, LeaveRequestTypeMasterDataRequest request) {
+		LeaveRequestType entity = findEntity(id, leaveRequestTypeRepository, "Leave request type");
+		validateTenant(request.tenantId());
+		String code = cleanUpper(entity.getCode());
+		if (leaveRequestTypeRepository.existsByTenantIdAndCodeAndIdNot(request.tenantId(), code, id)) {
+			throw new ResourceConflictException("Leave request type code already exists for tenant: " + code);
+		}
+		applyTenantMasterData(
+				entity,
+				request.tenantId(),
+				code,
+				request.name(),
+				request.active() != null ? request.active() : entity.getActive());
+		applyLeaveRequestTypePolicy(entity, request, true);
+		try {
+			return toLeaveRequestTypeResponse(leaveRequestTypeRepository.save(entity));
+		}
+		catch (DataIntegrityViolationException exception) {
+			throw new ResourceConflictException("Leave request type code already exists for tenant: " + code);
+		}
 	}
 
 	@Transactional
@@ -550,6 +589,95 @@ public class MasterDataHrBusinessService {
 				entity.getActive(),
 				entity.getCreatedAt(),
 				entity.getUpdatedAt());
+	}
+
+	private LeaveRequestTypeMasterDataResponse toLeaveRequestTypeResponse(LeaveRequestType entity) {
+		return new LeaveRequestTypeMasterDataResponse(
+				entity.getId(),
+				entity.getTenantId(),
+				entity.getCode(),
+				entity.getName(),
+				entity.getActive(),
+				entity.getCalculationMode(),
+				entity.getExcludeHolidays(),
+				entity.getExcludeWeeklyNonWorkingDays(),
+				entity.getAffectsBalance(),
+				entity.getUnitType(),
+				entity.getRequiresReason(),
+				entity.getRequiresAttachment(),
+				entity.getRequiresApproval(),
+				entity.getCreatedAt(),
+				entity.getUpdatedAt());
+	}
+
+	private void applyLeaveRequestTypePolicy(
+			LeaveRequestType entity,
+			LeaveRequestTypeMasterDataRequest request,
+			boolean preserveExistingWhenNull) {
+		entity.setCalculationMode(resolveCalculationMode(
+				request.calculationMode(),
+				preserveExistingWhenNull ? entity.getCalculationMode() : null));
+		entity.setExcludeHolidays(resolveBoolean(
+				request.excludeHolidays(),
+				preserveExistingWhenNull ? entity.getExcludeHolidays() : null,
+				true));
+		entity.setExcludeWeeklyNonWorkingDays(resolveBoolean(
+				request.excludeWeeklyNonWorkingDays(),
+				preserveExistingWhenNull ? entity.getExcludeWeeklyNonWorkingDays() : null,
+				true));
+		entity.setAffectsBalance(resolveBoolean(
+				request.affectsBalance(),
+				preserveExistingWhenNull ? entity.getAffectsBalance() : null,
+				true));
+		entity.setUnitType(resolveUnitType(
+				request.unitType(),
+				preserveExistingWhenNull ? entity.getUnitType() : null));
+		entity.setRequiresReason(resolveBoolean(
+				request.requiresReason(),
+				preserveExistingWhenNull ? entity.getRequiresReason() : null,
+				false));
+		entity.setRequiresAttachment(resolveBoolean(
+				request.requiresAttachment(),
+				preserveExistingWhenNull ? entity.getRequiresAttachment() : null,
+				false));
+		entity.setRequiresApproval(resolveBoolean(
+				request.requiresApproval(),
+				preserveExistingWhenNull ? entity.getRequiresApproval() : null,
+				true));
+	}
+
+	private LeaveRequestCalculationMode resolveCalculationMode(
+			LeaveRequestCalculationMode requestedValue,
+			LeaveRequestCalculationMode existingValue) {
+		if (requestedValue != null) {
+			return requestedValue;
+		}
+		if (existingValue != null) {
+			return existingValue;
+		}
+		return LeaveRequestCalculationMode.BUSINESS_DAYS;
+	}
+
+	private LeaveRequestUnitType resolveUnitType(
+			LeaveRequestUnitType requestedValue,
+			LeaveRequestUnitType existingValue) {
+		if (requestedValue != null) {
+			return requestedValue;
+		}
+		if (existingValue != null) {
+			return existingValue;
+		}
+		return LeaveRequestUnitType.DAYS;
+	}
+
+	private Boolean resolveBoolean(Boolean requestedValue, Boolean existingValue, boolean defaultValue) {
+		if (requestedValue != null) {
+			return requestedValue;
+		}
+		if (existingValue != null) {
+			return existingValue;
+		}
+		return defaultValue;
 	}
 
 	private Boolean activeOrDefault(Boolean active) {

@@ -16,6 +16,14 @@ export interface MasterDataFormSubmitEvent {
   readonly value: Record<string, unknown>;
 }
 
+interface MasterDataFormFieldGroup {
+  readonly id: string;
+  readonly titleKey: I18nKey | null;
+  readonly descriptionKey: I18nKey | null;
+  readonly iconClass: string | null;
+  readonly fields: readonly MasterDataFormField[];
+}
+
 @Component({
   selector: 'app-master-data-form',
   imports: [AppButtonComponent, ReactiveFormsModule, AppCheckboxComponent, AppInputComponent, LookupSelectComponent],
@@ -38,6 +46,7 @@ export class MasterDataFormComponent implements OnChanges, OnDestroy, OnInit {
   protected form = new FormGroup<Record<string, FormControl<unknown>>>({});
   protected submitted = false;
   protected normalizedFields: readonly MasterDataFormField[] = [];
+  protected groupedFields: readonly MasterDataFormFieldGroup[] = [];
   private dependencySubscriptions: Subscription[] = [];
 
   ngOnInit(): void {
@@ -149,6 +158,7 @@ export class MasterDataFormComponent implements OnChanges, OnDestroy, OnInit {
 
     this.form = new FormGroup(controls);
     this.normalizedFields = normalizedFields;
+    this.groupedFields = this.groupFields(normalizedFields);
     this.hydrateInitialLookupValues();
     this.setupDependencyHandling();
   }
@@ -172,6 +182,10 @@ export class MasterDataFormComponent implements OnChanges, OnDestroy, OnInit {
 
     if (rawValue !== undefined && rawValue !== null) {
       return rawValue;
+    }
+
+    if (field.defaultValue !== undefined) {
+      return field.defaultValue;
     }
 
     return this.fieldType(field) === 'boolean' ? false : '';
@@ -254,5 +268,29 @@ export class MasterDataFormComponent implements OnChanges, OnDestroy, OnInit {
   private clearDependencySubscriptions(): void {
     this.dependencySubscriptions.forEach((subscription) => subscription.unsubscribe());
     this.dependencySubscriptions = [];
+  }
+
+  private groupFields(fields: readonly MasterDataFormField[]): readonly MasterDataFormFieldGroup[] {
+    const groups: MasterDataFormFieldGroup[] = [];
+
+    for (const field of fields) {
+      const sectionId = `${field.sectionTitleKey ?? 'default'}::${field.sectionDescriptionKey ?? ''}`;
+      const existingGroup = groups.find((group) => group.id === sectionId);
+
+      if (existingGroup) {
+        (existingGroup.fields as MasterDataFormField[]).push(field);
+        continue;
+      }
+
+      groups.push({
+        id: sectionId,
+        titleKey: field.sectionTitleKey ?? null,
+        descriptionKey: field.sectionDescriptionKey ?? null,
+        iconClass: field.sectionIcon ?? null,
+        fields: [field]
+      });
+    }
+
+    return groups;
   }
 }

@@ -25,6 +25,15 @@ import {
 } from '../leave-request/shared/leave-request-status-badge.config';
 import { buildLeaveRequestDurationPreview, LeaveRequestDurationPreview } from '../leave-request/shared/leave-request-duration-preview.util';
 import {
+  calculateHourlyDurationHours,
+  getDurationModeLabelKey,
+  getHalfDayPeriodLabelKey,
+  isSingleDateDurationMode,
+  LeaveRequestDurationMode,
+  LeaveRequestHalfDayPeriod,
+  resolveDurationModeFromUnitType
+} from '../leave-request/shared/leave-request-duration-mode';
+import {
   LeaveRequestAdministrationCreateRequest,
   LeaveRequestAdministrationDetail,
   LeaveRequestAdministrationEmployeeOption,
@@ -70,14 +79,38 @@ function optionalNonNegativeNumberValidator(): ValidatorFn {
 
 function leaveRequestAdministrationFormValidator(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
+    const durationMode = String(control.get('durationMode')?.value ?? '').trim();
     const startDate = String(control.get('startDate')?.value ?? '').trim();
     const endDate = String(control.get('endDate')?.value ?? '').trim();
+    const halfDayPeriod = String(control.get('halfDayPeriod')?.value ?? '').trim();
+    const startTime = String(control.get('startTime')?.value ?? '').trim();
+    const endTime = String(control.get('endTime')?.value ?? '').trim();
     const urgent = control.get('urgent')?.value === true;
     const urgentReason = String(control.get('urgentReason')?.value ?? '').trim();
     const errors: ValidationErrors = {};
 
     if (startDate && endDate && endDate < startDate) {
       errors['invalidDateRange'] = true;
+    }
+
+    if (durationMode === 'HALF_DAY') {
+      if (startDate && endDate && endDate !== startDate) {
+        errors['singleDateRequired'] = true;
+      }
+      if (!halfDayPeriod) {
+        errors['halfDayPeriodRequired'] = true;
+      }
+    }
+
+    if (durationMode === 'HOURLY') {
+      if (startDate && endDate && endDate !== startDate) {
+        errors['singleDateRequired'] = true;
+      }
+      if (!startTime || !endTime) {
+        errors['timeRangeRequired'] = true;
+      } else if (calculateHourlyDurationHours(startTime, endTime) == null) {
+        errors['invalidTimeRange'] = true;
+      }
     }
 
     if (urgent && !urgentReason) {
@@ -182,6 +215,10 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
     leaveRequestTypeId: ['', [Validators.required]],
     startDate: ['', [Validators.required]],
     endDate: ['', [Validators.required]],
+    durationMode: [''],
+    halfDayPeriod: [''],
+    startTime: [''],
+    endTime: [''],
     deductFromBalance: [false],
     deductedDays: ['', [optionalNonNegativeNumberValidator()]],
     reason: ['', [Validators.maxLength(1000)]],
@@ -192,10 +229,23 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   }, {
     validators: leaveRequestAdministrationFormValidator()
   });
+  protected readonly durationMode = computed<LeaveRequestDurationMode | null>(() => {
+    const explicitDurationMode = normalizeDurationMode(this.form.controls.durationMode.value);
+    if (explicitDurationMode) {
+      return explicitDurationMode;
+    }
+
+    return resolveDurationModeFromUnitType(this.selectedLeaveRequestTypeOption()?.metadata?.['unitType']);
+  });
 
   constructor() {
-    this.form.controls.startDate.valueChanges.subscribe(() => this.refreshDurationPreview());
+    this.form.controls.startDate.valueChanges.subscribe((startDate) => {
+      this.syncSingleDateModeRange(startDate);
+      this.refreshDurationPreview();
+    });
     this.form.controls.endDate.valueChanges.subscribe(() => this.refreshDurationPreview());
+    this.form.controls.startTime.valueChanges.subscribe(() => this.form.updateValueAndValidity({ emitEvent: false }));
+    this.form.controls.endTime.valueChanges.subscribe(() => this.form.updateValueAndValidity({ emitEvent: false }));
     this.load();
   }
 
@@ -250,6 +300,44 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       || this.hasNoWorkingDaysError();
   }
 
+  protected durationModeLabel(): string {
+    const durationMode = this.durationMode();
+    if (!durationMode) {
+      return this.i18n.t('leaveRequestAdministration.values.notAvailable');
+    }
+
+    return this.i18n.t(getDurationModeLabelKey(durationMode));
+  }
+
+  protected isHalfDayMode(): boolean {
+    return this.durationMode() === 'HALF_DAY';
+  }
+
+  protected isHourlyMode(): boolean {
+    return this.durationMode() === 'HOURLY';
+  }
+
+  protected halfDayPeriodPreview(): string {
+    const halfDayPeriod = normalizeHalfDayPeriod(this.form.controls.halfDayPeriod.value);
+    if (!halfDayPeriod) {
+      return this.i18n.t('leaveRequest.preview.notAvailable');
+    }
+
+    return this.i18n.t(getHalfDayPeriodLabelKey(halfDayPeriod));
+  }
+
+  protected hourlyDurationPreview(): string {
+    const durationHours = calculateHourlyDurationHours(
+      this.form.controls.startTime.value,
+      this.form.controls.endTime.value
+    );
+    if (durationHours == null) {
+      return this.i18n.t('leaveRequest.preview.notAvailable');
+    }
+
+    return this.i18n.t('leaveRequest.preview.hourlyValue', { hours: durationHours });
+  }
+
   protected goBack(): void {
     void this.router.navigate(['/admin/leave-requests']);
   }
@@ -279,6 +367,7 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       if (selectedTypeTenantId && selectedTypeTenantId !== this.currentTenantId()) {
         this.form.controls.leaveRequestTypeId.setValue('');
         this.selectedLeaveRequestTypeOption.set(null);
+        this.syncDurationModeFromSelectedType();
       }
     }
 
@@ -287,6 +376,7 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
 
   protected rememberLeaveRequestType(option: LookupOption | null): void {
     this.selectedLeaveRequestTypeOption.set(option);
+    this.syncDurationModeFromSelectedType();
   }
 
   protected handleUrgentChange(urgent: boolean): void {
@@ -360,6 +450,9 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       | 'leaveRequestTypeId'
       | 'startDate'
       | 'endDate'
+      | 'halfDayPeriod'
+      | 'startTime'
+      | 'endTime'
       | 'deductedDays'
       | 'reason'
       | 'comments'
@@ -386,8 +479,24 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       return this.i18n.t('leaveRequestAdministration.form.validation.dateRange');
     }
 
+    if ((controlName === 'startDate' || controlName === 'endDate') && this.form.hasError('singleDateRequired')) {
+      return this.i18n.t('leaveRequest.validation.singleDateRequired');
+    }
+
     if (controlName === 'endDate' && this.hasNoWorkingDaysError()) {
       return this.i18n.t('leaveRequest.preview.noWorkingDaysBlocking');
+    }
+
+    if (controlName === 'halfDayPeriod' && this.form.hasError('halfDayPeriodRequired')) {
+      return this.i18n.t('leaveRequest.validation.halfDayPeriodRequired');
+    }
+
+    if ((controlName === 'startTime' || controlName === 'endTime') && this.form.hasError('timeRangeRequired')) {
+      return this.i18n.t('leaveRequest.validation.timeRangeRequired');
+    }
+
+    if (controlName === 'endTime' && this.form.hasError('invalidTimeRange')) {
+      return this.i18n.t('leaveRequest.validation.invalidTimeRange');
     }
 
     if (controlName === 'urgentReason' && this.form.hasError('urgentReasonRequired')) {
@@ -540,6 +649,10 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       leaveRequestTypeId: '',
       startDate: '',
       endDate: '',
+      durationMode: '',
+      halfDayPeriod: '',
+      startTime: '',
+      endTime: '',
       deductFromBalance: false,
       deductedDays: '',
       reason: '',
@@ -554,11 +667,17 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   }
 
   private populateEditForm(leaveRequest: LeaveRequestAdministrationDetail): void {
+    const durationModeFromType = resolveDurationModeFromUnitType(leaveRequest.leaveRequestType?.unitType);
+
     this.form.reset({
       employeeId: leaveRequest.employee?.id ?? '',
       leaveRequestTypeId: leaveRequest.leaveRequestType?.id ?? '',
       startDate: leaveRequest.startDate,
       endDate: leaveRequest.endDate,
+      durationMode: durationModeFromType ?? leaveRequest.durationMode,
+      halfDayPeriod: leaveRequest.halfDayPeriod ?? '',
+      startTime: normalizeTimeValue(leaveRequest.startTime) ?? '',
+      endTime: normalizeTimeValue(leaveRequest.endTime) ?? '',
       deductFromBalance: false,
       deductedDays: '',
       reason: leaveRequest.reason ?? '',
@@ -620,7 +739,17 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       employeeId: value.employeeId,
       leaveRequestTypeId: value.leaveRequestTypeId,
       startDate: value.startDate,
-      endDate: value.endDate,
+      endDate: isSingleDateDurationMode(this.durationMode()) ? value.startDate : value.endDate,
+      durationMode: this.durationMode(),
+      halfDayPeriod: this.durationMode() === 'HALF_DAY'
+        ? normalizeHalfDayPeriod(value.halfDayPeriod)
+        : null,
+      startTime: this.durationMode() === 'HOURLY'
+        ? normalizeTimeValue(value.startTime)
+        : null,
+      endTime: this.durationMode() === 'HOURLY'
+        ? normalizeTimeValue(value.endTime)
+        : null,
       deductFromBalance: false,
       deductedDays: null,
       reason: this.optionalValue(value.reason),
@@ -638,7 +767,17 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       employeeId: value.employeeId,
       leaveRequestTypeId: value.leaveRequestTypeId,
       startDate: value.startDate,
-      endDate: value.endDate,
+      endDate: isSingleDateDurationMode(this.durationMode()) ? value.startDate : value.endDate,
+      durationMode: this.durationMode(),
+      halfDayPeriod: this.durationMode() === 'HALF_DAY'
+        ? normalizeHalfDayPeriod(value.halfDayPeriod)
+        : null,
+      startTime: this.durationMode() === 'HOURLY'
+        ? normalizeTimeValue(value.startTime)
+        : null,
+      endTime: this.durationMode() === 'HOURLY'
+        ? normalizeTimeValue(value.endTime)
+        : null,
       deductFromBalance: false,
       deductedDays: null,
       reason: this.optionalValue(value.reason),
@@ -693,7 +832,10 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
     return {
       id: reference.id,
       code: reference.code,
-      name: reference.name
+      name: reference.name,
+      metadata: {
+        unitType: reference.unitType ?? ''
+      }
     };
   }
 
@@ -742,7 +884,7 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
     this.previewNonWorkingDays.set(null);
 
     const startDate = this.form.controls.startDate.value.trim();
-    const endDate = this.form.controls.endDate.value.trim();
+    const endDate = this.effectiveEndDate();
     const companyProfileId = this.currentCompanyProfileId();
     if (!startDate || !endDate || !companyProfileId || endDate < startDate) {
       return;
@@ -763,6 +905,45 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       });
   }
 
+  private syncDurationModeFromSelectedType(): void {
+    const durationMode = resolveDurationModeFromUnitType(this.selectedLeaveRequestTypeOption()?.metadata?.['unitType']);
+    this.form.controls.durationMode.setValue(durationMode ?? '', { emitEvent: false });
+
+    if (durationMode === 'HALF_DAY') {
+      this.form.controls.startTime.setValue('', { emitEvent: false });
+      this.form.controls.endTime.setValue('', { emitEvent: false });
+      this.syncSingleDateModeRange(this.form.controls.startDate.value);
+    } else if (durationMode === 'HOURLY') {
+      this.form.controls.halfDayPeriod.setValue('', { emitEvent: false });
+      this.syncSingleDateModeRange(this.form.controls.startDate.value);
+    } else {
+      this.form.controls.halfDayPeriod.setValue('', { emitEvent: false });
+      this.form.controls.startTime.setValue('', { emitEvent: false });
+      this.form.controls.endTime.setValue('', { emitEvent: false });
+    }
+
+    this.form.updateValueAndValidity({ emitEvent: false });
+    this.refreshDurationPreview();
+  }
+
+  private syncSingleDateModeRange(startDate: string): void {
+    if (!isSingleDateDurationMode(this.durationMode())) {
+      return;
+    }
+
+    this.form.controls.endDate.setValue(startDate.trim(), { emitEvent: false });
+    this.form.updateValueAndValidity({ emitEvent: false });
+  }
+
+  private effectiveEndDate(): string {
+    const startDate = this.form.controls.startDate.value.trim();
+    if (isSingleDateDurationMode(this.durationMode())) {
+      return startDate;
+    }
+
+    return this.form.controls.endDate.value.trim();
+  }
+
   private currentCompanyProfileId(): string | null {
     const selectedCompanyProfileId = this.selectedEmployee()?.companyProfile?.id?.trim();
     if (selectedCompanyProfileId) {
@@ -771,4 +952,19 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
 
     return this.leaveRequest()?.companyProfile?.id?.trim() || null;
   }
+}
+
+function normalizeDurationMode(value: string | null | undefined): LeaveRequestDurationMode | null {
+  return value === 'FULL_DAY' || value === 'HALF_DAY' || value === 'HOURLY'
+    ? value
+    : null;
+}
+
+function normalizeHalfDayPeriod(value: string | null | undefined): LeaveRequestHalfDayPeriod | null {
+  return value === 'AM' || value === 'PM' ? value : null;
+}
+
+function normalizeTimeValue(value: string | null | undefined): string | null {
+  const normalized = String(value ?? '').trim();
+  return normalized ? normalized.slice(0, 5) : null;
 }

@@ -97,6 +97,64 @@ describe('MasterDataFormComponent', () => {
     expect(input.value).toBe('HR');
   });
 
+  it('renders grouped leave request type policy fields with select defaults', () => {
+    component.mode = 'create';
+    component.resourceTitleKey = 'masterData.entities.leaveRequestTypes';
+    component.fields = [
+      { key: 'name', labelKey: 'masterData.columns.name', required: true },
+      {
+        key: 'calculationMode',
+        labelKey: 'masterData.columns.calculationMode',
+        type: 'select',
+        required: true,
+        defaultValue: 'BUSINESS_DAYS',
+        sectionTitleKey: 'masterData.form.sections.leaveRequestTypePolicies',
+        sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypePoliciesDescription',
+        options: [
+          { value: 'BUSINESS_DAYS', labelKey: 'masterData.leaveRequestType.calculationMode.businessDays' },
+          { value: 'CALENDAR_DAYS', labelKey: 'masterData.leaveRequestType.calculationMode.calendarDays' }
+        ]
+      },
+      {
+        key: 'excludeHolidays',
+        labelKey: 'masterData.columns.excludeHolidays',
+        type: 'boolean',
+        defaultValue: true,
+        sectionTitleKey: 'masterData.form.sections.leaveRequestTypePolicies',
+        sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypePoliciesDescription'
+      },
+      {
+        key: 'requiresApproval',
+        labelKey: 'masterData.columns.requiresApproval',
+        type: 'boolean',
+        defaultValue: true,
+        sectionTitleKey: 'masterData.form.sections.leaveRequestTypePolicies',
+        sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypePoliciesDescription'
+      }
+    ];
+
+    fixture.detectChanges();
+    const componentWithForm = component as MasterDataFormComponent & {
+      form: MasterDataFormComponent['form'];
+    };
+
+    const sectionTitle = fixture.nativeElement.querySelector('.master-data-form-section-title') as HTMLElement;
+    const sectionDescription = fixture.nativeElement.querySelector('.master-data-form-section-description') as HTMLElement;
+    const select = fixture.nativeElement.querySelector('.master-data-form-select') as HTMLSelectElement;
+    const checkboxes = fixture.nativeElement.querySelectorAll('app-checkbox input[type="checkbox"]') as NodeListOf<HTMLInputElement>;
+
+    expect(sectionTitle.textContent).toContain('Regole e requisiti');
+    expect(sectionDescription.textContent).toContain('saldo ferie');
+    expect(select.value).toBe('BUSINESS_DAYS');
+    expect(Array.from(select.options).map((option) => option.value)).toEqual(['BUSINESS_DAYS', 'CALENDAR_DAYS']);
+    expect(componentWithForm.form.controls['calculationMode'].value).toBe('BUSINESS_DAYS');
+    expect(componentWithForm.form.controls['excludeHolidays'].value).toBe(true);
+    expect(componentWithForm.form.controls['requiresApproval'].value).toBe(true);
+    expect(checkboxes).toHaveLength(2);
+    expect(checkboxes[0].checked).toBe(true);
+    expect(checkboxes[1].checked).toBe(true);
+  });
+
   it('keeps fields readonly in view mode', () => {
     component.mode = 'view';
     component.resourceTitleKey = 'masterData.entities.departments';

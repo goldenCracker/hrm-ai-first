@@ -10,7 +10,10 @@ import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.leave.LeaveRequest;
+import com.odsoftware.hrm.entity.leave.LeaveRequestDurationMode;
+import com.odsoftware.hrm.entity.leave.LeaveRequestHalfDayPeriod;
 import com.odsoftware.hrm.entity.leave.LeaveRequestStatus;
+import com.odsoftware.hrm.entity.master.LeaveRequestUnitType;
 import com.odsoftware.hrm.entity.master.LeaveRequestType;
 import com.odsoftware.hrm.entity.master.Permission;
 import com.odsoftware.hrm.entity.master.Role;
@@ -37,6 +40,7 @@ import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -187,6 +191,8 @@ class LeaveRequestAdministrationControllerTests {
 				.andExpect(jsonPath("$.companyProfile.id").value(FOUNDATION_COMPANY_PROFILE_ID.toString()))
 				.andExpect(jsonPath("$.employee.id").value(employee.getId().toString()))
 				.andExpect(jsonPath("$.leaveRequestType.id").value(leaveRequestType.getId().toString()))
+				.andExpect(jsonPath("$.leaveRequestType.unitType").value("DAYS"))
+				.andExpect(jsonPath("$.durationMode").value("FULL_DAY"))
 				.andExpect(jsonPath("$.status").value("SUBMITTED"))
 				.andExpect(jsonPath("$.comments").value("Reviewed by admin"))
 				.andExpect(jsonPath("$.rejectionNote").value("Missing supporting documentation"))
@@ -322,6 +328,7 @@ class LeaveRequestAdministrationControllerTests {
 						.with(leaveRequestTenantCaller()))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.status").value("DRAFT"))
+				.andExpect(jsonPath("$.durationMode").value("FULL_DAY"))
 				.andExpect(jsonPath("$.employee.id").value(employee.getId().toString()))
 				.andExpect(jsonPath("$.companyProfile.id").value(FOUNDATION_COMPANY_PROFILE_ID.toString()))
 				.andExpect(jsonPath("$.leaveRequestType.id").value(leaveRequestType.getId().toString()))
@@ -329,7 +336,9 @@ class LeaveRequestAdministrationControllerTests {
 
 		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
 		assertThat(leaveRequestRepository.findById(leaveRequestId)).isPresent();
-		assertThat(leaveRequestRepository.findById(leaveRequestId).orElseThrow().getStatus()).isEqualTo(LeaveRequestStatus.DRAFT);
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getStatus()).isEqualTo(LeaveRequestStatus.DRAFT);
+		assertThat(persisted.getDurationMode()).isEqualTo(LeaveRequestDurationMode.FULL_DAY);
 	}
 
 	@Test
@@ -359,12 +368,14 @@ class LeaveRequestAdministrationControllerTests {
 						.with(leaveRequestTenantCaller()))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.status").value("SUBMITTED"))
+				.andExpect(jsonPath("$.durationMode").value("FULL_DAY"))
 				.andExpect(jsonPath("$.reason").value("Planned leave"))
 				.andExpect(jsonPath("$.urgent").value(false))
 				.andReturn();
 
 		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
 		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getDurationMode()).isEqualTo(LeaveRequestDurationMode.FULL_DAY);
 		assertThat(persisted.getDurationDays()).isEqualByComparingTo(new BigDecimal("5.00"));
 		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(new BigDecimal("5.000"));
 	}
@@ -409,12 +420,14 @@ class LeaveRequestAdministrationControllerTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.employee.id").value(updatedEmployee.getId().toString()))
 				.andExpect(jsonPath("$.leaveRequestType.id").value(updatedType.getId().toString()))
+				.andExpect(jsonPath("$.durationMode").value("FULL_DAY"))
 				.andExpect(jsonPath("$.status").value("SUBMITTED"))
 				.andExpect(jsonPath("$.reason").value("Updated leave reason"))
 				.andExpect(jsonPath("$.urgent").value(true))
 				.andExpect(jsonPath("$.urgentReason").value("Urgent schedule change"));
 
 		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequest.getId()).orElseThrow();
+		assertThat(persisted.getDurationMode()).isEqualTo(LeaveRequestDurationMode.FULL_DAY);
 		assertThat(persisted.getDurationDays()).isEqualByComparingTo(new BigDecimal("5.00"));
 		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(new BigDecimal("5.000"));
 	}
@@ -1002,6 +1015,145 @@ class LeaveRequestAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void leaveRequestAdministrationCreatesHalfDayRequest() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06822_EMPLOYEE_HALF_ADMIN",
+				"Half",
+				"Admin",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06822_TYPE_HALF_ADMIN",
+				"Task 068.22 Half Day Admin",
+				true,
+				LeaveRequestUnitType.HALF_DAY);
+
+		MvcResult result = mockMvc.perform(postJson("/api/admin/leave-requests", halfDayRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						"2026-08-10",
+						"AM"))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.durationMode").value("HALF_DAY"))
+				.andExpect(jsonPath("$.halfDayPeriod").value("AM"))
+				.andExpect(jsonPath("$.durationDays").value(0.5))
+				.andExpect(jsonPath("$.durationHours").doesNotExist())
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getDurationMode()).isEqualTo(LeaveRequestDurationMode.HALF_DAY);
+		assertThat(persisted.getHalfDayPeriod()).isEqualTo(LeaveRequestHalfDayPeriod.AM);
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo("0.50");
+		assertThat(persisted.getDurationHours()).isNull();
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationCreatesHourlyRequest() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06822_EMPLOYEE_HOURLY_ADMIN",
+				"Hourly",
+				"Admin",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06822_TYPE_HOURLY_ADMIN",
+				"Task 068.22 Hourly Admin",
+				true,
+				LeaveRequestUnitType.HOURS);
+
+		MvcResult result = mockMvc.perform(postJson("/api/admin/leave-requests", hourlyRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						"2026-08-10",
+						"09:00",
+						"12:30"))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.durationMode").value("HOURLY"))
+				.andExpect(jsonPath("$.startTime").value("09:00:00"))
+				.andExpect(jsonPath("$.endTime").value("12:30:00"))
+				.andExpect(jsonPath("$.durationDays").doesNotExist())
+				.andExpect(jsonPath("$.durationHours").value(3.5))
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getDurationMode()).isEqualTo(LeaveRequestDurationMode.HOURLY);
+		assertThat(persisted.getStartTime()).isEqualTo(LocalTime.of(9, 0));
+		assertThat(persisted.getEndTime()).isEqualTo(LocalTime.of(12, 30));
+		assertThat(persisted.getDurationDays()).isNull();
+		assertThat(persisted.getDurationHours()).isEqualByComparingTo("3.50");
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationRejectsDurationModeUnitMismatch() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06822_EMPLOYEE_MISMATCH_ADMIN",
+				"Mismatch",
+				"Admin",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06822_TYPE_MISMATCH_ADMIN",
+				"Task 068.22 Mismatch Admin",
+				true,
+				LeaveRequestUnitType.DAYS);
+
+		mockMvc.perform(postJson("/api/admin/leave-requests", hourlyRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						"2026-08-10",
+						"09:00",
+						"12:00"))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Leave request duration mode does not match leave request type unit: DAYS"));
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationRejectsInvalidHourlyTimeRange() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06822_EMPLOYEE_HOURLY_INVALID_ADMIN",
+				"Invalid",
+				"Hourly",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06822_TYPE_HOURLY_INVALID_ADMIN",
+				"Task 068.22 Hourly Invalid Admin",
+				true,
+				LeaveRequestUnitType.HOURS);
+
+		mockMvc.perform(postJson("/api/admin/leave-requests", hourlyRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						"2026-08-10",
+						"12:00",
+						"09:00"))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Hourly leave request end time must be after start time"));
+	}
+
+	@Test
+	@WithMockUser
 	void leaveRequestAdministrationRejectsInactiveLeaveRequestType() throws Exception {
 		Employee employee = saveEmployee(
 				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
@@ -1494,10 +1646,20 @@ class LeaveRequestAdministrationControllerTests {
 	}
 
 	private LeaveRequestType saveLeaveRequestType(Tenant tenant, String code, String name, boolean active) {
+		return saveLeaveRequestType(tenant, code, name, active, LeaveRequestUnitType.DAYS);
+	}
+
+	private LeaveRequestType saveLeaveRequestType(
+			Tenant tenant,
+			String code,
+			String name,
+			boolean active,
+			LeaveRequestUnitType unitType) {
 		LeaveRequestType leaveRequestType = new LeaveRequestType();
 		leaveRequestType.setTenantId(tenant.getId());
 		leaveRequestType.setCode(code);
 		leaveRequestType.setName(name);
+		leaveRequestType.setUnitType(unitType);
 		leaveRequestType.setRequiresApproval(true);
 		leaveRequestType.setActive(active);
 		return leaveRequestTypeRepository.saveAndFlush(leaveRequestType);
@@ -1530,6 +1692,7 @@ class LeaveRequestAdministrationControllerTests {
 		leaveRequest.setLeaveRequestType(leaveRequestType);
 		leaveRequest.setStartDate(LocalDate.of(2026, 8, 1));
 		leaveRequest.setEndDate(LocalDate.of(2026, 8, 3));
+		leaveRequest.setDurationMode(LeaveRequestDurationMode.FULL_DAY);
 		leaveRequest.setDurationDays(new BigDecimal("3.00"));
 		leaveRequest.setDeductFromBalance(true);
 		leaveRequest.setDeductedDays(new BigDecimal("3.000"));
@@ -1608,6 +1771,32 @@ class LeaveRequestAdministrationControllerTests {
 		request.put("reason", " Shared range ");
 		request.put("urgent", false);
 		request.put("urgentReason", null);
+		return request;
+	}
+
+	private Map<String, Object> halfDayRequest(
+			UUID tenantId,
+			UUID employeeId,
+			UUID leaveRequestTypeId,
+			String date,
+			String halfDayPeriod) {
+		Map<String, Object> request = createRequest(tenantId, employeeId, leaveRequestTypeId, date, date, null, null);
+		request.put("durationMode", "HALF_DAY");
+		request.put("halfDayPeriod", halfDayPeriod);
+		return request;
+	}
+
+	private Map<String, Object> hourlyRequest(
+			UUID tenantId,
+			UUID employeeId,
+			UUID leaveRequestTypeId,
+			String date,
+			String startTime,
+			String endTime) {
+		Map<String, Object> request = createRequest(tenantId, employeeId, leaveRequestTypeId, date, date, null, null);
+		request.put("durationMode", "HOURLY");
+		request.put("startTime", startTime);
+		request.put("endTime", endTime);
 		return request;
 	}
 

@@ -423,6 +423,98 @@ class MasterDataHrBusinessControllerTests {
 
 	@Test
 	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void leaveRequestTypeCreateAppliesDefaultCalculationPolicy() throws Exception {
+		MvcResult result = mockMvc.perform(postJson(
+				"/api/master-data/hr-business/leave-request-types",
+				Map.of(
+						"tenantId", FOUNDATION_TENANT_ID,
+						"name", "Task 068.21 Default Leave Request Type")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.tenantId").value(FOUNDATION_TENANT_ID.toString()))
+				.andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.matchesPattern("^LR\\d{3}$")))
+				.andExpect(jsonPath("$.name").value("Task 068.21 Default Leave Request Type"))
+				.andExpect(jsonPath("$.active").value(true))
+				.andExpect(jsonPath("$.calculationMode").value("BUSINESS_DAYS"))
+				.andExpect(jsonPath("$.excludeHolidays").value(true))
+				.andExpect(jsonPath("$.excludeWeeklyNonWorkingDays").value(true))
+				.andExpect(jsonPath("$.affectsBalance").value(true))
+				.andExpect(jsonPath("$.unitType").value("DAYS"))
+				.andExpect(jsonPath("$.requiresReason").value(false))
+				.andExpect(jsonPath("$.requiresAttachment").value(false))
+				.andExpect(jsonPath("$.requiresApproval").value(true))
+				.andReturn();
+
+		LeaveRequestType entity = leaveRequestTypeRepository.findById(responseId(result)).orElseThrow();
+		assertThat(entity.getCalculationMode().name()).isEqualTo("BUSINESS_DAYS");
+		assertThat(entity.getExcludeHolidays()).isTrue();
+		assertThat(entity.getExcludeWeeklyNonWorkingDays()).isTrue();
+		assertThat(entity.getAffectsBalance()).isTrue();
+		assertThat(entity.getUnitType().name()).isEqualTo("DAYS");
+		assertThat(entity.getRequiresReason()).isFalse();
+		assertThat(entity.getRequiresAttachment()).isFalse();
+		assertThat(entity.getRequiresApproval()).isTrue();
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void leaveRequestTypeUpdatePersistsConfiguredCalculationPolicy() throws Exception {
+		UUID leaveRequestTypeId = createTenantMaster(
+				"/api/master-data/hr-business/leave-request-types",
+				"TASK06821_LRT",
+				"Task 068.21 Leave Request Type");
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("tenantId", FOUNDATION_TENANT_ID);
+		request.put("name", "Task 068.21 Leave Request Type Updated");
+		request.put("active", true);
+		request.put("calculationMode", "CALENDAR_DAYS");
+		request.put("excludeHolidays", false);
+		request.put("excludeWeeklyNonWorkingDays", false);
+		request.put("affectsBalance", false);
+		request.put("unitType", "HALF_DAY");
+		request.put("requiresReason", true);
+		request.put("requiresAttachment", true);
+		request.put("requiresApproval", false);
+
+		mockMvc.perform(putJson(
+				"/api/master-data/hr-business/leave-request-types/" + leaveRequestTypeId,
+				request))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(leaveRequestTypeId.toString()))
+				.andExpect(jsonPath("$.calculationMode").value("CALENDAR_DAYS"))
+				.andExpect(jsonPath("$.excludeHolidays").value(false))
+				.andExpect(jsonPath("$.excludeWeeklyNonWorkingDays").value(false))
+				.andExpect(jsonPath("$.affectsBalance").value(false))
+				.andExpect(jsonPath("$.unitType").value("HALF_DAY"))
+				.andExpect(jsonPath("$.requiresReason").value(true))
+				.andExpect(jsonPath("$.requiresAttachment").value(true))
+				.andExpect(jsonPath("$.requiresApproval").value(false));
+
+		LeaveRequestType entity = leaveRequestTypeRepository.findById(leaveRequestTypeId).orElseThrow();
+		assertThat(entity.getName()).isEqualTo("Task 068.21 Leave Request Type Updated");
+		assertThat(entity.getCalculationMode().name()).isEqualTo("CALENDAR_DAYS");
+		assertThat(entity.getExcludeHolidays()).isFalse();
+		assertThat(entity.getExcludeWeeklyNonWorkingDays()).isFalse();
+		assertThat(entity.getAffectsBalance()).isFalse();
+		assertThat(entity.getUnitType().name()).isEqualTo("HALF_DAY");
+		assertThat(entity.getRequiresReason()).isTrue();
+		assertThat(entity.getRequiresAttachment()).isTrue();
+		assertThat(entity.getRequiresApproval()).isFalse();
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void leaveRequestTypeCreateRejectsInvalidPolicyEnumValue() throws Exception {
+		mockMvc.perform(postJson(
+				"/api/master-data/hr-business/leave-request-types",
+				Map.of(
+						"tenantId", FOUNDATION_TENANT_ID,
+						"name", "Task 068.21 Invalid Policy",
+						"calculationMode", "INVALID_MODE")))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
 	void masterDataHrBusinessPhysicalDeleteReturnsConflictForReferencedRecord() throws Exception {
 		CreatedTenantMaster department = createTenantMasterWithCode(
 				"/api/master-data/hr-business/departments",

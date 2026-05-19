@@ -23,6 +23,9 @@ import {
   LEAVE_REQUEST_STATUSES
 } from '../leave-request/shared/leave-request-status-badge.config';
 import {
+  getHalfDayPeriodLabelKey
+} from '../leave-request/shared/leave-request-duration-mode';
+import {
   DEFAULT_LEAVE_REQUEST_ADMIN_PAGE_SIZE,
   EMPTY_LEAVE_REQUEST_ADMIN_PAGE,
   LeaveRequestAdministrationColumn,
@@ -102,7 +105,8 @@ export class LeaveRequestAdministrationComponent {
       key: 'durationDays',
       labelKey: 'leaveRequestAdministration.fields.duration',
       type: 'decimal',
-      minWidth: '8rem'
+      minWidth: '8rem',
+      formatter: (_value, row) => this.durationLabel(row as LeaveRequestAdministrationListItem)
     },
     {
       key: 'status',
@@ -431,7 +435,31 @@ export class LeaveRequestAdministrationComponent {
   }
 
   private formatPeriod(row: LeaveRequestAdministrationListItem): string {
+    if (row.durationMode === 'HOURLY' && row.startTime && row.endTime) {
+      return `${this.formatDate(row.startDate)} ${row.startTime.slice(0, 5)} - ${row.endTime.slice(0, 5)}`;
+    }
+
+    if (row.durationMode === 'HALF_DAY' && row.halfDayPeriod) {
+      return `${this.formatDate(row.startDate)} - ${this.i18n.t(getHalfDayPeriodLabelKey(row.halfDayPeriod))}`;
+    }
+
     return `${this.formatDate(row.startDate)} - ${this.formatDate(row.endDate)}`;
+  }
+
+  private durationLabel(row: LeaveRequestAdministrationListItem): string {
+    if (row.durationMode === 'HOURLY' && row.durationHours != null && String(row.durationHours).trim() !== '') {
+      return this.i18n.t('leaveRequest.preview.hourlyValue', { hours: row.durationHours });
+    }
+
+    if (row.durationMode === 'HALF_DAY') {
+      return row.halfDayPeriod
+        ? `0.5 ${this.i18n.t(getHalfDayPeriodLabelKey(row.halfDayPeriod))}`
+        : '0.5';
+    }
+
+    return row.durationDays == null
+      ? this.i18n.t('leaveRequestAdministration.values.notAvailable')
+      : String(row.durationDays);
   }
 
   private formatDate(value: string): string {

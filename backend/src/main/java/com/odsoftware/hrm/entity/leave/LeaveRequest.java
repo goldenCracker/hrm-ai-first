@@ -21,6 +21,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -59,9 +60,28 @@ public class LeaveRequest {
 	@Column(name = "end_date")
 	private LocalDate endDate;
 
+	@NotNull
+	@Enumerated(EnumType.STRING)
+	@Column(name = "duration_mode", nullable = false, length = 50)
+	private LeaveRequestDurationMode durationMode = LeaveRequestDurationMode.FULL_DAY;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "half_day_period", length = 50)
+	private LeaveRequestHalfDayPeriod halfDayPeriod;
+
+	@Column(name = "start_time")
+	private LocalTime startTime;
+
+	@Column(name = "end_time")
+	private LocalTime endTime;
+
 	@DecimalMin("0.00")
 	@Column(name = "duration_days", precision = 6, scale = 2)
 	private BigDecimal durationDays;
+
+	@DecimalMin("0.00")
+	@Column(name = "duration_hours", precision = 6, scale = 2)
+	private BigDecimal durationHours;
 
 	@NotNull
 	@Column(name = "deduct_from_balance", nullable = false)
@@ -113,6 +133,9 @@ public class LeaveRequest {
 		this.updatedAt = now;
 		if (this.status == null) {
 			this.status = LeaveRequestStatus.DRAFT;
+		}
+		if (this.durationMode == null) {
+			this.durationMode = LeaveRequestDurationMode.FULL_DAY;
 		}
 		if (this.deductFromBalance == null) {
 			this.deductFromBalance = true;
@@ -179,12 +202,52 @@ public class LeaveRequest {
 		this.endDate = endDate;
 	}
 
+	public LeaveRequestDurationMode getDurationMode() {
+		return durationMode;
+	}
+
+	public void setDurationMode(LeaveRequestDurationMode durationMode) {
+		this.durationMode = durationMode;
+	}
+
+	public LeaveRequestHalfDayPeriod getHalfDayPeriod() {
+		return halfDayPeriod;
+	}
+
+	public void setHalfDayPeriod(LeaveRequestHalfDayPeriod halfDayPeriod) {
+		this.halfDayPeriod = halfDayPeriod;
+	}
+
+	public LocalTime getStartTime() {
+		return startTime;
+	}
+
+	public void setStartTime(LocalTime startTime) {
+		this.startTime = startTime;
+	}
+
+	public LocalTime getEndTime() {
+		return endTime;
+	}
+
+	public void setEndTime(LocalTime endTime) {
+		this.endTime = endTime;
+	}
+
 	public BigDecimal getDurationDays() {
 		return durationDays;
 	}
 
 	public void setDurationDays(BigDecimal durationDays) {
 		this.durationDays = durationDays;
+	}
+
+	public BigDecimal getDurationHours() {
+		return durationHours;
+	}
+
+	public void setDurationHours(BigDecimal durationHours) {
+		this.durationHours = durationHours;
 	}
 
 	public Boolean getDeductFromBalance() {

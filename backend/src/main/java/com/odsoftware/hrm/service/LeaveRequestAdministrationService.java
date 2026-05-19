@@ -32,19 +32,19 @@ public class LeaveRequestAdministrationService {
 	private final EmployeeRepository employeeRepository;
 	private final LeaveRequestTypeRepository leaveRequestTypeRepository;
 	private final CurrentCallerService currentCallerService;
-	private final BusinessDayService businessDayService;
+	private final LeaveRequestDurationResolutionService leaveRequestDurationResolutionService;
 
 	public LeaveRequestAdministrationService(
 			LeaveRequestRepository leaveRequestRepository,
 			EmployeeRepository employeeRepository,
 			LeaveRequestTypeRepository leaveRequestTypeRepository,
 			CurrentCallerService currentCallerService,
-			BusinessDayService businessDayService) {
+			LeaveRequestDurationResolutionService leaveRequestDurationResolutionService) {
 		this.leaveRequestRepository = leaveRequestRepository;
 		this.employeeRepository = employeeRepository;
 		this.leaveRequestTypeRepository = leaveRequestTypeRepository;
 		this.currentCallerService = currentCallerService;
-		this.businessDayService = businessDayService;
+		this.leaveRequestDurationResolutionService = leaveRequestDurationResolutionService;
 	}
 
 	public LeaveRequestAdministrationDetailResponse findLeaveRequestById(UUID leaveRequestId) {
@@ -57,9 +57,17 @@ public class LeaveRequestAdministrationService {
 		Employee employee = findActiveEmployeeForTenant(request.employeeId(), request.tenantId());
 		LeaveRequestType leaveRequestType = findActiveLeaveRequestTypeForTenant(request.leaveRequestTypeId(), request.tenantId());
 		LeaveRequestStatus status = resolveCreateStatus(request.status());
-		validateDateRange(request.startDate(), request.endDate());
 		String urgentReason = validateUrgentReason(request.urgent(), request.urgentReason());
-		BigDecimal durationDays = calculateDurationDays(employee, request.startDate(), request.endDate());
+		LeaveRequestDurationResolutionService.ResolvedLeaveRequestDuration resolvedDuration =
+				leaveRequestDurationResolutionService.resolve(
+						leaveRequestType,
+						employee,
+						request.startDate(),
+						request.endDate(),
+						request.durationMode(),
+						request.halfDayPeriod(),
+						request.startTime(),
+						request.endTime());
 
 		LeaveRequest leaveRequest = new LeaveRequest();
 		leaveRequest.setTenant(employee.getTenant());
@@ -68,9 +76,14 @@ public class LeaveRequestAdministrationService {
 		leaveRequest.setLeaveRequestType(leaveRequestType);
 		leaveRequest.setStartDate(request.startDate());
 		leaveRequest.setEndDate(request.endDate());
-		leaveRequest.setDurationDays(durationDays);
+		leaveRequest.setDurationMode(resolvedDuration.durationMode());
+		leaveRequest.setHalfDayPeriod(resolvedDuration.halfDayPeriod());
+		leaveRequest.setStartTime(resolvedDuration.startTime());
+		leaveRequest.setEndTime(resolvedDuration.endTime());
+		leaveRequest.setDurationDays(resolvedDuration.durationDays());
+		leaveRequest.setDurationHours(resolvedDuration.durationHours());
 		leaveRequest.setDeductFromBalance(request.deductFromBalance());
-		leaveRequest.setDeductedDays(resolveAdminDeductedDays(request.deductedDays(), durationDays));
+		leaveRequest.setDeductedDays(resolveAdminDeductedDays(request.deductedDays(), resolvedDuration.durationDays()));
 		leaveRequest.setReason(clean(request.reason()));
 		leaveRequest.setStatus(status);
 		leaveRequest.setComments(clean(request.comments()));
@@ -89,18 +102,31 @@ public class LeaveRequestAdministrationService {
 		Employee employee = findActiveEmployeeForTenant(request.employeeId(), tenantId);
 		LeaveRequestType leaveRequestType = findActiveLeaveRequestTypeForTenant(request.leaveRequestTypeId(), tenantId);
 		LeaveRequestStatus status = validateOpenStatus(request.status());
-		validateDateRange(request.startDate(), request.endDate());
 		String urgentReason = validateUrgentReason(request.urgent(), request.urgentReason());
-		BigDecimal durationDays = calculateDurationDays(employee, request.startDate(), request.endDate());
+		LeaveRequestDurationResolutionService.ResolvedLeaveRequestDuration resolvedDuration =
+				leaveRequestDurationResolutionService.resolve(
+						leaveRequestType,
+						employee,
+						request.startDate(),
+						request.endDate(),
+						request.durationMode(),
+						request.halfDayPeriod(),
+						request.startTime(),
+						request.endTime());
 
 		leaveRequest.setCompanyProfile(employee.getCompany());
 		leaveRequest.setEmployee(employee);
 		leaveRequest.setLeaveRequestType(leaveRequestType);
 		leaveRequest.setStartDate(request.startDate());
 		leaveRequest.setEndDate(request.endDate());
-		leaveRequest.setDurationDays(durationDays);
+		leaveRequest.setDurationMode(resolvedDuration.durationMode());
+		leaveRequest.setHalfDayPeriod(resolvedDuration.halfDayPeriod());
+		leaveRequest.setStartTime(resolvedDuration.startTime());
+		leaveRequest.setEndTime(resolvedDuration.endTime());
+		leaveRequest.setDurationDays(resolvedDuration.durationDays());
+		leaveRequest.setDurationHours(resolvedDuration.durationHours());
 		leaveRequest.setDeductFromBalance(request.deductFromBalance());
-		leaveRequest.setDeductedDays(resolveAdminDeductedDays(request.deductedDays(), durationDays));
+		leaveRequest.setDeductedDays(resolveAdminDeductedDays(request.deductedDays(), resolvedDuration.durationDays()));
 		leaveRequest.setReason(clean(request.reason()));
 		leaveRequest.setStatus(status);
 		leaveRequest.setComments(clean(request.comments()));
@@ -185,22 +211,10 @@ public class LeaveRequestAdministrationService {
 		throw new InvalidRequestException("Leave request status is not allowed for administration CRUD: " + status);
 	}
 
-	private void validateDateRange(java.time.LocalDate startDate, java.time.LocalDate endDate) {
-		if (endDate.isBefore(startDate)) {
-			throw new InvalidRequestException("Leave request end date must be on or after start date");
-		}
-	}
-
-	private BigDecimal calculateDurationDays(Employee employee, java.time.LocalDate startDate, java.time.LocalDate endDate) {
-		long workingDays = businessDayService.countWorkingDays(
-				startDate,
-				endDate,
-				employee.getTenant().getId(),
-				employee.getCompany().getId());
-		return BigDecimal.valueOf(workingDays).setScale(2);
-	}
-
 	private BigDecimal resolveAdminDeductedDays(BigDecimal requestedDeductedDays, BigDecimal durationDays) {
+		if (durationDays == null) {
+			return null;
+		}
 		return requestedDeductedDays != null
 				? requestedDeductedDays
 				: durationDays.setScale(3);
@@ -243,7 +257,12 @@ public class LeaveRequestAdministrationService {
 				toLeaveRequestTypeReference(leaveRequest.getLeaveRequestType()),
 				leaveRequest.getStartDate(),
 				leaveRequest.getEndDate(),
+				leaveRequest.getDurationMode(),
+				leaveRequest.getHalfDayPeriod(),
+				leaveRequest.getStartTime(),
+				leaveRequest.getEndTime(),
 				leaveRequest.getDurationDays(),
+				leaveRequest.getDurationHours(),
 				leaveRequest.getDeductFromBalance(),
 				leaveRequest.getDeductedDays(),
 				leaveRequest.getReason(),
@@ -259,14 +278,15 @@ public class LeaveRequestAdministrationService {
 	}
 
 	private LeaveRequestAdministrationReferenceResponse toTenantReference(Tenant tenant) {
-		return new LeaveRequestAdministrationReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName());
+		return new LeaveRequestAdministrationReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName(), null);
 	}
 
 	private LeaveRequestAdministrationReferenceResponse toCompanyProfileReference(CompanyProfile companyProfile) {
 		return new LeaveRequestAdministrationReferenceResponse(
 				companyProfile.getId(),
 				companyProfile.getCode(),
-				companyProfile.getLegalName());
+				companyProfile.getLegalName(),
+				null);
 	}
 
 	private LeaveRequestAdministrationReferenceResponse toEmployeeReference(Employee employee) {
@@ -276,14 +296,16 @@ public class LeaveRequestAdministrationService {
 		return new LeaveRequestAdministrationReferenceResponse(
 				employee.getId(),
 				employee.getEmployeeCode(),
-				employeeDisplayName(employee));
+				employeeDisplayName(employee),
+				null);
 	}
 
 	private LeaveRequestAdministrationReferenceResponse toLeaveRequestTypeReference(LeaveRequestType leaveRequestType) {
 		return new LeaveRequestAdministrationReferenceResponse(
 				leaveRequestType.getId(),
 				leaveRequestType.getCode(),
-				leaveRequestType.getName());
+				leaveRequestType.getName(),
+				leaveRequestType.getUnitType() != null ? leaveRequestType.getUnitType().name() : null);
 	}
 
 	private String employeeDisplayName(Employee employee) {

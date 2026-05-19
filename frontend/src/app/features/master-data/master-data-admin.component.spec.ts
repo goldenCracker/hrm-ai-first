@@ -964,6 +964,65 @@ describe('MasterDataAdminComponent', () => {
     );
   });
 
+  it('creates a leave request type with calculation policy fields and keeps auto-code backend-owned', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const masterDataService = createMasterDataService({
+      fetchRows: vi.fn(() => of(createPage([]))),
+      createRow: vi.fn(() => of({ id: 'leave-request-type-1' }))
+    });
+
+    const fixture = await createFixture(masterDataService);
+    const component = fixture.componentInstance as MasterDataAdminComponent & {
+      handleFormSave: (event: { mode: 'create'; value: Record<string, unknown> }) => void;
+    };
+    fixture.detectChanges();
+
+    const selects = fixture.nativeElement.querySelectorAll('select') as NodeListOf<HTMLSelectElement>;
+    selects[0].value = 'hrBusiness';
+    selects[0].dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    selects[1].value = 'leave-request-types';
+    selects[1].dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    component.handleFormSave({
+      mode: 'create',
+      value: {
+        code: 'IGNORED',
+        name: 'Special leave',
+        active: true,
+        calculationMode: 'CALENDAR_DAYS',
+        excludeHolidays: false,
+        excludeWeeklyNonWorkingDays: false,
+        affectsBalance: false,
+        unitType: 'HALF_DAY',
+        requiresReason: true,
+        requiresAttachment: true,
+        requiresApproval: false
+      }
+    });
+    fixture.detectChanges();
+
+    expect(masterDataService.createRow).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: '/api/master-data/hr-business/leave-request-types' }),
+      {
+        tenantId: 'tenant-1',
+        name: 'Special leave',
+        active: true,
+        calculationMode: 'CALENDAR_DAYS',
+        excludeHolidays: false,
+        excludeWeeklyNonWorkingDays: false,
+        affectsBalance: false,
+        unitType: 'HALF_DAY',
+        requiresReason: true,
+        requiresAttachment: true,
+        requiresApproval: false
+      }
+    );
+  });
+
   it('keeps the form open and shows a readable error when save fails', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 

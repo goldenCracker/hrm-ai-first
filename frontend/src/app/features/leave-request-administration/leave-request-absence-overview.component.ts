@@ -30,6 +30,9 @@ import {
   LEAVE_REQUEST_STATUSES
 } from '../leave-request/shared/leave-request-status-badge.config';
 import {
+  getHalfDayPeriodLabelKey
+} from '../leave-request/shared/leave-request-duration-mode';
+import {
   LeaveRequestAdministrationEmployeeOption,
   LeaveRequestAdministrationListItem,
   LeaveRequestAdministrationStatus
@@ -387,7 +390,6 @@ export class LeaveRequestAbsenceOverviewComponent {
     return {
       id: employee.id,
       label: employee.name,
-      subtitle: [employee.code, employee.companyProfile?.name].filter(Boolean).join(' • '),
       cells
     };
   }
@@ -398,9 +400,7 @@ export class LeaveRequestAbsenceOverviewComponent {
 
     return {
       id: request.id,
-      label: showLabel
-        ? (request.leaveRequestType?.code || request.leaveRequestType?.name || this.i18n.t('leaveRequestOverview.matrix.itemFallback'))
-        : '',
+      label: showLabel ? this.requestCellLabel(request) : '',
       description: request.leaveRequestType?.name || undefined,
       status: request.status,
       statusLabel: this.i18n.t(getLeaveRequestStatusLabelKey(request.status)),
@@ -410,6 +410,18 @@ export class LeaveRequestAbsenceOverviewComponent {
       continuesToNext: currentDateIso < visibleEnd,
       detailRoute: ['/admin/leave-requests', request.id]
     };
+  }
+
+  private requestCellLabel(request: LeaveRequestAdministrationListItem): string {
+    if (request.durationMode === 'HALF_DAY' && request.halfDayPeriod) {
+      return this.i18n.t(getHalfDayPeriodLabelKey(request.halfDayPeriod));
+    }
+
+    if (request.durationMode === 'HOURLY' && request.durationHours != null && String(request.durationHours).trim() !== '') {
+      return this.i18n.t('leaveRequest.overview.hourlyBadge', { hours: request.durationHours });
+    }
+
+    return request.leaveRequestType?.code || request.leaveRequestType?.name || this.i18n.t('leaveRequestOverview.matrix.itemFallback');
   }
 
   private placeholderCellItem(employeeId: string, currentDateIso: string, lane: number): SpreadsheetMatrixCellItem {

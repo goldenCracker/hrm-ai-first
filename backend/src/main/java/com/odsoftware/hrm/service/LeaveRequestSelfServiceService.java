@@ -27,17 +27,17 @@ public class LeaveRequestSelfServiceService {
 	private final LeaveRequestRepository leaveRequestRepository;
 	private final LeaveRequestTypeRepository leaveRequestTypeRepository;
 	private final SelfServiceContextService selfServiceContextService;
-	private final BusinessDayService businessDayService;
+	private final LeaveRequestDurationResolutionService leaveRequestDurationResolutionService;
 
 	public LeaveRequestSelfServiceService(
 			LeaveRequestRepository leaveRequestRepository,
 			LeaveRequestTypeRepository leaveRequestTypeRepository,
 			SelfServiceContextService selfServiceContextService,
-			BusinessDayService businessDayService) {
+			LeaveRequestDurationResolutionService leaveRequestDurationResolutionService) {
 		this.leaveRequestRepository = leaveRequestRepository;
 		this.leaveRequestTypeRepository = leaveRequestTypeRepository;
 		this.selfServiceContextService = selfServiceContextService;
-		this.businessDayService = businessDayService;
+		this.leaveRequestDurationResolutionService = leaveRequestDurationResolutionService;
 	}
 
 	public List<LeaveRequestSelfServiceResponse> findMyLeaveRequests() {
@@ -59,7 +59,6 @@ public class LeaveRequestSelfServiceService {
 		SelfServiceContextService.SelfServiceContext context = selfServiceContextService.requireCurrentEmployeeContext();
 		Employee employee = context.employee();
 		LeaveRequestType leaveRequestType = findActiveLeaveRequestTypeForTenant(request.leaveRequestTypeId(), context.tenantId());
-		validateDateRange(request.startDate(), request.endDate());
 		String urgentReason = validateUrgentReason(request.urgent(), request.urgentReason());
 
 		LeaveRequest leaveRequest = new LeaveRequest();
@@ -72,6 +71,10 @@ public class LeaveRequestSelfServiceService {
 				leaveRequestType,
 				request.startDate(),
 				request.endDate(),
+				request.durationMode(),
+				request.halfDayPeriod(),
+				request.startTime(),
+				request.endTime(),
 				request.deductFromBalance(),
 				request.reason(),
 				request.urgent(),
@@ -87,7 +90,6 @@ public class LeaveRequestSelfServiceService {
 		LeaveRequest leaveRequest = lockLeaveRequestForSelfService(leaveRequestId, context.tenantId(), context.employee().getId());
 		assertLeaveRequestIsDraft(leaveRequest, "updated");
 		LeaveRequestType leaveRequestType = findActiveLeaveRequestTypeForTenant(request.leaveRequestTypeId(), context.tenantId());
-		validateDateRange(request.startDate(), request.endDate());
 		String urgentReason = validateUrgentReason(request.urgent(), request.urgentReason());
 
 		leaveRequest.setStatus(LeaveRequestStatus.DRAFT);
@@ -96,6 +98,10 @@ public class LeaveRequestSelfServiceService {
 				leaveRequestType,
 				request.startDate(),
 				request.endDate(),
+				request.durationMode(),
+				request.halfDayPeriod(),
+				request.startTime(),
+				request.endTime(),
 				request.deductFromBalance(),
 				request.reason(),
 				request.urgent(),
@@ -148,35 +154,42 @@ public class LeaveRequestSelfServiceService {
 			LeaveRequestType leaveRequestType,
 			LocalDate startDate,
 			LocalDate endDate,
+			com.odsoftware.hrm.entity.leave.LeaveRequestDurationMode durationMode,
+			com.odsoftware.hrm.entity.leave.LeaveRequestHalfDayPeriod halfDayPeriod,
+			java.time.LocalTime startTime,
+			java.time.LocalTime endTime,
 			Boolean deductFromBalance,
 			String reason,
 			Boolean urgent,
 			String urgentReason) {
-		BigDecimal durationDays = calculateDurationDays(leaveRequest.getEmployee(), startDate, endDate);
+		LeaveRequestDurationResolutionService.ResolvedLeaveRequestDuration resolvedDuration =
+				leaveRequestDurationResolutionService.resolve(
+						leaveRequestType,
+						leaveRequest.getEmployee(),
+						startDate,
+						endDate,
+						durationMode,
+						halfDayPeriod,
+						startTime,
+						endTime);
 		leaveRequest.setLeaveRequestType(leaveRequestType);
 		leaveRequest.setStartDate(startDate);
 		leaveRequest.setEndDate(endDate);
-		leaveRequest.setDurationDays(durationDays);
+		leaveRequest.setDurationMode(resolvedDuration.durationMode());
+		leaveRequest.setHalfDayPeriod(resolvedDuration.halfDayPeriod());
+		leaveRequest.setStartTime(resolvedDuration.startTime());
+		leaveRequest.setEndTime(resolvedDuration.endTime());
+		leaveRequest.setDurationDays(resolvedDuration.durationDays());
+		leaveRequest.setDurationHours(resolvedDuration.durationHours());
 		leaveRequest.setDeductFromBalance(deductFromBalance);
-		leaveRequest.setDeductedDays(durationDays.setScale(3));
+		leaveRequest.setDeductedDays(resolveSelfServiceDeductedDays(resolvedDuration.durationDays()));
 		leaveRequest.setReason(clean(reason));
 		leaveRequest.setUrgent(urgent);
 		leaveRequest.setUrgentReason(urgentReason);
 	}
 
-	private void validateDateRange(LocalDate startDate, LocalDate endDate) {
-		if (endDate.isBefore(startDate)) {
-			throw new InvalidRequestException("Leave request end date must be on or after start date");
-		}
-	}
-
-	private BigDecimal calculateDurationDays(Employee employee, LocalDate startDate, LocalDate endDate) {
-		long workingDays = businessDayService.countWorkingDays(
-				startDate,
-				endDate,
-				employee.getTenant().getId(),
-				employee.getCompany().getId());
-		return BigDecimal.valueOf(workingDays).setScale(2);
+	private BigDecimal resolveSelfServiceDeductedDays(BigDecimal durationDays) {
+		return durationDays == null ? null : durationDays.setScale(3);
 	}
 
 	private String validateUrgentReason(Boolean urgent, String urgentReason) {
@@ -211,7 +224,12 @@ public class LeaveRequestSelfServiceService {
 				toLeaveRequestTypeResponse(leaveRequest.getLeaveRequestType()),
 				leaveRequest.getStartDate(),
 				leaveRequest.getEndDate(),
+				leaveRequest.getDurationMode(),
+				leaveRequest.getHalfDayPeriod(),
+				leaveRequest.getStartTime(),
+				leaveRequest.getEndTime(),
 				leaveRequest.getDurationDays(),
+				leaveRequest.getDurationHours(),
 				leaveRequest.getDeductFromBalance(),
 				leaveRequest.getDeductedDays(),
 				leaveRequest.getReason(),

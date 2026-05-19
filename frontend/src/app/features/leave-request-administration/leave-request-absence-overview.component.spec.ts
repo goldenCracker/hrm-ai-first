@@ -31,6 +31,8 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
     expect(service.findEmployeeOptions).toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Riepilogo ferie e permessi');
     expect(fixture.nativeElement.textContent).toContain('Mario Rossi');
+    expect(fixture.nativeElement.textContent).not.toContain('EMP001');
+    expect(fixture.nativeElement.textContent).not.toContain('Headquarters');
     expect(fixture.nativeElement.textContent).toContain('FER');
     expect(fixture.nativeElement.querySelector('app-spreadsheet-matrix')).toBeTruthy();
   }, 15000);
@@ -104,7 +106,12 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
           leaveRequestType: { id: 'type-1', code: 'FER', name: 'Ferie' },
           startDate: '2026-05-22',
           endDate: '2026-05-22',
+          durationMode: 'FULL_DAY' as const,
+          halfDayPeriod: null,
+          startTime: null,
+          endTime: null,
           durationDays: 1,
+          durationHours: null,
           deductFromBalance: true,
           deductedDays: 1,
           reason: 'Bridge holiday',
@@ -323,7 +330,12 @@ function createLeaveRequests(): readonly LeaveRequestAdministrationListItem[] {
       leaveRequestType: { id: 'type-1', code: 'FER', name: 'Ferie' },
       startDate: '2026-05-10',
       endDate: '2026-05-12',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       durationDays: 3,
+      durationHours: null,
       deductFromBalance: true,
       deductedDays: 3,
       reason: 'Vacanza',
@@ -340,7 +352,12 @@ function createLeaveRequests(): readonly LeaveRequestAdministrationListItem[] {
       leaveRequestType: { id: 'type-2', code: 'ROL', name: 'Permesso' },
       startDate: '2026-04-29',
       endDate: '2026-05-02',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       durationDays: 4,
+      durationHours: null,
       deductFromBalance: false,
       deductedDays: 0,
       reason: 'Visita',

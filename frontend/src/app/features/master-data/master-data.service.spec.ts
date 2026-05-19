@@ -153,6 +153,91 @@ describe('MasterDataService', () => {
     request.flush({ id: 'department-1' });
   });
 
+  it('creates a leave request type with calculation policy payload', () => {
+    masterDataService.createRow(
+      {
+        id: 'leave-request-types',
+        titleKey: 'masterData.entities.leaveRequestTypes',
+        endpoint: '/api/master-data/hr-business/leave-request-types',
+        columns: []
+      },
+      {
+        tenantId: 'tenant-1',
+        name: 'Annual leave',
+        active: true,
+        calculationMode: 'CALENDAR_DAYS',
+        excludeHolidays: false,
+        excludeWeeklyNonWorkingDays: false,
+        affectsBalance: true,
+        unitType: 'HALF_DAY',
+        requiresReason: true,
+        requiresAttachment: false,
+        requiresApproval: true
+      }
+    ).subscribe();
+
+    const request = httpTestingController.expectOne('/api/master-data/hr-business/leave-request-types');
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      tenantId: 'tenant-1',
+      name: 'Annual leave',
+      active: true,
+      calculationMode: 'CALENDAR_DAYS',
+      excludeHolidays: false,
+      excludeWeeklyNonWorkingDays: false,
+      affectsBalance: true,
+      unitType: 'HALF_DAY',
+      requiresReason: true,
+      requiresAttachment: false,
+      requiresApproval: true
+    });
+    request.flush({ id: 'leave-request-type-1' });
+  });
+
+  it('updates a leave request type with calculation policy payload', () => {
+    masterDataService.updateRow(
+      {
+        id: 'leave-request-types',
+        titleKey: 'masterData.entities.leaveRequestTypes',
+        endpoint: '/api/master-data/hr-business/leave-request-types',
+        columns: []
+      },
+      'leave-request-type-1',
+      {
+        tenantId: 'tenant-1',
+        name: 'Sick leave',
+        active: true,
+        calculationMode: 'BUSINESS_DAYS',
+        excludeHolidays: true,
+        excludeWeeklyNonWorkingDays: true,
+        affectsBalance: false,
+        unitType: 'DAYS',
+        requiresReason: false,
+        requiresAttachment: true,
+        requiresApproval: false
+      }
+    ).subscribe();
+
+    const request = httpTestingController.expectOne('/api/master-data/hr-business/leave-request-types/leave-request-type-1');
+
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      tenantId: 'tenant-1',
+      name: 'Sick leave',
+      active: true,
+      calculationMode: 'BUSINESS_DAYS',
+      excludeHolidays: true,
+      excludeWeeklyNonWorkingDays: true,
+      affectsBalance: false,
+      unitType: 'DAYS',
+      requiresReason: false,
+      requiresAttachment: true,
+      requiresApproval: false
+    });
+    request.flush({ id: 'leave-request-type-1' });
+  });
+
   it('sends the deactivation request to the expected DELETE endpoint', () => {
     masterDataService.deleteRow(
       {

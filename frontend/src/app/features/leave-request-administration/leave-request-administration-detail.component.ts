@@ -23,6 +23,10 @@ import {
   isMutableLeaveRequestStatus
 } from '../leave-request/shared/leave-request-status-badge.config';
 import {
+  getDurationModeLabelKey,
+  getHalfDayPeriodLabelKey
+} from '../leave-request/shared/leave-request-duration-mode';
+import {
   LeaveRequestAdministrationDetail,
   LeaveRequestAdministrationRejectRequest,
   LeaveRequestAdministrationReference
@@ -236,14 +240,43 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
 
   protected periodFields(detail: LeaveRequestAdministrationDetail): readonly ReadOnlyField[] {
     const fields: ReadOnlyField[] = [
+      { labelKey: 'leaveRequest.fields.durationMode', value: this.i18n.t(getDurationModeLabelKey(detail.durationMode)) },
       { labelKey: 'leaveRequestAdministration.fields.startDate', value: this.dateValue(detail.startDate) },
       { labelKey: 'leaveRequestAdministration.fields.endDate', value: this.dateValue(detail.endDate) }
     ];
+
+    if (detail.halfDayPeriod) {
+      fields.push({
+        labelKey: 'leaveRequest.fields.halfDayPeriod',
+        value: this.i18n.t(getHalfDayPeriodLabelKey(detail.halfDayPeriod))
+      });
+    }
+
+    if (detail.startTime) {
+      fields.push({
+        labelKey: 'leaveRequest.fields.startTime',
+        value: detail.startTime.slice(0, 5)
+      });
+    }
+
+    if (detail.endTime) {
+      fields.push({
+        labelKey: 'leaveRequest.fields.endTime',
+        value: detail.endTime.slice(0, 5)
+      });
+    }
 
     if (detail.durationDays !== null) {
       fields.push({
         labelKey: 'leaveRequestAdministration.fields.duration',
         value: String(detail.durationDays)
+      });
+    }
+
+    if (detail.durationHours !== null) {
+      fields.push({
+        labelKey: 'leaveRequest.fields.durationHours',
+        value: String(detail.durationHours)
       });
     }
 

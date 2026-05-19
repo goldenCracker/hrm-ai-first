@@ -15,6 +15,9 @@ import {
   getLeaveRequestStatusLabelKey,
   getLeaveRequestStatusTone
 } from '../leave-request/shared/leave-request-status-badge.config';
+import {
+  getHalfDayPeriodLabelKey
+} from '../leave-request/shared/leave-request-duration-mode';
 import { MyLeaveRequest, MyLeaveRequestStatus } from './my-leave-requests.models';
 import { MyLeaveRequestsService } from './my-leave-requests.service';
 
@@ -180,6 +183,14 @@ export class MyLeaveRequestsComponent {
   }
 
   protected formatPeriod(request: MyLeaveRequest): string {
+    if (request.durationMode === 'HOURLY' && request.startTime && request.endTime) {
+      return `${this.formatDate(request.startDate)} ${request.startTime.slice(0, 5)} - ${request.endTime.slice(0, 5)}`;
+    }
+
+    if (request.durationMode === 'HALF_DAY' && request.halfDayPeriod) {
+      return `${this.formatDate(request.startDate)} - ${this.i18n.t(getHalfDayPeriodLabelKey(request.halfDayPeriod))}`;
+    }
+
     return `${this.formatDate(request.startDate)} - ${this.formatDate(request.endDate)}`;
   }
 
@@ -196,6 +207,19 @@ export class MyLeaveRequestsComponent {
   }
 
   protected durationLabel(request: MyLeaveRequest): string {
+    if (request.durationMode === 'HOURLY' && request.durationHours != null && String(request.durationHours).trim() !== '') {
+      const unitKey: I18nKey = Number(request.durationHours) === 1
+        ? 'myLeaveRequests.values.hour'
+        : 'myLeaveRequests.values.hours';
+      return `${request.durationHours} ${this.i18n.t(unitKey)}`;
+    }
+
+    if (request.durationMode === 'HALF_DAY') {
+      return request.halfDayPeriod
+        ? `0.5 ${this.i18n.t(getHalfDayPeriodLabelKey(request.halfDayPeriod))}`
+        : '0.5';
+    }
+
     if (request.durationDays == null || String(request.durationDays).trim() === '') {
       return this.i18n.t('myLeaveRequests.values.notAvailable');
     }

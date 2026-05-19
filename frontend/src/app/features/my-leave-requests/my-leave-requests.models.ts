@@ -1,4 +1,9 @@
 import { LookupOption } from '../../shared/lookup/lookup.models';
+import {
+  LeaveRequestDurationMode,
+  LeaveRequestHalfDayPeriod,
+  LeaveRequestUnitType
+} from '../leave-request/shared/leave-request-duration-mode';
 
 export type MyLeaveRequestStatus =
   | 'DRAFT'
@@ -18,7 +23,12 @@ export interface MyLeaveRequest {
   readonly leaveRequestType: MyLeaveRequestType | null;
   readonly startDate: string;
   readonly endDate: string;
+  readonly durationMode: LeaveRequestDurationMode;
+  readonly halfDayPeriod: LeaveRequestHalfDayPeriod | null;
+  readonly startTime: string | null;
+  readonly endTime: string | null;
   readonly durationDays: number | string | null;
+  readonly durationHours: number | string | null;
   readonly deductFromBalance: boolean | null;
   readonly deductedDays: number | string | null;
   readonly reason: string | null;
@@ -34,6 +44,10 @@ export interface MyLeaveRequestCreateRequest {
   readonly leaveRequestTypeId: string;
   readonly startDate: string;
   readonly endDate: string;
+  readonly durationMode: LeaveRequestDurationMode | null;
+  readonly halfDayPeriod: LeaveRequestHalfDayPeriod | null;
+  readonly startTime: string | null;
+  readonly endTime: string | null;
   readonly deductFromBalance: boolean;
   readonly reason: string | null;
   readonly urgent: boolean;
@@ -47,6 +61,7 @@ export interface TenantMasterDataResponse {
   readonly tenantId: string;
   readonly code: string;
   readonly name: string;
+  readonly unitType?: LeaveRequestUnitType | null;
   readonly active: boolean | null;
 }
 
@@ -67,6 +82,7 @@ export function toLeaveRequestTypeLookupOption(item: TenantMasterDataResponse): 
     name: item.name,
     metadata: {
       tenantId: item.tenantId,
+      unitType: item.unitType ?? '',
       active: String(item.active === true)
     }
   };

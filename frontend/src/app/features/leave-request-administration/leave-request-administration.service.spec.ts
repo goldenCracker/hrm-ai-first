@@ -43,7 +43,12 @@ describe('LeaveRequestAdministrationService', () => {
       leaveRequestType: null,
       startDate: '2026-05-10',
       endDate: '2026-05-11',
+      durationMode: 'FULL_DAY',
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       durationDays: 2,
+      durationHours: null,
       deductFromBalance: true,
       deductedDays: 2,
       reason: 'Vacation',
@@ -72,6 +77,10 @@ describe('LeaveRequestAdministrationService', () => {
       leaveRequestTypeId: 'type-1',
       startDate: '2026-05-10',
       endDate: '2026-05-11',
+      durationMode: 'FULL_DAY' as const,
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       deductFromBalance: true,
       deductedDays: 2,
       reason: 'Vacation',
@@ -96,6 +105,10 @@ describe('LeaveRequestAdministrationService', () => {
       leaveRequestTypeId: 'type-1',
       startDate: '2026-05-10',
       endDate: '2026-05-12',
+      durationMode: 'FULL_DAY' as const,
+      halfDayPeriod: null,
+      startTime: null,
+      endTime: null,
       deductFromBalance: true,
       deductedDays: 3,
       reason: 'Updated',
@@ -163,9 +176,9 @@ describe('LeaveRequestAdministrationService', () => {
     expect(request.request.method).toBe('GET');
     request.flush({
       content: [
-        { id: 'type-1', tenantId: 'tenant-1', code: 'FER', name: 'Ferie', active: true },
-        { id: 'type-2', tenantId: 'tenant-1', code: 'PER', name: 'Permesso', active: false },
-        { id: 'type-3', tenantId: 'tenant-2', code: 'MAL', name: 'Malattia', active: true }
+        { id: 'type-1', tenantId: 'tenant-1', code: 'FER', name: 'Ferie', unitType: 'DAYS', active: true },
+        { id: 'type-2', tenantId: 'tenant-1', code: 'PER', name: 'Permesso', unitType: 'DAYS', active: false },
+        { id: 'type-3', tenantId: 'tenant-2', code: 'MAL', name: 'Malattia', unitType: 'HOURS', active: true }
       ],
       page: 0,
       size: 25,
@@ -183,6 +196,7 @@ describe('LeaveRequestAdministrationService', () => {
           name: 'Ferie',
           metadata: {
             tenantId: 'tenant-1',
+            unitType: 'DAYS',
             active: 'true'
           }
         }

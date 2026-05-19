@@ -3,6 +3,8 @@ package com.odsoftware.hrm.controller;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataAutoCodeRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataResponse;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataRequest;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
 import com.odsoftware.hrm.service.MasterDataHrBusinessService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -247,7 +249,7 @@ public class MasterDataHrBusinessController {
 
 	@GetMapping("/leave-request-types")
 	@Operation(summary = "List leave request types")
-	public MasterDataPageResponse<TenantMasterDataResponse> findLeaveRequestTypes(
+	public MasterDataPageResponse<LeaveRequestTypeMasterDataResponse> findLeaveRequestTypes(
 			@RequestParam(defaultValue = "0") Integer page,
 			@RequestParam(defaultValue = "25") Integer size,
 			@RequestParam(required = false) String search) {
@@ -256,20 +258,20 @@ public class MasterDataHrBusinessController {
 
 	@GetMapping("/leave-request-types/{id}")
 	@Operation(summary = "Get leave request type by id")
-	public TenantMasterDataResponse findLeaveRequestTypeById(@PathVariable UUID id) {
+	public LeaveRequestTypeMasterDataResponse findLeaveRequestTypeById(@PathVariable UUID id) {
 		return masterDataHrBusinessService.findLeaveRequestTypeById(id);
 	}
 
 	@PostMapping("/leave-request-types")
 	@ResponseStatus(HttpStatus.CREATED)
 	@Operation(summary = "Create leave request type")
-	public TenantMasterDataResponse createLeaveRequestType(@Valid @RequestBody TenantMasterDataAutoCodeRequest request) {
+	public LeaveRequestTypeMasterDataResponse createLeaveRequestType(@Valid @RequestBody LeaveRequestTypeMasterDataRequest request) {
 		return masterDataHrBusinessService.createLeaveRequestType(request);
 	}
 
 	@PutMapping("/leave-request-types/{id}")
 	@Operation(summary = "Update leave request type")
-	public TenantMasterDataResponse updateLeaveRequestType(@PathVariable UUID id, @Valid @RequestBody TenantMasterDataAutoCodeRequest request) {
+	public LeaveRequestTypeMasterDataResponse updateLeaveRequestType(@PathVariable UUID id, @Valid @RequestBody LeaveRequestTypeMasterDataRequest request) {
 		return masterDataHrBusinessService.updateLeaveRequestType(id, request);
 	}
 

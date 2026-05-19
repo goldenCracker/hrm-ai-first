@@ -10,6 +10,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { AppCheckboxComponent } from '../../shared/components/checkbox/app-checkbox.component';
 import { AppDateTimeFieldComponent } from '../../shared/components/date-time-field/app-date-time-field.component';
+import { AppInputComponent } from '../../shared/components/input/app-input.component';
 import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LookupOption } from '../../shared/lookup/lookup.models';
@@ -18,6 +19,15 @@ import { MyLeaveRequest, MyLeaveRequestCreateRequest } from './my-leave-requests
 import { MyLeaveRequestsService } from './my-leave-requests.service';
 import { buildLeaveRequestDurationPreview, LeaveRequestDurationPreview } from '../leave-request/shared/leave-request-duration-preview.util';
 import { NonWorkingDaySummary } from '../leave-request/shared/leave-request-non-working-days.models';
+import {
+  calculateHourlyDurationHours,
+  getDurationModeLabelKey,
+  getHalfDayPeriodLabelKey,
+  isSingleDateDurationMode,
+  LeaveRequestDurationMode,
+  LeaveRequestHalfDayPeriod,
+  resolveDurationModeFromUnitType
+} from '../leave-request/shared/leave-request-duration-mode';
 
 type MyLeaveRequestFormMode = 'create' | 'edit';
 
@@ -25,14 +35,38 @@ const SELF_SERVICE_TEXT_MAX_LENGTH = 1000;
 
 function myLeaveRequestFormValidator(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
+    const durationMode = String(control.get('durationMode')?.value ?? '').trim();
     const startDate = String(control.get('startDate')?.value ?? '').trim();
     const endDate = String(control.get('endDate')?.value ?? '').trim();
+    const halfDayPeriod = String(control.get('halfDayPeriod')?.value ?? '').trim();
+    const startTime = String(control.get('startTime')?.value ?? '').trim();
+    const endTime = String(control.get('endTime')?.value ?? '').trim();
     const urgent = control.get('urgent')?.value === true;
     const urgentReason = String(control.get('urgentReason')?.value ?? '').trim();
     const errors: ValidationErrors = {};
 
     if (startDate && endDate && endDate < startDate) {
       errors['invalidDateRange'] = true;
+    }
+
+    if (durationMode === 'HALF_DAY') {
+      if (startDate && endDate && endDate !== startDate) {
+        errors['singleDateRequired'] = true;
+      }
+      if (!halfDayPeriod) {
+        errors['halfDayPeriodRequired'] = true;
+      }
+    }
+
+    if (durationMode === 'HOURLY') {
+      if (startDate && endDate && endDate !== startDate) {
+        errors['singleDateRequired'] = true;
+      }
+      if (!startTime || !endTime) {
+        errors['timeRangeRequired'] = true;
+      } else if (calculateHourlyDurationHours(startTime, endTime) == null) {
+        errors['invalidTimeRange'] = true;
+      }
     }
 
     if (urgent && !urgentReason) {
@@ -49,6 +83,7 @@ function myLeaveRequestFormValidator(): ValidatorFn {
     AppButtonComponent,
     AppCheckboxComponent,
     AppDateTimeFieldComponent,
+    AppInputComponent,
     LookupSelectComponent,
     ReactiveFormsModule
   ],
@@ -87,6 +122,10 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
     leaveRequestTypeId: ['', [Validators.required]],
     startDate: ['', [Validators.required]],
     endDate: ['', [Validators.required]],
+    durationMode: [''],
+    halfDayPeriod: [''],
+    startTime: [''],
+    endTime: [''],
     reason: ['', [Validators.maxLength(SELF_SERVICE_TEXT_MAX_LENGTH)]],
     urgent: [false],
     urgentReason: ['', [Validators.maxLength(SELF_SERVICE_TEXT_MAX_LENGTH)]]
@@ -97,10 +136,23 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
     this.myLeaveRequestsService.findLeaveRequestTypeLookups(query, this.tenantId());
   protected readonly reasonLength = computed(() => this.form.controls.reason.value.length);
   protected readonly urgentReasonLength = computed(() => this.form.controls.urgentReason.value.length);
+  protected readonly durationMode = computed<LeaveRequestDurationMode | null>(() => {
+    const explicitDurationMode = normalizeDurationMode(this.form.controls.durationMode.value);
+    if (explicitDurationMode) {
+      return explicitDurationMode;
+    }
+
+    return resolveDurationModeFromUnitType(this.selectedLeaveRequestTypeOption()?.metadata?.['unitType']);
+  });
 
   constructor() {
-    this.form.controls.startDate.valueChanges.subscribe(() => this.refreshDurationPreview());
+    this.form.controls.startDate.valueChanges.subscribe((startDate) => {
+      this.syncSingleDateModeRange(startDate);
+      this.refreshDurationPreview();
+    });
     this.form.controls.endDate.valueChanges.subscribe(() => this.refreshDurationPreview());
+    this.form.controls.startTime.valueChanges.subscribe(() => this.form.updateValueAndValidity({ emitEvent: false }));
+    this.form.controls.endTime.valueChanges.subscribe(() => this.form.updateValueAndValidity({ emitEvent: false }));
     this.load();
   }
 
@@ -132,6 +184,44 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
 
   protected submitDisabled(): boolean {
     return this.loading() || this.saving() || this.previewLoading() || this.nonDraftEdit() || this.form.invalid || this.hasNoWorkingDaysError();
+  }
+
+  protected durationModeLabel(): string {
+    const durationMode = this.durationMode();
+    if (!durationMode) {
+      return this.i18n.t('myLeaveRequests.values.notAvailable');
+    }
+
+    return this.i18n.t(getDurationModeLabelKey(durationMode));
+  }
+
+  protected isHalfDayMode(): boolean {
+    return this.durationMode() === 'HALF_DAY';
+  }
+
+  protected isHourlyMode(): boolean {
+    return this.durationMode() === 'HOURLY';
+  }
+
+  protected hourlyDurationPreview(): string {
+    const durationHours = calculateHourlyDurationHours(
+      this.form.controls.startTime.value,
+      this.form.controls.endTime.value
+    );
+    if (durationHours == null) {
+      return this.i18n.t('leaveRequest.preview.notAvailable');
+    }
+
+    return this.i18n.t('leaveRequest.preview.hourlyValue', { hours: durationHours });
+  }
+
+  protected halfDayPeriodPreview(): string {
+    const halfDayPeriod = normalizeHalfDayPeriod(this.form.controls.halfDayPeriod.value);
+    if (!halfDayPeriod) {
+      return this.i18n.t('leaveRequest.preview.notAvailable');
+    }
+
+    return this.i18n.t(getHalfDayPeriodLabelKey(halfDayPeriod));
   }
 
   protected submitLabelKey(): I18nKey {
@@ -239,7 +329,17 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       });
   }
 
-  protected validationMessage(controlName: 'leaveRequestTypeId' | 'startDate' | 'endDate' | 'reason' | 'urgentReason'): string {
+  protected validationMessage(
+    controlName:
+      | 'leaveRequestTypeId'
+      | 'startDate'
+      | 'endDate'
+      | 'halfDayPeriod'
+      | 'startTime'
+      | 'endTime'
+      | 'reason'
+      | 'urgentReason'
+  ): string {
     const control = this.form.controls[controlName];
     if (!(this.submitted() || control.touched || control.dirty)) {
       return '';
@@ -257,8 +357,24 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       return this.i18n.t('myLeaveRequests.form.validation.dateRange');
     }
 
+    if ((controlName === 'startDate' || controlName === 'endDate') && this.form.hasError('singleDateRequired')) {
+      return this.i18n.t('leaveRequest.validation.singleDateRequired');
+    }
+
     if (controlName === 'endDate' && this.hasNoWorkingDaysError()) {
       return this.i18n.t('leaveRequest.preview.noWorkingDaysBlocking');
+    }
+
+    if (controlName === 'halfDayPeriod' && this.form.hasError('halfDayPeriodRequired')) {
+      return this.i18n.t('leaveRequest.validation.halfDayPeriodRequired');
+    }
+
+    if ((controlName === 'startTime' || controlName === 'endTime') && this.form.hasError('timeRangeRequired')) {
+      return this.i18n.t('leaveRequest.validation.timeRangeRequired');
+    }
+
+    if (controlName === 'endTime' && this.form.hasError('invalidTimeRange')) {
+      return this.i18n.t('leaveRequest.validation.invalidTimeRange');
     }
 
     if (controlName === 'urgentReason' && this.form.hasError('urgentReasonRequired')) {
@@ -270,6 +386,8 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
 
   protected rememberLeaveRequestType(option: LookupOption | null): void {
     this.selectedLeaveRequestTypeOption.set(option);
+    this.syncDurationModeFromSelectedType();
+    this.refreshDurationPreview();
   }
 
   private load(): void {
@@ -320,6 +438,10 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       leaveRequestTypeId: '',
       startDate: '',
       endDate: '',
+      durationMode: '',
+      halfDayPeriod: '',
+      startTime: '',
+      endTime: '',
       reason: '',
       urgent: false,
       urgentReason: ''
@@ -333,6 +455,10 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       leaveRequestTypeId: leaveRequest.leaveRequestType?.id ?? '',
       startDate: leaveRequest.startDate,
       endDate: leaveRequest.endDate,
+      durationMode: leaveRequest.durationMode,
+      halfDayPeriod: leaveRequest.halfDayPeriod ?? '',
+      startTime: normalizeTimeValue(leaveRequest.startTime) ?? '',
+      endTime: normalizeTimeValue(leaveRequest.endTime) ?? '',
       reason: leaveRequest.reason ?? '',
       urgent: leaveRequest.urgent ?? false,
       urgentReason: leaveRequest.urgentReason ?? ''
@@ -358,11 +484,24 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   private buildPayload(): MyLeaveRequestCreateRequest {
     const value = this.form.getRawValue();
     const urgent = value.urgent === true;
+    const durationMode = this.durationMode();
+    const effectiveStartDate = value.startDate;
+    const effectiveEndDate = isSingleDateDurationMode(durationMode) ? value.startDate : value.endDate;
 
     return {
       leaveRequestTypeId: value.leaveRequestTypeId,
-      startDate: value.startDate,
-      endDate: value.endDate,
+      startDate: effectiveStartDate,
+      endDate: effectiveEndDate,
+      durationMode,
+      halfDayPeriod: durationMode === 'HALF_DAY'
+        ? normalizeHalfDayPeriod(value.halfDayPeriod)
+        : null,
+      startTime: durationMode === 'HOURLY'
+        ? normalizeTimeValue(value.startTime)
+        : null,
+      endTime: durationMode === 'HOURLY'
+        ? normalizeTimeValue(value.endTime)
+        : null,
       deductFromBalance: true,
       reason: this.optionalValue(value.reason),
       urgent,
@@ -396,7 +535,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
     this.previewNonWorkingDays.set(null);
 
     const startDate = this.form.controls.startDate.value.trim();
-    const endDate = this.form.controls.endDate.value.trim();
+    const endDate = this.effectiveEndDate();
     const companyProfileId = this.companyProfileId()?.trim() ?? '';
     if (!startDate || !endDate || !companyProfileId || endDate < startDate) {
       return;
@@ -417,6 +556,44 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       });
   }
 
+  private syncDurationModeFromSelectedType(): void {
+    const durationMode = resolveDurationModeFromUnitType(this.selectedLeaveRequestTypeOption()?.metadata?.['unitType']);
+    this.form.controls.durationMode.setValue(durationMode ?? '', { emitEvent: false });
+
+    if (durationMode === 'HALF_DAY') {
+      this.form.controls.startTime.setValue('', { emitEvent: false });
+      this.form.controls.endTime.setValue('', { emitEvent: false });
+      this.syncSingleDateModeRange(this.form.controls.startDate.value);
+    } else if (durationMode === 'HOURLY') {
+      this.form.controls.halfDayPeriod.setValue('', { emitEvent: false });
+      this.syncSingleDateModeRange(this.form.controls.startDate.value);
+    } else {
+      this.form.controls.halfDayPeriod.setValue('', { emitEvent: false });
+      this.form.controls.startTime.setValue('', { emitEvent: false });
+      this.form.controls.endTime.setValue('', { emitEvent: false });
+    }
+
+    this.form.updateValueAndValidity({ emitEvent: false });
+  }
+
+  private syncSingleDateModeRange(startDate: string): void {
+    if (!isSingleDateDurationMode(this.durationMode())) {
+      return;
+    }
+
+    this.form.controls.endDate.setValue(startDate.trim(), { emitEvent: false });
+    this.form.updateValueAndValidity({ emitEvent: false });
+  }
+
+  private effectiveEndDate(): string {
+    const startDate = this.form.controls.startDate.value.trim();
+    if (isSingleDateDurationMode(this.durationMode())) {
+      return startDate;
+    }
+
+    return this.form.controls.endDate.value.trim();
+  }
+
   private resolveFormMode(): MyLeaveRequestFormMode {
     const routeMode = this.route.snapshot.data['formMode'];
     if (routeMode === 'edit') {
@@ -425,4 +602,19 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
 
     return this.route.snapshot.paramMap.get('id') ? 'edit' : 'create';
   }
+}
+
+function normalizeDurationMode(value: string | null | undefined): LeaveRequestDurationMode | null {
+  return value === 'FULL_DAY' || value === 'HALF_DAY' || value === 'HOURLY'
+    ? value
+    : null;
+}
+
+function normalizeHalfDayPeriod(value: string | null | undefined): LeaveRequestHalfDayPeriod | null {
+  return value === 'AM' || value === 'PM' ? value : null;
+}
+
+function normalizeTimeValue(value: string | null | undefined): string | null {
+  const normalized = String(value ?? '').trim();
+  return normalized ? normalized.slice(0, 5) : null;
 }

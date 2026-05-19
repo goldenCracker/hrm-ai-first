@@ -19,6 +19,7 @@ interface TenantMasterDataResponse {
   readonly tenantId: string;
   readonly code: string;
   readonly name: string;
+  readonly unitType?: string | null;
   readonly active: boolean | null;
 }
 
@@ -109,6 +110,7 @@ export class LeaveRequestAdministrationService {
               name: item.name,
               metadata: {
                 tenantId: item.tenantId,
+                unitType: item.unitType ?? '',
                 active: String(item.active === true)
               }
             }));

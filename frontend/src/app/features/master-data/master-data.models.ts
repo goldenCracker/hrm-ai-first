@@ -16,8 +16,13 @@ export type MasterDataRowAction = DataTableAction<MasterDataRow>;
 export type MasterDataRowActionEvent = DataTableRowActionEvent<MasterDataRow>;
 export type MasterDataFormMode = 'create' | 'edit' | 'view';
 export type MasterDataDeleteMode = 'deactivate' | 'physical';
-export type MasterDataFormFieldType = 'text' | 'number' | 'email' | 'boolean' | 'lookup';
+export type MasterDataFormFieldType = 'text' | 'number' | 'email' | 'boolean' | 'lookup' | 'select';
 export type MasterDataMutationScope = 'tenant' | 'global';
+
+export interface MasterDataFormSelectOption {
+  readonly value: string;
+  readonly labelKey: I18nKey;
+}
 
 export interface MasterDataFormField {
   readonly key: string;
@@ -33,6 +38,11 @@ export interface MasterDataFormField {
   readonly lookupLoadPage?: LookupLoadFn | null;
   readonly lookupLoadPageFactory?: ((getValue: (key: string) => string | null) => LookupLoadFn | null) | null;
   readonly initialOptionResolver?: ((row: MasterDataRow | null) => LookupOption | null) | null;
+  readonly defaultValue?: string | number | boolean | null;
+  readonly options?: readonly MasterDataFormSelectOption[];
+  readonly sectionTitleKey?: I18nKey;
+  readonly sectionDescriptionKey?: I18nKey;
+  readonly sectionIcon?: string;
 }
 
 export interface MasterDataFormConfig {
@@ -108,6 +118,28 @@ const UPDATED_AT_COLUMN: MasterDataColumn = {
   key: 'updatedAt',
   labelKey: 'masterData.columns.updatedAt',
   type: 'datetime'
+};
+
+const CALCULATION_MODE_COLUMN: MasterDataColumn = {
+  key: 'calculationMode',
+  labelKey: 'masterData.columns.calculationMode'
+};
+
+const UNIT_TYPE_COLUMN: MasterDataColumn = {
+  key: 'unitType',
+  labelKey: 'masterData.columns.unitType'
+};
+
+const AFFECTS_BALANCE_COLUMN: MasterDataColumn = {
+  key: 'affectsBalance',
+  labelKey: 'masterData.columns.affectsBalance',
+  type: 'boolean'
+};
+
+const REQUIRES_APPROVAL_COLUMN: MasterDataColumn = {
+  key: 'requiresApproval',
+  labelKey: 'masterData.columns.requiresApproval',
+  type: 'boolean'
 };
 
 const TENANT_COLUMN: MasterDataColumn = {
@@ -274,6 +306,138 @@ const STANDARD_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
       key: 'active',
       labelKey: 'masterData.columns.active',
       type: 'boolean'
+    }
+  ]
+} as const;
+
+const LEAVE_REQUEST_TYPE_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
+  modes: ['create', 'edit', 'view'],
+  fields: [
+    // Card 1: General identity
+    {
+      key: 'name',
+      labelKey: 'masterData.columns.name',
+      required: true,
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypeGeneral',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypeGeneralDescription',
+      sectionIcon: 'ki-filled ki-notepad'
+    },
+    {
+      key: 'code',
+      labelKey: 'masterData.columns.code',
+      readOnly: true,
+      modes: ['edit', 'view'],
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypeGeneral',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypeGeneralDescription',
+      sectionIcon: 'ki-filled ki-notepad'
+    },
+    {
+      key: 'active',
+      labelKey: 'masterData.columns.active',
+      type: 'boolean',
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypeGeneral',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypeGeneralDescription',
+      sectionIcon: 'ki-filled ki-notepad'
+    },
+    // Card 2: Duration calculation
+    {
+      key: 'calculationMode',
+      labelKey: 'masterData.columns.calculationMode',
+      type: 'select',
+      required: true,
+      defaultValue: 'BUSINESS_DAYS',
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypeDuration',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypeDurationDescription',
+      sectionIcon: 'ki-filled ki-calendar-2',
+      options: [
+        {
+          value: 'BUSINESS_DAYS',
+          labelKey: 'masterData.leaveRequestType.calculationMode.businessDays'
+        },
+        {
+          value: 'CALENDAR_DAYS',
+          labelKey: 'masterData.leaveRequestType.calculationMode.calendarDays'
+        }
+      ]
+    },
+    {
+      key: 'unitType',
+      labelKey: 'masterData.columns.unitType',
+      type: 'select',
+      required: true,
+      defaultValue: 'DAYS',
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypeDuration',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypeDurationDescription',
+      sectionIcon: 'ki-filled ki-calendar-2',
+      options: [
+        {
+          value: 'DAYS',
+          labelKey: 'masterData.leaveRequestType.unitType.days'
+        },
+        {
+          value: 'HOURS',
+          labelKey: 'masterData.leaveRequestType.unitType.hours'
+        },
+        {
+          value: 'HALF_DAY',
+          labelKey: 'masterData.leaveRequestType.unitType.halfDay'
+        }
+      ]
+    },
+    {
+      key: 'excludeHolidays',
+      labelKey: 'masterData.columns.excludeHolidays',
+      type: 'boolean',
+      defaultValue: true,
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypeDuration',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypeDurationDescription',
+      sectionIcon: 'ki-filled ki-calendar-2'
+    },
+    {
+      key: 'excludeWeeklyNonWorkingDays',
+      labelKey: 'masterData.columns.excludeWeeklyNonWorkingDays',
+      type: 'boolean',
+      defaultValue: true,
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypeDuration',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypeDurationDescription',
+      sectionIcon: 'ki-filled ki-calendar-2'
+    },
+    // Card 3: Rules and requirements
+    {
+      key: 'affectsBalance',
+      labelKey: 'masterData.columns.affectsBalance',
+      type: 'boolean',
+      defaultValue: true,
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypePolicies',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypePoliciesDescription',
+      sectionIcon: 'ki-filled ki-check-circle'
+    },
+    {
+      key: 'requiresApproval',
+      labelKey: 'masterData.columns.requiresApproval',
+      type: 'boolean',
+      defaultValue: true,
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypePolicies',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypePoliciesDescription',
+      sectionIcon: 'ki-filled ki-check-circle'
+    },
+    {
+      key: 'requiresReason',
+      labelKey: 'masterData.columns.requiresReason',
+      type: 'boolean',
+      defaultValue: false,
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypePolicies',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypePoliciesDescription',
+      sectionIcon: 'ki-filled ki-check-circle'
+    },
+    {
+      key: 'requiresAttachment',
+      labelKey: 'masterData.columns.requiresAttachment',
+      type: 'boolean',
+      defaultValue: false,
+      sectionTitleKey: 'masterData.form.sections.leaveRequestTypePolicies',
+      sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypePoliciesDescription',
+      sectionIcon: 'ki-filled ki-check-circle'
     }
   ]
 } as const;
@@ -509,9 +673,19 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         id: 'leave-request-types',
         titleKey: 'masterData.entities.leaveRequestTypes',
         endpoint: '/api/master-data/hr-business/leave-request-types',
-        columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
+        columns: [
+          TENANT_COLUMN,
+          CODE_COLUMN,
+          NAME_COLUMN,
+          CALCULATION_MODE_COLUMN,
+          UNIT_TYPE_COLUMN,
+          AFFECTS_BALANCE_COLUMN,
+          REQUIRES_APPROVAL_COLUMN,
+          ACTIVE_COLUMN,
+          UPDATED_AT_COLUMN
+        ],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        form: LEAVE_REQUEST_TYPE_CRUD_AUTO_CODE_FORM,
         autoCode: true,
         mutationScope: 'tenant'
       },
