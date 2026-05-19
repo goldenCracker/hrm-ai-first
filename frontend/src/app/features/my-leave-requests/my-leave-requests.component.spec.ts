@@ -234,7 +234,7 @@ describe('MyLeaveRequestsComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Richieste attive');
     expect(compiled.textContent).toContain('Nessuna richiesta attiva');
-    expect(compiled.textContent).toContain('seleziona una richiesta attiva');
+    expect(compiled.textContent).toContain('Nessuna richiesta selezionata');
   });
 
   it('shows load errors from the service', async () => {

@@ -28,6 +28,12 @@ interface ReadOnlyField {
   readonly value: string;
 }
 
+interface WorkingWeekDayState {
+  readonly key: string;
+  readonly labelKey: I18nKey;
+  readonly working: boolean;
+}
+
 type CompanyProfilePendingAction = 'deactivate' | 'deletePhysical';
 
 interface PendingCompanyProfileConfirmation {
@@ -235,8 +241,7 @@ export class CompanyProfileAdministrationDetailComponent implements OnDestroy {
     return [
       { labelKey: 'masterData.columns.code', value: detail.code },
       { labelKey: 'companyProfileAdministration.fields.legalName', value: this.displayValue(detail.legalName) },
-      { labelKey: 'companyProfileAdministration.fields.tradeName', value: this.displayValue(detail.tradeName) },
-      { labelKey: 'masterData.columns.active', value: this.booleanValue(detail.active) }
+      { labelKey: 'companyProfileAdministration.fields.tradeName', value: this.displayValue(detail.tradeName) }
     ];
   }
 
@@ -283,6 +288,36 @@ export class CompanyProfileAdministrationDetailComponent implements OnDestroy {
     ];
 
     return fields;
+  }
+
+  protected activeBadgeLabel(detail: CompanyProfileAdministrationCompanyProfileDetail): string {
+    return detail.active
+      ? this.i18n.t('rolePermissions.badges.active')
+      : this.i18n.t('rolePermissions.badges.inactive');
+  }
+
+  protected activeBadgeClass(detail: CompanyProfileAdministrationCompanyProfileDetail): string {
+    return detail.active
+      ? 'company-profile-detail-badge company-profile-detail-badge-valid'
+      : 'company-profile-detail-badge company-profile-detail-badge-inactive';
+  }
+
+  protected workingWeekDays(detail: CompanyProfileAdministrationCompanyProfileDetail): readonly WorkingWeekDayState[] {
+    return [
+      { key: 'monday', labelKey: 'companyProfileAdministration.workingWeek.monday', working: this.effectiveWorkingDay((detail as { workingMonday?: boolean | null }).workingMonday, true) },
+      { key: 'tuesday', labelKey: 'companyProfileAdministration.workingWeek.tuesday', working: this.effectiveWorkingDay((detail as { workingTuesday?: boolean | null }).workingTuesday, true) },
+      { key: 'wednesday', labelKey: 'companyProfileAdministration.workingWeek.wednesday', working: this.effectiveWorkingDay((detail as { workingWednesday?: boolean | null }).workingWednesday, true) },
+      { key: 'thursday', labelKey: 'companyProfileAdministration.workingWeek.thursday', working: this.effectiveWorkingDay((detail as { workingThursday?: boolean | null }).workingThursday, true) },
+      { key: 'friday', labelKey: 'companyProfileAdministration.workingWeek.friday', working: this.effectiveWorkingDay((detail as { workingFriday?: boolean | null }).workingFriday, true) },
+      { key: 'saturday', labelKey: 'companyProfileAdministration.workingWeek.saturday', working: this.effectiveWorkingDay((detail as { workingSaturday?: boolean | null }).workingSaturday, false) },
+      { key: 'sunday', labelKey: 'companyProfileAdministration.workingWeek.sunday', working: this.effectiveWorkingDay((detail as { workingSunday?: boolean | null }).workingSunday, false) }
+    ];
+  }
+
+  protected workingWeekBadgeClass(working: boolean): string {
+    return working
+      ? 'company-profile-detail-badge company-profile-detail-badge-working'
+      : 'company-profile-detail-badge company-profile-detail-badge-non-working';
   }
 
   protected auditFields(detail: CompanyProfileAdministrationCompanyProfileDetail): readonly ReadOnlyField[] {
@@ -484,8 +519,8 @@ export class CompanyProfileAdministrationDetailComponent implements OnDestroy {
       : phoneNationalNumber;
   }
 
-  private booleanValue(value: boolean): string {
-    return value ? this.i18n.t('masterData.boolean.yes') : this.i18n.t('masterData.boolean.no');
+  private effectiveWorkingDay(value: boolean | null | undefined, fallback: boolean): boolean {
+    return value ?? fallback;
   }
 
   private formatDateTime(value: string | null | undefined): string {
@@ -498,7 +533,10 @@ export class CompanyProfileAdministrationDetailComponent implements OnDestroy {
       return value;
     }
 
-    return parsed.toLocaleString();
+    return new Intl.DateTimeFormat(this.i18n.language(), {
+      dateStyle: 'short',
+      timeStyle: 'short'
+    }).format(parsed);
   }
 
   private resolveApiMessage(

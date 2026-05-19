@@ -25,5 +25,12 @@ public record CompanyProfileAdministrationCompanyProfileCreateRequest(
 		UUID areaId,
 		@NotNull UUID globalZipCodeId,
 		@NotBlank @Size(max = 150) String street,
-		@NotBlank @Size(max = 30) String streetNumber) {
+		@NotBlank @Size(max = 30) String streetNumber,
+		Boolean workingMonday,
+		Boolean workingTuesday,
+		Boolean workingWednesday,
+		Boolean workingThursday,
+		Boolean workingFriday,
+		Boolean workingSaturday,
+		Boolean workingSunday) {
 }

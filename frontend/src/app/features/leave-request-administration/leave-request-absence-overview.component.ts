@@ -157,7 +157,7 @@ export class LeaveRequestAbsenceOverviewComponent {
         type: 'custom',
         width: '4.75rem',
         date: isoDate,
-        cssClass: [isWeekend ? 'spreadsheet-matrix-weekend-column' : '', isToday ? 'spreadsheet-matrix-today-column' : '']
+        cssClass: [isWeekend ? 'spreadsheet-matrix-weekly-non-working-column' : '', isToday ? 'spreadsheet-matrix-today-column' : '']
           .filter(Boolean)
           .join(' ')
       };
@@ -373,6 +373,7 @@ export class LeaveRequestAbsenceOverviewComponent {
       status: request.status,
       statusLabel: this.i18n.t(getLeaveRequestStatusLabelKey(request.status)),
       tone: getLeaveRequestStatusTone(request.status),
+      semanticType: 'absence',
       continuesFromPrevious: currentDateIso > visibleStart,
       continuesToNext: currentDateIso < visibleEnd,
       detailRoute: ['/admin/leave-requests', request.id]

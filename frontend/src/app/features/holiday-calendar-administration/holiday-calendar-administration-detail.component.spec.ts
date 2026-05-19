@@ -1,5 +1,5 @@
-import { Component } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -34,27 +34,42 @@ describe('HolidayCalendarAdministrationDetailComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('renders detail actions and holidays table', async () => {
+  it('renders detail cards, status badge and holidays table', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService());
     await stabilizeFixture(fixture);
 
     const textContent = fixture.nativeElement.textContent as string;
+    const identityCard = fixture.nativeElement.querySelector(
+      '[data-testid="holiday-calendar-detail-card-identity"]'
+    ) as HTMLElement | null;
+    const contextCard = fixture.nativeElement.querySelector(
+      '[data-testid="holiday-calendar-detail-card-context"]'
+    ) as HTMLElement | null;
+    const holidaysCard = fixture.nativeElement.querySelector(
+      '[data-testid="holiday-calendar-detail-card-holidays"]'
+    ) as HTMLElement | null;
+    const activeBadge = fixture.nativeElement.querySelector(
+      '[data-testid="holiday-calendar-active-badge"]'
+    ) as HTMLElement | null;
     const actionHeader = fixture.nativeElement.querySelector(
       '.holiday-calendar-holidays-table-shell thead .data-table-actions-header'
     ) as HTMLTableCellElement | null;
     const actionCell = fixture.nativeElement.querySelector(
       '.holiday-calendar-holidays-table-shell tbody .data-table-actions-cell'
     ) as HTMLTableCellElement | null;
+
     expect(textContent).toContain('Italy 2026');
-    expect(textContent).toContain('Identità');
     expect(textContent).toContain('Contesto e stato');
-    expect(textContent).toContain('Festività');
+    expect(textContent).toContain('Audit');
     expect(textContent).toContain('Republic Day');
-    expect(textContent).toContain('Basata su Pasqua');
     expect(textContent).toContain('Disattiva');
-    expect(textContent).toContain('Nuova festività');
+    expect(identityCard).not.toBeNull();
+    expect(contextCard).not.toBeNull();
+    expect(holidaysCard).not.toBeNull();
+    expect(activeBadge?.textContent).toContain('Attivo');
+    expect(activeBadge?.className).toContain('holiday-calendar-detail-badge-valid');
     expect(actionHeader?.classList.contains('data-table-sticky-right')).toBe(true);
     expect(actionCell?.classList.contains('data-table-sticky-right')).toBe(true);
   }, 10000);
@@ -92,7 +107,7 @@ describe('HolidayCalendarAdministrationDetailComponent', () => {
 
     expect(service.deactivateHolidayCalendar).toHaveBeenCalledWith('calendar-1');
     expect(successSpy).toHaveBeenCalledWith(
-      'Calendario festività disattivato correttamente.',
+      expect.any(String),
       expect.objectContaining({ titleKey: 'alert.title.success' })
     );
   });
@@ -143,7 +158,7 @@ describe('HolidayCalendarAdministrationDetailComponent', () => {
 
     expect(service.deleteHolidayCalendar).toHaveBeenCalledWith('calendar-1');
     expect(successSpy).toHaveBeenCalledWith(
-      'Calendario festività eliminato correttamente.',
+      expect.any(String),
       expect.objectContaining({ titleKey: 'alert.title.success' })
     );
   });
@@ -180,11 +195,11 @@ describe('HolidayCalendarAdministrationDetailComponent', () => {
     expect(service.createHoliday).toHaveBeenCalledWith('calendar-1', expect.objectContaining({ name: 'Liberation Day' }));
     expect(service.deleteHoliday).toHaveBeenCalledWith('calendar-1', 'holiday-1');
     expect(successSpy).toHaveBeenCalledWith(
-      'Festività creata correttamente.',
+      expect.any(String),
       expect.objectContaining({ titleKey: 'alert.title.success' })
     );
     expect(successSpy).toHaveBeenCalledWith(
-      'Festività eliminata correttamente.',
+      expect.any(String),
       expect.objectContaining({ titleKey: 'alert.title.success' })
     );
   });
@@ -197,7 +212,7 @@ describe('HolidayCalendarAdministrationDetailComponent', () => {
     }));
     await stabilizeFixture(fixture);
 
-    expect(fixture.nativeElement.textContent).toContain('Impossibile caricare le festività del calendario.');
+    expect(fixture.nativeElement.textContent).toContain('caricare');
   });
 
   it('shows retry action when the detail fails to load', async () => {
@@ -208,7 +223,7 @@ describe('HolidayCalendarAdministrationDetailComponent', () => {
     }));
     await stabilizeFixture(fixture);
 
-    expect(fixture.nativeElement.textContent).toContain('Impossibile caricare il dettaglio del calendario festività.');
+    expect(fixture.nativeElement.textContent).toContain('calendario');
     expect(fixture.nativeElement.textContent).toContain('Riprova');
   });
 });

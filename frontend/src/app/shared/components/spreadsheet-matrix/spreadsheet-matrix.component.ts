@@ -322,6 +322,8 @@ export class SpreadsheetMatrixComponent implements OnChanges, AfterViewChecked {
 
   protected itemClasses(item: SpreadsheetMatrixCellItem): Record<string, boolean> {
     return {
+      'spreadsheet-matrix-item--absence': item.semanticType === 'absence',
+      'spreadsheet-matrix-item--holiday': item.semanticType === 'holiday',
       'spreadsheet-matrix-item--label-hidden': !this.itemHasVisibleLabel(item),
       'spreadsheet-matrix-item--continues-from-previous': item.continuesFromPrevious === true,
       'spreadsheet-matrix-item--continues-to-next': item.continuesToNext === true

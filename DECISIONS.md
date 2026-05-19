@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.50
-Ultimo aggiornamento: 2026-05-17
+Versione: 1.52
+Ultimo aggiornamento: 2026-05-18
 Stato: Attivo
 
 ---
@@ -1974,10 +1974,58 @@ Impatto:
 
 ---
 
+### DEC-050 - Company Profile working week modeled as seven booleans with legacy fallback
+
+Data: 2026-05-18
+Stato: Approvata
+
+Decisione:
+
+La configurazione della settimana lavorativa del `CompanyProfile` viene rappresentata con sette booleani dedicati:
+
+- `workingMonday`
+- `workingTuesday`
+- `workingWednesday`
+- `workingThursday`
+- `workingFriday`
+- `workingSaturday`
+- `workingSunday`
+
+Regole durevoli:
+
+- default effettivo: lunedì-venerdì `true`, sabato-domenica `false`;
+- se la configurazione e assente o `null` su dati legacy, il sistema deve applicare il fallback effettivo lunedì-venerdì lavorativi e sabato-domenica non lavorativi;
+- le response DTO/API devono esporre sempre valori effettivi non-null;
+- su update, se tutti i campi working week sono assenti/null, la configurazione effettiva esistente va preservata;
+- su update parziale, i campi null vanno risolti usando valore effettivo esistente o fallback default;
+- almeno un giorno deve risultare lavorativo dopo la risoluzione finale;
+- questa decisione non modifica ancora `LeaveRequest`, `durationDays` o l integrazione runtime con `BusinessDayService`.
+
+Motivazione:
+
+- mantenere il modello semplice, esplicito e facile da usare in backend, frontend e test;
+- evitare logiche premature su turni, part-time, calendari individuali o override per sede;
+- fornire una base stabile per futuri task su business day `LeaveRequest` e sulla evidenza dei giorni non lavorativi nella absence overview;
+- garantire compatibilita con i dati esistenti senza introdurre reset impliciti o regressioni sui payload update.
+
+Alternative escluse:
+
+- entity/value object separato per la working week in questo step;
+- enum/bitmask o rappresentazioni compatte meno leggibili;
+- integrazione immediata della working week dentro `LeaveRequest` o `BusinessDayService`;
+- supporto nello stesso task a turni, part-time, override per sede o calendari individuali.
+
+Impatto:
+
+`TASK-068.16` aggiorna entity, migration Flyway, DTO/API, service/backend validation e UI `CompanyProfile`. I task successivi devono riusare questo fallback e questa semantica quando collegheranno la working week al calcolo business day e alla absence overview reale, mantenendo distinta la rappresentazione tra `weekly non-working day`, `holiday` e `absence`.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.52 | 2026-05-18 | Aggiunta DEC-050 per formalizzare la working week di `CompanyProfile` come sette booleani con fallback legacy lunedì-venerdì, response DTO sempre effettive, update conservativo e nessuna integrazione ancora con `LeaveRequest` o `BusinessDayService`. |
 | 1.51 | 2026-05-17 | Aggiunta DEC-049 per formalizzare che il reject amministrativo di `LeaveRequest` richiede una motivazione obbligatoria persistita nel campo dedicato `rejectionNote`, con divieto di usare `comments` come workaround. |
 | 1.50 | 2026-05-17 | Aggiunta DEC-048 per formalizzare il workflow operativo ChatGPT -> Claude/Cursor -> Codex -> QA, con separazione tra governance/prompt, analisi mirata, implementazione controllata e QA, confermando un task per branch/PR e divieto di commit/push senza richiesta esplicita. |
 | 1.49 | 2026-05-17 | Aggiunta DEC-047 per formalizzare il lifecycle amministrativo LeaveRequest nel MVP: `DELETE /api/admin/leave-requests/{id}` mappa a cancel logico via `LeaveRequestStatus.CANCELLED`, il CRUD admin accetta solo `DRAFT` e `SUBMITTED` e gli stati `APPROVED` / `REJECTED` / `CANCELLED` restano read-only. |

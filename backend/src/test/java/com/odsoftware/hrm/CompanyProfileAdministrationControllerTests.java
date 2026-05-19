@@ -131,6 +131,13 @@ class CompanyProfileAdministrationControllerTests {
 				.andExpect(jsonPath("$.phoneNationalNumber").value("3310000000"))
 				.andExpect(jsonPath("$.phone").value("+39 3310000000"))
 				.andExpect(jsonPath("$.country.code").value("IT"))
+				.andExpect(jsonPath("$.workingMonday").value(true))
+				.andExpect(jsonPath("$.workingTuesday").value(true))
+				.andExpect(jsonPath("$.workingWednesday").value(true))
+				.andExpect(jsonPath("$.workingThursday").value(true))
+				.andExpect(jsonPath("$.workingFriday").value(true))
+				.andExpect(jsonPath("$.workingSaturday").value(false))
+				.andExpect(jsonPath("$.workingSunday").value(false))
 				.andExpect(jsonPath("$.active").value(true));
 	}
 
@@ -172,7 +179,14 @@ class CompanyProfileAdministrationControllerTests {
 				.andExpect(jsonPath("$.tradeName").value("Task 064.5 Create One"))
 				.andExpect(jsonPath("$.phoneDialCode").value("+39"))
 				.andExpect(jsonPath("$.phoneNationalNumber").value("3310000000"))
-				.andExpect(jsonPath("$.phone").value("+39 3310000000"));
+				.andExpect(jsonPath("$.phone").value("+39 3310000000"))
+				.andExpect(jsonPath("$.workingMonday").value(true))
+				.andExpect(jsonPath("$.workingTuesday").value(true))
+				.andExpect(jsonPath("$.workingWednesday").value(true))
+				.andExpect(jsonPath("$.workingThursday").value(true))
+				.andExpect(jsonPath("$.workingFriday").value(true))
+				.andExpect(jsonPath("$.workingSaturday").value(false))
+				.andExpect(jsonPath("$.workingSunday").value(false));
 
 		mockMvc.perform(postJson("/api/admin/company-profiles", companyProfileCreateRequest(tenant.getId(), type.getId(), null, "Task 064.5 Create Two"))
 						.with(companyProfilePlatformCaller()))
@@ -218,6 +232,13 @@ class CompanyProfileAdministrationControllerTests {
 				.andExpect(jsonPath("$.phoneDialCode").value("+39"))
 				.andExpect(jsonPath("$.phoneNationalNumber").value("3310000000"))
 				.andExpect(jsonPath("$.phone").value("+39 3310000000"))
+				.andExpect(jsonPath("$.workingMonday").value(true))
+				.andExpect(jsonPath("$.workingTuesday").value(true))
+				.andExpect(jsonPath("$.workingWednesday").value(true))
+				.andExpect(jsonPath("$.workingThursday").value(true))
+				.andExpect(jsonPath("$.workingFriday").value(true))
+				.andExpect(jsonPath("$.workingSaturday").value(false))
+				.andExpect(jsonPath("$.workingSunday").value(false))
 				.andExpect(jsonPath("$.active").value(true));
 
 		CompanyProfile reloaded = companyProfileRepository.findById(companyProfile.getId()).orElseThrow();
@@ -227,7 +248,107 @@ class CompanyProfileAdministrationControllerTests {
 		assertThat(reloaded.getPhoneDialCode()).isEqualTo("+39");
 		assertThat(reloaded.getPhoneNationalNumber()).isEqualTo("3310000000");
 		assertThat(reloaded.getPhone()).isEqualTo("+39 3310000000");
+		assertThat(reloaded.getWorkingMonday()).isTrue();
+		assertThat(reloaded.getWorkingTuesday()).isTrue();
+		assertThat(reloaded.getWorkingWednesday()).isTrue();
+		assertThat(reloaded.getWorkingThursday()).isTrue();
+		assertThat(reloaded.getWorkingFriday()).isTrue();
+		assertThat(reloaded.getWorkingSaturday()).isFalse();
+		assertThat(reloaded.getWorkingSunday()).isFalse();
 		assertThat(reloaded.getActive()).isTrue();
+	}
+
+	@Test
+	@WithMockUser
+	void companyProfileAdministrationUpdatesWorkingWeekSelections() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfileType type = foundFirstCompanyProfileType(FOUNDATION_TENANT_ID);
+		CompanyProfile companyProfile = saveCompanyProfile(tenant, type, "TASK06816_WORKING_WEEK");
+
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("companyProfileTypeId", type.getId());
+		request.put("legalName", "Task 068.16 Working Week Legal");
+		request.put("tradeName", "Task 068.16 Working Week");
+		request.put("vatNumber", "IT12345678901");
+		request.put("email", "working.week@example.com");
+		request.put("phoneDialCode", "+39");
+		request.put("phoneNationalNumber", "3310000000");
+		request.put("countryId", FOUNDATION_COUNTRY_ID);
+		request.put("globalZipCodeId", foundationGlobalZipCodeIdForCountry(FOUNDATION_COUNTRY_ID));
+		request.put("street", "Task 068.16 Street");
+		request.put("streetNumber", "16");
+		request.put("workingMonday", true);
+		request.put("workingTuesday", true);
+		request.put("workingWednesday", false);
+		request.put("workingThursday", true);
+		request.put("workingFriday", false);
+		request.put("workingSaturday", true);
+		request.put("workingSunday", false);
+
+		mockMvc.perform(putJson("/api/admin/company-profiles/" + companyProfile.getId(), request).with(companyProfileTenantCaller()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.workingMonday").value(true))
+				.andExpect(jsonPath("$.workingTuesday").value(true))
+				.andExpect(jsonPath("$.workingWednesday").value(false))
+				.andExpect(jsonPath("$.workingThursday").value(true))
+				.andExpect(jsonPath("$.workingFriday").value(false))
+				.andExpect(jsonPath("$.workingSaturday").value(true))
+				.andExpect(jsonPath("$.workingSunday").value(false));
+
+		CompanyProfile reloaded = companyProfileRepository.findById(companyProfile.getId()).orElseThrow();
+		assertThat(reloaded.getWorkingMonday()).isTrue();
+		assertThat(reloaded.getWorkingTuesday()).isTrue();
+		assertThat(reloaded.getWorkingWednesday()).isFalse();
+		assertThat(reloaded.getWorkingThursday()).isTrue();
+		assertThat(reloaded.getWorkingFriday()).isFalse();
+		assertThat(reloaded.getWorkingSaturday()).isTrue();
+		assertThat(reloaded.getWorkingSunday()).isFalse();
+	}
+
+	@Test
+	@WithMockUser
+	void companyProfileAdministrationResolvesPartialNullWorkingWeekUsingExistingValuesOrFallback() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfileType type = foundFirstCompanyProfileType(FOUNDATION_TENANT_ID);
+		CompanyProfile companyProfile = saveCompanyProfile(tenant, type, "TASK06816_PARTIAL_NULL");
+		companyProfile.setWorkingMonday(false);
+		companyProfile.setWorkingTuesday(false);
+		companyProfile.setWorkingWednesday(null);
+		companyProfile.setWorkingThursday(true);
+		companyProfile.setWorkingFriday(true);
+		companyProfile.setWorkingSaturday(false);
+		companyProfile.setWorkingSunday(true);
+		companyProfileRepository.saveAndFlush(companyProfile);
+
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("companyProfileTypeId", type.getId());
+		request.put("legalName", "Task 068.16 Partial Null Legal");
+		request.put("tradeName", "Task 068.16 Partial Null");
+		request.put("vatNumber", "IT12345678901");
+		request.put("email", "partial.null@example.com");
+		request.put("phoneDialCode", "+39");
+		request.put("phoneNationalNumber", "3310000000");
+		request.put("countryId", FOUNDATION_COUNTRY_ID);
+		request.put("globalZipCodeId", foundationGlobalZipCodeIdForCountry(FOUNDATION_COUNTRY_ID));
+		request.put("street", "Task 068.16 Street");
+		request.put("streetNumber", "17");
+		request.put("workingMonday", null);
+		request.put("workingTuesday", true);
+		request.put("workingWednesday", null);
+		request.put("workingThursday", null);
+		request.put("workingFriday", false);
+		request.put("workingSaturday", null);
+		request.put("workingSunday", null);
+
+		mockMvc.perform(putJson("/api/admin/company-profiles/" + companyProfile.getId(), request).with(companyProfileTenantCaller()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.workingMonday").value(false))
+				.andExpect(jsonPath("$.workingTuesday").value(true))
+				.andExpect(jsonPath("$.workingWednesday").value(true))
+				.andExpect(jsonPath("$.workingThursday").value(true))
+				.andExpect(jsonPath("$.workingFriday").value(false))
+				.andExpect(jsonPath("$.workingSaturday").value(false))
+				.andExpect(jsonPath("$.workingSunday").value(true));
 	}
 
 	@Test
@@ -321,6 +442,25 @@ class CompanyProfileAdministrationControllerTests {
 		mockMvc.perform(postJson("/api/admin/company-profiles", request).with(companyProfileTenantCaller()))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value("VAT number is required for Italy"));
+	}
+
+	@Test
+	@WithMockUser
+	void companyProfileAdministrationRejectsCreateWithoutAnyWorkingDaySelected() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfileType type = foundFirstCompanyProfileType(FOUNDATION_TENANT_ID);
+		Map<String, Object> request = companyProfileCreateRequest(tenant.getId(), type.getId(), null, "Task 068.16 No Working Day");
+		request.put("workingMonday", false);
+		request.put("workingTuesday", false);
+		request.put("workingWednesday", false);
+		request.put("workingThursday", false);
+		request.put("workingFriday", false);
+		request.put("workingSaturday", false);
+		request.put("workingSunday", false);
+
+		mockMvc.perform(postJson("/api/admin/company-profiles", request).with(companyProfileTenantCaller()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("At least one working day must be selected"));
 	}
 
 	@Test
@@ -431,6 +571,13 @@ class CompanyProfileAdministrationControllerTests {
 		companyProfile.setCountry(country);
 		companyProfile.setStreet("Task 064.5 Street");
 		companyProfile.setStreetNumber("1");
+		companyProfile.setWorkingMonday(null);
+		companyProfile.setWorkingTuesday(null);
+		companyProfile.setWorkingWednesday(null);
+		companyProfile.setWorkingThursday(null);
+		companyProfile.setWorkingFriday(null);
+		companyProfile.setWorkingSaturday(null);
+		companyProfile.setWorkingSunday(null);
 		companyProfile.setActive(true);
 		return companyProfileRepository.saveAndFlush(companyProfile);
 	}

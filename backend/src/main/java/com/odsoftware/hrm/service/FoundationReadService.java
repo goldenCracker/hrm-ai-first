@@ -115,6 +115,13 @@ public class FoundationReadService {
 				toGlobalZipCodeReference(companyProfile.getGlobalZipCode()),
 				companyProfile.getStreet(),
 				companyProfile.getStreetNumber(),
+				effectiveWorkingDay(companyProfile.getWorkingMonday(), true),
+				effectiveWorkingDay(companyProfile.getWorkingTuesday(), true),
+				effectiveWorkingDay(companyProfile.getWorkingWednesday(), true),
+				effectiveWorkingDay(companyProfile.getWorkingThursday(), true),
+				effectiveWorkingDay(companyProfile.getWorkingFriday(), true),
+				effectiveWorkingDay(companyProfile.getWorkingSaturday(), false),
+				effectiveWorkingDay(companyProfile.getWorkingSunday(), false),
 				companyProfile.getActive(),
 				companyProfile.getCreatedAt(),
 				companyProfile.getUpdatedAt());
@@ -187,5 +194,9 @@ public class FoundationReadService {
 
 	private FoundationReferenceResponse toCodeNameReference(UUID id, String code, String name) {
 		return new FoundationReferenceResponse(id, code, name);
+	}
+
+	private boolean effectiveWorkingDay(Boolean value, boolean defaultValue) {
+		return value != null ? value : defaultValue;
 	}
 }

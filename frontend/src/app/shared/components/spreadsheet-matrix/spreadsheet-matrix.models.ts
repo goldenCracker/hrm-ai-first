@@ -52,6 +52,7 @@ export interface SpreadsheetMatrixCellItem {
   status?: string;
   statusLabel?: string;
   tone?: StatusBadgeTone;
+  semanticType?: 'absence' | 'holiday';
   continuesFromPrevious?: boolean;
   continuesToNext?: boolean;
   placeholder?: boolean;

@@ -292,11 +292,12 @@ export class HolidayCalendarAdministrationDetailComponent implements OnDestroy {
   protected contextFields(calendar: HolidayCalendarAdministrationCalendarDetail): readonly ReadOnlyField[] {
     return [
       { labelKey: 'masterData.columns.tenant', value: this.referenceValue(calendar.tenant) },
-      { labelKey: 'holidayCalendar.fields.companyProfile', value: this.referenceValue(calendar.companyProfile) },
-      {
-        labelKey: 'masterData.columns.active',
-        value: calendar.active ? this.i18n.t('rolePermissions.badges.active') : this.i18n.t('rolePermissions.badges.inactive')
-      },
+      { labelKey: 'holidayCalendar.fields.companyProfile', value: this.referenceValue(calendar.companyProfile) }
+    ];
+  }
+
+  protected auditFields(calendar: HolidayCalendarAdministrationCalendarDetail): readonly ReadOnlyField[] {
+    return [
       { labelKey: 'userAdministration.detail.createdAt', value: this.dateTimeValue(calendar.createdAt) },
       { labelKey: 'masterData.columns.updatedAt', value: this.dateTimeValue(calendar.updatedAt) }
     ];

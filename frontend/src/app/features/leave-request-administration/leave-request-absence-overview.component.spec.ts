@@ -53,6 +53,22 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Giugno 2026');
   });
 
+  it('marks weekend columns as weekly non-working and leave bars as absences', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService());
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      monthColumns: () => readonly { key: string; cssClass?: string }[];
+      matrixRows: () => readonly { cells: Record<string, { items?: readonly { semanticType?: string }[] }> }[];
+    };
+
+    expect(component.monthColumns().find((column) => column.key === '2026-05-02')?.cssClass)
+      .toContain('spreadsheet-matrix-weekly-non-working-column');
+    expect(component.matrixRows()[0].cells['2026-05-10']?.items?.[0]?.semanticType).toBe('absence');
+  });
+
   it('filters rows by status and navigates to request detail from a cell badge', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 

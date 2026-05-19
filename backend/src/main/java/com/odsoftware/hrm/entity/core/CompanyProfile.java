@@ -112,6 +112,27 @@ public class CompanyProfile extends BaseMasterEntity {
 	@Column(name = "street_number", nullable = false, length = 30)
 	private String streetNumber;
 
+	@Column(name = "working_monday")
+	private Boolean workingMonday;
+
+	@Column(name = "working_tuesday")
+	private Boolean workingTuesday;
+
+	@Column(name = "working_wednesday")
+	private Boolean workingWednesday;
+
+	@Column(name = "working_thursday")
+	private Boolean workingThursday;
+
+	@Column(name = "working_friday")
+	private Boolean workingFriday;
+
+	@Column(name = "working_saturday")
+	private Boolean workingSaturday;
+
+	@Column(name = "working_sunday")
+	private Boolean workingSunday;
+
 	public Tenant getTenant() {
 		return tenant;
 	}
@@ -270,5 +291,61 @@ public class CompanyProfile extends BaseMasterEntity {
 
 	public void setStreetNumber(String streetNumber) {
 		this.streetNumber = streetNumber;
+	}
+
+	public Boolean getWorkingMonday() {
+		return workingMonday;
+	}
+
+	public void setWorkingMonday(Boolean workingMonday) {
+		this.workingMonday = workingMonday;
+	}
+
+	public Boolean getWorkingTuesday() {
+		return workingTuesday;
+	}
+
+	public void setWorkingTuesday(Boolean workingTuesday) {
+		this.workingTuesday = workingTuesday;
+	}
+
+	public Boolean getWorkingWednesday() {
+		return workingWednesday;
+	}
+
+	public void setWorkingWednesday(Boolean workingWednesday) {
+		this.workingWednesday = workingWednesday;
+	}
+
+	public Boolean getWorkingThursday() {
+		return workingThursday;
+	}
+
+	public void setWorkingThursday(Boolean workingThursday) {
+		this.workingThursday = workingThursday;
+	}
+
+	public Boolean getWorkingFriday() {
+		return workingFriday;
+	}
+
+	public void setWorkingFriday(Boolean workingFriday) {
+		this.workingFriday = workingFriday;
+	}
+
+	public Boolean getWorkingSaturday() {
+		return workingSaturday;
+	}
+
+	public void setWorkingSaturday(Boolean workingSaturday) {
+		this.workingSaturday = workingSaturday;
+	}
+
+	public Boolean getWorkingSunday() {
+		return workingSunday;
+	}
+
+	public void setWorkingSunday(Boolean workingSunday) {
+		this.workingSunday = workingSunday;
 	}
 }

@@ -97,8 +97,18 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.company-profile-form-checkbox-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .company-profile-form-actions {
   justify-content: flex-end;
+}
+
+.company-profile-form-field-help-error {
+  color: var(--color-destructive, #b91c1c);
 }
 
 .company-profile-form-state {
@@ -117,7 +127,8 @@
   }
 
   .company-profile-form-grid,
-  .company-profile-form-address-grid {
+  .company-profile-form-address-grid,
+  .company-profile-form-checkbox-grid {
     grid-template-columns: 1fr;
   }
 

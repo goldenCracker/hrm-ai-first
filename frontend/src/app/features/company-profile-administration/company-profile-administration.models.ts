@@ -108,6 +108,13 @@ export interface CompanyProfileAdministrationCompanyProfileDetail extends Compan
   readonly globalZipCode: CompanyProfileAdministrationReference | null;
   readonly street: string;
   readonly streetNumber: string;
+  readonly workingMonday: boolean;
+  readonly workingTuesday: boolean;
+  readonly workingWednesday: boolean;
+  readonly workingThursday: boolean;
+  readonly workingFriday: boolean;
+  readonly workingSaturday: boolean;
+  readonly workingSunday: boolean;
   readonly createdAt: string;
 }
 
@@ -136,6 +143,13 @@ export interface CompanyProfileAdministrationCreateRequest {
   readonly globalZipCodeId: string | null;
   readonly street: string;
   readonly streetNumber: string;
+  readonly workingMonday: boolean;
+  readonly workingTuesday: boolean;
+  readonly workingWednesday: boolean;
+  readonly workingThursday: boolean;
+  readonly workingFriday: boolean;
+  readonly workingSaturday: boolean;
+  readonly workingSunday: boolean;
 }
 
 export interface CompanyProfileAdministrationCreateRegionRequest {
@@ -182,6 +196,13 @@ export interface CompanyProfileAdministrationUpdateRequest {
   readonly globalZipCodeId: string | null;
   readonly street: string;
   readonly streetNumber: string;
+  readonly workingMonday: boolean;
+  readonly workingTuesday: boolean;
+  readonly workingWednesday: boolean;
+  readonly workingThursday: boolean;
+  readonly workingFriday: boolean;
+  readonly workingSaturday: boolean;
+  readonly workingSunday: boolean;
 }
 
 export interface CompanyProfileAdministrationFormOptions {

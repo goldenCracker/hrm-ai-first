@@ -52,6 +52,8 @@ public class CompanyProfileAdministrationService {
 
 	private static final String COMPANY_PROFILE_CODE_PREFIX = "CP";
 	private static final Pattern LEGACY_PHONE_SPLIT_PATTERN = Pattern.compile("^(\\+\\d+)\\s+(.+)$");
+	private static final WorkingWeekValues DEFAULT_WORKING_WEEK =
+			new WorkingWeekValues(true, true, true, true, true, false, false);
 
 	private final CompanyProfileRepository companyProfileRepository;
 	private final TenantRepository tenantRepository;
@@ -181,6 +183,7 @@ public class CompanyProfileAdministrationService {
 		companyProfile.setGlobalZipCode(globalZipCode);
 		companyProfile.setStreet(clean(request.street()));
 		companyProfile.setStreetNumber(clean(request.streetNumber()));
+		applyWorkingWeek(companyProfile, resolveCreateWorkingWeek(request));
 		companyProfile.setActive(true);
 		try {
 			return toDetailResponse(companyProfileRepository.saveAndFlush(companyProfile));
@@ -219,6 +222,7 @@ public class CompanyProfileAdministrationService {
 		companyProfile.setGlobalZipCode(globalZipCode);
 		companyProfile.setStreet(clean(request.street()));
 		companyProfile.setStreetNumber(clean(request.streetNumber()));
+		applyWorkingWeek(companyProfile, resolveUpdateWorkingWeek(companyProfile, request));
 		return toDetailResponse(companyProfileRepository.saveAndFlush(companyProfile));
 	}
 
@@ -380,6 +384,7 @@ public class CompanyProfileAdministrationService {
 	}
 
 	private CompanyProfileAdministrationCompanyProfileDetailResponse toDetailResponse(CompanyProfile companyProfile) {
+		WorkingWeekValues workingWeek = effectiveWorkingWeek(companyProfile);
 		return new CompanyProfileAdministrationCompanyProfileDetailResponse(
 				companyProfile.getId(),
 				toTenantReference(companyProfile.getTenant()),
@@ -402,6 +407,13 @@ public class CompanyProfileAdministrationService {
 				toGlobalZipCodeReference(companyProfile.getGlobalZipCode()),
 				companyProfile.getStreet(),
 				companyProfile.getStreetNumber(),
+				workingWeek.workingMonday(),
+				workingWeek.workingTuesday(),
+				workingWeek.workingWednesday(),
+				workingWeek.workingThursday(),
+				workingWeek.workingFriday(),
+				workingWeek.workingSaturday(),
+				workingWeek.workingSunday(),
 				companyProfile.getActive(),
 				companyProfile.getCreatedAt(),
 				companyProfile.getUpdatedAt());
@@ -676,5 +688,108 @@ public class CompanyProfileAdministrationService {
 	private record NormalizedLegacyPhoneParts(
 			String phoneDialCode,
 			String phoneNationalNumber) {
+	}
+
+	private WorkingWeekValues resolveCreateWorkingWeek(CompanyProfileAdministrationCompanyProfileCreateRequest request) {
+		WorkingWeekValues workingWeek = new WorkingWeekValues(
+				request.workingMonday(),
+				request.workingTuesday(),
+				request.workingWednesday(),
+				request.workingThursday(),
+				request.workingFriday(),
+				request.workingSaturday(),
+				request.workingSunday());
+		WorkingWeekValues resolvedWorkingWeek = resolvePartialWorkingWeek(workingWeek, DEFAULT_WORKING_WEEK);
+		validateWorkingWeek(resolvedWorkingWeek);
+		return resolvedWorkingWeek;
+	}
+
+	private WorkingWeekValues resolveUpdateWorkingWeek(
+			CompanyProfile companyProfile,
+			CompanyProfileAdministrationCompanyProfileUpdateRequest request) {
+		WorkingWeekValues requestedWorkingWeek = new WorkingWeekValues(
+				request.workingMonday(),
+				request.workingTuesday(),
+				request.workingWednesday(),
+				request.workingThursday(),
+				request.workingFriday(),
+				request.workingSaturday(),
+				request.workingSunday());
+		WorkingWeekValues existingWorkingWeek = effectiveWorkingWeek(companyProfile);
+		if (requestedWorkingWeek.allNull()) {
+			return existingWorkingWeek;
+		}
+
+		WorkingWeekValues resolvedWorkingWeek = resolvePartialWorkingWeek(requestedWorkingWeek, existingWorkingWeek);
+		validateWorkingWeek(resolvedWorkingWeek);
+		return resolvedWorkingWeek;
+	}
+
+	private WorkingWeekValues resolvePartialWorkingWeek(WorkingWeekValues requested, WorkingWeekValues fallback) {
+		return new WorkingWeekValues(
+				requested.workingMonday() != null ? requested.workingMonday() : fallback.workingMonday(),
+				requested.workingTuesday() != null ? requested.workingTuesday() : fallback.workingTuesday(),
+				requested.workingWednesday() != null ? requested.workingWednesday() : fallback.workingWednesday(),
+				requested.workingThursday() != null ? requested.workingThursday() : fallback.workingThursday(),
+				requested.workingFriday() != null ? requested.workingFriday() : fallback.workingFriday(),
+				requested.workingSaturday() != null ? requested.workingSaturday() : fallback.workingSaturday(),
+				requested.workingSunday() != null ? requested.workingSunday() : fallback.workingSunday());
+	}
+
+	private WorkingWeekValues effectiveWorkingWeek(CompanyProfile companyProfile) {
+		return new WorkingWeekValues(
+				companyProfile.getWorkingMonday() != null ? companyProfile.getWorkingMonday() : DEFAULT_WORKING_WEEK.workingMonday(),
+				companyProfile.getWorkingTuesday() != null ? companyProfile.getWorkingTuesday() : DEFAULT_WORKING_WEEK.workingTuesday(),
+				companyProfile.getWorkingWednesday() != null ? companyProfile.getWorkingWednesday() : DEFAULT_WORKING_WEEK.workingWednesday(),
+				companyProfile.getWorkingThursday() != null ? companyProfile.getWorkingThursday() : DEFAULT_WORKING_WEEK.workingThursday(),
+				companyProfile.getWorkingFriday() != null ? companyProfile.getWorkingFriday() : DEFAULT_WORKING_WEEK.workingFriday(),
+				companyProfile.getWorkingSaturday() != null ? companyProfile.getWorkingSaturday() : DEFAULT_WORKING_WEEK.workingSaturday(),
+				companyProfile.getWorkingSunday() != null ? companyProfile.getWorkingSunday() : DEFAULT_WORKING_WEEK.workingSunday());
+	}
+
+	private void applyWorkingWeek(CompanyProfile companyProfile, WorkingWeekValues workingWeek) {
+		companyProfile.setWorkingMonday(workingWeek.workingMonday());
+		companyProfile.setWorkingTuesday(workingWeek.workingTuesday());
+		companyProfile.setWorkingWednesday(workingWeek.workingWednesday());
+		companyProfile.setWorkingThursday(workingWeek.workingThursday());
+		companyProfile.setWorkingFriday(workingWeek.workingFriday());
+		companyProfile.setWorkingSaturday(workingWeek.workingSaturday());
+		companyProfile.setWorkingSunday(workingWeek.workingSunday());
+	}
+
+	private void validateWorkingWeek(WorkingWeekValues workingWeek) {
+		if (!workingWeek.anySelected()) {
+			throw new InvalidRequestException("At least one working day must be selected");
+		}
+	}
+
+	private record WorkingWeekValues(
+			Boolean workingMonday,
+			Boolean workingTuesday,
+			Boolean workingWednesday,
+			Boolean workingThursday,
+			Boolean workingFriday,
+			Boolean workingSaturday,
+			Boolean workingSunday) {
+
+		private boolean anySelected() {
+			return Boolean.TRUE.equals(workingMonday)
+					|| Boolean.TRUE.equals(workingTuesday)
+					|| Boolean.TRUE.equals(workingWednesday)
+					|| Boolean.TRUE.equals(workingThursday)
+					|| Boolean.TRUE.equals(workingFriday)
+					|| Boolean.TRUE.equals(workingSaturday)
+					|| Boolean.TRUE.equals(workingSunday);
+		}
+
+		private boolean allNull() {
+			return workingMonday == null
+					&& workingTuesday == null
+					&& workingWednesday == null
+					&& workingThursday == null
+					&& workingFriday == null
+					&& workingSaturday == null
+					&& workingSunday == null;
+		}
 	}
 }

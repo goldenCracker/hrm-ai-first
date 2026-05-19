@@ -27,88 +27,168 @@
       </section>
     } @else if (companyProfile(); as detail) {
       <div class="company-profile-detail-grid">
-        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-main">
-          <h2 id="company-profile-detail-main" class="company-profile-detail-card-title">
-            {{ i18n.t('companyProfileAdministration.detail.main') }}
-          </h2>
-          <dl class="company-profile-detail-fields">
-            @for (field of mainFields(detail); track field.labelKey) {
-              <div class="company-profile-detail-field">
-                <dt>{{ i18n.t(field.labelKey) }}</dt>
-                <dd>{{ field.value }}</dd>
+        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-main" data-testid="company-profile-detail-card-main">
+          <header class="company-profile-detail-card-header">
+            <div class="company-profile-detail-card-heading">
+              <span class="company-profile-detail-card-icon" aria-hidden="true">
+                <i class="ki-filled ki-bank"></i>
+              </span>
+              <h2 id="company-profile-detail-main" class="company-profile-detail-card-title">
+                {{ i18n.t('companyProfileAdministration.detail.main') }}
+              </h2>
+            </div>
+          </header>
+          <div class="company-profile-detail-card-body company-profile-detail-card-body-split">
+            <dl class="company-profile-detail-fields">
+              @for (field of mainFields(detail); track field.labelKey) {
+                <div class="company-profile-detail-field">
+                  <dt>{{ i18n.t(field.labelKey) }}</dt>
+                  <dd>{{ field.value }}</dd>
+                </div>
+              }
+            </dl>
+            <section class="company-profile-detail-inline-panel" aria-labelledby="company-profile-detail-status">
+              <div class="company-profile-detail-inline-panel-header">
+                <h3 id="company-profile-detail-status" class="company-profile-detail-inline-panel-title">
+                  {{ i18n.t('masterData.columns.active') }}
+                </h3>
+                <span [class]="activeBadgeClass(detail)" data-testid="company-profile-active-badge">
+                  {{ activeBadgeLabel(detail) }}
+                </span>
               </div>
-            }
-          </dl>
+            </section>
+          </div>
         </section>
 
-        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-tenant-type">
-          <h2 id="company-profile-detail-tenant-type" class="company-profile-detail-card-title">
-            {{ i18n.t('companyProfileAdministration.detail.tenantType') }}
-          </h2>
-          <dl class="company-profile-detail-fields">
-            @for (field of tenantTypeFields(detail); track field.labelKey) {
-              <div class="company-profile-detail-field">
-                <dt>{{ i18n.t(field.labelKey) }}</dt>
-                <dd>{{ field.value }}</dd>
+        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-tenant-type" data-testid="company-profile-detail-card-context">
+          <header class="company-profile-detail-card-header">
+            <div class="company-profile-detail-card-heading">
+              <span class="company-profile-detail-card-icon" aria-hidden="true">
+                <i class="ki-filled ki-profile-circle"></i>
+              </span>
+              <h2 id="company-profile-detail-tenant-type" class="company-profile-detail-card-title">
+                {{ i18n.t('companyProfileAdministration.detail.tenantType') }}
+              </h2>
+            </div>
+          </header>
+          <div class="company-profile-detail-card-body company-profile-detail-card-body-split">
+            <dl class="company-profile-detail-fields">
+              @for (field of tenantTypeFields(detail); track field.labelKey) {
+                <div class="company-profile-detail-field">
+                  <dt>{{ i18n.t(field.labelKey) }}</dt>
+                  <dd>{{ field.value }}</dd>
+                </div>
+              }
+            </dl>
+            <section class="company-profile-detail-inline-panel company-profile-detail-inline-panel-muted" aria-labelledby="company-profile-detail-audit">
+              <div class="company-profile-detail-inline-panel-header">
+                <h3 id="company-profile-detail-audit" class="company-profile-detail-inline-panel-title">
+                  {{ i18n.t('companyProfileAdministration.detail.audit') }}
+                </h3>
               </div>
-            }
-          </dl>
+              <dl class="company-profile-detail-inline-fields">
+                @for (field of auditFields(detail); track field.labelKey) {
+                  <div class="company-profile-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          </div>
         </section>
 
-        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-fiscal">
-          <h2 id="company-profile-detail-fiscal" class="company-profile-detail-card-title">
-            {{ i18n.t('companyProfileAdministration.detail.fiscal') }}
-          </h2>
-          <dl class="company-profile-detail-fields">
-            @for (field of fiscalFields(detail); track field.labelKey) {
-              <div class="company-profile-detail-field">
-                <dt>{{ i18n.t(field.labelKey) }}</dt>
-                <dd>{{ field.value }}</dd>
-              </div>
-            }
-          </dl>
+        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-fiscal" data-testid="company-profile-detail-card-fiscal">
+          <header class="company-profile-detail-card-header">
+            <div class="company-profile-detail-card-heading">
+              <span class="company-profile-detail-card-icon" aria-hidden="true">
+                <i class="ki-filled ki-dollar"></i>
+              </span>
+              <h2 id="company-profile-detail-fiscal" class="company-profile-detail-card-title">
+                {{ i18n.t('companyProfileAdministration.detail.fiscal') }}
+              </h2>
+            </div>
+          </header>
+          <div class="company-profile-detail-card-body">
+            <dl class="company-profile-detail-fields">
+              @for (field of fiscalFields(detail); track field.labelKey) {
+                <div class="company-profile-detail-field">
+                  <dt>{{ i18n.t(field.labelKey) }}</dt>
+                  <dd>{{ field.value }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
         </section>
 
-        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-contacts">
-          <h2 id="company-profile-detail-contacts" class="company-profile-detail-card-title">
-            {{ i18n.t('companyProfileAdministration.detail.contacts') }}
-          </h2>
-          <dl class="company-profile-detail-fields">
-            @for (field of contactFields(detail); track field.labelKey) {
-              <div class="company-profile-detail-field">
-                <dt>{{ i18n.t(field.labelKey) }}</dt>
-                <dd>{{ field.value }}</dd>
-              </div>
-            }
-          </dl>
+        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-contacts" data-testid="company-profile-detail-card-contacts">
+          <header class="company-profile-detail-card-header">
+            <div class="company-profile-detail-card-heading">
+              <span class="company-profile-detail-card-icon" aria-hidden="true">
+                <i class="ki-filled ki-phone"></i>
+              </span>
+              <h2 id="company-profile-detail-contacts" class="company-profile-detail-card-title">
+                {{ i18n.t('companyProfileAdministration.detail.contacts') }}
+              </h2>
+            </div>
+          </header>
+          <div class="company-profile-detail-card-body">
+            <dl class="company-profile-detail-fields">
+              @for (field of contactFields(detail); track field.labelKey) {
+                <div class="company-profile-detail-field">
+                  <dt>{{ i18n.t(field.labelKey) }}</dt>
+                  <dd>{{ field.value }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
         </section>
 
-        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-address">
-          <h2 id="company-profile-detail-address" class="company-profile-detail-card-title">
-            {{ i18n.t('companyProfileAdministration.detail.address') }}
-          </h2>
-          <dl class="company-profile-detail-fields">
-            @for (field of addressFields(detail); track field.labelKey) {
-              <div class="company-profile-detail-field">
-                <dt>{{ i18n.t(field.labelKey) }}</dt>
-                <dd>{{ field.value }}</dd>
-              </div>
-            }
-          </dl>
+        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-address" data-testid="company-profile-detail-card-address">
+          <header class="company-profile-detail-card-header">
+            <div class="company-profile-detail-card-heading">
+              <span class="company-profile-detail-card-icon" aria-hidden="true">
+                <i class="ki-filled ki-geolocation"></i>
+              </span>
+              <h2 id="company-profile-detail-address" class="company-profile-detail-card-title">
+                {{ i18n.t('companyProfileAdministration.detail.address') }}
+              </h2>
+            </div>
+          </header>
+          <div class="company-profile-detail-card-body">
+            <dl class="company-profile-detail-fields">
+              @for (field of addressFields(detail); track field.labelKey) {
+                <div class="company-profile-detail-field">
+                  <dt>{{ i18n.t(field.labelKey) }}</dt>
+                  <dd>{{ field.value }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
         </section>
 
-        <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-audit">
-          <h2 id="company-profile-detail-audit" class="company-profile-detail-card-title">
-            {{ i18n.t('companyProfileAdministration.detail.audit') }}
-          </h2>
-          <dl class="company-profile-detail-fields">
-            @for (field of auditFields(detail); track field.labelKey) {
-              <div class="company-profile-detail-field">
-                <dt>{{ i18n.t(field.labelKey) }}</dt>
-                <dd>{{ field.value }}</dd>
-              </div>
-            }
-          </dl>
+        <section class="kt-card company-profile-detail-card company-profile-detail-card-wide" aria-labelledby="company-profile-detail-working-week" data-testid="company-profile-detail-card-working-week">
+          <header class="company-profile-detail-card-header">
+            <div class="company-profile-detail-card-heading">
+              <span class="company-profile-detail-card-icon" aria-hidden="true">
+                <i class="ki-filled ki-calendar-2"></i>
+              </span>
+              <h2 id="company-profile-detail-working-week" class="company-profile-detail-card-title">
+                {{ i18n.t('companyProfileAdministration.detail.workingWeek') }}
+              </h2>
+            </div>
+          </header>
+          <div class="company-profile-detail-card-body">
+            <div class="company-profile-detail-working-week-list">
+              @for (day of workingWeekDays(detail); track day.key) {
+                <span
+                  [class]="workingWeekBadgeClass(day.working)"
+                  [attr.data-testid]="'company-profile-working-day-' + day.key">
+                  {{ i18n.t(day.labelKey) }}
+                </span>
+              }
+            </div>
+          </div>
         </section>
       </div>
     }

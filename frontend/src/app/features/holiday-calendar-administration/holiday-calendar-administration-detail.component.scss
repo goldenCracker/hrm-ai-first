@@ -40,6 +40,7 @@
 
 .holiday-calendar-detail-card {
   align-content: start;
+  align-items: start;
   background: #ffffff;
   border: 1px solid #dbe4f0;
   border-radius: 1rem;
@@ -55,11 +56,13 @@
 
 .holiday-calendar-detail-card-header {
   align-items: center;
+  border-bottom: 1px solid #e6edf5;
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   justify-content: space-between;
+  min-height: 4.75rem;
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid #e6edf5;
 }
 
 .holiday-calendar-detail-card-heading {
@@ -86,16 +89,25 @@
 }
 
 .holiday-calendar-detail-card-body {
+  align-content: start;
+  align-self: start;
   display: grid;
   gap: 1rem;
-  min-width: 0;
   padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.holiday-calendar-detail-card-body-split {
+  align-items: start;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 16.5rem);
 }
 
 .holiday-calendar-detail-card-title {
   color: var(--color-text-default, #0f172a);
   font-size: 1rem;
   font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
 }
 
 .holiday-calendar-detail-card-subtitle {
@@ -107,6 +119,12 @@
 .holiday-calendar-detail-fields {
   display: grid;
   gap: 0.95rem;
+  margin: 0;
+}
+
+.holiday-calendar-detail-inline-fields {
+  display: grid;
+  gap: 0.75rem;
   margin: 0;
 }
 
@@ -148,6 +166,37 @@
   color: #166534;
 }
 
+.holiday-calendar-detail-inline-panel {
+  background: linear-gradient(180deg, #fbfdff 0%, #f6f9fe 100%);
+  border: 1px solid #e1e8f2;
+  border-radius: 0.95rem;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+}
+
+.holiday-calendar-detail-inline-panel-muted {
+  background: #f9fbfd;
+  border-color: #e7edf4;
+}
+
+.holiday-calendar-detail-inline-panel-header {
+  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  justify-content: space-between;
+}
+
+.holiday-calendar-detail-inline-panel-title {
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
+}
+
 .holiday-calendar-detail-badge-inactive {
   background: #fef2f2;
   border-color: #fca5a5;
@@ -178,7 +227,29 @@
     grid-template-columns: 1fr;
   }
 
+  .holiday-calendar-detail-card-body-split {
+    grid-template-columns: 1fr;
+  }
+
   .holiday-calendar-detail-card-wide {
     grid-column: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .holiday-calendar-detail-page {
+    border-radius: 0.75rem;
+  }
+
+  .holiday-calendar-detail-card-header,
+  .holiday-calendar-detail-card-body,
+  .holiday-calendar-detail-state {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .holiday-calendar-detail-inline-panel {
+    padding-left: 0.95rem;
+    padding-right: 0.95rem;
   }
 }

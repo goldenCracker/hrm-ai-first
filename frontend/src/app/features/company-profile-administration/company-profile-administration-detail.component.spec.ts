@@ -28,17 +28,93 @@ describe('CompanyProfileAdministrationDetailComponent', () => {
 
     expect(fixture.nativeElement.querySelector('app-detail-action-bar')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Trade One');
+    expect(fixture.nativeElement.querySelector('[data-testid="company-profile-detail-card-main"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="company-profile-detail-card-context"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="company-profile-detail-card-fiscal"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="company-profile-detail-card-contacts"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="company-profile-detail-card-address"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="company-profile-detail-card-working-week"]')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Dati principali');
     expect(fixture.nativeElement.textContent).toContain('Tenant e tipo');
     expect(fixture.nativeElement.textContent).toContain('Dati fiscali');
     expect(fixture.nativeElement.textContent).toContain('Contatti');
     expect(fixture.nativeElement.textContent).toContain('Indirizzo');
+    expect(fixture.nativeElement.textContent).toContain('Settimana lavorativa');
     expect(fixture.nativeElement.textContent).toContain('Audit');
     expect(fixture.nativeElement.textContent).toContain('Provincia');
     expect(fixture.nativeElement.textContent).toContain('Codice fiscale');
+    expect(fixture.nativeElement.textContent).toContain('Lunedi');
+    expect(fixture.nativeElement.textContent).toContain('Domenica');
+    expect((fixture.nativeElement.querySelector('[data-testid="company-profile-active-badge"]') as HTMLElement)?.textContent).toContain('Attivo');
     expect(fixture.nativeElement.textContent).not.toContain('Identificativo fiscale');
     expect(fixture.nativeElement.textContent).toContain('Modifica');
     expect(fixture.nativeElement.querySelector('.company-profile-detail-confirm')).toBeNull();
+  });
+
+  it('renders the active badge visually', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService());
+    fixture.detectChanges();
+    const activeBadge = fixture.nativeElement.querySelector('[data-testid="company-profile-active-badge"]') as HTMLElement;
+    expect(activeBadge.textContent).toContain('Attivo');
+    expect(activeBadge.className).toContain('company-profile-detail-badge-valid');
+  });
+
+  it('renders the inactive badge visually', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService({
+      findCompanyProfileById: vi.fn(() => of({
+        ...createActiveDetail(),
+        active: false
+      }))
+    }));
+    fixture.detectChanges();
+    const inactiveBadge = fixture.nativeElement.querySelector('[data-testid="company-profile-active-badge"]') as HTMLElement;
+    expect(inactiveBadge.textContent).toContain('Inattivo');
+    expect(inactiveBadge.className).toContain('company-profile-detail-badge-inactive');
+  });
+
+  it('renders working and non-working day pills', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService());
+    fixture.detectChanges();
+
+    const monday = fixture.nativeElement.querySelector('[data-testid="company-profile-working-day-monday"]') as HTMLElement;
+    const sunday = fixture.nativeElement.querySelector('[data-testid="company-profile-working-day-sunday"]') as HTMLElement;
+
+    expect(monday.textContent).toContain('Lunedi');
+    expect(monday.className).toContain('company-profile-detail-badge-working');
+    expect(sunday.textContent).toContain('Domenica');
+    expect(sunday.className).toContain('company-profile-detail-badge-non-working');
+  });
+
+  it('falls back to monday-friday working days when working week values are missing', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService({
+      findCompanyProfileById: vi.fn(() => of({
+        ...createActiveDetail(),
+        workingMonday: null,
+        workingTuesday: null,
+        workingWednesday: null,
+        workingThursday: null,
+        workingFriday: null,
+        workingSaturday: null,
+        workingSunday: null
+      } as unknown as ReturnType<typeof createActiveDetail>))
+    }));
+    fixture.detectChanges();
+
+    const monday = fixture.nativeElement.querySelector('[data-testid="company-profile-working-day-monday"]') as HTMLElement;
+    const friday = fixture.nativeElement.querySelector('[data-testid="company-profile-working-day-friday"]') as HTMLElement;
+    const saturday = fixture.nativeElement.querySelector('[data-testid="company-profile-working-day-saturday"]') as HTMLElement;
+
+    expect(monday.className).toContain('company-profile-detail-badge-working');
+    expect(friday.className).toContain('company-profile-detail-badge-working');
+    expect(saturday.className).toContain('company-profile-detail-badge-non-working');
   });
 
   it('shows only tax identifier fiscal field for non-italian profiles', async () => {
@@ -67,6 +143,13 @@ describe('CompanyProfileAdministrationDetailComponent', () => {
         globalZipCode: { id: 'zip-1', code: '75001', name: 'Paris' },
         street: 'Street',
         streetNumber: '10',
+        workingMonday: true,
+        workingTuesday: true,
+        workingWednesday: true,
+        workingThursday: true,
+        workingFriday: true,
+        workingSaturday: false,
+        workingSunday: false,
         active: true,
         createdAt: '2026-05-13T09:00:00Z',
         updatedAt: '2026-05-13T10:00:00Z'
@@ -107,6 +190,13 @@ describe('CompanyProfileAdministrationDetailComponent', () => {
         globalZipCode: { id: 'zip-area-null', code: '00018', name: 'Palombara Sabina' },
         street: 'Street',
         streetNumber: '10',
+        workingMonday: true,
+        workingTuesday: true,
+        workingWednesday: true,
+        workingThursday: true,
+        workingFriday: true,
+        workingSaturday: false,
+        workingSunday: false,
         active: true,
         createdAt: '2026-05-13T09:00:00Z',
         updatedAt: '2026-05-13T10:00:00Z'
@@ -161,6 +251,13 @@ describe('CompanyProfileAdministrationDetailComponent', () => {
         globalZipCode: null,
         street: 'Street',
         streetNumber: '11',
+        workingMonday: true,
+        workingTuesday: true,
+        workingWednesday: true,
+        workingThursday: true,
+        workingFriday: true,
+        workingSaturday: false,
+        workingSunday: false,
         active: true,
         createdAt: '2026-05-13T09:00:00Z',
         updatedAt: '2026-05-13T10:00:00Z'
@@ -410,6 +507,13 @@ function createActiveDetail() {
     globalZipCode: { id: 'zip-1', code: '00100', name: 'Roma' },
     street: 'Street',
     streetNumber: '10',
+    workingMonday: true,
+    workingTuesday: true,
+    workingWednesday: true,
+    workingThursday: true,
+    workingFriday: true,
+    workingSaturday: false,
+    workingSunday: false,
     active: true,
     createdAt: '2026-05-13T09:00:00Z',
     updatedAt: '2026-05-13T10:00:00Z'

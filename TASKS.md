@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 2.99
-Ultimo aggiornamento: 2026-05-18
+Versione: 3.01
+Ultimo aggiornamento: 2026-05-19
 Stato: In avanzamento
 
 ---
@@ -6422,11 +6422,11 @@ Backlog follow-up proposto:
 - `TASK-068.17` aggiunto per il futuro calcolo backend autoritativo della durata business day;
 - `TASK-068.18` aggiunto per la futura preview frontend della durata business day;
 - `TASK-068.19` riallineato come QA/documentazione LeaveRequest a valle dei task precedenti;
-- decisione `DECISIONS.md` su company profile/calendario da formalizzare dentro `TASK-068.17` o in task documentale dedicato.
+- decisione `DECISIONS.md` su working week Company Profile formalizzata in `TASK-068.16`; la decisione sul futuro uso nel calcolo `LeaveRequest` resta demandata a `TASK-068.17`.
 
 #### TASK-068.16 - Company Profile working week configuration
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend
 
@@ -6462,6 +6462,19 @@ Vincoli:
 - non cambiare ancora il comportamento della LeaveRequest duration calculation;
 - l’evidenza grafica dei giorni non lavorativi nella absence overview è preparatoria;
 - mantenere fallback compatibile con lunedì-venerdì se la configurazione non è presente.
+
+Output:
+
+- aggiunti su `CompanyProfile` i sette booleani `workingMonday` ... `workingSunday`;
+- DTO/API `CompanyProfile` aggiornati con response sempre valorizzata tramite fallback effettivo;
+- create/update backend aggiornati con default lunedì-venerdì `true`, sabato-domenica `false`;
+- validazione backend/frontend aggiunta per impedire il salvataggio con tutti i giorni disattivi;
+- form e dettaglio Company Profile aggiornati con card dedicata `Settimana lavorativa`;
+- pagina dettaglio Company Profile riallineata visivamente al pattern Device con card header/body, badge stato attivo/disattivo e pill read-only per i giorni lavorativi/non lavorativi;
+- i18n `it` / `fr` / `en` aggiornato;
+- fallback documentato: se la configurazione e assente/null, il sistema considera lavorativi lunedì-venerdì e non lavorativi sabato-domenica;
+- absence overview preparata solo a livello semantico/styling per distinguere `weekly non-working day`, `holiday` e `absence`, senza collegare ancora i dati reali del Company Profile;
+- LeaveRequest, `durationDays` e `BusinessDayService` lasciati invariati in questo task.
 
 
 #### TASK-068.17 - Backend LeaveRequest business day duration calculation
@@ -6637,6 +6650,8 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.01 | 2026-05-19 | `TASK-068.16` esteso lato frontend sulla consultazione `CompanyProfile`: dettaglio riallineato visivamente al pattern `Device` con card header/body, badge stato attivo/disattivo, card read-only `Settimana lavorativa`, pill working/non-working con fallback lunedì-venerdì e test/build frontend rieseguiti. |
+| 3.00 | 2026-05-18 | `TASK-068.16` completato: aggiunta configurazione working week su `CompanyProfile` con sette booleani, fallback lunedì-venerdì per dati legacy/null, validazione almeno un giorno selezionato, aggiornamenti DTO/API/UI/i18n/test e preparazione semantica della absence overview senza modificare il calcolo `LeaveRequest`. |
 | 2.99 | 2026-05-18 | Backlog post `TASK-068.15` aggiornato con `TASK-068.16 - Company Profile working week configuration`, propedeutico a business day LeaveRequest e UX della vista riepilogo assenze; `TASK-068.17` / `TASK-068.18` riallineati a working week e absence overview; QA LeaveRequest rinumerato a `TASK-068.19`. |
 | 2.98 | 2026-05-18 | Backlog follow-up di `TASK-068.15` allineato: `TASK-068.17` definito come task backend per calcolo ufficiale `durationDays` via `BusinessDayService`, `TASK-068.18` definito come task frontend per preview non autoritativa, mantenendo i test dentro i rispettivi task e senza aggiornare `DECISIONS.md` in questa patch. |
 | 2.97 | 2026-05-18 | `TASK-068.15` completato come analisi documentale: creato `docs/analysis/leave-request-business-day-duration-analysis.md`, confermato stato attuale `durationDays` input/persistito con preview calendario inclusiva solo self-service, raccomandato backend autoritativo tramite `BusinessDayService`, identificata decisione aperta su company profile/calendario e aggiunti follow-up `TASK-068.17` / `TASK-068.18`. |

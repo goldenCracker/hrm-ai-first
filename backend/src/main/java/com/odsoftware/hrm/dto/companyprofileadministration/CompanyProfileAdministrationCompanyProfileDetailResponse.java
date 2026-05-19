@@ -25,6 +25,13 @@ public record CompanyProfileAdministrationCompanyProfileDetailResponse(
 		CompanyProfileAdministrationReferenceResponse globalZipCode,
 		String street,
 		String streetNumber,
+		Boolean workingMonday,
+		Boolean workingTuesday,
+		Boolean workingWednesday,
+		Boolean workingThursday,
+		Boolean workingFriday,
+		Boolean workingSaturday,
+		Boolean workingSunday,
 		Boolean active,
 		OffsetDateTime createdAt,
 		OffsetDateTime updatedAt) {

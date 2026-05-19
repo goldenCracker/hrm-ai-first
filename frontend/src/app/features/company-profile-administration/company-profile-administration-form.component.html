@@ -163,6 +163,28 @@
             [helpText]="i18n.t('companyProfileAdministration.form.phone.note')" />
         </section>
 
+        <section class="kt-card company-profile-form-card" aria-labelledby="company-profile-form-working-week">
+          <h2 id="company-profile-form-working-week" class="company-profile-form-card-title">
+            {{ i18n.t('companyProfileAdministration.form.workingWeek.title') }}
+          </h2>
+
+          <div class="company-profile-form-checkbox-grid">
+            <app-checkbox formControlName="workingMonday" [label]="i18n.t('companyProfileAdministration.workingWeek.monday')" />
+            <app-checkbox formControlName="workingTuesday" [label]="i18n.t('companyProfileAdministration.workingWeek.tuesday')" />
+            <app-checkbox formControlName="workingWednesday" [label]="i18n.t('companyProfileAdministration.workingWeek.wednesday')" />
+            <app-checkbox formControlName="workingThursday" [label]="i18n.t('companyProfileAdministration.workingWeek.thursday')" />
+            <app-checkbox formControlName="workingFriday" [label]="i18n.t('companyProfileAdministration.workingWeek.friday')" />
+            <app-checkbox formControlName="workingSaturday" [label]="i18n.t('companyProfileAdministration.workingWeek.saturday')" />
+            <app-checkbox formControlName="workingSunday" [label]="i18n.t('companyProfileAdministration.workingWeek.sunday')" />
+          </div>
+
+          @if (workingWeekValidationMessage()) {
+            <p class="company-profile-form-field-help company-profile-form-field-help-error">
+              {{ workingWeekValidationMessage() }}
+            </p>
+          }
+        </section>
+
         <section class="kt-card company-profile-form-card company-profile-form-card-wide" aria-labelledby="company-profile-form-address">
           <h2 id="company-profile-form-address" class="company-profile-form-card-title">
             {{ i18n.t('companyProfileAdministration.form.address.title') }}

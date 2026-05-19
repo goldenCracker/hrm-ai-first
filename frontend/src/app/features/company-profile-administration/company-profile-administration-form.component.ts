@@ -1,5 +1,5 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, forkJoin, finalize, map, of } from 'rxjs';
 
@@ -41,6 +41,29 @@ import {
 import { CompanyProfileAdministrationService } from './company-profile-administration.service';
 
 type CompanyProfileAdministrationFormMode = 'create' | 'edit';
+type WorkingDayControlName =
+  | 'workingMonday'
+  | 'workingTuesday'
+  | 'workingWednesday'
+  | 'workingThursday'
+  | 'workingFriday'
+  | 'workingSaturday'
+  | 'workingSunday';
+
+const WORKING_DAY_CONTROL_NAMES: readonly WorkingDayControlName[] = [
+  'workingMonday',
+  'workingTuesday',
+  'workingWednesday',
+  'workingThursday',
+  'workingFriday',
+  'workingSaturday',
+  'workingSunday'
+] as const;
+
+function atLeastOneWorkingDaySelectedValidator(control: AbstractControl): ValidationErrors | null {
+  const hasSelectedWorkingDay = WORKING_DAY_CONTROL_NAMES.some((controlName) => control.get(controlName)?.value === true);
+  return hasSelectedWorkingDay ? null : { workingWeekRequired: true };
+}
 
 @Component({
   selector: 'app-company-profile-administration-form',
@@ -122,7 +145,16 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     cityLabel: [{ value: '', disabled: true }],
     provinceLabel: [{ value: '', disabled: true }],
     street: ['', [Validators.required, Validators.maxLength(150)]],
-    streetNumber: ['', [Validators.required, Validators.maxLength(30)]]
+    streetNumber: ['', [Validators.required, Validators.maxLength(30)]],
+    workingMonday: [true],
+    workingTuesday: [true],
+    workingWednesday: [true],
+    workingThursday: [true],
+    workingFriday: [true],
+    workingSaturday: [false],
+    workingSunday: [false]
+  }, {
+    validators: [atLeastOneWorkingDaySelectedValidator]
   });
 
   protected readonly filteredCompanyProfileTypes = computed<readonly CompanyProfileAdministrationCompanyProfileTypeOption[]>(() => {
@@ -304,6 +336,14 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
 
   protected submitDisabled(): boolean {
     return this.loading() || this.saving() || this.form.invalid;
+  }
+
+  protected workingWeekValidationMessage(): string {
+    if (!this.submitted() || !this.form.hasError('workingWeekRequired')) {
+      return '';
+    }
+
+    return this.i18n.t('companyProfileAdministration.form.validation.workingWeekRequired');
   }
 
   protected goBack(): void {
@@ -672,7 +712,14 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
       cityLabel: '',
       provinceLabel: '',
       street: '',
-      streetNumber: ''
+      streetNumber: '',
+      workingMonday: true,
+      workingTuesday: true,
+      workingWednesday: true,
+      workingThursday: true,
+      workingFriday: true,
+      workingSaturday: false,
+      workingSunday: false
     });
     this.selectedTenantIdSignal.set(tenantId);
     this.selectedCountryIdSignal.set('');
@@ -715,7 +762,14 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
       cityLabel: detail.globalZipCode?.name ?? '',
       provinceLabel: this.provinceLabelForEditDetail(detail),
       street: detail.street,
-      streetNumber: detail.streetNumber
+      streetNumber: detail.streetNumber,
+      workingMonday: detail.workingMonday,
+      workingTuesday: detail.workingTuesday,
+      workingWednesday: detail.workingWednesday,
+      workingThursday: detail.workingThursday,
+      workingFriday: detail.workingFriday,
+      workingSaturday: detail.workingSaturday,
+      workingSunday: detail.workingSunday
     });
     this.selectedTenantIdSignal.set(detail.tenant.id);
     this.selectedCountryIdSignal.set(detail.country.id);
@@ -770,7 +824,14 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
       areaId: this.optionalValue(value.areaId),
       globalZipCodeId: this.optionalValue(value.globalZipCodeId),
       street: value.street.trim(),
-      streetNumber: value.streetNumber.trim()
+      streetNumber: value.streetNumber.trim(),
+      workingMonday: value.workingMonday,
+      workingTuesday: value.workingTuesday,
+      workingWednesday: value.workingWednesday,
+      workingThursday: value.workingThursday,
+      workingFriday: value.workingFriday,
+      workingSaturday: value.workingSaturday,
+      workingSunday: value.workingSunday
     };
   }
 
@@ -793,7 +854,14 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
       areaId: this.optionalValue(value.areaId),
       globalZipCodeId: this.optionalValue(value.globalZipCodeId),
       street: value.street.trim(),
-      streetNumber: value.streetNumber.trim()
+      streetNumber: value.streetNumber.trim(),
+      workingMonday: value.workingMonday,
+      workingTuesday: value.workingTuesday,
+      workingWednesday: value.workingWednesday,
+      workingThursday: value.workingThursday,
+      workingFriday: value.workingFriday,
+      workingSaturday: value.workingSaturday,
+      workingSunday: value.workingSunday
     };
   }
 

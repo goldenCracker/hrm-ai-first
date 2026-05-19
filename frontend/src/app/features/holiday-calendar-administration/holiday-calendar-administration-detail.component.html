@@ -27,7 +27,10 @@
       </section>
     } @else if (calendar(); as detail) {
       <div class="holiday-calendar-detail-grid">
-        <section class="kt-card holiday-calendar-detail-card" aria-labelledby="holiday-calendar-detail-identity">
+        <section
+          class="kt-card holiday-calendar-detail-card"
+          aria-labelledby="holiday-calendar-detail-identity"
+          data-testid="holiday-calendar-detail-card-identity">
           <header class="holiday-calendar-detail-card-header">
             <div class="holiday-calendar-detail-card-heading">
               <span class="holiday-calendar-detail-card-icon" aria-hidden="true">
@@ -38,7 +41,7 @@
               </h2>
             </div>
           </header>
-          <div class="holiday-calendar-detail-card-body">
+          <div class="holiday-calendar-detail-card-body holiday-calendar-detail-card-body-split">
             <dl class="holiday-calendar-detail-fields">
               @for (field of identityFields(detail); track field.labelKey) {
                 <div class="holiday-calendar-detail-field">
@@ -47,10 +50,25 @@
                 </div>
               }
             </dl>
+            <section class="holiday-calendar-detail-inline-panel" aria-labelledby="holiday-calendar-detail-status">
+              <div class="holiday-calendar-detail-inline-panel-header">
+                <h3 id="holiday-calendar-detail-status" class="holiday-calendar-detail-inline-panel-title">
+                  {{ i18n.t('masterData.columns.active') }}
+                </h3>
+                <span
+                  [class]="activeBadgeClass(detail)"
+                  data-testid="holiday-calendar-active-badge">
+                  {{ activeBadgeLabel(detail) }}
+                </span>
+              </div>
+            </section>
           </div>
         </section>
 
-        <section class="kt-card holiday-calendar-detail-card" aria-labelledby="holiday-calendar-detail-context">
+        <section
+          class="kt-card holiday-calendar-detail-card"
+          aria-labelledby="holiday-calendar-detail-context"
+          data-testid="holiday-calendar-detail-card-context">
           <header class="holiday-calendar-detail-card-header">
             <div class="holiday-calendar-detail-card-heading">
               <span class="holiday-calendar-detail-card-icon" aria-hidden="true">
@@ -61,25 +79,39 @@
               </h2>
             </div>
           </header>
-          <div class="holiday-calendar-detail-card-body">
+          <div class="holiday-calendar-detail-card-body holiday-calendar-detail-card-body-split">
             <dl class="holiday-calendar-detail-fields">
               @for (field of contextFields(detail); track field.labelKey) {
                 <div class="holiday-calendar-detail-field">
                   <dt>{{ i18n.t(field.labelKey) }}</dt>
-                  <dd>
-                    @if (field.labelKey === 'masterData.columns.active') {
-                      <span [class]="activeBadgeClass(detail)">{{ activeBadgeLabel(detail) }}</span>
-                    } @else {
-                      {{ field.value }}
-                    }
-                  </dd>
+                  <dd>{{ field.value }}</dd>
                 </div>
               }
             </dl>
+            <section
+              class="holiday-calendar-detail-inline-panel holiday-calendar-detail-inline-panel-muted"
+              aria-labelledby="holiday-calendar-detail-audit">
+              <div class="holiday-calendar-detail-inline-panel-header">
+                <h3 id="holiday-calendar-detail-audit" class="holiday-calendar-detail-inline-panel-title">
+                  {{ i18n.t('holidayCalendar.detail.audit') }}
+                </h3>
+              </div>
+              <dl class="holiday-calendar-detail-inline-fields">
+                @for (field of auditFields(detail); track field.labelKey) {
+                  <div class="holiday-calendar-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
           </div>
         </section>
 
-        <section class="kt-card holiday-calendar-detail-card holiday-calendar-detail-card-wide" aria-labelledby="holiday-calendar-detail-holidays">
+        <section
+          class="kt-card holiday-calendar-detail-card holiday-calendar-detail-card-wide"
+          aria-labelledby="holiday-calendar-detail-holidays"
+          data-testid="holiday-calendar-detail-card-holidays">
           <header class="holiday-calendar-detail-card-header">
             <div class="holiday-calendar-detail-card-heading">
               <span class="holiday-calendar-detail-card-icon" aria-hidden="true">

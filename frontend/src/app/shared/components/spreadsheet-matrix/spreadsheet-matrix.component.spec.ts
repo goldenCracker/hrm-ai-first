@@ -35,7 +35,7 @@ class SpreadsheetMatrixHostComponent {
       subtitle: 'EMP001',
       cells: {
         'day-1': {
-          items: [{ id: 'leave-1', label: 'FER', status: 'APPROVED', statusLabel: 'Approvato' }]
+          items: [{ id: 'leave-1', label: 'FER', status: 'APPROVED', statusLabel: 'Approvato', semanticType: 'absence' }]
         },
         'day-2': {
           value: 'Note',
@@ -117,6 +117,13 @@ describe('SpreadsheetMatrixComponent', () => {
       columnKey: 'day-1',
       item: expect.objectContaining({ id: 'leave-1' })
     }));
+  });
+
+  it('adds semantic classes for absence items', () => {
+    const itemButton = fixture.nativeElement.querySelector('.spreadsheet-matrix-item') as HTMLButtonElement;
+
+    expect(itemButton.classList.contains('spreadsheet-matrix-item--absence')).toBe(true);
+    expect(itemButton.classList.contains('spreadsheet-matrix-item--holiday')).toBe(false);
   });
 
   it('prefers an explicit item tone over the legacy status fallback', () => {

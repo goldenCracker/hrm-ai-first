@@ -40,6 +40,13 @@ interface CompanyProfileFormHandle {
       phone: { setValue: (value: PhoneFieldValue) => void; value: PhoneFieldValue };
       street: { setValue: (value: string) => void };
       streetNumber: { setValue: (value: string) => void };
+      workingMonday: { setValue: (value: boolean) => void; value: boolean };
+      workingTuesday: { setValue: (value: boolean) => void; value: boolean };
+      workingWednesday: { setValue: (value: boolean) => void; value: boolean };
+      workingThursday: { setValue: (value: boolean) => void; value: boolean };
+      workingFriday: { setValue: (value: boolean) => void; value: boolean };
+      workingSaturday: { setValue: (value: boolean) => void; value: boolean };
+      workingSunday: { setValue: (value: boolean) => void; value: boolean };
     };
   };
   submit: () => void;
@@ -62,8 +69,40 @@ describe('CompanyProfileAdministrationFormComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Nuovo profilo aziendale');
     expect(fixture.nativeElement.textContent).toContain('Generato automaticamente');
+    expect(fixture.nativeElement.textContent).toContain('Settimana lavorativa');
+    expect(fixture.nativeElement.textContent).toContain('Lunedi');
     const checkbox = fixture.nativeElement.querySelector('app-checkbox input') as HTMLInputElement;
     expect(checkbox.disabled).toBe(true);
+  });
+
+  it('defaults working week to monday through friday and blocks submit when no working day is selected', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService();
+    const fixture = await createFixture(service);
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as CompanyProfileFormHandle;
+
+    expect(component.form.controls.workingMonday.value).toBe(true);
+    expect(component.form.controls.workingTuesday.value).toBe(true);
+    expect(component.form.controls.workingWednesday.value).toBe(true);
+    expect(component.form.controls.workingThursday.value).toBe(true);
+    expect(component.form.controls.workingFriday.value).toBe(true);
+    expect(component.form.controls.workingSaturday.value).toBe(false);
+    expect(component.form.controls.workingSunday.value).toBe(false);
+
+    component.form.controls.workingMonday.setValue(false);
+    component.form.controls.workingTuesday.setValue(false);
+    component.form.controls.workingWednesday.setValue(false);
+    component.form.controls.workingThursday.setValue(false);
+    component.form.controls.workingFriday.setValue(false);
+    component.form.controls.workingSaturday.setValue(false);
+    component.form.controls.workingSunday.setValue(false);
+    component.submit();
+    fixture.detectChanges();
+
+    expect(service.createCompanyProfile).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Seleziona almeno un giorno lavorativo.');
   });
 
   it('forces the authenticated tenant for tenant users', async () => {
@@ -275,7 +314,14 @@ describe('CompanyProfileAdministrationFormComponent', () => {
       areaId: null,
       globalZipCodeId: 'zip-1',
       street: 'Street',
-      streetNumber: '1'
+      streetNumber: '1',
+      workingMonday: true,
+      workingTuesday: true,
+      workingWednesday: true,
+      workingThursday: true,
+      workingFriday: true,
+      workingSaturday: false,
+      workingSunday: false
     });
     expect(navigateSpy).toHaveBeenCalledWith(['/admin/company-profiles', 'company-created']);
   });
@@ -581,6 +627,8 @@ describe('CompanyProfileAdministrationFormComponent', () => {
     component.form.controls.email.setValue('updated@example.com');
     component.form.controls.countryId.setValue('country-1');
     component.form.controls.globalZipCodeId.setValue('zip-1');
+    component.form.controls.workingSaturday.setValue(true);
+    component.form.controls.workingSunday.setValue(true);
     (phoneField as any).handleDialCodeChange('+39');
     (phoneField as any).handleNationalNumberInput(makeInputEvent('123456'));
     component.form.controls.street.setValue('Updated Street');
@@ -604,7 +652,14 @@ describe('CompanyProfileAdministrationFormComponent', () => {
       areaId: null,
       globalZipCodeId: 'zip-1',
       street: 'Updated Street',
-      streetNumber: '2'
+      streetNumber: '2',
+      workingMonday: true,
+      workingTuesday: true,
+      workingWednesday: true,
+      workingThursday: true,
+      workingFriday: true,
+      workingSaturday: true,
+      workingSunday: true
     });
     expect(navigateSpy).toHaveBeenCalledWith(['/admin/company-profiles', 'company-1']);
   });
@@ -765,6 +820,13 @@ function createService(overrides: Partial<CompanyProfileAdministrationService> =
     globalZipCode: null,
     street: 'Street',
     streetNumber: '1',
+    workingMonday: true,
+    workingTuesday: true,
+    workingWednesday: true,
+    workingThursday: true,
+    workingFriday: true,
+    workingSaturday: false,
+    workingSunday: false,
     active: true,
     createdAt: '2026-05-13T09:00:00Z',
     updatedAt: '2026-05-13T10:00:00Z'

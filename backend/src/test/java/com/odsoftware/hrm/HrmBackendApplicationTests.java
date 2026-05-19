@@ -449,6 +449,13 @@ class HrmBackendApplicationTests {
 		companyProfile.setPhoneNationalNumber("0212345678");
 		companyProfile.setPhone("+39 0212345678");
 		companyProfile.setSdiCode("SDI1234");
+		companyProfile.setWorkingMonday(null);
+		companyProfile.setWorkingTuesday(null);
+		companyProfile.setWorkingWednesday(null);
+		companyProfile.setWorkingThursday(null);
+		companyProfile.setWorkingFriday(null);
+		companyProfile.setWorkingSaturday(null);
+		companyProfile.setWorkingSunday(null);
 		companyProfileRepository.saveAndFlush(companyProfile);
 
 		assertThat(foundationReadService.findCompanyProfiles())
@@ -461,6 +468,13 @@ class HrmBackendApplicationTests {
 					assertThat(response.phoneNationalNumber()).isEqualTo("0212345678");
 					assertThat(response.phone()).isEqualTo("+39 0212345678");
 					assertThat(response.sdiCode()).isEqualTo("SDI1234");
+					assertThat(response.workingMonday()).isTrue();
+					assertThat(response.workingTuesday()).isTrue();
+					assertThat(response.workingWednesday()).isTrue();
+					assertThat(response.workingThursday()).isTrue();
+					assertThat(response.workingFriday()).isTrue();
+					assertThat(response.workingSaturday()).isFalse();
+					assertThat(response.workingSunday()).isFalse();
 				});
 	}
 

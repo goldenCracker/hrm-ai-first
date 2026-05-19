@@ -274,6 +274,16 @@
   color: #b45309;
 }
 
+.spreadsheet-matrix-item--absence {
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+.spreadsheet-matrix-item--holiday {
+  background: rgba(185, 28, 28, 0.08);
+  border-color: rgba(185, 28, 28, 0.16);
+  color: #991b1b;
+}
+
 .spreadsheet-matrix-item--label-hidden {
   min-width: 0;
   padding-inline: 0;
