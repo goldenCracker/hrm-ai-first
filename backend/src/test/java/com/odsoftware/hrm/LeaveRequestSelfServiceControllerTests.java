@@ -233,6 +233,8 @@ class LeaveRequestSelfServiceControllerTests {
 		assertThat(persisted.getCompanyProfile().getId()).isEqualTo(callerEmployee.getCompany().getId());
 		assertThat(persisted.getEmployee().getId()).isEqualTo(callerEmployee.getId());
 		assertThat(persisted.getStatus()).isEqualTo(LeaveRequestStatus.DRAFT);
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo(new BigDecimal("5.00"));
+		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(new BigDecimal("5.000"));
 		assertThat(persisted.getRejectionNote()).isNull();
 		assertThat(persisted.getComments()).isNull();
 	}
@@ -278,6 +280,41 @@ class LeaveRequestSelfServiceControllerTests {
 		assertThat(persisted.getCompanyProfile().getId()).isEqualTo(callerEmployee.getCompany().getId());
 		assertThat(persisted.getStatus()).isEqualTo(LeaveRequestStatus.DRAFT);
 		assertThat(persisted.getLeaveRequestType().getId()).isEqualTo(updatedType.getId());
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo(BigDecimal.ZERO.setScale(2));
+		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(BigDecimal.ZERO.setScale(3));
+	}
+
+	@Test
+	void leaveRequestSelfServiceExcludesWeekendOnlyRangeFromCalculatedDuration() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06817_EMPLOYEE_SS_1",
+				"Weekend",
+				"SelfService",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task06817.weekend.self@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK06817_TYPE_SS_1",
+				"Task 068.17 Self Weekend",
+				true);
+
+		MvcResult result = mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						leaveRequestType.getId(),
+						"2026-08-15",
+						"2026-08-16",
+						"Weekend leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo(BigDecimal.ZERO.setScale(2));
+		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(BigDecimal.ZERO.setScale(3));
 	}
 
 	@Test
@@ -926,13 +963,21 @@ class LeaveRequestSelfServiceControllerTests {
 			String reason,
 			boolean urgent,
 			String urgentReason) {
+		return createRequest(leaveRequestTypeId, "2026-08-10", "2026-08-14", reason, urgent, urgentReason);
+	}
+
+	private Map<String, Object> createRequest(
+			UUID leaveRequestTypeId,
+			String startDate,
+			String endDate,
+			String reason,
+			boolean urgent,
+			String urgentReason) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("leaveRequestTypeId", leaveRequestTypeId);
-		request.put("startDate", "2026-09-10");
-		request.put("endDate", "2026-09-12");
-		request.put("durationDays", "3.00");
+		request.put("startDate", startDate);
+		request.put("endDate", endDate);
 		request.put("deductFromBalance", true);
-		request.put("deductedDays", "3.000");
 		request.put("reason", reason);
 		request.put("urgent", urgent);
 		request.put("urgentReason", urgentReason);
@@ -944,13 +989,21 @@ class LeaveRequestSelfServiceControllerTests {
 			String reason,
 			boolean urgent,
 			String urgentReason) {
+		return updateRequest(leaveRequestTypeId, "2026-08-15", "2026-08-16", reason, urgent, urgentReason);
+	}
+
+	private Map<String, Object> updateRequest(
+			UUID leaveRequestTypeId,
+			String startDate,
+			String endDate,
+			String reason,
+			boolean urgent,
+			String urgentReason) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("leaveRequestTypeId", leaveRequestTypeId);
-		request.put("startDate", "2026-11-01");
-		request.put("endDate", "2026-11-02");
-		request.put("durationDays", "2.00");
+		request.put("startDate", startDate);
+		request.put("endDate", endDate);
 		request.put("deductFromBalance", true);
-		request.put("deductedDays", "2.000");
 		request.put("reason", reason);
 		request.put("urgent", urgent);
 		request.put("urgentReason", urgentReason);

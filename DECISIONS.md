@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.52
-Ultimo aggiornamento: 2026-05-18
+Versione: 1.53
+Ultimo aggiornamento: 2026-05-19
 Stato: Attivo
 
 ---
@@ -2021,10 +2021,58 @@ Impatto:
 
 ---
 
+### DEC-051 - LeaveRequest durationDays is backend-authoritative business day duration
+
+Data: 2026-05-19
+Stato: Approvata
+
+Decisione:
+
+Per il dominio `LeaveRequest` nel MVP:
+
+- `durationDays` e sempre calcolato dal backend tramite `BusinessDayService.countWorkingDays(...)`;
+- il range di date e inclusivo su `startDate` ed `endDate`;
+- il frontend non puo imporre `durationDays`;
+- `BusinessDayService` deve rispettare la working week del `CompanyProfile` quando disponibile;
+- fallback working week: lunedi-venerdi lavorativi, sabato-domenica non lavorativi;
+- per i campi working week `null`, lunedi-venerdi seguono il default lavorativo e sabato-domenica il default non lavorativo;
+- periodi composti solo da giorni non lavorativi producono `durationDays = 0`;
+- il `CompanyProfile` usato per il calcolo e quello associato all employee/company della richiesta al momento di create/update;
+- `approve`, `reject` e `cancel` non ricalcolano la durata.
+
+Regola su `deductedDays`:
+
+- amministrazione: se assente nella request, default = `durationDays` calcolato;
+- amministrazione: se presente nella request, resta un override esplicito;
+- self-service: e sempre uguale a `durationDays` calcolato;
+- nessuna logica di maturazione o consumo ferie aggiuntiva viene introdotta in questo step.
+
+Motivazione:
+
+- rendere il backend la fonte di verita per la durata LeaveRequest;
+- eliminare l incoerenza attuale tra payload client e persistenza;
+- riusare la foundation `HolidayCalendar` / `BusinessDayService` e la working week del `CompanyProfile`;
+- separare la durata lavorativa ufficiale dal concetto amministrativo di `deductedDays`;
+- preparare `TASK-068.18` a mostrare solo preview o UX senza duplicare la logica business.
+
+Alternative escluse:
+
+- mantenere `durationDays` come valore imposto dal frontend;
+- duplicare il calcolo business day nel frontend come fonte autoritativa;
+- introdurre in questo task nuove logiche su ore, mezze giornate, maturazione ferie o override individuali;
+- ricalcolare la durata durante `approve`, `reject` o `cancel`.
+
+Impatto:
+
+`TASK-068.17` aggiorna `BusinessDayService`, i service admin e self-service LeaveRequest, i DTO request e i test backend. `TASK-068.18` dovra consumare il backend come fonte ufficiale per la preview della durata, evitando logiche business duplicate lato frontend.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.53 | 2026-05-19 | Aggiunta DEC-051 per formalizzare che `LeaveRequest.durationDays` e sempre calcolato dal backend tramite `BusinessDayService.countWorkingDays`, con working week `CompanyProfile`, fallback lunedi-venerdi, periodi non lavorativi a `0` e regola distinta di `deductedDays` per admin e self-service. |
 | 1.52 | 2026-05-18 | Aggiunta DEC-050 per formalizzare la working week di `CompanyProfile` come sette booleani con fallback legacy lunedì-venerdì, response DTO sempre effettive, update conservativo e nessuna integrazione ancora con `LeaveRequest` o `BusinessDayService`. |
 | 1.51 | 2026-05-17 | Aggiunta DEC-049 per formalizzare che il reject amministrativo di `LeaveRequest` richiede una motivazione obbligatoria persistita nel campo dedicato `rejectionNote`, con divieto di usare `comments` come workaround. |
 | 1.50 | 2026-05-17 | Aggiunta DEC-048 per formalizzare il workflow operativo ChatGPT -> Claude/Cursor -> Codex -> QA, con separazione tra governance/prompt, analisi mirata, implementazione controllata e QA, confermando un task per branch/PR e divieto di commit/push senza richiesta esplicita. |

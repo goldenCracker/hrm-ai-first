@@ -71,6 +71,50 @@ class BusinessDayServiceTests {
 	}
 
 	@Test
+	void businessDayServiceUsesCompanyProfileWorkingWeekWhenConfigured() {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfile companyProfile = saveCompanyProfile(tenant, "TASK06817_CP_WORKING_WEEK");
+		companyProfile.setWorkingMonday(true);
+		companyProfile.setWorkingTuesday(true);
+		companyProfile.setWorkingWednesday(true);
+		companyProfile.setWorkingThursday(true);
+		companyProfile.setWorkingFriday(false);
+		companyProfile.setWorkingSaturday(false);
+		companyProfile.setWorkingSunday(false);
+		companyProfileRepository.saveAndFlush(companyProfile);
+
+		assertThat(businessDayService.countWorkingDays(
+				LocalDate.of(2026, 8, 10),
+				LocalDate.of(2026, 8, 14),
+				FOUNDATION_TENANT_ID,
+				companyProfile.getId())).isEqualTo(4);
+		assertThat(businessDayService.isWorkingDay(LocalDate.of(2026, 8, 14), FOUNDATION_TENANT_ID, companyProfile.getId()))
+				.isFalse();
+	}
+
+	@Test
+	void businessDayServiceFallsBackToDefaultWorkingWeekWhenCompanyProfileFieldsAreNull() {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfile companyProfile = saveCompanyProfile(tenant, "TASK06817_CP_NULL_WEEK");
+		companyProfile.setWorkingMonday(null);
+		companyProfile.setWorkingTuesday(null);
+		companyProfile.setWorkingWednesday(null);
+		companyProfile.setWorkingThursday(null);
+		companyProfile.setWorkingFriday(null);
+		companyProfile.setWorkingSaturday(null);
+		companyProfile.setWorkingSunday(null);
+		companyProfileRepository.saveAndFlush(companyProfile);
+
+		assertThat(businessDayService.countWorkingDays(
+				LocalDate.of(2026, 8, 10),
+				LocalDate.of(2026, 8, 16),
+				FOUNDATION_TENANT_ID,
+				companyProfile.getId())).isEqualTo(5);
+		assertThat(businessDayService.isWorkingDay(LocalDate.of(2026, 8, 16), FOUNDATION_TENANT_ID, companyProfile.getId()))
+				.isFalse();
+	}
+
+	@Test
 	void businessDayServiceTreatsSingleDayHolidayAsNonWorkingDay() {
 		HolidayCalendar calendar = saveGlobalCalendar(2091);
 		saveHoliday(calendar, "Single Day", LocalDate.of(2091, 5, 1), LocalDate.of(2091, 5, 1));

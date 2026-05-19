@@ -128,7 +128,27 @@ public class BusinessDayService {
 	}
 
 	private boolean isWorkingDay(LocalDate date, CalendarResolutionContext context) {
-		return !isWeekend(date) && !isHoliday(date, context);
+		return isWorkingDayByWeeklyConfiguration(date.getDayOfWeek(), context.companyProfile()) && !isHoliday(date, context);
+	}
+
+	private boolean isWorkingDayByWeeklyConfiguration(DayOfWeek dayOfWeek, CompanyProfile companyProfile) {
+		return switch (dayOfWeek) {
+			case MONDAY -> resolveWeekdayWorkingFlag(companyProfile == null ? null : companyProfile.getWorkingMonday());
+			case TUESDAY -> resolveWeekdayWorkingFlag(companyProfile == null ? null : companyProfile.getWorkingTuesday());
+			case WEDNESDAY -> resolveWeekdayWorkingFlag(companyProfile == null ? null : companyProfile.getWorkingWednesday());
+			case THURSDAY -> resolveWeekdayWorkingFlag(companyProfile == null ? null : companyProfile.getWorkingThursday());
+			case FRIDAY -> resolveWeekdayWorkingFlag(companyProfile == null ? null : companyProfile.getWorkingFriday());
+			case SATURDAY -> resolveWeekendWorkingFlag(companyProfile == null ? null : companyProfile.getWorkingSaturday());
+			case SUNDAY -> resolveWeekendWorkingFlag(companyProfile == null ? null : companyProfile.getWorkingSunday());
+		};
+	}
+
+	private boolean resolveWeekdayWorkingFlag(Boolean configuredValue) {
+		return !Boolean.FALSE.equals(configuredValue);
+	}
+
+	private boolean resolveWeekendWorkingFlag(Boolean configuredValue) {
+		return Boolean.TRUE.equals(configuredValue);
 	}
 
 	private CalendarResolutionContext resolveCalendarContext(UUID tenantId, UUID companyProfileId) {

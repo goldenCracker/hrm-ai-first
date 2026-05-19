@@ -73,6 +73,7 @@ class LeaveRequestAdministrationControllerTests {
 	private static final UUID FOUNDATION_COMPANY_PROFILE_ID = UUID.fromString("80000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_COUNTRY_ID = UUID.fromString("20000000-0000-0000-0000-000000000001");
 	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
+	private static final UUID EMPLOYEE_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000004");
 	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
 	private static final UUID TENANT_CALLER_USER_ID = UUID.fromString("90000000-0000-0000-0000-000000000051");
 	private static final UUID PLATFORM_CALLER_USER_ID = UUID.fromString("90000000-0000-0000-0000-000000000052");
@@ -254,16 +255,25 @@ class LeaveRequestAdministrationControllerTests {
 				"Task 068.3 Sick Leave",
 				true);
 
-		mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
+		MvcResult result = mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
 						FOUNDATION_TENANT_ID,
 						employee.getId(),
 						leaveRequestType.getId(),
+						"2026-08-10",
+						"2026-08-14",
+						null,
 						"SUBMITTED"))
 						.with(leaveRequestTenantCaller()))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.status").value("SUBMITTED"))
 				.andExpect(jsonPath("$.reason").value("Planned leave"))
-				.andExpect(jsonPath("$.urgent").value(false));
+				.andExpect(jsonPath("$.urgent").value(false))
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo(new BigDecimal("5.00"));
+		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(new BigDecimal("5.000"));
 	}
 
 	@Test
@@ -298,6 +308,9 @@ class LeaveRequestAdministrationControllerTests {
 		mockMvc.perform(putJson("/api/admin/leave-requests/" + leaveRequest.getId(), updateRequest(
 						updatedEmployee.getId(),
 						updatedType.getId(),
+						"2026-08-10",
+						"2026-08-16",
+						null,
 						"SUBMITTED"))
 						.with(leaveRequestTenantCaller()))
 				.andExpect(status().isOk())
@@ -307,6 +320,203 @@ class LeaveRequestAdministrationControllerTests {
 				.andExpect(jsonPath("$.reason").value("Updated leave reason"))
 				.andExpect(jsonPath("$.urgent").value(true))
 				.andExpect(jsonPath("$.urgentReason").value("Urgent schedule change"));
+
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequest.getId()).orElseThrow();
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo(new BigDecimal("5.00"));
+		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(new BigDecimal("5.000"));
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationUsesFallbackWorkingWeekForMondayToSundayRange() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06817_EMPLOYEE_1",
+				"Fallback",
+				"Week",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06817_TYPE_1",
+				"Task 068.17 Fallback Week",
+				true);
+
+		MvcResult result = mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						"2026-08-10",
+						"2026-08-16",
+						null,
+						null))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo(new BigDecimal("5.00"));
+		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(new BigDecimal("5.000"));
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationCreatesZeroDurationForWeekendOnlyRange() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06817_EMPLOYEE_2",
+				"Weekend",
+				"Only",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06817_TYPE_2",
+				"Task 068.17 Weekend Only",
+				true);
+
+		MvcResult result = mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						"2026-08-15",
+						"2026-08-16",
+						null,
+						null))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo(BigDecimal.ZERO.setScale(2));
+		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(BigDecimal.ZERO.setScale(3));
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationUsesCustomCompanyProfileWorkingWeek() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfile companyProfile = saveCompanyProfile(tenant, "TASK06817_CUSTOM_WEEK_CP");
+		companyProfile.setWorkingMonday(true);
+		companyProfile.setWorkingTuesday(true);
+		companyProfile.setWorkingWednesday(true);
+		companyProfile.setWorkingThursday(true);
+		companyProfile.setWorkingFriday(false);
+		companyProfile.setWorkingSaturday(false);
+		companyProfile.setWorkingSunday(false);
+		companyProfileRepository.saveAndFlush(companyProfile);
+
+		Employee employee = saveEmployee(
+				tenant,
+				companyProfile,
+				"TASK06817_EMPLOYEE_3",
+				"Custom",
+				"Week",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenant,
+				"TASK06817_TYPE_3",
+				"Task 068.17 Custom Week",
+				true);
+
+		MvcResult result = mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
+						tenant.getId(),
+						employee.getId(),
+						leaveRequestType.getId(),
+						"2026-08-10",
+						"2026-08-14",
+						null,
+						null))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo(new BigDecimal("4.00"));
+		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(new BigDecimal("4.000"));
+	}
+
+	@Test
+	@WithMockUser
+	void leaveRequestAdministrationAllowsDeductedDaysOverride() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06817_EMPLOYEE_4",
+				"Deducted",
+				"Override",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06817_TYPE_4",
+				"Task 068.17 Deducted Override",
+				true);
+
+		MvcResult result = mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						"2026-08-10",
+						"2026-08-14",
+						"2.500",
+						null))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest persisted = leaveRequestRepository.findById(leaveRequestId).orElseThrow();
+		assertThat(persisted.getDurationDays()).isEqualByComparingTo(new BigDecimal("5.00"));
+		assertThat(persisted.getDeductedDays()).isEqualByComparingTo(new BigDecimal("2.500"));
+	}
+
+	@Test
+	void leaveRequestBusinessDayDurationIsConsistentBetweenAdminAndSelfServiceWithoutAdminOverride() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06817_EMPLOYEE_5",
+				"Shared",
+				"Range",
+				true);
+		UserAccount callerUser = saveEmployeeUser(employee, "task06817.shared.range@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06817_TYPE_5",
+				"Task 068.17 Shared Range",
+				true);
+
+		MvcResult adminResult = mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						"2026-08-10",
+						"2026-08-14",
+						null,
+						null))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		MvcResult selfServiceResult = mockMvc.perform(postJson("/api/my/leave-requests", createSelfServiceRequest(
+						leaveRequestType.getId(),
+						"2026-08-10",
+						"2026-08-14"))
+						.with(selfServiceCaller(callerUser)))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID adminLeaveRequestId = UUID.fromString(objectMapper.readTree(adminResult.getResponse().getContentAsString()).get("id").asText());
+		UUID selfServiceLeaveRequestId = UUID.fromString(objectMapper.readTree(selfServiceResult.getResponse().getContentAsString()).get("id").asText());
+		LeaveRequest adminLeaveRequest = leaveRequestRepository.findById(adminLeaveRequestId).orElseThrow();
+		LeaveRequest selfServiceLeaveRequest = leaveRequestRepository.findById(selfServiceLeaveRequestId).orElseThrow();
+		assertThat(adminLeaveRequest.getDurationDays()).isEqualByComparingTo(new BigDecimal("5.00"));
+		assertThat(adminLeaveRequest.getDeductedDays()).isEqualByComparingTo(new BigDecimal("5.000"));
+		assertThat(selfServiceLeaveRequest.getDurationDays()).isEqualByComparingTo(new BigDecimal("5.00"));
+		assertThat(selfServiceLeaveRequest.getDeductedDays()).isEqualByComparingTo(new BigDecimal("5.000"));
 	}
 
 	@Test
@@ -1090,6 +1300,20 @@ class LeaveRequestAdministrationControllerTests {
 		return savedUserAccount;
 	}
 
+	private UserAccount saveEmployeeUser(Employee employee, String email) {
+		UserAccount userAccount = new UserAccount();
+		userAccount.setTenant(employee.getTenant());
+		userAccount.setPrimaryTenant(employee.getTenant());
+		userAccount.setCompanyProfile(employee.getCompany());
+		userAccount.setEmployee(employee);
+		userAccount.setUserType(userTypeRepository.findById(EMPLOYEE_USER_TYPE_ID).orElseThrow());
+		userAccount.setAuthenticationMethod(authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow());
+		userAccount.setEmail(email);
+		userAccount.setActive(true);
+		userAccount.setLocked(false);
+		return userAccountRepository.saveAndFlush(userAccount);
+	}
+
 	private void assignPermissions(UserAccount userAccount, String... permissionCodes) {
 		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
 		UserTenantAccess tenantAccess = new UserTenantAccess();
@@ -1205,15 +1429,25 @@ class LeaveRequestAdministrationControllerTests {
 			UUID employeeId,
 			UUID leaveRequestTypeId,
 			String status) {
+		return createRequest(tenantId, employeeId, leaveRequestTypeId, "2026-08-10", "2026-08-14", null, status);
+	}
+
+	private Map<String, Object> createRequest(
+			UUID tenantId,
+			UUID employeeId,
+			UUID leaveRequestTypeId,
+			String startDate,
+			String endDate,
+			String deductedDays,
+			String status) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("tenantId", tenantId);
 		request.put("employeeId", employeeId);
 		request.put("leaveRequestTypeId", leaveRequestTypeId);
-		request.put("startDate", "2026-08-10");
-		request.put("endDate", "2026-08-12");
-		request.put("durationDays", "3.00");
+		request.put("startDate", startDate);
+		request.put("endDate", endDate);
 		request.put("deductFromBalance", true);
-		request.put("deductedDays", "3.000");
+		request.put("deductedDays", deductedDays);
 		request.put("reason", " Planned leave ");
 		request.put("comments", " Admin created ");
 		request.put("urgent", false);
@@ -1225,19 +1459,40 @@ class LeaveRequestAdministrationControllerTests {
 	}
 
 	private Map<String, Object> updateRequest(UUID employeeId, UUID leaveRequestTypeId, String status) {
+		return updateRequest(employeeId, leaveRequestTypeId, "2026-08-10", "2026-08-16", null, status);
+	}
+
+	private Map<String, Object> updateRequest(
+			UUID employeeId,
+			UUID leaveRequestTypeId,
+			String startDate,
+			String endDate,
+			String deductedDays,
+			String status) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("employeeId", employeeId);
 		request.put("leaveRequestTypeId", leaveRequestTypeId);
-		request.put("startDate", "2026-09-01");
-		request.put("endDate", "2026-09-02");
-		request.put("durationDays", "2.00");
+		request.put("startDate", startDate);
+		request.put("endDate", endDate);
 		request.put("deductFromBalance", true);
-		request.put("deductedDays", "2.000");
+		request.put("deductedDays", deductedDays);
 		request.put("reason", " Updated leave reason ");
 		request.put("status", status);
 		request.put("comments", " Updated by admin ");
 		request.put("urgent", true);
 		request.put("urgentReason", " Urgent schedule change ");
+		return request;
+	}
+
+	private Map<String, Object> createSelfServiceRequest(UUID leaveRequestTypeId, String startDate, String endDate) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("leaveRequestTypeId", leaveRequestTypeId);
+		request.put("startDate", startDate);
+		request.put("endDate", endDate);
+		request.put("deductFromBalance", true);
+		request.put("reason", " Shared range ");
+		request.put("urgent", false);
+		request.put("urgentReason", null);
 		return request;
 	}
 
@@ -1300,8 +1555,28 @@ class LeaveRequestAdministrationControllerTests {
 		return jwt().jwt(jwt -> jwt
 						.subject("platform.leave.admin@example.com")
 						.claim("userId", PLATFORM_CALLER_USER_ID.toString())
-						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
-						.claim("userType", "PLATFORM_SUPER_ADMIN"))
+				.claim("tenantId", FOUNDATION_TENANT_ID.toString())
+				.claim("userType", "PLATFORM_SUPER_ADMIN"))
+				.authorities(grantedAuthorities);
+	}
+
+	private RequestPostProcessor selfServiceCaller(UserAccount userAccount, String... authorities) {
+		String[] effectiveAuthorities = authorities.length == 0
+				? new String[] {
+						"TENANT.LEAVE_REQUEST.CREATE",
+						"TENANT.LEAVE_REQUEST.UPDATE",
+						"TENANT.LEAVE_REQUEST.READ"
+				}
+				: authorities;
+		var grantedAuthorities = Stream.of(effectiveAuthorities)
+				.map(SimpleGrantedAuthority::new)
+				.map(authority -> (GrantedAuthority) authority)
+				.toList();
+		return jwt().jwt(jwt -> jwt
+						.subject(userAccount.getEmail())
+						.claim("userId", userAccount.getId().toString())
+						.claim("tenantId", userAccount.getTenant().getId().toString())
+						.claim("userType", "EMPLOYEE"))
 				.authorities(grantedAuthorities);
 	}
 }

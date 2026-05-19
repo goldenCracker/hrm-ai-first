@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.01
+Versione: 3.02
 Ultimo aggiornamento: 2026-05-19
 Stato: In avanzamento
 
@@ -6479,7 +6479,7 @@ Output:
 
 #### TASK-068.17 - Backend LeaveRequest business day duration calculation
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend
 
@@ -6503,6 +6503,15 @@ Vincoli:
 - non introdurre preview frontend in questo task;
 - non modificare UX oltre quanto necessario;
 - formalizzare eventuale decisione in `DECISIONS.md`.
+
+Validazione completamento:
+
+- `durationDays` calcolato lato backend tramite `BusinessDayService.countWorkingDays(...)`;
+- working week `CompanyProfile` usata quando disponibile, con fallback effettivo lunedi-venerdi;
+- request admin/private ripulite dai campi client-authoritative non piu ammessi;
+- `deductedDays` admin default a `durationDays` con override opzionale, self-service sempre allineato al valore calcolato;
+- test backend aggiornati ed eseguiti con esito reale verde;
+- follow-up `TASK-068.18`: preview frontend basata sulla fonte ufficiale backend, senza duplicare la logica business.
 
 #### TASK-068.18 - Frontend LeaveRequest business day duration preview
 
@@ -6650,6 +6659,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.02 | 2026-05-19 | `TASK-068.17` completato: `durationDays` LeaveRequest diventa calcolo backend autoritativo via `BusinessDayService.countWorkingDays`, working week `CompanyProfile` rispettata con fallback lunedi-venerdi, DTO request admin/self-service ripuliti dai campi client-authoritative, `deductedDays` distinto per admin/self-service e test backend Maven verdi. |
 | 3.01 | 2026-05-19 | `TASK-068.16` esteso lato frontend sulla consultazione `CompanyProfile`: dettaglio riallineato visivamente al pattern `Device` con card header/body, badge stato attivo/disattivo, card read-only `Settimana lavorativa`, pill working/non-working con fallback lunedì-venerdì e test/build frontend rieseguiti. |
 | 3.00 | 2026-05-18 | `TASK-068.16` completato: aggiunta configurazione working week su `CompanyProfile` con sette booleani, fallback lunedì-venerdì per dati legacy/null, validazione almeno un giorno selezionato, aggiornamenti DTO/API/UI/i18n/test e preparazione semantica della absence overview senza modificare il calcolo `LeaveRequest`. |
 | 2.99 | 2026-05-18 | Backlog post `TASK-068.15` aggiornato con `TASK-068.16 - Company Profile working week configuration`, propedeutico a business day LeaveRequest e UX della vista riepilogo assenze; `TASK-068.17` / `TASK-068.18` riallineati a working week e absence overview; QA LeaveRequest rinumerato a `TASK-068.19`. |

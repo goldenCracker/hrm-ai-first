@@ -13,7 +13,6 @@ public record LeaveRequestAdministrationUpdateRequest(
 		@NotNull UUID leaveRequestTypeId,
 		@NotNull LocalDate startDate,
 		@NotNull LocalDate endDate,
-		@DecimalMin("0.00") BigDecimal durationDays,
 		@NotNull Boolean deductFromBalance,
 		@DecimalMin("0.000") BigDecimal deductedDays,
 		@Size(max = 1000) String reason,

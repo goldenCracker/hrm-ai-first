@@ -18,6 +18,7 @@ import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
 import com.odsoftware.hrm.repository.master.LeaveRequestTypeRepository;
 import com.odsoftware.hrm.security.CurrentCaller;
 import com.odsoftware.hrm.security.CurrentCallerService;
+import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -31,16 +32,19 @@ public class LeaveRequestAdministrationService {
 	private final EmployeeRepository employeeRepository;
 	private final LeaveRequestTypeRepository leaveRequestTypeRepository;
 	private final CurrentCallerService currentCallerService;
+	private final BusinessDayService businessDayService;
 
 	public LeaveRequestAdministrationService(
 			LeaveRequestRepository leaveRequestRepository,
 			EmployeeRepository employeeRepository,
 			LeaveRequestTypeRepository leaveRequestTypeRepository,
-			CurrentCallerService currentCallerService) {
+			CurrentCallerService currentCallerService,
+			BusinessDayService businessDayService) {
 		this.leaveRequestRepository = leaveRequestRepository;
 		this.employeeRepository = employeeRepository;
 		this.leaveRequestTypeRepository = leaveRequestTypeRepository;
 		this.currentCallerService = currentCallerService;
+		this.businessDayService = businessDayService;
 	}
 
 	public LeaveRequestAdministrationDetailResponse findLeaveRequestById(UUID leaveRequestId) {
@@ -55,6 +59,7 @@ public class LeaveRequestAdministrationService {
 		LeaveRequestStatus status = resolveCreateStatus(request.status());
 		validateDateRange(request.startDate(), request.endDate());
 		String urgentReason = validateUrgentReason(request.urgent(), request.urgentReason());
+		BigDecimal durationDays = calculateDurationDays(employee, request.startDate(), request.endDate());
 
 		LeaveRequest leaveRequest = new LeaveRequest();
 		leaveRequest.setTenant(employee.getTenant());
@@ -63,9 +68,9 @@ public class LeaveRequestAdministrationService {
 		leaveRequest.setLeaveRequestType(leaveRequestType);
 		leaveRequest.setStartDate(request.startDate());
 		leaveRequest.setEndDate(request.endDate());
-		leaveRequest.setDurationDays(request.durationDays());
+		leaveRequest.setDurationDays(durationDays);
 		leaveRequest.setDeductFromBalance(request.deductFromBalance());
-		leaveRequest.setDeductedDays(request.deductedDays());
+		leaveRequest.setDeductedDays(resolveAdminDeductedDays(request.deductedDays(), durationDays));
 		leaveRequest.setReason(clean(request.reason()));
 		leaveRequest.setStatus(status);
 		leaveRequest.setComments(clean(request.comments()));
@@ -86,15 +91,16 @@ public class LeaveRequestAdministrationService {
 		LeaveRequestStatus status = validateOpenStatus(request.status());
 		validateDateRange(request.startDate(), request.endDate());
 		String urgentReason = validateUrgentReason(request.urgent(), request.urgentReason());
+		BigDecimal durationDays = calculateDurationDays(employee, request.startDate(), request.endDate());
 
 		leaveRequest.setCompanyProfile(employee.getCompany());
 		leaveRequest.setEmployee(employee);
 		leaveRequest.setLeaveRequestType(leaveRequestType);
 		leaveRequest.setStartDate(request.startDate());
 		leaveRequest.setEndDate(request.endDate());
-		leaveRequest.setDurationDays(request.durationDays());
+		leaveRequest.setDurationDays(durationDays);
 		leaveRequest.setDeductFromBalance(request.deductFromBalance());
-		leaveRequest.setDeductedDays(request.deductedDays());
+		leaveRequest.setDeductedDays(resolveAdminDeductedDays(request.deductedDays(), durationDays));
 		leaveRequest.setReason(clean(request.reason()));
 		leaveRequest.setStatus(status);
 		leaveRequest.setComments(clean(request.comments()));
@@ -183,6 +189,21 @@ public class LeaveRequestAdministrationService {
 		if (endDate.isBefore(startDate)) {
 			throw new InvalidRequestException("Leave request end date must be on or after start date");
 		}
+	}
+
+	private BigDecimal calculateDurationDays(Employee employee, java.time.LocalDate startDate, java.time.LocalDate endDate) {
+		long workingDays = businessDayService.countWorkingDays(
+				startDate,
+				endDate,
+				employee.getTenant().getId(),
+				employee.getCompany().getId());
+		return BigDecimal.valueOf(workingDays).setScale(2);
+	}
+
+	private BigDecimal resolveAdminDeductedDays(BigDecimal requestedDeductedDays, BigDecimal durationDays) {
+		return requestedDeductedDays != null
+				? requestedDeductedDays
+				: durationDays.setScale(3);
 	}
 
 	private String validateUrgentReason(Boolean urgent, String urgentReason) {
