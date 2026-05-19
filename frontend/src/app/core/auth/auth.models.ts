@@ -1,6 +1,7 @@
 export interface AuthenticatedUser {
   id: string;
   tenantId: string;
+  companyProfileId?: string | null;
   email: string;
   userType: string;
   authorities?: readonly string[];

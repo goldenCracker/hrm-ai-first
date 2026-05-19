@@ -220,6 +220,49 @@
   max-width: 100%;
   min-width: 0;
   overflow-x: auto;
+  --holiday-table-header-background: #edf8f0;
+  --holiday-table-row-background: #f6fcf7;
+  --holiday-table-row-background-alt: #eef8f0;
+  --holiday-table-row-background-hover: #e3f4e7;
+  --holiday-table-row-background-alt-hover: #dcefe1;
+}
+
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table th {
+  background: var(--holiday-table-header-background);
+}
+
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr {
+  --data-table-row-background: var(--holiday-table-row-background);
+  background: var(--data-table-row-background);
+}
+
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr:hover {
+  --data-table-row-background: var(--holiday-table-row-background-hover);
+  background: var(--data-table-row-background);
+}
+
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr:nth-child(even) {
+  --data-table-row-background: var(--holiday-table-row-background-alt);
+  background: var(--data-table-row-background);
+}
+
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr:nth-child(even):hover {
+  --data-table-row-background: var(--holiday-table-row-background-alt-hover);
+  background: var(--data-table-row-background);
+}
+
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table td.data-table-actions-cell.data-table-sticky-left,
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table td.data-table-actions-cell.data-table-sticky-right {
+  background: var(--data-table-row-background);
+}
+
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr:hover td.data-table-actions-cell.data-table-sticky-left,
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr:hover td.data-table-actions-cell.data-table-sticky-right,
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr:nth-child(even) td.data-table-actions-cell.data-table-sticky-left,
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr:nth-child(even) td.data-table-actions-cell.data-table-sticky-right,
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr:nth-child(even):hover td.data-table-actions-cell.data-table-sticky-left,
+.holiday-calendar-holidays-table-shell ::ng-deep .data-table tbody tr:nth-child(even):hover td.data-table-actions-cell.data-table-sticky-right {
+  background: var(--data-table-row-background);
 }
 
 @media (max-width: 960px) {

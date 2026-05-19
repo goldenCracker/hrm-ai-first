@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { AppDateTimeFieldComponent } from '../../shared/components/date-time-field/app-date-time-field.component';
 import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
+import { LeaveRequestCalendarService } from '../leave-request/shared/leave-request-calendar.service';
 import { MyLeaveRequest } from './my-leave-requests.models';
 import { MyLeaveRequestFormComponent } from './my-leave-request-form.component';
 import { MyLeaveRequestsService } from './my-leave-requests.service';
@@ -17,6 +18,9 @@ describe('MyLeaveRequestFormComponent', () => {
     findMyLeaveRequestById: ReturnType<typeof vi.fn>;
     createLeaveRequest: ReturnType<typeof vi.fn>;
     updateLeaveRequest: ReturnType<typeof vi.fn>;
+  };
+  let calendarService: {
+    getNonWorkingDays: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -34,6 +38,11 @@ describe('MyLeaveRequestFormComponent', () => {
       findMyLeaveRequestById: vi.fn(() => of(leaveRequestFixture('leave-1', 'DRAFT'))),
       createLeaveRequest: vi.fn(() => of(leaveRequestFixture('leave-1', 'DRAFT'))),
       updateLeaveRequest: vi.fn(() => of(leaveRequestFixture('leave-1', 'DRAFT')))
+    };
+    calendarService = {
+      getNonWorkingDays: vi.fn(() => of({
+        nonWorkingDays: []
+      }))
     };
 
     await configureTestingModule();
@@ -96,27 +105,76 @@ describe('MyLeaveRequestFormComponent', () => {
     component.form.controls.endDate.setValue('2026-05-19');
     component.form.updateValueAndValidity();
 
-    expect(component.durationPreview()).toEqual({ calendarDays: 1, workingDays: 1 });
+    expect(component.durationPreview()).toEqual({
+      calendarDays: 1,
+      workingDays: 1,
+      excludedDays: 0,
+      weeklyNonWorkingDays: 0,
+      holidayDays: 0
+    });
   });
 
-  it('renders the duration preview with calendar and working days', () => {
+  it('renders the duration preview with backend holidays included', () => {
     const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const component = fixture.componentInstance as any;
     fixture.detectChanges();
 
+    calendarService.getNonWorkingDays.mockReturnValue(of({
+      nonWorkingDays: [
+        { date: '2026-05-25', type: 'HOLIDAY' as const, name: 'Liberation Day' },
+        { date: '2026-05-26', type: 'HOLIDAY' as const, name: 'Regional Holiday' }
+      ]
+    }));
     component.form.controls.startDate.setValue('2026-05-22');
     component.form.controls.endDate.setValue('2026-05-26');
     component.form.updateValueAndValidity();
     fixture.detectChanges();
 
-    expect(component.durationPreview()).toEqual({ calendarDays: 5, workingDays: 3 });
+    expect(component.durationPreview()).toEqual({
+      calendarDays: 5,
+      workingDays: 3,
+      excludedDays: 2,
+      weeklyNonWorkingDays: 0,
+      holidayDays: 2
+    });
+    expect(calendarService.getNonWorkingDays).toHaveBeenCalledWith('2026-05-22', '2026-05-26', 'company-1');
     expect(fixture.nativeElement.textContent).toContain('Giorni calendario inclusi');
     expect(fixture.nativeElement.textContent).toContain('Durata effettiva della richiesta');
     expect(fixture.nativeElement.textContent).toContain('Giorni effettivi richiesti');
-    expect(fixture.nativeElement.textContent).toContain('Il totale dei giorni calcolato non tiene conto dei giorni festivi e dei giorni non lavorativi,come per esempio il week end.');
+    expect(fixture.nativeElement.textContent).toContain('Festivita');
+    expect(fixture.nativeElement.textContent).toContain('Festivita: 2');
+    expect(fixture.nativeElement.textContent).toContain('Le festivita sono incluse nel calcolo');
     expect(fixture.nativeElement.textContent).toContain('Giornate che saranno dedotte dal saldo disponibile.');
+  });
+
+  it('avoids double counting when a holiday falls on a weekend', () => {
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance as any;
+    fixture.detectChanges();
+
+    calendarService.getNonWorkingDays.mockReturnValue(of({
+      nonWorkingDays: [
+        { date: '2026-05-24', type: 'HOLIDAY' as const, name: 'Sunday holiday' }
+      ]
+    }));
+    component.form.controls.startDate.setValue('2026-05-24');
+    component.form.controls.endDate.setValue('2026-05-24');
+    component.form.updateValueAndValidity();
+    fixture.detectChanges();
+
+    expect(component.durationPreview()).toEqual({
+      calendarDays: 1,
+      workingDays: 0,
+      excludedDays: 1,
+      weeklyNonWorkingDays: 0,
+      holidayDays: 1
+    });
+    expect(component.submitDisabled()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Non puoi salvare questa richiesta: il periodo selezionato non contiene giorni lavorativi.');
   });
 
   it('blocks submit when the selected period has zero working days', () => {
@@ -126,16 +184,17 @@ describe('MyLeaveRequestFormComponent', () => {
     const component = fixture.componentInstance as any;
     fixture.detectChanges();
 
+    calendarService.getNonWorkingDays.mockReturnValue(of({
+      nonWorkingDays: [
+        { date: '2026-05-23', type: 'WEEKLY_NON_WORKING_DAY' as const, name: null },
+        { date: '2026-05-24', type: 'WEEKLY_NON_WORKING_DAY' as const, name: null }
+      ]
+    }));
     component.form.controls.leaveRequestTypeId.setValue('type-1');
     component.form.controls.startDate.setValue('2026-05-23');
     component.form.controls.endDate.setValue('2026-05-24');
     component.form.updateValueAndValidity();
     fixture.detectChanges();
-
-    expect(component.durationPreview()).toEqual({ calendarDays: 2, workingDays: 0 });
-    expect(component.form.hasError('noWorkingDays')).toBe(true);
-    expect(component.submitDisabled()).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('Non puoi salvare questa richiesta: il periodo selezionato non contiene giorni lavorativi.');
 
     component.submit();
 
@@ -257,11 +316,16 @@ describe('MyLeaveRequestFormComponent', () => {
             loadAuthenticatedUser: () => of({
               id: 'user-1',
               tenantId: 'tenant-1',
+              companyProfileId: 'company-1',
               email: 'employee@example.com',
               userType: 'TENANT_USER',
               permissions: ['TENANT.LEAVE_REQUEST.CREATE', 'TENANT.LEAVE_REQUEST.UPDATE']
             })
           }
+        },
+        {
+          provide: LeaveRequestCalendarService,
+          useValue: calendarService
         },
         {
           provide: MyLeaveRequestsService,

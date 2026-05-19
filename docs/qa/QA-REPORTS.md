@@ -6,6 +6,50 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-068.20 - QA mirata HolidayCalendar non escluso nel calcolo durata LeaveRequest
+
+- Data: 2026-05-19
+- Branch: `task-068-20-leave-request-holiday-calendar-integration`
+- Task collegato: TASK-068.20 - Holiday Calendar integration for LeaveRequest business day calculation
+- Modello consigliato nel prompt operativo: GPT-5.3 Codex
+- Area verificata:
+  - `backend/src/main/java/com/odsoftware/hrm/service/BusinessDayService.java`
+  - `backend/src/main/java/com/odsoftware/hrm/controller/CoreHrReadController.java`
+  - `backend/src/main/java/com/odsoftware/hrm/repository/calendar/HolidayCalendarRepository.java`
+  - `backend/src/main/java/com/odsoftware/hrm/repository/calendar/HolidayRepository.java`
+  - `frontend/src/app/features/leave-request-administration/leave-request-administration-form.component.ts`
+  - `frontend/src/app/features/leave-request/shared/leave-request-duration-preview.util.ts`
+  - `backend/src/test/java/com/odsoftware/hrm/BusinessDayServiceTests.java`
+  - `backend/src/test/java/com/odsoftware/hrm/LeaveRequestAdministrationControllerTests.java`
+- Analisi eseguita:
+  - verificato il flusso preview admin `startDate/endDate/companyProfileId -> GET /api/core-hr/calendars/non-working-days`;
+  - verificato che il frontend usa direttamente la response backend per `excludedDays`, `holidayDays` e `workingDays`, senza calcolo holiday locale;
+  - verificata la coerenza tra `BusinessDayService.countWorkingDays(...)` e `BusinessDayService.getNonWorkingDays(...)`;
+  - verificata la regola durevole `COMPANY_PROFILE > TENANT > GLOBAL` di `DEC-045`, con assenza di merge tra scope diversi nello stesso contesto/anno.
+- Esito tecnico:
+  - il motore backend considera correttamente una holiday puntuale `2026-05-22` quando essa appartiene al calendario effettivamente applicabile al `companyProfileId` richiesto;
+  - il caso `2026-05-21 -> 2026-05-26` con holiday `2026-05-22` restituisce correttamente holiday + weekend e produce `countWorkingDays = 3`;
+  - non e stata confermata una regressione nel calcolo base backend/frontend;
+  - la causa piu probabile del caso osservato in ambiente reale e una configurazione calendario su scope inferiore (`TENANT` / `GLOBAL`) oscurata da un calendario `COMPANY_PROFILE` attivo per lo stesso `country/year`, oppure un disallineamento dati tra calendario effettivo atteso e calendario realmente applicabile.
+- Response reale verificata via test endpoint:
+  - endpoint: `GET /api/core-hr/calendars/non-working-days?startDate=2026-05-21&endDate=2026-05-26&companyProfileId=<foundation-company-profile>`
+  - response attesa/confermata nel test MockMvc:
+    - `{"nonWorkingDays":[{"date":"2026-05-22","type":"HOLIDAY","name":"Configured Holiday"},{"date":"2026-05-23","type":"WEEKLY_NON_WORKING_DAY","name":null},{"date":"2026-05-24","type":"WEEKLY_NON_WORKING_DAY","name":null}]}`
+- Patch applicata:
+  - nessuna modifica funzionale backend/frontend;
+  - aggiunti test di regressione mirati per il range `2026-05-21 -> 2026-05-26` e per il comportamento di priorita scope senza merge.
+- Comandi eseguiti:
+  - `cd backend && .\mvnw.cmd test`
+  - `cd backend && .\mvnw.cmd "-Dtest=BusinessDayServiceTests,LeaveRequestAdministrationControllerTests" test`
+- Esiti reali:
+  - suite backend completa: `BUILD SUCCESS`
+  - suite backend mirata: `BUILD SUCCESS`, `76` test eseguiti, `0` failure, `0` error, `0` skipped
+- Limiti/note:
+  - la validazione manuale browser/DevTools e del database dev reale non e stata eseguita in questa sessione CLI;
+  - resta aperto un debito di osservabilita dati: senza ispezione del database o della UI Holiday Calendar sul dataset reale non e possibile distinguere definitivamente tra holiday configurata sul calendario sbagliato, calendario inattivo o country/company profile non coerenti;
+  - warning ambiente Maven non bloccanti restano presenti (`'D' n’est pas reconnu...`, warning Mockito/ByteBuddy).
+- Stato finale: PASS WITH NOTES
+
 ### TASK-068.3 - Backend LeaveRequest administration CRUD
 
 - Data: 2026-05-17
@@ -2026,6 +2070,53 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 - Stato finale: backend test OK (107 test, 0 failure, 0 errori, 0 skipped), fix applicato e validato, nessuna regressione bloccante.
 
 ## Frontend QA reports
+
+### TASK-068.20 - QA mirata Holiday non visibile nella LeaveRequest absence overview matrix
+
+- Data: 2026-05-19
+- Branch: `task-068-20-leave-request-holiday-calendar-integration`
+- Task collegato: TASK-068.20 - Holiday Calendar integration for LeaveRequest business day calculation
+- Modello consigliato nel prompt operativo: GPT-5.3 Codex
+- Area verificata:
+  - `frontend/src/app/features/leave-request-administration/leave-request-absence-overview.component.ts`
+  - `frontend/src/app/features/leave-request-administration/leave-request-absence-overview.component.html`
+  - `frontend/src/app/features/leave-request-administration/leave-request-absence-overview.component.scss`
+  - `frontend/src/app/shared/components/spreadsheet-matrix/spreadsheet-matrix.component.ts`
+  - `frontend/src/app/shared/components/spreadsheet-matrix/spreadsheet-matrix.component.html`
+  - `frontend/src/app/shared/components/spreadsheet-matrix/spreadsheet-matrix.component.scss`
+  - `frontend/src/app/features/leave-request-administration/leave-request-absence-overview.component.spec.ts`
+- Analisi eseguita:
+  - verificata la route reale `/admin/leave-requests/overview`;
+  - verificato il wiring overview `employeeOptions -> companyProfileId unico -> GET /api/core-hr/calendars/non-working-days -> matrixRows`;
+  - verificato che `SpreadsheetMatrixComponent` supporta gia `semanticType: 'holiday'` lato cella;
+  - verificato che la legenda mostrava la voce `Festività` ma senza uno swatch CSS dedicato;
+  - verificato che nel caso `holiday + absence` la cella holiday esisteva semanticamente, ma il chip assenza a larghezza piena copriva quasi tutta la superficie utile, riducendo la percezione visiva della festivita.
+- Causa tecnica:
+  - problema frontend visivo, non di route;
+  - stile mancante per `.leave-request-overview-legend-swatch--holiday`;
+  - holiday background applicato alla cella, ma poco leggibile quando la cella contiene anche un item `absence`.
+- Patch applicata:
+  - aggiunto stile legenda per `.leave-request-overview-legend-swatch--holiday`;
+  - aggiunto accento visuale holiday sugli item `absence` dentro una cella `holiday` in `SpreadsheetMatrixComponent`, senza alterare logica, mapping o UX generale;
+  - aggiunti test overview per:
+    - cella `holiday` con `absence` nello stesso giorno;
+    - chiamata `getNonWorkingDays(...)` una sola volta per `companyProfileId` unico;
+    - fallback corretto quando la chiamata calendario fallisce;
+    - presenza swatch holiday nella legenda.
+- Comandi eseguiti:
+  - `cd frontend && npm.cmd test`
+  - `cd frontend && npm.cmd run build`
+- Esiti reali:
+  - test frontend: OK, `65` file test passed, `525` test passed;
+  - build frontend: OK con warning noti su budget iniziale, budget SCSS `my-leave-requests.component.scss` e CommonJS `qrcode`.
+- Validazione manuale:
+  - non eseguita in questa sessione CLI;
+  - resta raccomandata verifica browser su `/admin/leave-requests/overview`, mese `2026-05`, con controllo DevTools della chiamata `non-working-days` e della cella `2026-05-22`.
+- Limiti/note:
+  - non e stata fatta ispezione DevTools/network reale in questa sessione;
+  - la patch non cambia backend, endpoint, mapping dati o priorita calendario;
+  - i warning build noti restano fuori scope.
+- Stato finale: PASS WITH NOTES
 
 ### TASK-066.10 - Applicazione nuovo componente header dettaglio a User e Company Profile
 

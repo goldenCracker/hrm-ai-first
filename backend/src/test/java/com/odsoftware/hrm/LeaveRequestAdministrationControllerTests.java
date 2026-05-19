@@ -1,5 +1,10 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.calendar.Holiday;
+import com.odsoftware.hrm.entity.calendar.HolidayCalendar;
+import com.odsoftware.hrm.entity.calendar.HolidayCalendarScope;
+import com.odsoftware.hrm.entity.calendar.HolidayGenerationRule;
+import com.odsoftware.hrm.entity.calendar.HolidayType;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.employee.Employee;
@@ -14,6 +19,8 @@ import com.odsoftware.hrm.entity.rbac.UserRole;
 import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
+import com.odsoftware.hrm.repository.calendar.HolidayRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
@@ -91,6 +98,12 @@ class LeaveRequestAdministrationControllerTests {
 
 	@Autowired
 	private CompanyProfileRepository companyProfileRepository;
+
+	@Autowired
+	private HolidayCalendarRepository holidayCalendarRepository;
+
+	@Autowired
+	private HolidayRepository holidayRepository;
 
 	@Autowired
 	private CompanyProfileTypeRepository companyProfileTypeRepository;
@@ -203,6 +216,86 @@ class LeaveRequestAdministrationControllerTests {
 		mockMvc.perform(get("/api/core-hr/leave-requests").with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[?(@.id=='" + leaveRequest.getId() + "')].requestedAt").isNotEmpty());
+	}
+
+	@Test
+	@WithMockUser
+	void coreHrNonWorkingDaysEndpointReturnsHolidayAndWeeklyNonWorkingDays() throws Exception {
+		HolidayCalendar calendar = saveGlobalCalendar(2026);
+		saveHoliday(calendar, "Labour Day", LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 1));
+
+		mockMvc.perform(get("/api/core-hr/calendars/non-working-days")
+						.param("startDate", "2026-05-01")
+						.param("endDate", "2026-05-03")
+						.param("companyProfileId", FOUNDATION_COMPANY_PROFILE_ID.toString())
+						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nonWorkingDays[0].date").value("2026-05-01"))
+				.andExpect(jsonPath("$.nonWorkingDays[0].type").value("HOLIDAY"))
+				.andExpect(jsonPath("$.nonWorkingDays[0].name").value("Labour Day"))
+				.andExpect(jsonPath("$.nonWorkingDays[1].date").value("2026-05-02"))
+				.andExpect(jsonPath("$.nonWorkingDays[1].type").value("WEEKLY_NON_WORKING_DAY"))
+				.andExpect(jsonPath("$.nonWorkingDays[1].name").isEmpty())
+				.andExpect(jsonPath("$.nonWorkingDays[2].date").value("2026-05-03"))
+				.andExpect(jsonPath("$.nonWorkingDays[2].type").value("WEEKLY_NON_WORKING_DAY"))
+				.andExpect(jsonPath("$.nonWorkingDays[2].name").isEmpty());
+	}
+
+	@Test
+	@WithMockUser
+	void coreHrNonWorkingDaysEndpointReturnsConfiguredHolidayForLeaveRequestPreviewRange() throws Exception {
+		HolidayCalendar calendar = saveGlobalCalendar(2026);
+		saveHoliday(calendar, "Configured Holiday", LocalDate.of(2026, 5, 22), LocalDate.of(2026, 5, 22));
+
+		mockMvc.perform(get("/api/core-hr/calendars/non-working-days")
+						.param("startDate", "2026-05-21")
+						.param("endDate", "2026-05-26")
+						.param("companyProfileId", FOUNDATION_COMPANY_PROFILE_ID.toString())
+						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nonWorkingDays.length()").value(3))
+				.andExpect(jsonPath("$.nonWorkingDays[0].date").value("2026-05-22"))
+				.andExpect(jsonPath("$.nonWorkingDays[0].type").value("HOLIDAY"))
+				.andExpect(jsonPath("$.nonWorkingDays[0].name").value("Configured Holiday"))
+				.andExpect(jsonPath("$.nonWorkingDays[1].date").value("2026-05-23"))
+				.andExpect(jsonPath("$.nonWorkingDays[1].type").value("WEEKLY_NON_WORKING_DAY"))
+				.andExpect(jsonPath("$.nonWorkingDays[1].name").isEmpty())
+				.andExpect(jsonPath("$.nonWorkingDays[2].date").value("2026-05-24"))
+				.andExpect(jsonPath("$.nonWorkingDays[2].type").value("WEEKLY_NON_WORKING_DAY"))
+				.andExpect(jsonPath("$.nonWorkingDays[2].name").isEmpty());
+	}
+
+	@Test
+	@WithMockUser
+	void coreHrNonWorkingDaysEndpointRejectsForeignCompanyProfileAndInvalidRange() throws Exception {
+		Tenant otherTenant = saveTenant("TASK06820_OTHER_TENANT");
+		CompanyProfile foreignCompanyProfile = saveCompanyProfile(otherTenant, "TASK06820_FOREIGN_CP");
+
+		mockMvc.perform(get("/api/core-hr/calendars/non-working-days")
+						.param("startDate", "2026-05-01")
+						.param("endDate", "2026-05-03")
+						.param("companyProfileId", foreignCompanyProfile.getId().toString())
+						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Company profile does not belong to tenant: " + foreignCompanyProfile.getId()));
+
+		mockMvc.perform(get("/api/core-hr/calendars/non-working-days")
+						.param("startDate", "2026-01-01")
+						.param("endDate", "2027-01-02")
+						.param("companyProfileId", FOUNDATION_COMPANY_PROFILE_ID.toString())
+						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Date range must not exceed 366 days"));
+	}
+
+	@Test
+	@WithMockUser
+	void coreHrNonWorkingDaysEndpointRequiresCompanyProfileId() throws Exception {
+		mockMvc.perform(get("/api/core-hr/calendars/non-working-days")
+						.param("startDate", "2026-05-01")
+						.param("endDate", "2026-05-03")
+						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -1349,6 +1442,28 @@ class LeaveRequestAdministrationControllerTests {
 			rolePermission.setPermission(permission);
 			rolePermissionRepository.saveAndFlush(rolePermission);
 		}
+	}
+
+	private HolidayCalendar saveGlobalCalendar(int year) {
+		HolidayCalendar holidayCalendar = new HolidayCalendar();
+		holidayCalendar.setCountry(countryRepository.findById(FOUNDATION_COUNTRY_ID).orElseThrow());
+		holidayCalendar.setYear(year);
+		holidayCalendar.setName("TASK06820_GLOBAL_" + year);
+		holidayCalendar.setScope(HolidayCalendarScope.GLOBAL);
+		holidayCalendar.setActive(true);
+		return holidayCalendarRepository.saveAndFlush(holidayCalendar);
+	}
+
+	private Holiday saveHoliday(HolidayCalendar holidayCalendar, String name, LocalDate startDate, LocalDate endDate) {
+		Holiday holiday = new Holiday();
+		holiday.setHolidayCalendar(holidayCalendar);
+		holiday.setName(name);
+		holiday.setStartDate(startDate);
+		holiday.setEndDate(endDate);
+		holiday.setType(HolidayType.MOBILE);
+		holiday.setGenerationRule(HolidayGenerationRule.MANUAL);
+		holiday.setDescription("TASK-068.20 test holiday");
+		return holidayRepository.saveAndFlush(holiday);
 	}
 
 	private Tenant saveTenant(String code) {

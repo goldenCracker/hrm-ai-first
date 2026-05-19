@@ -44,4 +44,14 @@ public interface HolidayRepository extends JpaRepository<Holiday, UUID> {
 			  and holiday.endDate >= :date
 			""")
 	boolean existsByHolidayCalendarIdAndDate(UUID holidayCalendarId, LocalDate date);
+
+	@Query("""
+			select holiday
+			from Holiday holiday
+			where holiday.holidayCalendar.id = :holidayCalendarId
+			  and holiday.startDate <= :endDate
+			  and holiday.endDate >= :startDate
+			order by holiday.startDate asc, holiday.name asc
+			""")
+	List<Holiday> findOverlappingByHolidayCalendarId(UUID holidayCalendarId, LocalDate startDate, LocalDate endDate);
 }

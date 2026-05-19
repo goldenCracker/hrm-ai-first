@@ -209,6 +209,30 @@ class HolidayCalendarAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void holidayCalendarAdministrationRejectsCompanyProfileScopedCalendarWhenCountryDoesNotMatchCompanyProfile() throws Exception {
+		CompanyProfile companyProfile = companyProfileRepository.findById(UUID.fromString("80000000-0000-0000-0000-000000000001")).orElseThrow();
+		Country mismatchingCountry = countryRepository.findAll().stream()
+				.filter(candidate -> !candidate.getId().equals(companyProfile.getCountry().getId()))
+				.findFirst()
+				.orElseThrow();
+
+		mockMvc.perform(postJson(
+						"/api/admin/holiday-calendars",
+						calendarRequest(
+								mismatchingCountry.getId(),
+								2028,
+								"Company Mismatch 2028",
+								"COMPANY_PROFILE",
+								FOUNDATION_TENANT_ID,
+								companyProfile.getId()))
+						.with(holidayTenantCaller()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value(
+						"Holiday calendar country must match company profile country for COMPANY_PROFILE scope"));
+	}
+
+	@Test
+	@WithMockUser
 	void holidayCalendarAdministrationCreatesHolidayWithinCalendarYear() throws Exception {
 		HolidayCalendar holidayCalendar = saveCalendar(2026, "Italy 2026");
 
@@ -338,6 +362,40 @@ class HolidayCalendarAdministrationControllerTests {
 		mockMvc.perform(delete("/api/admin/holiday-calendars/{calendarId}", holidayCalendar.getId())
 						.with(holidayPlatformCaller("PLATFORM.HOLIDAY_CALENDAR.DELETE")))
 				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	@WithMockUser
+	void holidayCalendarAdministrationRejectsUpdateWhenCountryDoesNotMatchCompanyProfile() throws Exception {
+		CompanyProfile companyProfile = companyProfileRepository.findById(UUID.fromString("80000000-0000-0000-0000-000000000001")).orElseThrow();
+		Country matchingCountry = companyProfile.getCountry();
+		Country mismatchingCountry = countryRepository.findAll().stream()
+				.filter(candidate -> !candidate.getId().equals(matchingCountry.getId()))
+				.findFirst()
+				.orElseThrow();
+		HolidayCalendar holidayCalendar = new HolidayCalendar();
+		holidayCalendar.setCountry(matchingCountry);
+		holidayCalendar.setYear(2028);
+		holidayCalendar.setName("Company Matching 2028");
+		holidayCalendar.setScope(HolidayCalendarScope.COMPANY_PROFILE);
+		holidayCalendar.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		holidayCalendar.setCompanyProfile(companyProfile);
+		holidayCalendar.setActive(true);
+		holidayCalendar = holidayCalendarRepository.saveAndFlush(holidayCalendar);
+
+		mockMvc.perform(putJson(
+						"/api/admin/holiday-calendars/" + holidayCalendar.getId(),
+						calendarRequest(
+								mismatchingCountry.getId(),
+								2028,
+								"Company Mismatch 2028",
+								"COMPANY_PROFILE",
+								FOUNDATION_TENANT_ID,
+								companyProfile.getId()))
+						.with(holidayTenantCaller()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value(
+						"Holiday calendar country must match company profile country for COMPANY_PROFILE scope"));
 	}
 
 	@Test

@@ -135,6 +135,31 @@
                 </div>
               </div>
 
+              <div class="leave-request-form-period-preview-grid">
+                <div class="leave-request-form-period-preview-field">
+                  <span class="leave-request-form-period-preview-label">{{ i18n.t('leaveRequest.preview.excludedDays') }}</span>
+                  <strong class="leave-request-form-period-preview-value">{{ excludedDaysValue() }}</strong>
+                </div>
+
+                <div class="leave-request-form-period-preview-field">
+                  <span class="leave-request-form-period-preview-label">{{ i18n.t('leaveRequest.preview.holiday') }}</span>
+                  <strong class="leave-request-form-period-preview-value">{{ holidayDaysText() }}</strong>
+                </div>
+              </div>
+
+              @if (previewLoading()) {
+                <p class="leave-request-form-period-preview-note">
+                  {{ i18n.t('leaveRequest.preview.backendConfirmation') }}
+                </p>
+              } @else if (preview) {
+                <p class="leave-request-form-period-preview-note">
+                  {{ weeklyNonWorkingDaysText() }}
+                </p>
+                <p class="leave-request-form-period-preview-note">
+                  {{ i18n.t('leaveRequest.preview.holidayLimit') }}
+                </p>
+              }
+
               @if (hasNoWorkingDaysError()) {
                 <p class="leave-request-form-period-preview-warning">
                   {{ i18n.t('leaveRequest.preview.noWorkingDaysBlocking') }}

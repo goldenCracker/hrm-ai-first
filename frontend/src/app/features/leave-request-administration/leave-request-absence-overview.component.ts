@@ -22,16 +22,13 @@ import {
 } from '../../shared/components/spreadsheet-matrix/spreadsheet-matrix.models';
 import { SpreadsheetMatrixComponent } from '../../shared/components/spreadsheet-matrix/spreadsheet-matrix.component';
 import { LookupOption } from '../../shared/lookup/lookup.models';
-import { CompanyProfileAdministrationService } from '../company-profile-administration/company-profile-administration.service';
+import { LeaveRequestCalendarService } from '../leave-request/shared/leave-request-calendar.service';
+import { NonWorkingDaySummary } from '../leave-request/shared/leave-request-non-working-days.models';
 import {
   getLeaveRequestStatusLabelKey,
   getLeaveRequestStatusTone,
   LEAVE_REQUEST_STATUSES
 } from '../leave-request/shared/leave-request-status-badge.config';
-import {
-  isWorkingIsoDate,
-  LeaveRequestWorkingWeekConfiguration
-} from '../leave-request/shared/leave-request-duration-preview.util';
 import {
   LeaveRequestAdministrationEmployeeOption,
   LeaveRequestAdministrationListItem,
@@ -82,8 +79,8 @@ export class LeaveRequestAbsenceOverviewComponent {
   private readonly authService = inject(AuthService);
   private readonly permissionSummaryService = inject(PermissionSummaryService);
   private readonly router = inject(Router);
+  private readonly leaveRequestCalendarService = inject(LeaveRequestCalendarService);
   private readonly leaveRequestAdministrationService = inject(LeaveRequestAdministrationService);
-  private readonly companyProfileAdministrationService = inject(CompanyProfileAdministrationService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly matrixOptions = MATRIX_OPTIONS;
@@ -92,7 +89,7 @@ export class LeaveRequestAbsenceOverviewComponent {
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly leaveRequests = signal<readonly LeaveRequestAdministrationListItem[]>([]);
   protected readonly employeeOptions = signal<readonly LeaveRequestAdministrationEmployeeOption[]>([]);
-  protected readonly companyProfileWorkingWeeks = signal<Record<string, LeaveRequestWorkingWeekConfiguration>>({});
+  protected readonly companyProfileNonWorkingDays = signal<Record<string, Record<string, NonWorkingDaySummary>>>({});
   protected readonly monthCursor = signal(startOfMonth(new Date()));
   protected readonly employeeFilter = signal('');
   protected readonly statusFilter = signal('');
@@ -242,10 +239,12 @@ export class LeaveRequestAbsenceOverviewComponent {
 
   protected goToPreviousMonth(): void {
     this.monthCursor.update((month) => addMonths(month, -1));
+    this.reloadVisibleMonthNonWorkingDays();
   }
 
   protected goToNextMonth(): void {
     this.monthCursor.update((month) => addMonths(month, 1));
+    this.reloadVisibleMonthNonWorkingDays();
   }
 
   protected openLeaveRequestList(): void {
@@ -310,30 +309,31 @@ export class LeaveRequestAbsenceOverviewComponent {
             leaveRequests: this.leaveRequestAdministrationService.findLeaveRequests(),
             employeeOptions: this.leaveRequestAdministrationService.findEmployeeOptions()
           }).pipe(
-            switchMap(({ leaveRequests, employeeOptions }) =>
-              this.loadCompanyProfileWorkingWeeks(employeeOptions).pipe(
-                map((companyProfileWorkingWeeks) => ({
+            switchMap(({ leaveRequests, employeeOptions }) => {
+              const [monthStartIso, monthEndIso] = this.visibleMonthRange();
+              return this.loadCompanyProfileNonWorkingDays(employeeOptions, monthStartIso, monthEndIso).pipe(
+                map((companyProfileNonWorkingDays) => ({
                   leaveRequests,
                   employeeOptions,
-                  companyProfileWorkingWeeks
+                  companyProfileNonWorkingDays
                 }))
               )
-            )
+            })
           )
           ;
         })
       )
       .subscribe({
-        next: ({ leaveRequests, employeeOptions, companyProfileWorkingWeeks }) => {
+        next: ({ leaveRequests, employeeOptions, companyProfileNonWorkingDays }) => {
           this.leaveRequests.set(leaveRequests);
           this.employeeOptions.set(employeeOptions);
-          this.companyProfileWorkingWeeks.set(companyProfileWorkingWeeks);
+          this.companyProfileNonWorkingDays.set(companyProfileNonWorkingDays);
           this.loading.set(false);
         },
         error: () => {
           this.leaveRequests.set([]);
           this.employeeOptions.set([]);
-          this.companyProfileWorkingWeeks.set({});
+          this.companyProfileNonWorkingDays.set({});
           this.loading.set(false);
           this.hasError.set(true);
         }
@@ -350,10 +350,19 @@ export class LeaveRequestAbsenceOverviewComponent {
     const monthEndIso = columns[columns.length - 1]?.key ?? monthStartIso;
     const positionedRequests = positionLeaveRequests(requests, monthStartIso, monthEndIso);
     const laneCount = positionedRequests.reduce((max, positionedRequest) => Math.max(max, positionedRequest.lane + 1), 0);
-    const workingWeek = this.workingWeekForEmployee(employee);
 
     for (const column of columns) {
-      const weeklyNonWorking = !isWorkingIsoDate(column.key, workingWeek);
+      const nonWorkingDay = this.nonWorkingDayForEmployee(employee, column.key);
+      const semanticType = nonWorkingDay?.type === 'HOLIDAY'
+        ? 'holiday'
+        : nonWorkingDay?.type === 'WEEKLY_NON_WORKING_DAY'
+          ? 'weeklyNonWorking'
+          : undefined;
+      const semanticLabel = nonWorkingDay?.type === 'HOLIDAY'
+        ? (nonWorkingDay.name?.trim() || this.i18n.t('leaveRequest.overview.holidayDay'))
+        : nonWorkingDay?.type === 'WEEKLY_NON_WORKING_DAY'
+          ? this.i18n.t('leaveRequest.preview.nonWorkingDay')
+          : undefined;
       const items = Array.from({ length: laneCount }, (_, lane) => {
         const positionedRequest = positionedRequests.find((entry) =>
           entry.lane === lane && entry.visibleStart <= column.key && entry.visibleEnd >= column.key
@@ -368,8 +377,8 @@ export class LeaveRequestAbsenceOverviewComponent {
       const hasVisibleItem = items.some((item) => !item.placeholder);
 
       cells[column.key] = {
-        semanticType: weeklyNonWorking ? 'weeklyNonWorking' : undefined,
-        semanticLabel: weeklyNonWorking ? this.i18n.t('leaveRequest.preview.nonWorkingDay') : undefined,
+        semanticType,
+        semanticLabel,
         items: hasVisibleItem ? items : [],
         readonlyReason: hasVisibleItem ? this.i18n.t('leaveRequestOverview.matrix.readonlyReason') : undefined
       };
@@ -446,17 +455,22 @@ export class LeaveRequestAbsenceOverviewComponent {
     return label.replace('.', '');
   }
 
-  private workingWeekForEmployee(employee: LeaveRequestAdministrationEmployeeOption): LeaveRequestWorkingWeekConfiguration | null {
+  private nonWorkingDayForEmployee(
+    employee: LeaveRequestAdministrationEmployeeOption,
+    isoDate: string
+  ): NonWorkingDaySummary | null {
     const companyProfileId = employee.companyProfile?.id?.trim();
     if (!companyProfileId) {
       return null;
     }
 
-    return this.companyProfileWorkingWeeks()[companyProfileId] ?? null;
+    return this.companyProfileNonWorkingDays()[companyProfileId]?.[isoDate] ?? null;
   }
 
-  private loadCompanyProfileWorkingWeeks(
-    employees: readonly LeaveRequestAdministrationEmployeeOption[]
+  private loadCompanyProfileNonWorkingDays(
+    employees: readonly LeaveRequestAdministrationEmployeeOption[],
+    startDate: string,
+    endDate: string
   ) {
     const companyProfileIds = Array.from(new Set(
       employees
@@ -470,33 +484,51 @@ export class LeaveRequestAbsenceOverviewComponent {
 
     return forkJoin(
       companyProfileIds.map((companyProfileId) =>
-        this.companyProfileAdministrationService.findCompanyProfileById(companyProfileId).pipe(
-          map((detail) => ({
+        this.leaveRequestCalendarService.getNonWorkingDays(startDate, endDate, companyProfileId).pipe(
+          map((response) => ({
             companyProfileId,
-            configuration: {
-              workingMonday: detail.workingMonday,
-              workingTuesday: detail.workingTuesday,
-              workingWednesday: detail.workingWednesday,
-              workingThursday: detail.workingThursday,
-              workingFriday: detail.workingFriday,
-              workingSaturday: detail.workingSaturday,
-              workingSunday: detail.workingSunday
-            } satisfies LeaveRequestWorkingWeekConfiguration
+            nonWorkingDays: indexNonWorkingDays(response.nonWorkingDays ?? [])
           })),
-          catchError(() => of({ companyProfileId, configuration: null }))
+          catchError(() => of({ companyProfileId, nonWorkingDays: {} }))
         )
       )
     ).pipe(
       map((entries) =>
-        entries.reduce<Record<string, LeaveRequestWorkingWeekConfiguration>>((accumulator, entry) => {
-          if (entry.configuration) {
-            accumulator[entry.companyProfileId] = entry.configuration;
-          }
-
+        entries.reduce<Record<string, Record<string, NonWorkingDaySummary>>>((accumulator, entry) => {
+          accumulator[entry.companyProfileId] = entry.nonWorkingDays;
           return accumulator;
         }, {})
       )
     );
+  }
+
+  private reloadVisibleMonthNonWorkingDays(): void {
+    const employees = this.employeeOptions();
+    if (employees.length === 0) {
+      this.companyProfileNonWorkingDays.set({});
+      return;
+    }
+
+    const [monthStartIso, monthEndIso] = this.visibleMonthRange();
+    this.loading.set(true);
+    this.hasError.set(false);
+    this.loadCompanyProfileNonWorkingDays(employees, monthStartIso, monthEndIso)
+      .subscribe({
+        next: (companyProfileNonWorkingDays) => {
+          this.companyProfileNonWorkingDays.set(companyProfileNonWorkingDays);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.companyProfileNonWorkingDays.set({});
+          this.loading.set(false);
+          this.hasError.set(true);
+        }
+      });
+  }
+
+  private visibleMonthRange(): readonly [string, string] {
+    const month = this.monthCursor();
+    return [toIsoDate(startOfMonth(month)), toIsoDate(endOfMonth(month))];
   }
 }
 
@@ -510,6 +542,15 @@ function employeeMatches(employee: LeaveRequestAdministrationEmployeeOption, sea
     .toLocaleLowerCase();
 
   return haystack.includes(searchTerm);
+}
+
+function indexNonWorkingDays(nonWorkingDays: readonly NonWorkingDaySummary[]): Record<string, NonWorkingDaySummary> {
+  return nonWorkingDays.reduce<Record<string, NonWorkingDaySummary>>((accumulator, day) => {
+    if (day?.date && !accumulator[day.date]) {
+      accumulator[day.date] = day;
+    }
+    return accumulator;
+  }, {});
 }
 
 function positionLeaveRequests(

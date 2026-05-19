@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.04
+Versione: 3.06
 Ultimo aggiornamento: 2026-05-19
 Stato: In avanzamento
 
@@ -5703,6 +5703,14 @@ Subtask successivi raffinati:
 - `TASK-068.17`: backend LeaveRequest business day duration calculation, con backend fonte autoritativa, `BusinessDayService`, working week Company Profile e test backend.
 - `TASK-068.18`: frontend LeaveRequest business day duration preview, con preview non autoritativa, i18n e test frontend.
 - `TASK-068.19`: QA hardening su coerenza working week, calcolo backend, preview frontend, absence overview, admin/self-service e documentazione.
+- `TASK-068.20`: integrazione `HolidayCalendar` nel calcolo LeaveRequest e nella preview/overview frontend, con priorita calendario backend-authoritative e distinzione visuale `holiday` / `weekly non-working day` / `absence`.
+- `TASK-068.21`: foundation configurativa `LeaveRequestType` per policy di calcolo/validazione, senza introdurre ancora il balance engine completo.
+- `TASK-068.22`: supporto LeaveRequest a ore e mezze giornate, con aggiustamenti UI/DTO/overview coerenti con la policy del tipo richiesta.
+- `TASK-068.23`: hardening di governance e consistenza `HolidayCalendar`, con validazioni e UX amministrativa migliorate.
+- `TASK-068.24`: foundation del leave balance engine, con conti saldo, movimenti e preparazione di accrual/carry-over.
+- `TASK-068.25`: refinement della visualizzazione overview LeaveRequest per holidays, weekly non-working days, absences e indicatori sovrapposti.
+- `TASK-068.26`: foundation per generazione/import festivita pubbliche per country/year.
+- `TASK-068.27`: conflict engine per overlap e conflitti LeaveRequest, con regole warning/blocking e visualizzazione dedicata.
 
 Fuori scope:
 
@@ -6576,7 +6584,7 @@ Vincoli:
 
 #### TASK-068.20 - Holiday calendar integration for LeaveRequest business day calculation
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend
 
@@ -6591,6 +6599,175 @@ Scope:
 - esporre al frontend i dati minimi necessari per preview e riepilogo mensile senza duplicare la logica business;
 - distinguere nella UX `weekly non-working day`, `holiday` e `absence`;
 - aggiungere test backend/frontend dedicati.
+
+Output:
+
+- endpoint read-only `GET /api/core-hr/calendars/non-working-days` con tenant isolation e company profile mandatory;
+- `BusinessDayService` riallineato a `HolidayCalendar` scoped `COMPANY_PROFILE > TENANT > GLOBAL`, multi-day holiday inclusi e nessun doppio conteggio tra holiday e weekly non-working day;
+- preview LeaveRequest admin/self-service riallineata ai dati backend con distinzione `festivita` / `giorni non lavorativi settimanali`;
+- absence overview mensile riallineata con semantic type `holiday` e legenda dedicata;
+- `auth/me` esteso con `companyProfileId` per abilitare la preview self-service senza duplicare lookup frontend;
+- test backend Maven, test frontend Angular e build frontend eseguiti con esito verde.
+
+#### TASK-068.21 - LeaveRequestType calculation policy foundation
+
+Stato: TODO
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Introdurre regole configurabili su `LeaveRequestType` per determinare il comportamento di calcolo e validazione della richiesta.
+
+Scope indicativo:
+
+- `calculationMode`: `BUSINESS_DAYS` / `CALENDAR_DAYS`;
+- opzioni `excludeHolidays` e `excludeWeeklyNonWorkingDays`;
+- flag `affectsBalance`;
+- `unitType`: `DAYS` / `HOURS` / `HALF_DAY`;
+- flag `requiresReason`, `requiresAttachment`, `requiresApproval`.
+
+Note:
+
+Foundation configurativa solamente. Balance engine completo fuori scope.
+
+#### TASK-068.22 - LeaveRequest partial day and hourly requests
+
+Stato: TODO
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Supportare richieste a ore e mezze giornate.
+
+Scope indicativo:
+
+- hourly requests;
+- half-day requests;
+- supporto `AM` / `PM`;
+- adeguamento del calcolo durata;
+- validazioni UI / DTO;
+- compatibilita con overview mensile.
+
+Note:
+
+Balance engine avanzato fuori scope.
+
+#### TASK-068.23 - HolidayCalendar governance and consistency hardening
+
+Stato: TODO
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Rafforzare coerenza e governance `HolidayCalendar` per evitare configurazioni inconsistenti tra tenant, company profile, country e calendari attivi.
+
+Scope indicativo:
+
+- validation hardening;
+- company profile / country consistency checks;
+- messaggi di validazione migliori;
+- prevenzione conflitti tra calendari attivi;
+- guidance UX amministrativa;
+- miglioramenti di visibilita dello scope applicato.
+
+Note:
+
+Include validazioni dati e UX amministrativa, senza redesign completo.
+
+#### TASK-068.24 - Leave balance engine foundation
+
+Stato: TODO
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Introdurre la foundation del motore saldo ferie/permessi.
+
+Scope indicativo:
+
+- leave balance accounts;
+- leave balance transactions;
+- automatic deduction on approval;
+- opening balance;
+- preparazione carry-over;
+- foundation accrual;
+- preparazione negative balance policy.
+
+Note:
+
+Task enterprise / phase 2. Integrazione payroll fuori scope.
+
+#### TASK-068.25 - LeaveRequest overview visualization refinement
+
+Stato: TODO
+
+Tipo: Frontend
+
+Obiettivo:
+
+Migliorare visualizzazione e leggibilita della matrice overview LeaveRequest in presenza di holidays, weekly non-working days, absences e indicatori sovrapposti.
+
+Scope indicativo:
+
+- layered visualization;
+- badge / iconografia;
+- tooltip migliorati;
+- gestione priorita semantiche;
+- refinement legenda;
+- miglioramenti di accessibilita e leggibilita.
+
+Note:
+
+No redesign globale della matrice.
+
+#### TASK-068.26 - Public holiday generation and import foundation
+
+Stato: TODO
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Automatizzare generazione/import delle festivita pubbliche per country/year.
+
+Scope indicativo:
+
+- holiday import foundation;
+- recurring holiday generation;
+- supporto movable holidays;
+- valutazione import `CSV` / `ICS` / `API`;
+- supporto clone previous year.
+
+Note:
+
+Valutare prima seed statici vs provider esterni.
+
+#### TASK-068.27 - LeaveRequest overlap and conflict engine
+
+Stato: TODO
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Introdurre rilevamento conflitti e sovrapposizioni `LeaveRequest`.
+
+Scope indicativo:
+
+- overlapping leave requests;
+- regole di overlap validation;
+- gestione holiday overlap;
+- compatibilita futura con altri workforce events;
+- policy warning vs blocking;
+- conflict visualization.
+
+Note:
+
+Task enterprise / phase 2.
 
 ### TASK-069 - UI PayrollDocument foundation
 
@@ -6641,6 +6818,9 @@ Fuori scope iniziale:
 Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come “Permesso” o “Ferie”.
 
+Nota backlog:
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-071` resta un task top-level futuro correlato allo stesso asse evolutivo.
+
 ### TASK-072 - Audit UI / compliance explorer
 
 Stato: TODO
@@ -6688,6 +6868,8 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.06 | 2026-05-19 | Aggiornato il backlog LeaveRequest post `TASK-068.20` con i nuovi subtasks `TASK-068.21`..`TASK-068.27`, distinguendo foundation configurativa, hardening/governance, overview UX e filoni enterprise/phase 2 senza modifiche applicative o decisioni architetturali nuove. |
+| 3.05 | 2026-05-19 | `TASK-068.20` completato: `HolidayCalendar` integrato nel calcolo LeaveRequest e nella preview/overview frontend con backend autoritativo, priorita `COMPANY_PROFILE > TENANT > GLOBAL`, endpoint read-only dedicato, `auth/me` esteso con `companyProfileId`, distinzione UX `holiday` / `weekly non-working day` / `absence`, test backend Maven verdi (`359` test) e test/build frontend verdi (`522` test). |
 | 3.04 | 2026-05-19 | Hardening post `TASK-068.18`: submit bloccato nei form LeaveRequest con `0` giorni lavorativi, copy preview chiarito come stima frontend con backend autoritativo, limite festivita esplicitato e aggiunto follow-up `TASK-068.20` per integrazione `HolidayCalendar`. |
 | 3.03 | 2026-05-19 | `TASK-068.18` completato lato frontend: introdotta preview non autoritativa dei giorni calendario / giorni lavorativi nei form self-service e admin, warning per periodi senza giorni lavorativi, payload frontend riallineati al backend autoritativo, absence overview aggiornata con evidenza dei giorni non lavorativi settimanali da working week `CompanyProfile` quando disponibile e test/build frontend verdi (`517` test). |
 | 3.02 | 2026-05-19 | `TASK-068.17` completato: `durationDays` LeaveRequest diventa calcolo backend autoritativo via `BusinessDayService.countWorkingDays`, working week `CompanyProfile` rispettata con fallback lunedi-venerdi, DTO request admin/self-service ripuliti dai campi client-authoritative, `deductedDays` distinto per admin/self-service e test backend Maven verdi. |

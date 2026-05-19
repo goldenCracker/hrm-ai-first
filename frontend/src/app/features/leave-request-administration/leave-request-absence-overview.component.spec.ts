@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { CompanyProfileAdministrationService } from '../company-profile-administration/company-profile-administration.service';
+import { LeaveRequestCalendarService } from '../leave-request/shared/leave-request-calendar.service';
 import { LeaveRequestAbsenceOverviewComponent } from './leave-request-absence-overview.component';
 import { LeaveRequestAdministrationEmployeeOption, LeaveRequestAdministrationListItem } from './leave-request-administration.models';
 import { LeaveRequestAdministrationService } from './leave-request-administration.service';
@@ -54,36 +54,80 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Giugno 2026');
   });
 
-  it('marks configured non-working cells and leave bars as absences', async () => {
+  it('marks holidays, weekly non-working cells, and leave bars with distinct semantics', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
-    const fixture = await createFixture(createService());
+    const fixture = await createFixture(createService(), undefined, createCalendarService());
     fixture.detectChanges();
 
     const component = fixture.componentInstance as unknown as {
-      matrixRows: () => readonly { cells: Record<string, { semanticType?: string; items?: readonly { semanticType?: string }[] }> }[];
+      matrixRows: () => readonly { cells: Record<string, { semanticType?: string; semanticLabel?: string; items?: readonly { semanticType?: string }[] }> }[];
     };
 
-    expect(component.matrixRows()[0].cells['2026-05-01']?.semanticType).toBe('weeklyNonWorking');
-    expect(component.matrixRows()[0].cells['2026-05-02']?.semanticType).toBeUndefined();
+    expect(component.matrixRows()[0].cells['2026-05-01']?.semanticType).toBe('holiday');
+    expect(component.matrixRows()[0].cells['2026-05-01']?.semanticLabel).toBe('Labour Day');
+    expect(component.matrixRows()[0].cells['2026-05-02']?.semanticType).toBe('weeklyNonWorking');
     expect(component.matrixRows()[0].cells['2026-05-10']?.items?.[0]?.semanticType).toBe('absence');
     expect(component.matrixRows()[0].cells['2026-05-10']?.semanticType).not.toBe('holiday');
   });
 
-  it('falls back to monday-friday non-working highlighting when company profile working week is unavailable', async () => {
+  it('lets a holiday win visually even when the date would otherwise be a weekly non-working day', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
-    const fixture = await createFixture(createService(), undefined, createCompanyProfileService({
-      findCompanyProfileById: vi.fn(() => throwError(() => new Error('not available')))
+    const fixture = await createFixture(createService(), undefined, createCalendarService({
+      getNonWorkingDays: vi.fn(() => of({
+        nonWorkingDays: [
+          { date: '2026-05-02', type: 'HOLIDAY' as const, name: 'Weekend holiday' }
+        ]
+      }))
     }));
     fixture.detectChanges();
 
     const component = fixture.componentInstance as unknown as {
-      matrixRows: () => readonly { cells: Record<string, { semanticType?: string }> }[];
+      matrixRows: () => readonly { cells: Record<string, { semanticType?: string; semanticLabel?: string }> }[];
     };
 
-    expect(component.matrixRows()[0].cells['2026-05-02']?.semanticType).toBe('weeklyNonWorking');
-    expect(component.matrixRows()[0].cells['2026-05-04']?.semanticType).toBeUndefined();
+    expect(component.matrixRows()[0].cells['2026-05-02']?.semanticType).toBe('holiday');
+    expect(component.matrixRows()[0].cells['2026-05-02']?.semanticLabel).toBe('Weekend holiday');
+  });
+
+  it('renders a holiday cell class even when an absence item is present on the same day', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService({
+      findLeaveRequests: vi.fn(() => of([
+        {
+          id: 'leave-22',
+          tenant: { id: 'tenant-1', code: 'TEN', name: 'Tenant' },
+          companyProfile: { id: 'company-1', code: 'CP001', name: 'Headquarters' },
+          employee: { id: 'employee-1', code: 'EMP001', name: 'Mario Rossi' },
+          leaveRequestType: { id: 'type-1', code: 'FER', name: 'Ferie' },
+          startDate: '2026-05-22',
+          endDate: '2026-05-22',
+          durationDays: 1,
+          deductFromBalance: true,
+          deductedDays: 1,
+          reason: 'Bridge holiday',
+          status: 'APPROVED' as const,
+          approver: null,
+          urgent: false,
+          requestedAt: '2026-05-20T09:00:00Z'
+        }
+      ]))
+    }), undefined, createCalendarService({
+      getNonWorkingDays: vi.fn(() => of({
+        nonWorkingDays: [
+          { date: '2026-05-22', type: 'HOLIDAY' as const, name: 'Configured Holiday' }
+        ]
+      }))
+    }));
+    fixture.detectChanges();
+
+    const holidayCell = fixture.nativeElement.querySelector('[data-cell-id="employee-1::2026-05-22"]') as HTMLElement | null;
+    const absenceItem = holidayCell?.querySelector('.spreadsheet-matrix-item') as HTMLElement | null;
+
+    expect(holidayCell?.classList.contains('spreadsheet-matrix-cell--holiday')).toBe(true);
+    expect(absenceItem?.classList.contains('spreadsheet-matrix-item--absence')).toBe(true);
   });
 
   it('filters rows by status and navigates to request detail from a cell badge', async () => {
@@ -141,6 +185,41 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Impossibile caricare il riepilogo assenze.');
   });
+
+  it('renders the holiday legend entry', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService());
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Festivita');
+    expect(fixture.nativeElement.querySelector('.leave-request-overview-legend-swatch--holiday')).toBeTruthy();
+  });
+
+  it('loads non-working days once per unique company profile in the visible month', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const calendarService = createCalendarService();
+    const fixture = await createFixture(createService(), undefined, calendarService);
+    fixture.detectChanges();
+
+    expect(calendarService.getNonWorkingDays).toHaveBeenCalledTimes(1);
+    expect(calendarService.getNonWorkingDays).toHaveBeenCalledWith('2026-05-01', '2026-05-31', 'company-1');
+  });
+
+  it('keeps the matrix available when the non-working-days request fails', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const calendarService = createCalendarService({
+      getNonWorkingDays: vi.fn(() => throwError(() => new Error('calendar failed')))
+    });
+    const fixture = await createFixture(createService(), undefined, calendarService);
+    fixture.detectChanges();
+
+    expect(calendarService.getNonWorkingDays).toHaveBeenCalledWith('2026-05-01', '2026-05-31', 'company-1');
+    expect(fixture.nativeElement.querySelector('app-spreadsheet-matrix')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).not.toContain('Impossibile caricare il riepilogo assenze.');
+  });
 });
 
 async function createFixture(
@@ -149,7 +228,7 @@ async function createFixture(
     navigate: vi.fn(() => Promise.resolve(true)),
     navigateByUrl: vi.fn(() => Promise.resolve(true))
   },
-  companyProfileService: CompanyProfileAdministrationService = createCompanyProfileService()
+  calendarService: LeaveRequestCalendarService = createCalendarService()
 ) {
   await TestBed.configureTestingModule({
     imports: [LeaveRequestAbsenceOverviewComponent],
@@ -160,6 +239,7 @@ async function createFixture(
           loadAuthenticatedUser: () => of({
             id: 'user-1',
             tenantId: 'tenant-1',
+            companyProfileId: 'company-1',
             email: 'qa@example.com',
             userType: 'TENANT_ADMIN',
             permissions: [
@@ -179,8 +259,8 @@ async function createFixture(
         useValue: router
       },
       {
-        provide: CompanyProfileAdministrationService,
-        useValue: companyProfileService
+        provide: LeaveRequestCalendarService,
+        useValue: calendarService
       }
     ]
   }).compileComponents();
@@ -198,45 +278,18 @@ function createService(
   } as LeaveRequestAdministrationService;
 }
 
-function createCompanyProfileService(
-  overrides: Partial<CompanyProfileAdministrationService> = {}
-): CompanyProfileAdministrationService {
+function createCalendarService(
+  overrides: Partial<LeaveRequestCalendarService> = {}
+): LeaveRequestCalendarService {
   return {
-    findCompanyProfileById: vi.fn(() => of({
-      id: 'company-1',
-      tenant: { id: 'tenant-1', code: 'TEN', name: 'Tenant' },
-      companyProfileType: { id: 'type-1', code: 'HQ', name: 'HQ' },
-      code: 'CP001',
-      legalName: 'Headquarters SRL',
-      tradeName: 'Headquarters',
-      vatNumber: null,
-      taxNumber: null,
-      taxIdentifier: null,
-      country: { id: 'country-1', code: 'IT', name: 'Italia' },
-      active: true,
-      updatedAt: '2026-05-01T09:00:00Z',
-      email: null,
-      pecEmail: null,
-      phoneDialCode: null,
-      phoneNationalNumber: null,
-      phone: null,
-      sdiCode: null,
-      region: null,
-      area: null,
-      globalZipCode: null,
-      street: '',
-      streetNumber: '',
-      workingMonday: true,
-      workingTuesday: true,
-      workingWednesday: true,
-      workingThursday: true,
-      workingFriday: false,
-      workingSaturday: true,
-      workingSunday: false,
-      createdAt: '2026-05-01T09:00:00Z'
+    getNonWorkingDays: vi.fn(() => of({
+      nonWorkingDays: [
+        { date: '2026-05-01', type: 'HOLIDAY' as const, name: 'Labour Day' },
+        { date: '2026-05-02', type: 'WEEKLY_NON_WORKING_DAY' as const, name: null }
+      ]
     })),
     ...overrides
-  } as CompanyProfileAdministrationService;
+  } as LeaveRequestCalendarService;
 }
 
 function createEmployees(): readonly LeaveRequestAdministrationEmployeeOption[] {

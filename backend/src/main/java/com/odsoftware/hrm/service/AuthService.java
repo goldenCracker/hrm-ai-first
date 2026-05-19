@@ -3,6 +3,7 @@ package com.odsoftware.hrm.service;
 import com.odsoftware.hrm.dto.auth.AuthenticatedUserResponse;
 import com.odsoftware.hrm.dto.auth.LoginRequest;
 import com.odsoftware.hrm.dto.auth.LoginResponse;
+import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.exception.AuthenticationFailedException;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
@@ -124,9 +125,14 @@ public class AuthService {
 		List<String> grantedPermissionCodes = resolveGrantedPermissionCodes(userId, tenantId);
 		List<String> authorities = buildAuthorities(userType, grantedPermissionCodes);
 		List<String> permissions = buildFrontendPermissions(grantedPermissionCodes);
+		UUID companyProfileId = userAccountRepository.findByIdAndTenant_Id(userId, tenantId)
+				.map(UserAccount::getCompanyProfile)
+				.map(CompanyProfile::getId)
+				.orElse(null);
 		return new AuthenticatedUserResponse(
 				userId,
 				tenantId,
+				companyProfileId,
 				email,
 				userType,
 				authorities,

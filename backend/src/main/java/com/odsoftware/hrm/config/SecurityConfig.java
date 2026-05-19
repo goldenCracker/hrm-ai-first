@@ -330,6 +330,8 @@ public class SecurityConfig {
 						.access(hasAnyAuthority("TENANT.PAYROLL_DOCUMENT.READ", "TENANT.PAYROLL_DOCUMENT.MANAGE", "PLATFORM.PAYROLL_DOCUMENT.READ", "PLATFORM.PAYROLL_DOCUMENT.MANAGE"))
 						.requestMatchers(HttpMethod.GET, "/api/core-hr/leave-requests", "/api/core-hr/leave-requests/*")
 						.access(hasAnyAuthority("TENANT.LEAVE_REQUEST.READ", "TENANT.LEAVE_REQUEST.MANAGE", "PLATFORM.LEAVE_REQUEST.READ", "PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.requestMatchers(HttpMethod.GET, "/api/core-hr/calendars/non-working-days")
+						.access(hasAnyAuthority("TENANT.LEAVE_REQUEST.READ", "TENANT.LEAVE_REQUEST.MANAGE", "PLATFORM.LEAVE_REQUEST.READ", "PLATFORM.LEAVE_REQUEST.MANAGE"))
 						.requestMatchers("/api/core-hr/holiday-calendars/**", "/api/core-hr/audit-logs/**", "/api/core-hr/employee-disciplinary-actions/**", "/api/foundation/**")
 						.denyAll()
 						.anyRequest()

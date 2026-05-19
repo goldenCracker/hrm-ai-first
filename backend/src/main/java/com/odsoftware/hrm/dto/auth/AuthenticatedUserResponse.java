@@ -6,6 +6,7 @@ import java.util.UUID;
 public record AuthenticatedUserResponse(
 		UUID id,
 		UUID tenantId,
+		UUID companyProfileId,
 		String email,
 		String userType,
 		List<String> authorities,

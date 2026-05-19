@@ -16,6 +16,8 @@ import { LookupSelectComponent } from '../../shared/components/lookup-select/loo
 import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LookupOption } from '../../shared/lookup/lookup.models';
+import { LeaveRequestCalendarService } from '../leave-request/shared/leave-request-calendar.service';
+import { NonWorkingDaySummary } from '../leave-request/shared/leave-request-non-working-days.models';
 import {
   getLeaveRequestStatusLabelKey,
   getLeaveRequestStatusTone,
@@ -78,13 +80,6 @@ function leaveRequestAdministrationFormValidator(): ValidatorFn {
       errors['invalidDateRange'] = true;
     }
 
-    if (startDate && endDate && endDate >= startDate) {
-      const preview = buildLeaveRequestDurationPreview(startDate, endDate);
-      if (preview?.workingDays === 0) {
-        errors['noWorkingDays'] = true;
-      }
-    }
-
     if (urgent && !urgentReason) {
       errors['urgentReasonRequired'] = true;
     }
@@ -112,6 +107,7 @@ const BALANCE_FIELDS_HELPER_KEY = 'leaveRequestAdministration.form.balanceHelper
 export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly leaveRequestCalendarService = inject(LeaveRequestCalendarService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly leaveRequestAdministrationService = inject(LeaveRequestAdministrationService);
@@ -119,6 +115,7 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   protected readonly i18n = inject(I18nService);
 
   private loadSubscription?: Subscription;
+  private previewSubscription?: Subscription;
   private saveSubscription?: Subscription;
   private authenticatedUser: AuthenticatedUser | null = null;
   private allEmployees: readonly LeaveRequestAdministrationEmployeeOption[] = [];
@@ -127,11 +124,14 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly hasError = signal(false);
+  protected readonly previewLoading = signal(false);
+  protected readonly previewError = signal(false);
   protected readonly submitted = signal(false);
   protected readonly platformScope = signal(false);
   protected readonly readOnlyClosed = signal(false);
   protected readonly leaveRequest = signal<LeaveRequestAdministrationDetail | null>(null);
   protected readonly employeeOptions = signal<readonly LookupOption[]>([]);
+  protected readonly previewNonWorkingDays = signal<readonly NonWorkingDaySummary[] | null>(null);
   protected readonly selectedEmployee = signal<LeaveRequestAdministrationEmployeeOption | null>(null);
   protected readonly selectedLeaveRequestTypeOption = signal<LookupOption | null>(null);
   protected readonly statusOptions = computed<readonly LookupOption[]>(() => {
@@ -194,11 +194,14 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   });
 
   constructor() {
+    this.form.controls.startDate.valueChanges.subscribe(() => this.refreshDurationPreview());
+    this.form.controls.endDate.valueChanges.subscribe(() => this.refreshDurationPreview());
     this.load();
   }
 
   ngOnDestroy(): void {
     this.loadSubscription?.unsubscribe();
+    this.previewSubscription?.unsubscribe();
     this.saveSubscription?.unsubscribe();
   }
 
@@ -239,7 +242,12 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   }
 
   protected submitDisabled(): boolean {
-    return this.loading() || this.saving() || this.isReadOnlyMode() || this.form.invalid;
+    return this.loading()
+      || this.saving()
+      || this.previewLoading()
+      || this.isReadOnlyMode()
+      || this.form.invalid
+      || this.hasNoWorkingDaysError();
   }
 
   protected goBack(): void {
@@ -273,6 +281,8 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
         this.selectedLeaveRequestTypeOption.set(null);
       }
     }
+
+    this.refreshDurationPreview();
   }
 
   protected rememberLeaveRequestType(option: LookupOption | null): void {
@@ -376,7 +386,7 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       return this.i18n.t('leaveRequestAdministration.form.validation.dateRange');
     }
 
-    if (controlName === 'endDate' && this.form.hasError('noWorkingDays')) {
+    if (controlName === 'endDate' && this.hasNoWorkingDaysError()) {
       return this.i18n.t('leaveRequest.preview.noWorkingDaysBlocking');
     }
 
@@ -405,9 +415,14 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   }
 
   protected durationPreview(): LeaveRequestDurationPreview | null {
+    if (this.previewLoading() || this.previewError() || this.previewNonWorkingDays() == null) {
+      return null;
+    }
+
     return buildLeaveRequestDurationPreview(
       this.form.controls.startDate.value,
-      this.form.controls.endDate.value
+      this.form.controls.endDate.value,
+      this.previewNonWorkingDays()
     );
   }
 
@@ -420,7 +435,23 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   }
 
   protected hasNoWorkingDaysError(): boolean {
-    return this.form.hasError('noWorkingDays');
+    return this.durationPreview()?.workingDays === 0;
+  }
+
+  protected excludedDaysValue(): string {
+    return this.previewValue(this.durationPreview()?.excludedDays);
+  }
+
+  protected weeklyNonWorkingDaysText(): string {
+    return this.i18n.t('leaveRequest.preview.weeklyNonWorkingDaysCount', {
+      count: this.durationPreview()?.weeklyNonWorkingDays ?? 0
+    });
+  }
+
+  protected holidayDaysText(): string {
+    return this.i18n.t('leaveRequest.preview.holidayDaysCount', {
+      count: this.durationPreview()?.holidayDays ?? 0
+    });
   }
 
   protected currentStatusLabel(): string {
@@ -519,6 +550,7 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
     });
     this.form.enable({ emitEvent: false });
     this.lockBalanceFields();
+    this.refreshDurationPreview();
   }
 
   private populateEditForm(leaveRequest: LeaveRequestAdministrationDetail): void {
@@ -549,6 +581,7 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
 
     this.form.enable({ emitEvent: false });
     this.lockBalanceFields();
+    this.refreshDurationPreview();
   }
 
   private buildEmployeeOptions(
@@ -700,5 +733,42 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
     }
 
     return this.route.snapshot.paramMap.get('id') ? 'edit' : 'create';
+  }
+
+  private refreshDurationPreview(): void {
+    this.previewSubscription?.unsubscribe();
+    this.previewLoading.set(false);
+    this.previewError.set(false);
+    this.previewNonWorkingDays.set(null);
+
+    const startDate = this.form.controls.startDate.value.trim();
+    const endDate = this.form.controls.endDate.value.trim();
+    const companyProfileId = this.currentCompanyProfileId();
+    if (!startDate || !endDate || !companyProfileId || endDate < startDate) {
+      return;
+    }
+
+    this.previewLoading.set(true);
+    this.previewSubscription = this.leaveRequestCalendarService.getNonWorkingDays(startDate, endDate, companyProfileId)
+      .pipe(finalize(() => this.previewLoading.set(false)))
+      .subscribe({
+        next: (response) => {
+          this.previewNonWorkingDays.set(response.nonWorkingDays ?? []);
+          this.previewError.set(false);
+        },
+        error: () => {
+          this.previewNonWorkingDays.set(null);
+          this.previewError.set(true);
+        }
+      });
+  }
+
+  private currentCompanyProfileId(): string | null {
+    const selectedCompanyProfileId = this.selectedEmployee()?.companyProfile?.id?.trim();
+    if (selectedCompanyProfileId) {
+      return selectedCompanyProfileId;
+    }
+
+    return this.leaveRequest()?.companyProfile?.id?.trim() || null;
   }
 }

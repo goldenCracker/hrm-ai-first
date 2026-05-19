@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { I18N_MESSAGES } from './i18n.messages';
 import { I18nService } from './i18n.service';
 
 const STORAGE_KEY = 'hrflow.language';
@@ -68,6 +69,32 @@ describe('I18nService', () => {
     expect(service.language()).toBe('en');
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe('en');
     expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('interpolates preview counters', () => {
+    const service = createService();
+
+    service.setLanguage('it');
+    expect(service.t('leaveRequest.preview.holidayDaysCount', { count: 2 })).toBe('Festivita: 2');
+    service.setLanguage('en');
+    expect(service.t('leaveRequest.preview.weeklyNonWorkingDaysCount', { count: 3 })).toBe('Weekly non-working days: 3');
+  });
+
+  it('keeps the holiday preview and overview keys aligned across supported languages', () => {
+    const keys = [
+      'leaveRequest.preview.holiday',
+      'leaveRequest.preview.excludedDays',
+      'leaveRequest.preview.weeklyNonWorkingDaysCount',
+      'leaveRequest.preview.holidayDaysCount',
+      'leaveRequestOverview.legend.holiday',
+      'leaveRequest.overview.holidayDay'
+    ] as const;
+
+    for (const language of ['it', 'fr', 'en'] as const) {
+      for (const key of keys) {
+        expect(I18N_MESSAGES[language][key]).toBeTruthy();
+      }
+    }
   });
 });
 

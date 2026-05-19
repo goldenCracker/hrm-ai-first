@@ -1,5 +1,6 @@
 package com.odsoftware.hrm.controller;
 
+import com.odsoftware.hrm.dto.calendar.NonWorkingDaysResponse;
 import com.odsoftware.hrm.dto.corehr.AuditLogResponse;
 import com.odsoftware.hrm.dto.corehr.ContractResponse;
 import com.odsoftware.hrm.dto.corehr.DeviceResponse;
@@ -11,11 +12,13 @@ import com.odsoftware.hrm.dto.corehr.PayrollDocumentResponse;
 import com.odsoftware.hrm.service.CoreHrReadService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -89,6 +92,15 @@ public class CoreHrReadController {
 	@Operation(summary = "Get leave request by id")
 	public LeaveRequestResponse findLeaveRequestById(@PathVariable UUID id) {
 		return coreHrReadService.findLeaveRequestById(id);
+	}
+
+	@GetMapping("/calendars/non-working-days")
+	@Operation(summary = "Get non-working days for a company profile date range")
+	public NonWorkingDaysResponse getNonWorkingDays(
+			@RequestParam LocalDate startDate,
+			@RequestParam LocalDate endDate,
+			@RequestParam UUID companyProfileId) {
+		return coreHrReadService.getNonWorkingDays(startDate, endDate, companyProfileId);
 	}
 
 	@GetMapping("/holiday-calendars")

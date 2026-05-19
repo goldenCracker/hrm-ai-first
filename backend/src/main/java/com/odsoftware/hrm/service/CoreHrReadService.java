@@ -1,5 +1,6 @@
 package com.odsoftware.hrm.service;
 
+import com.odsoftware.hrm.dto.calendar.NonWorkingDaysResponse;
 import com.odsoftware.hrm.dto.corehr.AuditLogResponse;
 import com.odsoftware.hrm.dto.corehr.ContractResponse;
 import com.odsoftware.hrm.dto.corehr.CoreHrReferenceResponse;
@@ -42,6 +43,8 @@ import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepo
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
 import com.odsoftware.hrm.repository.payroll.PayrollDocumentRepository;
+import com.odsoftware.hrm.security.CurrentCallerService;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -60,6 +63,8 @@ public class CoreHrReadService {
 	private final HolidayCalendarRepository holidayCalendarRepository;
 	private final AuditLogRepository auditLogRepository;
 	private final EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository;
+	private final BusinessDayService businessDayService;
+	private final CurrentCallerService currentCallerService;
 
 	public CoreHrReadService(
 			EmployeeRepository employeeRepository,
@@ -69,7 +74,9 @@ public class CoreHrReadService {
 			LeaveRequestRepository leaveRequestRepository,
 			HolidayCalendarRepository holidayCalendarRepository,
 			AuditLogRepository auditLogRepository,
-			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository) {
+			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
+			BusinessDayService businessDayService,
+			CurrentCallerService currentCallerService) {
 		this.employeeRepository = employeeRepository;
 		this.contractRepository = contractRepository;
 		this.deviceRepository = deviceRepository;
@@ -78,6 +85,8 @@ public class CoreHrReadService {
 		this.holidayCalendarRepository = holidayCalendarRepository;
 		this.auditLogRepository = auditLogRepository;
 		this.employeeDisciplinaryActionRepository = employeeDisciplinaryActionRepository;
+		this.businessDayService = businessDayService;
+		this.currentCallerService = currentCallerService;
 	}
 
 	public List<EmployeeResponse> findEmployees() {
@@ -156,6 +165,14 @@ public class CoreHrReadService {
 		return holidayCalendarRepository.findById(id)
 				.map(this::toHolidayCalendarResponse)
 				.orElseThrow(() -> new ResourceNotFoundException("Holiday calendar not found: " + id));
+	}
+
+	public NonWorkingDaysResponse getNonWorkingDays(LocalDate startDate, LocalDate endDate, UUID companyProfileId) {
+		return businessDayService.getNonWorkingDays(
+				startDate,
+				endDate,
+				currentCallerService.requireCurrentCaller().tenantId(),
+				companyProfileId);
 	}
 
 	public List<AuditLogResponse> findAuditLogs() {

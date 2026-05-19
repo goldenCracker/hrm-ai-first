@@ -7,6 +7,7 @@ import com.odsoftware.hrm.entity.calendar.HolidayGenerationRule;
 import com.odsoftware.hrm.entity.calendar.HolidayType;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
+import com.odsoftware.hrm.dto.calendar.NonWorkingDayType;
 import com.odsoftware.hrm.entity.master.CompanyProfileType;
 import com.odsoftware.hrm.entity.master.Country;
 import com.odsoftware.hrm.exception.InvalidRequestException;
@@ -256,6 +257,168 @@ class BusinessDayServiceTests {
 
 		assertThat(businessDayService.isHoliday(LocalDate.of(2103, 2, 5), FOUNDATION_TENANT_ID)).isFalse();
 		assertThat(businessDayService.isWorkingDay(LocalDate.of(2103, 2, 5), FOUNDATION_TENANT_ID)).isTrue();
+	}
+
+	@Test
+	void getNonWorkingDaysReturnsWeeklyNonWorkingDaysWhenNoHolidayExists() {
+		var response = businessDayService.getNonWorkingDays(
+				LocalDate.of(2026, 8, 14),
+				LocalDate.of(2026, 8, 16),
+				FOUNDATION_TENANT_ID,
+				FOUNDATION_COMPANY_PROFILE_ID);
+
+		assertThat(response.nonWorkingDays())
+				.extracting(day -> day.date())
+				.containsExactly(LocalDate.of(2026, 8, 15), LocalDate.of(2026, 8, 16));
+		assertThat(response.nonWorkingDays())
+				.allSatisfy(day -> {
+					assertThat(day.type()).isEqualTo(NonWorkingDayType.WEEKLY_NON_WORKING_DAY);
+					assertThat(day.name()).isNull();
+				});
+	}
+
+	@Test
+	void getNonWorkingDaysReturnsHolidayWithNameForWeekdayHoliday() {
+		HolidayCalendar calendar = saveGlobalCalendar(2104);
+		saveHoliday(calendar, "Foundation Day", LocalDate.of(2104, 5, 6), LocalDate.of(2104, 5, 6));
+
+		var response = businessDayService.getNonWorkingDays(
+				LocalDate.of(2104, 5, 5),
+				LocalDate.of(2104, 5, 7),
+				FOUNDATION_TENANT_ID,
+				FOUNDATION_COMPANY_PROFILE_ID);
+
+		assertThat(response.nonWorkingDays()).containsExactly(
+				new com.odsoftware.hrm.dto.calendar.NonWorkingDaySummary(
+						LocalDate.of(2104, 5, 6),
+						NonWorkingDayType.HOLIDAY,
+						"Foundation Day"));
+	}
+
+	@Test
+	void getNonWorkingDaysReturnsConfiguredHolidayAndWeekendForLeaveRequestPreviewRange() {
+		HolidayCalendar calendar = saveGlobalCalendar(2026);
+		saveHoliday(calendar, "Configured Holiday", LocalDate.of(2026, 5, 22), LocalDate.of(2026, 5, 22));
+
+		var response = businessDayService.getNonWorkingDays(
+				LocalDate.of(2026, 5, 21),
+				LocalDate.of(2026, 5, 26),
+				FOUNDATION_TENANT_ID,
+				FOUNDATION_COMPANY_PROFILE_ID);
+
+		assertThat(response.nonWorkingDays()).containsExactly(
+				new com.odsoftware.hrm.dto.calendar.NonWorkingDaySummary(
+						LocalDate.of(2026, 5, 22),
+						NonWorkingDayType.HOLIDAY,
+						"Configured Holiday"),
+				new com.odsoftware.hrm.dto.calendar.NonWorkingDaySummary(
+						LocalDate.of(2026, 5, 23),
+						NonWorkingDayType.WEEKLY_NON_WORKING_DAY,
+						null),
+				new com.odsoftware.hrm.dto.calendar.NonWorkingDaySummary(
+						LocalDate.of(2026, 5, 24),
+						NonWorkingDayType.WEEKLY_NON_WORKING_DAY,
+						null));
+		assertThat(businessDayService.countWorkingDays(
+				LocalDate.of(2026, 5, 21),
+				LocalDate.of(2026, 5, 26),
+				FOUNDATION_TENANT_ID,
+				FOUNDATION_COMPANY_PROFILE_ID)).isEqualTo(3);
+	}
+
+	@Test
+	void getNonWorkingDaysLetsHolidayWinOverWeeklyNonWorkingDay() {
+		HolidayCalendar calendar = saveGlobalCalendar(2105);
+		saveHoliday(calendar, "Weekend Holiday", LocalDate.of(2105, 8, 1), LocalDate.of(2105, 8, 1));
+
+		var response = businessDayService.getNonWorkingDays(
+				LocalDate.of(2105, 8, 1),
+				LocalDate.of(2105, 8, 2),
+				FOUNDATION_TENANT_ID,
+				FOUNDATION_COMPANY_PROFILE_ID);
+
+		assertThat(response.nonWorkingDays()).hasSize(2);
+		assertThat(response.nonWorkingDays().get(0).date()).isEqualTo(LocalDate.of(2105, 8, 1));
+		assertThat(response.nonWorkingDays().get(0).type()).isEqualTo(NonWorkingDayType.HOLIDAY);
+		assertThat(response.nonWorkingDays().get(0).name()).isEqualTo("Weekend Holiday");
+		assertThat(response.nonWorkingDays().get(1).date()).isEqualTo(LocalDate.of(2105, 8, 2));
+		assertThat(response.nonWorkingDays().get(1).type()).isEqualTo(NonWorkingDayType.WEEKLY_NON_WORKING_DAY);
+	}
+
+	@Test
+	void getNonWorkingDaysUsesCompanyProfileScopeWithoutMergingLowerPriorityHolidayCalendars() {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfile companyProfile = companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow();
+		HolidayCalendar globalCalendar = saveGlobalCalendar(2026);
+		saveHoliday(globalCalendar, "Global Holiday", LocalDate.of(2026, 5, 22), LocalDate.of(2026, 5, 22));
+		HolidayCalendar companyProfileCalendar = saveCompanyProfileCalendar(tenant, companyProfile, 2026);
+
+		var response = businessDayService.getNonWorkingDays(
+				LocalDate.of(2026, 5, 21),
+				LocalDate.of(2026, 5, 26),
+				FOUNDATION_TENANT_ID,
+				FOUNDATION_COMPANY_PROFILE_ID);
+
+		assertThat(companyProfileCalendar.getActive()).isTrue();
+		assertThat(response.nonWorkingDays()).containsExactly(
+				new com.odsoftware.hrm.dto.calendar.NonWorkingDaySummary(
+						LocalDate.of(2026, 5, 23),
+						NonWorkingDayType.WEEKLY_NON_WORKING_DAY,
+						null),
+				new com.odsoftware.hrm.dto.calendar.NonWorkingDaySummary(
+						LocalDate.of(2026, 5, 24),
+						NonWorkingDayType.WEEKLY_NON_WORKING_DAY,
+						null));
+		assertThat(businessDayService.countWorkingDays(
+				LocalDate.of(2026, 5, 21),
+				LocalDate.of(2026, 5, 26),
+				FOUNDATION_TENANT_ID,
+				FOUNDATION_COMPANY_PROFILE_ID)).isEqualTo(4);
+	}
+
+	@Test
+	void getNonWorkingDaysReturnsEveryDateOfMultiDayHolidayAcrossMonthsAndMatchesCountWorkingDays() {
+		HolidayCalendar calendar = saveGlobalCalendar(2106);
+		saveHoliday(calendar, "Bridge Holiday", LocalDate.of(2106, 4, 30), LocalDate.of(2106, 5, 2));
+
+		var response = businessDayService.getNonWorkingDays(
+				LocalDate.of(2106, 4, 30),
+				LocalDate.of(2106, 5, 3),
+				FOUNDATION_TENANT_ID,
+				FOUNDATION_COMPANY_PROFILE_ID);
+
+		assertThat(response.nonWorkingDays())
+				.extracting(day -> day.date())
+				.containsExactly(
+						LocalDate.of(2106, 4, 30),
+						LocalDate.of(2106, 5, 1),
+						LocalDate.of(2106, 5, 2));
+		assertThat(response.nonWorkingDays())
+				.allSatisfy(day -> assertThat(day.type()).isEqualTo(NonWorkingDayType.HOLIDAY));
+		assertThat(businessDayService.countWorkingDays(
+				LocalDate.of(2106, 4, 30),
+				LocalDate.of(2106, 5, 3),
+				FOUNDATION_TENANT_ID,
+				FOUNDATION_COMPANY_PROFILE_ID)).isEqualTo(1);
+	}
+
+	@Test
+	void getNonWorkingDaysRejectsMissingCompanyProfileAndRangesLongerThan366Days() {
+		assertThatThrownBy(() -> businessDayService.getNonWorkingDays(
+						LocalDate.of(2026, 1, 1),
+						LocalDate.of(2026, 1, 2),
+						FOUNDATION_TENANT_ID,
+						null))
+				.isInstanceOf(InvalidRequestException.class)
+				.hasMessage("Company profile is required");
+
+		assertThatThrownBy(() -> businessDayService.getNonWorkingDays(
+						LocalDate.of(2026, 1, 1),
+						LocalDate.of(2027, 1, 2),
+						FOUNDATION_TENANT_ID,
+						FOUNDATION_COMPANY_PROFILE_ID))
+				.isInstanceOf(InvalidRequestException.class)
+				.hasMessage("Date range must not exceed 366 days");
 	}
 
 	private HolidayCalendar saveGlobalCalendar(Integer year) {

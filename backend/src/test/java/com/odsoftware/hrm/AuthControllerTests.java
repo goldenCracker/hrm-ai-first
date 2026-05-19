@@ -6,6 +6,7 @@ import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
 import com.odsoftware.hrm.entity.rbac.UserRole;
 import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
+import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
@@ -41,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthControllerTests {
 
 	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+	private static final UUID FOUNDATION_COMPANY_PROFILE_ID = UUID.fromString("80000000-0000-0000-0000-000000000001");
 	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
 	private static final UUID TENANT_ADMIN_ROLE_ID = UUID.fromString("75000000-0000-0000-0000-000000000001");
 	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
@@ -61,6 +63,9 @@ class AuthControllerTests {
 
 	@Autowired
 	private TenantRepository tenantRepository;
+
+	@Autowired
+	private CompanyProfileRepository companyProfileRepository;
 
 	@Autowired
 	private UserTypeRepository userTypeRepository;
@@ -258,6 +263,19 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.authorities").isArray())
 				.andExpect(jsonPath("$.authorities[?(@ == '" + TENANT_EMPLOYEE_READ + "')]").exists())
 				.andExpect(jsonPath("$.permissions[?(@ == 'TENANT.EMPLOYEE.VIEW')]").exists());
+	}
+
+	@Test
+	void meReturnsCompanyProfileIdWhenUserIsLinkedToCompanyProfile() throws Exception {
+		UserAccount userAccount = saveUser("task06820.me.company@example.com", VALID_PASSWORD, true, false, true);
+		userAccount.setCompanyProfile(companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow());
+		userAccountRepository.saveAndFlush(userAccount);
+		String token = loginAndReadToken("task06820.me.company@example.com", VALID_PASSWORD);
+
+		mockMvc.perform(get("/api/auth/me")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.companyProfileId").value(FOUNDATION_COMPANY_PROFILE_ID.toString()));
 	}
 
 	@Test

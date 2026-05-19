@@ -28,8 +28,15 @@ export class I18nService {
     this.writeStoredLanguage(nextLanguage);
   }
 
-  t(key: I18nKey): string {
-    return I18N_MESSAGES[this.currentLanguage()][key] ?? I18N_MESSAGES[DEFAULT_LANGUAGE][key] ?? key;
+  t(key: I18nKey, params?: Record<string, string | number | null | undefined>): string {
+    const template = I18N_MESSAGES[this.currentLanguage()][key] ?? I18N_MESSAGES[DEFAULT_LANGUAGE][key] ?? key;
+    if (!params) {
+      return template;
+    }
+
+    return Object.entries(params).reduce((message, [paramKey, value]) => (
+      message.replaceAll(`{${paramKey}}`, String(value ?? ''))
+    ), template);
   }
 
   private resolveInitialLanguage(): LanguageCode {

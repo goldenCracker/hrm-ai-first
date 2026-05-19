@@ -1,5 +1,9 @@
 package com.odsoftware.hrm.service;
 
+import com.odsoftware.hrm.dto.calendar.NonWorkingDaySummary;
+import com.odsoftware.hrm.dto.calendar.NonWorkingDayType;
+import com.odsoftware.hrm.dto.calendar.NonWorkingDaysResponse;
+import com.odsoftware.hrm.entity.calendar.Holiday;
 import com.odsoftware.hrm.entity.calendar.HolidayCalendar;
 import com.odsoftware.hrm.entity.calendar.HolidayCalendarScope;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
@@ -13,6 +17,11 @@ import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -109,15 +118,28 @@ public class BusinessDayService {
 			throw new InvalidRequestException("End date must be on or after start date");
 		}
 		CalendarResolutionContext context = resolveCalendarContext(tenantId, companyProfileId);
-		long workingDays = 0;
-		LocalDate candidate = startDate;
-		while (!candidate.isAfter(endDate)) {
-			if (isWorkingDay(candidate, context)) {
-				workingDays++;
-			}
-			candidate = candidate.plusDays(1);
+		long calendarDays = ChronoUnit.DAYS.between(startDate, endDate) + 1;
+		return calendarDays - buildNonWorkingDaySummaries(startDate, endDate, context).size();
+	}
+
+	public NonWorkingDaysResponse getNonWorkingDays(
+			LocalDate startDate,
+			LocalDate endDate,
+			UUID tenantId,
+			UUID companyProfileId) {
+		requireTenant(tenantId);
+		requireDate(startDate, "Start date is required");
+		requireDate(endDate, "End date is required");
+		requireCompanyProfile(companyProfileId);
+		if (endDate.isBefore(startDate)) {
+			throw new InvalidRequestException("End date must be on or after start date");
 		}
-		return workingDays;
+		long rangeLength = ChronoUnit.DAYS.between(startDate, endDate) + 1;
+		if (rangeLength > 366) {
+			throw new InvalidRequestException("Date range must not exceed 366 days");
+		}
+		CalendarResolutionContext context = resolveCalendarContext(tenantId, companyProfileId);
+		return new NonWorkingDaysResponse(buildNonWorkingDaySummaries(startDate, endDate, context));
 	}
 
 	private boolean isHoliday(LocalDate date, CalendarResolutionContext context) {
@@ -129,6 +151,61 @@ public class BusinessDayService {
 
 	private boolean isWorkingDay(LocalDate date, CalendarResolutionContext context) {
 		return isWorkingDayByWeeklyConfiguration(date.getDayOfWeek(), context.companyProfile()) && !isHoliday(date, context);
+	}
+
+	private List<NonWorkingDaySummary> buildNonWorkingDaySummaries(
+			LocalDate startDate,
+			LocalDate endDate,
+			CalendarResolutionContext context) {
+		Map<LocalDate, Holiday> holidaysByDate = resolveHolidaysByDate(startDate, endDate, context);
+		List<NonWorkingDaySummary> nonWorkingDays = new ArrayList<>();
+		LocalDate candidate = startDate;
+		while (!candidate.isAfter(endDate)) {
+			Holiday holiday = holidaysByDate.get(candidate);
+			if (holiday != null) {
+				nonWorkingDays.add(new NonWorkingDaySummary(candidate, NonWorkingDayType.HOLIDAY, holiday.getName()));
+			} else if (!isWorkingDayByWeeklyConfiguration(candidate.getDayOfWeek(), context.companyProfile())) {
+				nonWorkingDays.add(new NonWorkingDaySummary(candidate, NonWorkingDayType.WEEKLY_NON_WORKING_DAY, null));
+			}
+			candidate = candidate.plusDays(1);
+		}
+		return List.copyOf(nonWorkingDays);
+	}
+
+	private Map<LocalDate, Holiday> resolveHolidaysByDate(
+			LocalDate startDate,
+			LocalDate endDate,
+			CalendarResolutionContext context) {
+		Map<LocalDate, Holiday> holidaysByDate = new LinkedHashMap<>();
+		for (int year = startDate.getYear(); year <= endDate.getYear(); year++) {
+			LocalDate rangeStart = year == startDate.getYear() ? startDate : LocalDate.of(year, 1, 1);
+			LocalDate rangeEnd = year == endDate.getYear() ? endDate : LocalDate.of(year, 12, 31);
+			resolveActiveCalendar(rangeStart, context)
+					.map(HolidayCalendar::getId)
+					.map(holidayCalendarId -> holidayRepository.findOverlappingByHolidayCalendarId(
+							holidayCalendarId,
+							rangeStart,
+							rangeEnd))
+					.ifPresent(holidays -> holidays.forEach(holiday -> registerHolidayDates(
+							holidaysByDate,
+							holiday,
+							rangeStart,
+							rangeEnd)));
+		}
+		return holidaysByDate;
+	}
+
+	private void registerHolidayDates(
+			Map<LocalDate, Holiday> holidaysByDate,
+			Holiday holiday,
+			LocalDate rangeStart,
+			LocalDate rangeEnd) {
+		LocalDate candidate = holiday.getStartDate().isAfter(rangeStart) ? holiday.getStartDate() : rangeStart;
+		LocalDate lastDate = holiday.getEndDate().isBefore(rangeEnd) ? holiday.getEndDate() : rangeEnd;
+		while (!candidate.isAfter(lastDate)) {
+			holidaysByDate.put(candidate, holiday);
+			candidate = candidate.plusDays(1);
+		}
 	}
 
 	private boolean isWorkingDayByWeeklyConfiguration(DayOfWeek dayOfWeek, CompanyProfile companyProfile) {
@@ -183,11 +260,21 @@ public class BusinessDayService {
 	}
 
 	private Tenant resolveTenant(UUID tenantId) {
+		requireTenant(tenantId);
+		return tenantRepository.findById(tenantId)
+				.orElseThrow(() -> new ResourceNotFoundException("Tenant not found: " + tenantId));
+	}
+
+	private void requireTenant(UUID tenantId) {
 		if (tenantId == null) {
 			throw new InvalidRequestException("Tenant is required");
 		}
-		return tenantRepository.findById(tenantId)
-				.orElseThrow(() -> new ResourceNotFoundException("Tenant not found: " + tenantId));
+	}
+
+	private void requireCompanyProfile(UUID companyProfileId) {
+		if (companyProfileId == null) {
+			throw new InvalidRequestException("Company profile is required");
+		}
 	}
 
 	private void requireDate(LocalDate date, String message) {

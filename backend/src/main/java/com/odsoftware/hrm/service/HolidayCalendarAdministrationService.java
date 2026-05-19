@@ -95,6 +95,7 @@ public class HolidayCalendarAdministrationService {
 		Country country = findCountry(request.countryId());
 		validateYear(request.year());
 		HolidayCalendarContext context = resolveCalendarContext(request.scope(), request.tenantId(), request.companyProfileId());
+		assertCountryCompatibleWithContext(country, context);
 		assertCalendarUnique(context, country.getId(), request.year(), null);
 
 		HolidayCalendar holidayCalendar = new HolidayCalendar();
@@ -116,6 +117,7 @@ public class HolidayCalendarAdministrationService {
 		Country country = findCountry(request.countryId());
 		validateYear(request.year());
 		HolidayCalendarContext context = resolveCalendarContext(request.scope(), request.tenantId(), request.companyProfileId());
+		assertCountryCompatibleWithContext(country, context);
 		assertCalendarUnique(context, country.getId(), request.year(), calendarId);
 
 		holidayCalendar.setCountry(country);
@@ -291,6 +293,17 @@ public class HolidayCalendarAdministrationService {
 		};
 		if (exists) {
 			throw new ResourceConflictException("Holiday calendar already exists for scope, country and year");
+		}
+	}
+
+	private void assertCountryCompatibleWithContext(Country country, HolidayCalendarContext context) {
+		if (context.scope() != HolidayCalendarScope.COMPANY_PROFILE) {
+			return;
+		}
+		Country companyProfileCountry = context.companyProfile().getCountry();
+		if (companyProfileCountry == null || !companyProfileCountry.getId().equals(country.getId())) {
+			throw new InvalidRequestException(
+					"Holiday calendar country must match company profile country for COMPANY_PROFILE scope");
 		}
 	}
 

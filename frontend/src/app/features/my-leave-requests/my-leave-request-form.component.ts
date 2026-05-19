@@ -13,9 +13,11 @@ import { AppDateTimeFieldComponent } from '../../shared/components/date-time-fie
 import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LookupOption } from '../../shared/lookup/lookup.models';
+import { LeaveRequestCalendarService } from '../leave-request/shared/leave-request-calendar.service';
 import { MyLeaveRequest, MyLeaveRequestCreateRequest } from './my-leave-requests.models';
 import { MyLeaveRequestsService } from './my-leave-requests.service';
 import { buildLeaveRequestDurationPreview, LeaveRequestDurationPreview } from '../leave-request/shared/leave-request-duration-preview.util';
+import { NonWorkingDaySummary } from '../leave-request/shared/leave-request-non-working-days.models';
 
 type MyLeaveRequestFormMode = 'create' | 'edit';
 
@@ -31,13 +33,6 @@ function myLeaveRequestFormValidator(): ValidatorFn {
 
     if (startDate && endDate && endDate < startDate) {
       errors['invalidDateRange'] = true;
-    }
-
-    if (startDate && endDate && endDate >= startDate) {
-      const preview = buildLeaveRequestDurationPreview(startDate, endDate);
-      if (preview?.workingDays === 0) {
-        errors['noWorkingDays'] = true;
-      }
     }
 
     if (urgent && !urgentReason) {
@@ -63,6 +58,7 @@ function myLeaveRequestFormValidator(): ValidatorFn {
 export class MyLeaveRequestFormComponent implements OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly leaveRequestCalendarService = inject(LeaveRequestCalendarService);
   private readonly myLeaveRequestsService = inject(MyLeaveRequestsService);
   private readonly notificationService = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
@@ -70,6 +66,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   protected readonly i18n = inject(I18nService);
 
   private loadSubscription?: Subscription;
+  private previewSubscription?: Subscription;
   private saveSubscription?: Subscription;
 
   protected readonly mode = signal<MyLeaveRequestFormMode>(this.resolveFormMode());
@@ -77,9 +74,13 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   protected readonly saving = signal(false);
   protected readonly hasError = signal(false);
   protected readonly nonDraftEdit = signal(false);
+  protected readonly previewLoading = signal(false);
+  protected readonly previewError = signal(false);
   protected readonly submitted = signal(false);
   protected readonly tenantId = signal<string | null>(null);
+  protected readonly companyProfileId = signal<string | null>(null);
   protected readonly leaveRequest = signal<MyLeaveRequest | null>(null);
+  protected readonly previewNonWorkingDays = signal<readonly NonWorkingDaySummary[] | null>(null);
   protected readonly selectedLeaveRequestTypeOption = signal<LookupOption | null>(null);
   protected readonly textMaxLength = SELF_SERVICE_TEXT_MAX_LENGTH;
   protected readonly form = this.formBuilder.group({
@@ -98,11 +99,14 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   protected readonly urgentReasonLength = computed(() => this.form.controls.urgentReason.value.length);
 
   constructor() {
+    this.form.controls.startDate.valueChanges.subscribe(() => this.refreshDurationPreview());
+    this.form.controls.endDate.valueChanges.subscribe(() => this.refreshDurationPreview());
     this.load();
   }
 
   ngOnDestroy(): void {
     this.loadSubscription?.unsubscribe();
+    this.previewSubscription?.unsubscribe();
     this.saveSubscription?.unsubscribe();
   }
 
@@ -127,7 +131,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   }
 
   protected submitDisabled(): boolean {
-    return this.loading() || this.saving() || this.nonDraftEdit() || this.form.invalid;
+    return this.loading() || this.saving() || this.previewLoading() || this.nonDraftEdit() || this.form.invalid || this.hasNoWorkingDaysError();
   }
 
   protected submitLabelKey(): I18nKey {
@@ -143,9 +147,14 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   }
 
   protected durationPreview(): LeaveRequestDurationPreview | null {
+    if (this.previewLoading() || this.previewError() || this.previewNonWorkingDays() == null) {
+      return null;
+    }
+
     return buildLeaveRequestDurationPreview(
       this.form.controls.startDate.value,
-      this.form.controls.endDate.value
+      this.form.controls.endDate.value,
+      this.previewNonWorkingDays()
     );
   }
 
@@ -158,7 +167,23 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   }
 
   protected hasNoWorkingDaysError(): boolean {
-    return this.form.hasError('noWorkingDays');
+    return this.durationPreview()?.workingDays === 0;
+  }
+
+  protected excludedDaysValue(): string {
+    return this.previewValue(this.durationPreview()?.excludedDays);
+  }
+
+  protected weeklyNonWorkingDaysText(): string {
+    return this.i18n.t('leaveRequest.preview.weeklyNonWorkingDaysCount', {
+      count: this.durationPreview()?.weeklyNonWorkingDays ?? 0
+    });
+  }
+
+  protected holidayDaysText(): string {
+    return this.i18n.t('leaveRequest.preview.holidayDaysCount', {
+      count: this.durationPreview()?.holidayDays ?? 0
+    });
   }
 
   protected handleUrgentChange(urgent: boolean): void {
@@ -232,7 +257,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       return this.i18n.t('myLeaveRequests.form.validation.dateRange');
     }
 
-    if (controlName === 'endDate' && this.form.hasError('noWorkingDays')) {
+    if (controlName === 'endDate' && this.hasNoWorkingDaysError()) {
       return this.i18n.t('leaveRequest.preview.noWorkingDaysBlocking');
     }
 
@@ -266,6 +291,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
         .subscribe({
           next: ({ user, leaveRequest }) => {
             this.tenantId.set(user.tenantId?.trim() || null);
+            this.companyProfileId.set(user.companyProfileId?.trim() || null);
             this.leaveRequest.set(leaveRequest);
             this.populateEditForm(leaveRequest);
           },
@@ -282,6 +308,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       .subscribe({
         next: (user) => {
           this.tenantId.set(user.tenantId?.trim() || null);
+          this.companyProfileId.set(user.companyProfileId?.trim() || null);
           this.populateCreateForm();
         },
         error: () => this.hasError.set(true)
@@ -298,6 +325,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       urgentReason: ''
     });
     this.form.enable({ emitEvent: false });
+    this.refreshDurationPreview();
   }
 
   private populateEditForm(leaveRequest: MyLeaveRequest): void {
@@ -324,6 +352,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
     }
 
     this.form.enable({ emitEvent: false });
+    this.refreshDurationPreview();
   }
 
   private buildPayload(): MyLeaveRequestCreateRequest {
@@ -358,6 +387,34 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   private optionalValue(value: string | null | undefined): string | null {
     const normalized = value?.trim();
     return normalized ? normalized : null;
+  }
+
+  private refreshDurationPreview(): void {
+    this.previewSubscription?.unsubscribe();
+    this.previewLoading.set(false);
+    this.previewError.set(false);
+    this.previewNonWorkingDays.set(null);
+
+    const startDate = this.form.controls.startDate.value.trim();
+    const endDate = this.form.controls.endDate.value.trim();
+    const companyProfileId = this.companyProfileId()?.trim() ?? '';
+    if (!startDate || !endDate || !companyProfileId || endDate < startDate) {
+      return;
+    }
+
+    this.previewLoading.set(true);
+    this.previewSubscription = this.leaveRequestCalendarService.getNonWorkingDays(startDate, endDate, companyProfileId)
+      .pipe(finalize(() => this.previewLoading.set(false)))
+      .subscribe({
+        next: (response) => {
+          this.previewNonWorkingDays.set(response.nonWorkingDays ?? []);
+          this.previewError.set(false);
+        },
+        error: () => {
+          this.previewNonWorkingDays.set(null);
+          this.previewError.set(true);
+        }
+      });
   }
 
   private resolveFormMode(): MyLeaveRequestFormMode {

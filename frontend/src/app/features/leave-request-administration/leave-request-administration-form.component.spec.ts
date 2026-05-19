@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../shared/feedback/notification.service';
+import { LeaveRequestCalendarService } from '../leave-request/shared/leave-request-calendar.service';
 import { LeaveRequestAdministrationFormComponent } from './leave-request-administration-form.component';
 import { LeaveRequestAdministrationDetail } from './leave-request-administration.models';
 import { LeaveRequestAdministrationService } from './leave-request-administration.service';
@@ -30,7 +31,6 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     expect(component.employeeOptions().map((option) => option.id)).toEqual(['employee-2', 'employee-1']);
     expect(fixture.nativeElement.textContent).toContain('Nuova richiesta permesso');
     expect(fixture.nativeElement.textContent).toContain('Durata effettiva della richiesta');
-    expect(fixture.nativeElement.textContent).toContain('Funzionalita non ancora disponibile');
     expect(component.form.controls.deductFromBalance.disabled).toBe(true);
     expect(component.form.controls.deductedDays.disabled).toBe(true);
   });
@@ -216,26 +216,43 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     expect((service.updateLeaveRequest as any).mock.calls[0][1]).not.toHaveProperty('tenantId');
   });
 
-  it('renders admin duration preview with calendar and working days', async () => {
+  it('renders admin duration preview with holidays from the backend response', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
-    const fixture = await createFixture();
+    const calendarService = createCalendarService({
+      getNonWorkingDays: vi.fn(() => of({
+        nonWorkingDays: [
+          { date: '2026-05-25', type: 'HOLIDAY' as const, name: 'Liberation Day' },
+          { date: '2026-05-26', type: 'HOLIDAY' as const, name: 'Regional Holiday' }
+        ]
+      }))
+    });
+    const fixture = await createFixture({}, calendarService);
     fixture.detectChanges();
 
     const component = fixture.componentInstance as unknown as {
       form: any;
+      selectEmployee: (value: string) => void;
       durationPreview: () => { calendarDays: number; workingDays: number } | null;
     };
 
+    component.selectEmployee('employee-1');
     component.form.controls.startDate.setValue('2026-05-22');
     component.form.controls.endDate.setValue('2026-05-26');
     component.form.updateValueAndValidity();
     fixture.detectChanges();
 
-    expect(component.durationPreview()).toEqual({ calendarDays: 5, workingDays: 3 });
+    expect(component.durationPreview()).toEqual({
+      calendarDays: 5,
+      workingDays: 3,
+      excludedDays: 2,
+      weeklyNonWorkingDays: 0,
+      holidayDays: 2
+    });
     expect(fixture.nativeElement.textContent).toContain('Giorni calendario inclusi');
     expect(fixture.nativeElement.textContent).toContain('Giorni effettivi richiesti');
-    expect(fixture.nativeElement.textContent).toContain('Il totale dei giorni calcolato non tiene conto dei giorni festivi e dei giorni non lavorativi,come per esempio il week end.');
+    expect(fixture.nativeElement.textContent).toContain('Festivita: 2');
+    expect(fixture.nativeElement.textContent).toContain('Le festivita sono incluse nel calcolo');
     expect(fixture.nativeElement.textContent).toContain('Giornate che saranno dedotte dal saldo disponibile.');
   });
 
@@ -243,17 +260,27 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const service = createService();
-    const fixture = await createFixture({ service });
+    const calendarService = createCalendarService({
+      getNonWorkingDays: vi.fn(() => of({
+        nonWorkingDays: [
+          { date: '2026-05-23', type: 'WEEKLY_NON_WORKING_DAY' as const, name: null },
+          { date: '2026-05-24', type: 'WEEKLY_NON_WORKING_DAY' as const, name: null }
+        ]
+      }))
+    });
+    const fixture = await createFixture({ service }, calendarService);
     fixture.detectChanges();
 
     const component = fixture.componentInstance as unknown as {
       form: any;
+      selectEmployee: (value: string) => void;
       durationPreview: () => { calendarDays: number; workingDays: number } | null;
       submitDisabled: () => boolean;
       submit: () => void;
       validationMessage: (controlName: string) => string;
     };
 
+    component.selectEmployee('employee-1');
     component.form.controls.employeeId.setValue('employee-1');
     component.form.controls.leaveRequestTypeId.setValue('type-1');
     component.form.controls.startDate.setValue('2026-05-23');
@@ -261,8 +288,13 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     component.form.updateValueAndValidity();
     fixture.detectChanges();
 
-    expect(component.durationPreview()).toEqual({ calendarDays: 2, workingDays: 0 });
-    expect(component.form.hasError('noWorkingDays')).toBe(true);
+    expect(component.durationPreview()).toEqual({
+      calendarDays: 2,
+      workingDays: 0,
+      excludedDays: 2,
+      weeklyNonWorkingDays: 2,
+      holidayDays: 0
+    });
     expect(component.submitDisabled()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Non puoi salvare questa richiesta: il periodo selezionato non contiene giorni lavorativi.');
 
@@ -307,7 +339,7 @@ async function createFixture(options: {
   service?: LeaveRequestAdministrationService;
   router?: { navigate: ReturnType<typeof vi.fn> };
   notifications?: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
-} = {}) {
+} = {}, calendarService: LeaveRequestCalendarService = createCalendarService()) {
   const service = options.service ?? createService();
   const router = options.router ?? { navigate: vi.fn(() => Promise.resolve(true)) };
   const notifications = options.notifications ?? { success: vi.fn(), error: vi.fn() };
@@ -333,6 +365,7 @@ async function createFixture(options: {
           loadAuthenticatedUser: () => of({
             id: 'user-1',
             tenantId: 'tenant-1',
+            companyProfileId: 'company-1',
             email: 'qa@example.com',
             userType: options.userType ?? 'TENANT_ADMIN',
             permissions: options.userPermissions ?? ['TENANT.LEAVE_REQUEST.CREATE', 'TENANT.LEAVE_REQUEST.UPDATE']
@@ -346,6 +379,10 @@ async function createFixture(options: {
       {
         provide: NotificationService,
         useValue: notifications
+      },
+      {
+        provide: LeaveRequestCalendarService,
+        useValue: calendarService
       },
       {
         provide: Router,
@@ -404,4 +441,15 @@ function createService(
     updateLeaveRequest: vi.fn(() => of({ id: 'leave-1' })),
     ...overrides
   } as LeaveRequestAdministrationService;
+}
+
+function createCalendarService(
+  overrides: Partial<LeaveRequestCalendarService> = {}
+): LeaveRequestCalendarService {
+  return {
+    getNonWorkingDays: vi.fn(() => of({
+      nonWorkingDays: []
+    })),
+    ...overrides
+  } as LeaveRequestCalendarService;
 }
