@@ -112,14 +112,35 @@
                 [errorText]="validationMessage('endDate')" />
             </div>
 
-            <div class="leave-request-form-period-duration">
-              <app-input
-                formControlName="durationDays"
-                type="number"
-                [label]="i18n.t('leaveRequestAdministration.fields.durationDays')"
-                [placeholder]="i18n.t('leaveRequestAdministration.form.placeholders.durationDays')"
-                [errorText]="validationMessage('durationDays')" />
-            </div>
+            <section class="leave-request-form-period-duration" aria-live="polite" data-testid="leave-request-admin-duration-preview">
+              <div class="leave-request-form-period-preview-header">
+                <div>
+                  <span class="leave-request-form-period-preview-title">{{ i18n.t('leaveRequest.preview.title') }}</span>
+                  <p class="leave-request-form-period-preview-note">{{ i18n.t('leaveRequest.preview.subtitle') }}</p>
+                </div>
+              </div>
+
+              @let preview = durationPreview();
+              <div class="leave-request-form-period-preview-grid">
+                <div class="leave-request-form-period-preview-field">
+                  <span class="leave-request-form-period-preview-label">{{ i18n.t('leaveRequest.preview.calendarDays') }}</span>
+                  <strong class="leave-request-form-period-preview-value">{{ previewValue(preview?.calendarDays) }}</strong>
+                  <span class="leave-request-form-period-preview-help">{{ i18n.t('leaveRequest.preview.calendarDaysHelp') }}</span>
+                </div>
+
+                <div class="leave-request-form-period-preview-field leave-request-form-period-preview-field--accent">
+                  <span class="leave-request-form-period-preview-label">{{ i18n.t('leaveRequest.preview.workingDays') }}</span>
+                  <strong class="leave-request-form-period-preview-value">{{ previewValue(preview?.workingDays) }}</strong>
+                  <span class="leave-request-form-period-preview-help">{{ i18n.t('leaveRequest.preview.workingDaysHelp') }}</span>
+                </div>
+              </div>
+
+              @if (hasNoWorkingDaysError()) {
+                <p class="leave-request-form-period-preview-warning">
+                  {{ i18n.t('leaveRequest.preview.noWorkingDaysBlocking') }}
+                </p>
+              }
+            </section>
 
             <div class="leave-request-form-period-divider" aria-hidden="true"></div>
 

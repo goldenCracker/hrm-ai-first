@@ -41,9 +41,7 @@ describe('MyLeaveRequestsService', () => {
       leaveRequestTypeId: 'type-1',
       startDate: '2026-06-01',
       endDate: '2026-06-03',
-      durationDays: null,
       deductFromBalance: true,
-      deductedDays: null,
       reason: 'Family event',
       urgent: false,
       urgentReason: null
@@ -64,9 +62,7 @@ describe('MyLeaveRequestsService', () => {
       leaveRequestTypeId: 'type-1',
       startDate: '2026-06-02',
       endDate: '2026-06-04',
-      durationDays: null,
       deductFromBalance: true,
-      deductedDays: null,
       reason: null,
       urgent: true,
       urgentReason: 'Schedule change'

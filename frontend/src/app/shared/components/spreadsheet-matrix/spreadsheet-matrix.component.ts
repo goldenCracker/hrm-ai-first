@@ -298,7 +298,11 @@ export class SpreadsheetMatrixComponent implements OnChanges, AfterViewChecked {
 
     const item = cell.items?.[0];
     if (item) {
-      return [row.label, column.label, item.label, item.description, item.statusLabel].filter(Boolean).join(' • ');
+      return [row.label, column.label, cell.semanticLabel, item.label, item.description, item.statusLabel].filter(Boolean).join(' • ');
+    }
+
+    if (cell.semanticLabel?.trim()) {
+      return [row.label, column.label, cell.semanticLabel].filter(Boolean).join(' • ');
     }
 
     if (this.cellDisplayValue(cell).trim()) {
@@ -337,6 +341,8 @@ export class SpreadsheetMatrixComponent implements OnChanges, AfterViewChecked {
       'spreadsheet-matrix-cell--disabled': cell.disabled === true,
       'spreadsheet-matrix-cell--dirty': cell.dirty === true,
       'spreadsheet-matrix-cell--error': Boolean(cell.error),
+      'spreadsheet-matrix-cell--weekly-non-working': cell.semanticType === 'weeklyNonWorking',
+      'spreadsheet-matrix-cell--holiday': cell.semanticType === 'holiday',
       'spreadsheet-matrix-cell--clickable': cell.items?.length ? true : !this.canEditCell(row, column, cell),
       'spreadsheet-matrix-cell--compact': this.normalizedOptions().compact
     };
@@ -512,3 +518,4 @@ export class SpreadsheetMatrixComponent implements OnChanges, AfterViewChecked {
     return trimmedValue;
   }
 }
+

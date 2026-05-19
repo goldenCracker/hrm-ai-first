@@ -15,6 +15,7 @@ import { NotificationService } from '../../shared/feedback/notification.service'
 import { LookupOption } from '../../shared/lookup/lookup.models';
 import { MyLeaveRequest, MyLeaveRequestCreateRequest } from './my-leave-requests.models';
 import { MyLeaveRequestsService } from './my-leave-requests.service';
+import { buildLeaveRequestDurationPreview, LeaveRequestDurationPreview } from '../leave-request/shared/leave-request-duration-preview.util';
 
 type MyLeaveRequestFormMode = 'create' | 'edit';
 
@@ -30,6 +31,13 @@ function myLeaveRequestFormValidator(): ValidatorFn {
 
     if (startDate && endDate && endDate < startDate) {
       errors['invalidDateRange'] = true;
+    }
+
+    if (startDate && endDate && endDate >= startDate) {
+      const preview = buildLeaveRequestDurationPreview(startDate, endDate);
+      if (preview?.workingDays === 0) {
+        errors['noWorkingDays'] = true;
+      }
     }
 
     if (urgent && !urgentReason) {
@@ -134,16 +142,23 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       : 'myLeaveRequests.form.actions.creating';
   }
 
-  protected durationLabel(): string {
-    const durationDays = this.computedDurationDays();
-    if (durationDays == null) {
-      return this.i18n.t('myLeaveRequests.values.notAvailable');
+  protected durationPreview(): LeaveRequestDurationPreview | null {
+    return buildLeaveRequestDurationPreview(
+      this.form.controls.startDate.value,
+      this.form.controls.endDate.value
+    );
+  }
+
+  protected previewValue(value: number | null | undefined): string {
+    if (value == null) {
+      return this.i18n.t('leaveRequest.preview.notAvailable');
     }
 
-    const unitKey: I18nKey = durationDays === 1
-      ? 'myLeaveRequests.values.day'
-      : 'myLeaveRequests.values.days';
-    return `${durationDays} ${this.i18n.t(unitKey)}`;
+    return String(value);
+  }
+
+  protected hasNoWorkingDaysError(): boolean {
+    return this.form.hasError('noWorkingDays');
   }
 
   protected handleUrgentChange(urgent: boolean): void {
@@ -215,6 +230,10 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
 
     if (controlName === 'endDate' && this.form.hasError('invalidDateRange')) {
       return this.i18n.t('myLeaveRequests.form.validation.dateRange');
+    }
+
+    if (controlName === 'endDate' && this.form.hasError('noWorkingDays')) {
+      return this.i18n.t('leaveRequest.preview.noWorkingDaysBlocking');
     }
 
     if (controlName === 'urgentReason' && this.form.hasError('urgentReasonRequired')) {
@@ -310,15 +329,12 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   private buildPayload(): MyLeaveRequestCreateRequest {
     const value = this.form.getRawValue();
     const urgent = value.urgent === true;
-    const durationDays = this.computedDurationDays();
 
     return {
       leaveRequestTypeId: value.leaveRequestTypeId,
       startDate: value.startDate,
       endDate: value.endDate,
-      durationDays,
       deductFromBalance: true,
-      deductedDays: null,
       reason: this.optionalValue(value.reason),
       urgent,
       urgentReason: urgent ? this.optionalValue(value.urgentReason) : null
@@ -342,38 +358,6 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   private optionalValue(value: string | null | undefined): string | null {
     const normalized = value?.trim();
     return normalized ? normalized : null;
-  }
-
-  private computedDurationDays(): number | null {
-    const startDate = String(this.form.controls.startDate.value ?? '').trim();
-    const endDate = String(this.form.controls.endDate.value ?? '').trim();
-    if (!startDate || !endDate || endDate < startDate) {
-      return null;
-    }
-
-    const startTimestamp = this.isoDateTimestamp(startDate);
-    const endTimestamp = this.isoDateTimestamp(endDate);
-    if (startTimestamp == null || endTimestamp == null || endTimestamp < startTimestamp) {
-      return null;
-    }
-
-    return Math.floor((endTimestamp - startTimestamp) / (24 * 60 * 60 * 1000)) + 1;
-  }
-
-  private isoDateTimestamp(value: string): number | null {
-    const normalized = value.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
-      return null;
-    }
-
-    const [year, month, day] = normalized.split('-').map((part) => Number(part));
-    const timestamp = Date.UTC(year, month - 1, day);
-    const parsedDate = new Date(timestamp);
-    if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 || parsedDate.getUTCDate() !== day) {
-      return null;
-    }
-
-    return timestamp;
   }
 
   private resolveFormMode(): MyLeaveRequestFormMode {

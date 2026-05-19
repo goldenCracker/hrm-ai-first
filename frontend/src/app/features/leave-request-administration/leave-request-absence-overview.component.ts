@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { forkJoin, switchMap, take } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap, take } from 'rxjs';
 
 import { FROZEN_MODULE_PERMISSION_SUMMARY, ModulePermissionSummary } from '../../core/authorization/permission-summary.models';
 import { PermissionSummaryService } from '../../core/authorization/permission-summary.service';
@@ -22,11 +22,16 @@ import {
 } from '../../shared/components/spreadsheet-matrix/spreadsheet-matrix.models';
 import { SpreadsheetMatrixComponent } from '../../shared/components/spreadsheet-matrix/spreadsheet-matrix.component';
 import { LookupOption } from '../../shared/lookup/lookup.models';
+import { CompanyProfileAdministrationService } from '../company-profile-administration/company-profile-administration.service';
 import {
   getLeaveRequestStatusLabelKey,
   getLeaveRequestStatusTone,
   LEAVE_REQUEST_STATUSES
 } from '../leave-request/shared/leave-request-status-badge.config';
+import {
+  isWorkingIsoDate,
+  LeaveRequestWorkingWeekConfiguration
+} from '../leave-request/shared/leave-request-duration-preview.util';
 import {
   LeaveRequestAdministrationEmployeeOption,
   LeaveRequestAdministrationListItem,
@@ -78,6 +83,7 @@ export class LeaveRequestAbsenceOverviewComponent {
   private readonly permissionSummaryService = inject(PermissionSummaryService);
   private readonly router = inject(Router);
   private readonly leaveRequestAdministrationService = inject(LeaveRequestAdministrationService);
+  private readonly companyProfileAdministrationService = inject(CompanyProfileAdministrationService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly matrixOptions = MATRIX_OPTIONS;
@@ -86,6 +92,7 @@ export class LeaveRequestAbsenceOverviewComponent {
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly leaveRequests = signal<readonly LeaveRequestAdministrationListItem[]>([]);
   protected readonly employeeOptions = signal<readonly LeaveRequestAdministrationEmployeeOption[]>([]);
+  protected readonly companyProfileWorkingWeeks = signal<Record<string, LeaveRequestWorkingWeekConfiguration>>({});
   protected readonly monthCursor = signal(startOfMonth(new Date()));
   protected readonly employeeFilter = signal('');
   protected readonly statusFilter = signal('');
@@ -147,7 +154,6 @@ export class LeaveRequestAbsenceOverviewComponent {
       const isoDate = toIsoDate(date);
       const dayLabel = String(index + 1);
       const weekdayLabel = this.formatWeekday(date);
-      const isWeekend = date.getUTCDay() === 0 || date.getUTCDay() === 6;
       const isToday = isoDate === todayIsoDate;
 
       return {
@@ -157,7 +163,7 @@ export class LeaveRequestAbsenceOverviewComponent {
         type: 'custom',
         width: '4.75rem',
         date: isoDate,
-        cssClass: [isWeekend ? 'spreadsheet-matrix-weekly-non-working-column' : '', isToday ? 'spreadsheet-matrix-today-column' : '']
+        cssClass: [isToday ? 'spreadsheet-matrix-today-column' : '']
           .filter(Boolean)
           .join(' ')
       };
@@ -303,18 +309,31 @@ export class LeaveRequestAbsenceOverviewComponent {
           return forkJoin({
             leaveRequests: this.leaveRequestAdministrationService.findLeaveRequests(),
             employeeOptions: this.leaveRequestAdministrationService.findEmployeeOptions()
-          });
+          }).pipe(
+            switchMap(({ leaveRequests, employeeOptions }) =>
+              this.loadCompanyProfileWorkingWeeks(employeeOptions).pipe(
+                map((companyProfileWorkingWeeks) => ({
+                  leaveRequests,
+                  employeeOptions,
+                  companyProfileWorkingWeeks
+                }))
+              )
+            )
+          )
+          ;
         })
       )
       .subscribe({
-        next: ({ leaveRequests, employeeOptions }) => {
+        next: ({ leaveRequests, employeeOptions, companyProfileWorkingWeeks }) => {
           this.leaveRequests.set(leaveRequests);
           this.employeeOptions.set(employeeOptions);
+          this.companyProfileWorkingWeeks.set(companyProfileWorkingWeeks);
           this.loading.set(false);
         },
         error: () => {
           this.leaveRequests.set([]);
           this.employeeOptions.set([]);
+          this.companyProfileWorkingWeeks.set({});
           this.loading.set(false);
           this.hasError.set(true);
         }
@@ -331,8 +350,10 @@ export class LeaveRequestAbsenceOverviewComponent {
     const monthEndIso = columns[columns.length - 1]?.key ?? monthStartIso;
     const positionedRequests = positionLeaveRequests(requests, monthStartIso, monthEndIso);
     const laneCount = positionedRequests.reduce((max, positionedRequest) => Math.max(max, positionedRequest.lane + 1), 0);
+    const workingWeek = this.workingWeekForEmployee(employee);
 
     for (const column of columns) {
+      const weeklyNonWorking = !isWorkingIsoDate(column.key, workingWeek);
       const items = Array.from({ length: laneCount }, (_, lane) => {
         const positionedRequest = positionedRequests.find((entry) =>
           entry.lane === lane && entry.visibleStart <= column.key && entry.visibleEnd >= column.key
@@ -347,6 +368,8 @@ export class LeaveRequestAbsenceOverviewComponent {
       const hasVisibleItem = items.some((item) => !item.placeholder);
 
       cells[column.key] = {
+        semanticType: weeklyNonWorking ? 'weeklyNonWorking' : undefined,
+        semanticLabel: weeklyNonWorking ? this.i18n.t('leaveRequest.preview.nonWorkingDay') : undefined,
         items: hasVisibleItem ? items : [],
         readonlyReason: hasVisibleItem ? this.i18n.t('leaveRequestOverview.matrix.readonlyReason') : undefined
       };
@@ -421,6 +444,59 @@ export class LeaveRequestAbsenceOverviewComponent {
     }).format(date);
 
     return label.replace('.', '');
+  }
+
+  private workingWeekForEmployee(employee: LeaveRequestAdministrationEmployeeOption): LeaveRequestWorkingWeekConfiguration | null {
+    const companyProfileId = employee.companyProfile?.id?.trim();
+    if (!companyProfileId) {
+      return null;
+    }
+
+    return this.companyProfileWorkingWeeks()[companyProfileId] ?? null;
+  }
+
+  private loadCompanyProfileWorkingWeeks(
+    employees: readonly LeaveRequestAdministrationEmployeeOption[]
+  ) {
+    const companyProfileIds = Array.from(new Set(
+      employees
+        .map((employee) => employee.companyProfile?.id?.trim() ?? '')
+        .filter((companyProfileId) => companyProfileId.length > 0)
+    ));
+
+    if (companyProfileIds.length === 0) {
+      return of({});
+    }
+
+    return forkJoin(
+      companyProfileIds.map((companyProfileId) =>
+        this.companyProfileAdministrationService.findCompanyProfileById(companyProfileId).pipe(
+          map((detail) => ({
+            companyProfileId,
+            configuration: {
+              workingMonday: detail.workingMonday,
+              workingTuesday: detail.workingTuesday,
+              workingWednesday: detail.workingWednesday,
+              workingThursday: detail.workingThursday,
+              workingFriday: detail.workingFriday,
+              workingSaturday: detail.workingSaturday,
+              workingSunday: detail.workingSunday
+            } satisfies LeaveRequestWorkingWeekConfiguration
+          })),
+          catchError(() => of({ companyProfileId, configuration: null }))
+        )
+      )
+    ).pipe(
+      map((entries) =>
+        entries.reduce<Record<string, LeaveRequestWorkingWeekConfiguration>>((accumulator, entry) => {
+          if (entry.configuration) {
+            accumulator[entry.companyProfileId] = entry.configuration;
+          }
+
+          return accumulator;
+        }, {})
+      )
+    );
   }
 }
 

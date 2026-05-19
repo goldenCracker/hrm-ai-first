@@ -21,6 +21,7 @@ import {
   getLeaveRequestStatusTone,
   isClosedLeaveRequestStatus
 } from '../leave-request/shared/leave-request-status-badge.config';
+import { buildLeaveRequestDurationPreview, LeaveRequestDurationPreview } from '../leave-request/shared/leave-request-duration-preview.util';
 import {
   LeaveRequestAdministrationCreateRequest,
   LeaveRequestAdministrationDetail,
@@ -75,6 +76,13 @@ function leaveRequestAdministrationFormValidator(): ValidatorFn {
 
     if (startDate && endDate && endDate < startDate) {
       errors['invalidDateRange'] = true;
+    }
+
+    if (startDate && endDate && endDate >= startDate) {
+      const preview = buildLeaveRequestDurationPreview(startDate, endDate);
+      if (preview?.workingDays === 0) {
+        errors['noWorkingDays'] = true;
+      }
     }
 
     if (urgent && !urgentReason) {
@@ -174,7 +182,6 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
     leaveRequestTypeId: ['', [Validators.required]],
     startDate: ['', [Validators.required]],
     endDate: ['', [Validators.required]],
-    durationDays: ['', [optionalNonNegativeNumberValidator()]],
     deductFromBalance: [false],
     deductedDays: ['', [optionalNonNegativeNumberValidator()]],
     reason: ['', [Validators.maxLength(1000)]],
@@ -343,7 +350,6 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       | 'leaveRequestTypeId'
       | 'startDate'
       | 'endDate'
-      | 'durationDays'
       | 'deductedDays'
       | 'reason'
       | 'comments'
@@ -370,6 +376,10 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       return this.i18n.t('leaveRequestAdministration.form.validation.dateRange');
     }
 
+    if (controlName === 'endDate' && this.form.hasError('noWorkingDays')) {
+      return this.i18n.t('leaveRequest.preview.noWorkingDaysBlocking');
+    }
+
     if (controlName === 'urgentReason' && this.form.hasError('urgentReasonRequired')) {
       return this.i18n.t('leaveRequestAdministration.form.validation.urgentReasonRequired');
     }
@@ -392,6 +402,25 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
 
   protected balanceHelperText(): string {
     return this.i18n.t(BALANCE_FIELDS_HELPER_KEY);
+  }
+
+  protected durationPreview(): LeaveRequestDurationPreview | null {
+    return buildLeaveRequestDurationPreview(
+      this.form.controls.startDate.value,
+      this.form.controls.endDate.value
+    );
+  }
+
+  protected previewValue(value: number | null | undefined): string {
+    if (value == null) {
+      return this.i18n.t('leaveRequest.preview.notAvailable');
+    }
+
+    return String(value);
+  }
+
+  protected hasNoWorkingDaysError(): boolean {
+    return this.form.hasError('noWorkingDays');
   }
 
   protected currentStatusLabel(): string {
@@ -480,7 +509,6 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       leaveRequestTypeId: '',
       startDate: '',
       endDate: '',
-      durationDays: '',
       deductFromBalance: false,
       deductedDays: '',
       reason: '',
@@ -499,7 +527,6 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       leaveRequestTypeId: leaveRequest.leaveRequestType?.id ?? '',
       startDate: leaveRequest.startDate,
       endDate: leaveRequest.endDate,
-      durationDays: this.numericValue(leaveRequest.durationDays),
       deductFromBalance: false,
       deductedDays: '',
       reason: leaveRequest.reason ?? '',
@@ -561,7 +588,6 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       leaveRequestTypeId: value.leaveRequestTypeId,
       startDate: value.startDate,
       endDate: value.endDate,
-      durationDays: this.optionalNumber(value.durationDays),
       deductFromBalance: false,
       deductedDays: null,
       reason: this.optionalValue(value.reason),
@@ -580,7 +606,6 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       leaveRequestTypeId: value.leaveRequestTypeId,
       startDate: value.startDate,
       endDate: value.endDate,
-      durationDays: this.optionalNumber(value.durationDays),
       deductFromBalance: false,
       deductedDays: null,
       reason: this.optionalValue(value.reason),
@@ -639,10 +664,6 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
     };
   }
 
-  private numericValue(value: number | string | null): string {
-    return value == null ? '' : String(value);
-  }
-
   private lockBalanceFields(): void {
     this.form.controls.deductFromBalance.setValue(false, { emitEvent: false });
     this.form.controls.deductFromBalance.disable({ emitEvent: false });
@@ -653,16 +674,6 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   private optionalValue(value: string | null | undefined): string | null {
     const normalized = value?.trim();
     return normalized ? normalized : null;
-  }
-
-  private optionalNumber(value: string | number | null | undefined): number | null {
-    const normalized = String(value ?? '').trim();
-    if (!normalized) {
-      return null;
-    }
-
-    const parsedValue = Number(normalized);
-    return Number.isFinite(parsedValue) ? parsedValue : null;
   }
 
   private optionalStatus(value: string | null | undefined): LeaveRequestAdministrationStatus | null {

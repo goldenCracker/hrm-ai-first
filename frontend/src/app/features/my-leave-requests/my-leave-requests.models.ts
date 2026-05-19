@@ -34,9 +34,7 @@ export interface MyLeaveRequestCreateRequest {
   readonly leaveRequestTypeId: string;
   readonly startDate: string;
   readonly endDate: string;
-  readonly durationDays: number | null;
   readonly deductFromBalance: boolean;
-  readonly deductedDays: number | null;
   readonly reason: string | null;
   readonly urgent: boolean;
   readonly urgentReason: string | null;

@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.02
+Versione: 3.04
 Ultimo aggiornamento: 2026-05-19
 Stato: In avanzamento
 
@@ -6515,7 +6515,7 @@ Validazione completamento:
 
 #### TASK-068.18 - Frontend LeaveRequest business day duration preview
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend
 
@@ -6538,6 +6538,17 @@ Vincoli:
 - il frontend non deve essere fonte autoritativa;
 - non duplicare logica business complessa se e disponibile endpoint backend;
 - non cambiare persistenza o workflow.
+
+Validazione completamento:
+
+- preview indicativa aggiunta nel form self-service con distinzione tra giorni calendario e giorni lavorativi stimati;
+- preview indicativa aggiunta anche nel form admin, riallineando il payload frontend al backend autoritativo senza piu inviare `durationDays`;
+- submit bloccato sia nel form self-service sia nel form admin quando il periodo selezionato contiene 0 giorni lavorativi;
+- copy UX chiarito per distinguere totale giorni calendario, stima frontend dei giorni lavorativi e conferma ufficiale backend;
+- limite noto esplicitato: le festivita aziendali o nazionali non sono ancora incluse nella preview frontend;
+- overview mensile aggiornata per evidenziare i giorni non lavorativi settimanali usando la working week del `CompanyProfile` quando gia disponibile dall area admin, con fallback lunedi-venerdi in caso contrario;
+- `SpreadsheetMatrix` estesa in modo additivo con semantica di cella per distinguere `weekly non-working day` da `absence`;
+- i18n `it` / `fr` / `en` e test/build frontend aggiornati con esito reale verde.
 
 #### TASK-068.19 - LeaveRequest QA hardening and documentation
 
@@ -6562,6 +6573,24 @@ Vincoli:
 - non introdurre nuove funzionalità;
 - non fare refactoring;
 - limitarsi a QA, documentazione e bugfix minimi se autorizzati.
+
+#### TASK-068.20 - Holiday calendar integration for LeaveRequest business day calculation
+
+Stato: TODO
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Integrare il `HolidayCalendar` nel calcolo ufficiale e nella preview UX della durata LeaveRequest, mantenendo il backend come fonte autoritativa.
+
+Scope:
+
+- definire la fonte festivita applicabile per tenant / company profile / employee;
+- integrare il backend autoritativo con festivita puntuali e multi-day;
+- esporre al frontend i dati minimi necessari per preview e riepilogo mensile senza duplicare la logica business;
+- distinguere nella UX `weekly non-working day`, `holiday` e `absence`;
+- aggiungere test backend/frontend dedicati.
 
 ### TASK-069 - UI PayrollDocument foundation
 
@@ -6659,6 +6688,8 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.04 | 2026-05-19 | Hardening post `TASK-068.18`: submit bloccato nei form LeaveRequest con `0` giorni lavorativi, copy preview chiarito come stima frontend con backend autoritativo, limite festivita esplicitato e aggiunto follow-up `TASK-068.20` per integrazione `HolidayCalendar`. |
+| 3.03 | 2026-05-19 | `TASK-068.18` completato lato frontend: introdotta preview non autoritativa dei giorni calendario / giorni lavorativi nei form self-service e admin, warning per periodi senza giorni lavorativi, payload frontend riallineati al backend autoritativo, absence overview aggiornata con evidenza dei giorni non lavorativi settimanali da working week `CompanyProfile` quando disponibile e test/build frontend verdi (`517` test). |
 | 3.02 | 2026-05-19 | `TASK-068.17` completato: `durationDays` LeaveRequest diventa calcolo backend autoritativo via `BusinessDayService.countWorkingDays`, working week `CompanyProfile` rispettata con fallback lunedi-venerdi, DTO request admin/self-service ripuliti dai campi client-authoritative, `deductedDays` distinto per admin/self-service e test backend Maven verdi. |
 | 3.01 | 2026-05-19 | `TASK-068.16` esteso lato frontend sulla consultazione `CompanyProfile`: dettaglio riallineato visivamente al pattern `Device` con card header/body, badge stato attivo/disattivo, card read-only `Settimana lavorativa`, pill working/non-working con fallback lunedì-venerdì e test/build frontend rieseguiti. |
 | 3.00 | 2026-05-18 | `TASK-068.16` completato: aggiunta configurazione working week su `CompanyProfile` con sette booleani, fallback lunedì-venerdì per dati legacy/null, validazione almeno un giorno selezionato, aggiornamenti DTO/API/UI/i18n/test e preparazione semantica della absence overview senza modificare il calcolo `LeaveRequest`. |

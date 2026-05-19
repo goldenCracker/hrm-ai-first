@@ -29,7 +29,7 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     expect(component.titleKey()).toBe('leaveRequestAdministration.form.createTitle');
     expect(component.employeeOptions().map((option) => option.id)).toEqual(['employee-2', 'employee-1']);
     expect(fixture.nativeElement.textContent).toContain('Nuova richiesta permesso');
-    expect(fixture.nativeElement.textContent).toContain('Durata richiesta');
+    expect(fixture.nativeElement.textContent).toContain('Durata effettiva della richiesta');
     expect(fixture.nativeElement.textContent).toContain('Funzionalita non ancora disponibile');
     expect(component.form.controls.deductFromBalance.disabled).toBe(true);
     expect(component.form.controls.deductedDays.disabled).toBe(true);
@@ -52,7 +52,6 @@ describe('LeaveRequestAdministrationFormComponent', () => {
       leaveRequestTypeId: 'type-1',
       startDate: '2026-05-10',
       endDate: '2026-05-12',
-      durationDays: '3',
       deductFromBalance: false,
       deductedDays: '',
       status: 'SUBMITTED',
@@ -165,7 +164,6 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     component.form.controls.leaveRequestTypeId.setValue('type-2');
     component.form.controls.startDate.setValue('2026-05-20');
     component.form.controls.endDate.setValue('2026-05-21');
-    component.form.controls.durationDays.setValue('2');
     component.form.controls.reason.setValue('Training');
     component.form.controls.comments.setValue('Created in admin');
     component.form.controls.urgent.setValue(true);
@@ -179,7 +177,6 @@ describe('LeaveRequestAdministrationFormComponent', () => {
       leaveRequestTypeId: 'type-2',
       startDate: '2026-05-20',
       endDate: '2026-05-21',
-      durationDays: 2,
       deductFromBalance: false,
       deductedDays: null,
       reason: 'Training',
@@ -217,6 +214,62 @@ describe('LeaveRequestAdministrationFormComponent', () => {
       comments: 'Updated in admin'
     }));
     expect((service.updateLeaveRequest as any).mock.calls[0][1]).not.toHaveProperty('tenantId');
+  });
+
+  it('renders admin duration preview with calendar and working days', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      form: any;
+      durationPreview: () => { calendarDays: number; workingDays: number } | null;
+    };
+
+    component.form.controls.startDate.setValue('2026-05-22');
+    component.form.controls.endDate.setValue('2026-05-26');
+    component.form.updateValueAndValidity();
+    fixture.detectChanges();
+
+    expect(component.durationPreview()).toEqual({ calendarDays: 5, workingDays: 3 });
+    expect(fixture.nativeElement.textContent).toContain('Giorni calendario inclusi');
+    expect(fixture.nativeElement.textContent).toContain('Giorni effettivi richiesti');
+    expect(fixture.nativeElement.textContent).toContain('Il totale dei giorni calcolato non tiene conto dei giorni festivi e dei giorni non lavorativi,come per esempio il week end.');
+    expect(fixture.nativeElement.textContent).toContain('Giornate che saranno dedotte dal saldo disponibile.');
+  });
+
+  it('blocks admin submit when the preview period contains zero working days', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService();
+    const fixture = await createFixture({ service });
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      form: any;
+      durationPreview: () => { calendarDays: number; workingDays: number } | null;
+      submitDisabled: () => boolean;
+      submit: () => void;
+      validationMessage: (controlName: string) => string;
+    };
+
+    component.form.controls.employeeId.setValue('employee-1');
+    component.form.controls.leaveRequestTypeId.setValue('type-1');
+    component.form.controls.startDate.setValue('2026-05-23');
+    component.form.controls.endDate.setValue('2026-05-24');
+    component.form.updateValueAndValidity();
+    fixture.detectChanges();
+
+    expect(component.durationPreview()).toEqual({ calendarDays: 2, workingDays: 0 });
+    expect(component.form.hasError('noWorkingDays')).toBe(true);
+    expect(component.submitDisabled()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Non puoi salvare questa richiesta: il periodo selezionato non contiene giorni lavorativi.');
+
+    component.submit();
+
+    expect(component.validationMessage('endDate')).toBe('Non puoi salvare questa richiesta: il periodo selezionato non contiene giorni lavorativi.');
+    expect(service.createLeaveRequest).not.toHaveBeenCalled();
   });
 
   it('shows an error notification when submit fails', async () => {

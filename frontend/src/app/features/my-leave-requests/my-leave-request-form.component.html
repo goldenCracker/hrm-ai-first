@@ -75,10 +75,35 @@
                 [errorText]="validationMessage('endDate')" />
             </div>
 
-            <div class="my-leave-request-form-readonly-field" aria-live="polite">
-              <span class="my-leave-request-form-readonly-label">{{ i18n.t('myLeaveRequests.fields.duration') }}</span>
-              <span class="my-leave-request-form-readonly-value">{{ durationLabel() }}</span>
-            </div>
+            <section class="my-leave-request-form-preview" aria-live="polite" data-testid="my-leave-request-duration-preview">
+              <div class="my-leave-request-form-preview-header">
+                <div>
+                  <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.title') }}</span>
+                  <p class="my-leave-request-form-preview-note">{{ i18n.t('leaveRequest.preview.subtitle') }}</p>
+                </div>
+              </div>
+
+              @let preview = durationPreview();
+              <div class="my-leave-request-form-preview-grid">
+                <div class="my-leave-request-form-readonly-field">
+                  <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.calendarDays') }}</span>
+                  <span class="my-leave-request-form-readonly-value">{{ previewValue(preview?.calendarDays) }}</span>
+                  <span class="my-leave-request-form-preview-field-help">{{ i18n.t('leaveRequest.preview.calendarDaysHelp') }}</span>
+                </div>
+
+                <div class="my-leave-request-form-readonly-field my-leave-request-form-readonly-field--accent">
+                  <span class="my-leave-request-form-readonly-label">{{ i18n.t('leaveRequest.preview.workingDays') }}</span>
+                  <span class="my-leave-request-form-readonly-value">{{ previewValue(preview?.workingDays) }}</span>
+                  <span class="my-leave-request-form-preview-field-help">{{ i18n.t('leaveRequest.preview.workingDaysHelp') }}</span>
+                </div>
+              </div>
+
+              @if (hasNoWorkingDaysError()) {
+                <p class="my-leave-request-form-preview-warning">
+                  {{ i18n.t('leaveRequest.preview.noWorkingDaysBlocking') }}
+                </p>
+              }
+            </section>
           </section>
 
           <section class="kt-card my-leave-request-form-card my-leave-request-form-card-reason" aria-labelledby="my-leave-request-reason-title">

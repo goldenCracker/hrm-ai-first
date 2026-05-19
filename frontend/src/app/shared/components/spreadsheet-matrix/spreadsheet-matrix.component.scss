@@ -166,6 +166,14 @@
   box-shadow: inset 0 0 0 2px rgba(29, 78, 216, 0.45);
 }
 
+.spreadsheet-matrix-cell--weekly-non-working {
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.08) 0%, rgba(185, 28, 28, 0.04) 100%);
+}
+
+.spreadsheet-matrix-cell--holiday {
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.12) 0%, rgba(217, 119, 6, 0.06) 100%);
+}
+
 .spreadsheet-matrix-cell:focus-visible {
   background: rgba(32, 128, 240, 0.08);
   box-shadow:

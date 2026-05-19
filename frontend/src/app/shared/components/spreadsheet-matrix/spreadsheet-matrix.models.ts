@@ -37,6 +37,8 @@ export interface SpreadsheetMatrixCell {
   displayValue?: string;
   editable?: boolean;
   readonlyReason?: string;
+  semanticType?: 'weeklyNonWorking' | 'holiday';
+  semanticLabel?: string;
   status?: string;
   statusLabel?: string;
   items?: SpreadsheetMatrixCellItem[];

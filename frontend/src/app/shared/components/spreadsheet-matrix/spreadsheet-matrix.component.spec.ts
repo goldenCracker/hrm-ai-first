@@ -35,6 +35,8 @@ class SpreadsheetMatrixHostComponent {
       subtitle: 'EMP001',
       cells: {
         'day-1': {
+          semanticType: 'weeklyNonWorking',
+          semanticLabel: 'Giorno non lavorativo',
           items: [{ id: 'leave-1', label: 'FER', status: 'APPROVED', statusLabel: 'Approvato', semanticType: 'absence' }]
         },
         'day-2': {
@@ -121,9 +123,12 @@ describe('SpreadsheetMatrixComponent', () => {
 
   it('adds semantic classes for absence items', () => {
     const itemButton = fixture.nativeElement.querySelector('.spreadsheet-matrix-item') as HTMLButtonElement;
+    const cell = fixture.nativeElement.querySelector('[data-cell-id="employee-1::day-1"]') as HTMLElement;
 
     expect(itemButton.classList.contains('spreadsheet-matrix-item--absence')).toBe(true);
     expect(itemButton.classList.contains('spreadsheet-matrix-item--holiday')).toBe(false);
+    expect(cell.classList.contains('spreadsheet-matrix-cell--weekly-non-working')).toBe(true);
+    expect(cell.getAttribute('title')).toContain('Giorno non lavorativo');
   });
 
   it('prefers an explicit item tone over the legacy status fallback', () => {

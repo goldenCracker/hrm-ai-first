@@ -127,6 +127,60 @@
   padding: 0.8rem 1rem;
 }
 
+.my-leave-request-form-preview {
+  background: linear-gradient(180deg, rgb(248 250 252 / 96%) 0%, rgb(241 245 249 / 92%) 100%);
+  border: 1px solid var(--color-border, #d6dbe6);
+  border-radius: 0.8rem;
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.95rem 1rem;
+}
+
+.my-leave-request-form-preview-header {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.my-leave-request-form-preview-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.my-leave-request-form-preview-note,
+.my-leave-request-form-preview-warning {
+  margin: 0;
+}
+
+.my-leave-request-form-preview-note {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.8125rem;
+}
+
+.my-leave-request-form-preview-field-help {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.my-leave-request-form-preview-warning {
+  background: rgb(254 242 242 / 88%);
+  border: 1px solid rgb(252 165 165 / 45%);
+  border-radius: 0.65rem;
+  color: #b42318;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.75rem 0.85rem;
+}
+
+.my-leave-request-form-readonly-field--accent {
+  background: rgb(255 255 255 / 92%);
+  border-color: rgb(32 48 112 / 14%);
+}
+
 .my-leave-request-form-readonly-label {
   color: var(--color-secondary-foreground, #4b5563);
   font-size: 0.875rem;

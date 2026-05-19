@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { CompanyProfileAdministrationService } from '../company-profile-administration/company-profile-administration.service';
 import { LeaveRequestAbsenceOverviewComponent } from './leave-request-absence-overview.component';
 import { LeaveRequestAdministrationEmployeeOption, LeaveRequestAdministrationListItem } from './leave-request-administration.models';
 import { LeaveRequestAdministrationService } from './leave-request-administration.service';
@@ -53,20 +54,36 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Giugno 2026');
   });
 
-  it('marks weekend columns as weekly non-working and leave bars as absences', async () => {
+  it('marks configured non-working cells and leave bars as absences', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService());
     fixture.detectChanges();
 
     const component = fixture.componentInstance as unknown as {
-      monthColumns: () => readonly { key: string; cssClass?: string }[];
-      matrixRows: () => readonly { cells: Record<string, { items?: readonly { semanticType?: string }[] }> }[];
+      matrixRows: () => readonly { cells: Record<string, { semanticType?: string; items?: readonly { semanticType?: string }[] }> }[];
     };
 
-    expect(component.monthColumns().find((column) => column.key === '2026-05-02')?.cssClass)
-      .toContain('spreadsheet-matrix-weekly-non-working-column');
+    expect(component.matrixRows()[0].cells['2026-05-01']?.semanticType).toBe('weeklyNonWorking');
+    expect(component.matrixRows()[0].cells['2026-05-02']?.semanticType).toBeUndefined();
     expect(component.matrixRows()[0].cells['2026-05-10']?.items?.[0]?.semanticType).toBe('absence');
+    expect(component.matrixRows()[0].cells['2026-05-10']?.semanticType).not.toBe('holiday');
+  });
+
+  it('falls back to monday-friday non-working highlighting when company profile working week is unavailable', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService(), undefined, createCompanyProfileService({
+      findCompanyProfileById: vi.fn(() => throwError(() => new Error('not available')))
+    }));
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      matrixRows: () => readonly { cells: Record<string, { semanticType?: string }> }[];
+    };
+
+    expect(component.matrixRows()[0].cells['2026-05-02']?.semanticType).toBe('weeklyNonWorking');
+    expect(component.matrixRows()[0].cells['2026-05-04']?.semanticType).toBeUndefined();
   });
 
   it('filters rows by status and navigates to request detail from a cell badge', async () => {
@@ -131,7 +148,8 @@ async function createFixture(
   router: { navigate: ReturnType<typeof vi.fn>; navigateByUrl: ReturnType<typeof vi.fn> } = {
     navigate: vi.fn(() => Promise.resolve(true)),
     navigateByUrl: vi.fn(() => Promise.resolve(true))
-  }
+  },
+  companyProfileService: CompanyProfileAdministrationService = createCompanyProfileService()
 ) {
   await TestBed.configureTestingModule({
     imports: [LeaveRequestAbsenceOverviewComponent],
@@ -159,6 +177,10 @@ async function createFixture(
       {
         provide: Router,
         useValue: router
+      },
+      {
+        provide: CompanyProfileAdministrationService,
+        useValue: companyProfileService
       }
     ]
   }).compileComponents();
@@ -174,6 +196,47 @@ function createService(
     findEmployeeOptions: vi.fn(() => of(createEmployees())),
     ...overrides
   } as LeaveRequestAdministrationService;
+}
+
+function createCompanyProfileService(
+  overrides: Partial<CompanyProfileAdministrationService> = {}
+): CompanyProfileAdministrationService {
+  return {
+    findCompanyProfileById: vi.fn(() => of({
+      id: 'company-1',
+      tenant: { id: 'tenant-1', code: 'TEN', name: 'Tenant' },
+      companyProfileType: { id: 'type-1', code: 'HQ', name: 'HQ' },
+      code: 'CP001',
+      legalName: 'Headquarters SRL',
+      tradeName: 'Headquarters',
+      vatNumber: null,
+      taxNumber: null,
+      taxIdentifier: null,
+      country: { id: 'country-1', code: 'IT', name: 'Italia' },
+      active: true,
+      updatedAt: '2026-05-01T09:00:00Z',
+      email: null,
+      pecEmail: null,
+      phoneDialCode: null,
+      phoneNationalNumber: null,
+      phone: null,
+      sdiCode: null,
+      region: null,
+      area: null,
+      globalZipCode: null,
+      street: '',
+      streetNumber: '',
+      workingMonday: true,
+      workingTuesday: true,
+      workingWednesday: true,
+      workingThursday: true,
+      workingFriday: false,
+      workingSaturday: true,
+      workingSunday: false,
+      createdAt: '2026-05-01T09:00:00Z'
+    })),
+    ...overrides
+  } as CompanyProfileAdministrationService;
 }
 
 function createEmployees(): readonly LeaveRequestAdministrationEmployeeOption[] {

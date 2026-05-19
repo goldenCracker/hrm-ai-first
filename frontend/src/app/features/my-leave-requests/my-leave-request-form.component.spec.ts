@@ -68,24 +68,24 @@ describe('MyLeaveRequestFormComponent', () => {
 
     expect(component.validationMessage('endDate')).toBe('La data fine deve essere uguale o successiva alla data inizio.');
     expect(component.validationMessage('urgentReason')).toBe('Il motivo urgenza e obbligatorio quando la richiesta e urgente.');
-    expect(component.durationLabel()).toBe('Non disponibile');
+    expect(component.durationPreview()).toBeNull();
   });
 
-  it('shows duration as not available when period dates are incomplete', () => {
+  it('shows duration preview as not available when period dates are incomplete', () => {
     const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const component = fixture.componentInstance as any;
     fixture.detectChanges();
 
-    expect(component.durationLabel()).toBe('Non disponibile');
+    expect(component.previewValue(component.durationPreview()?.calendarDays)).toBe('Non disponibile');
 
     component.form.controls.startDate.setValue('2026-05-19');
     component.form.controls.endDate.setValue('');
-    expect(component.durationLabel()).toBe('Non disponibile');
+    expect(component.previewValue(component.durationPreview()?.workingDays)).toBe('Non disponibile');
   });
 
-  it('calculates inclusive duration as one day when start and end dates are equal', () => {
+  it('shows calendar and working day preview for a single working day', () => {
     const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -96,21 +96,51 @@ describe('MyLeaveRequestFormComponent', () => {
     component.form.controls.endDate.setValue('2026-05-19');
     component.form.updateValueAndValidity();
 
-    expect(component.durationLabel()).toBe('1 giorno');
+    expect(component.durationPreview()).toEqual({ calendarDays: 1, workingDays: 1 });
   });
 
-  it('calculates inclusive duration for a three-day range', () => {
+  it('renders the duration preview with calendar and working days', () => {
     const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const component = fixture.componentInstance as any;
     fixture.detectChanges();
 
-    component.form.controls.startDate.setValue('2026-05-19');
-    component.form.controls.endDate.setValue('2026-05-21');
+    component.form.controls.startDate.setValue('2026-05-22');
+    component.form.controls.endDate.setValue('2026-05-26');
     component.form.updateValueAndValidity();
+    fixture.detectChanges();
 
-    expect(component.durationLabel()).toBe('3 giorni');
+    expect(component.durationPreview()).toEqual({ calendarDays: 5, workingDays: 3 });
+    expect(fixture.nativeElement.textContent).toContain('Giorni calendario inclusi');
+    expect(fixture.nativeElement.textContent).toContain('Durata effettiva della richiesta');
+    expect(fixture.nativeElement.textContent).toContain('Giorni effettivi richiesti');
+    expect(fixture.nativeElement.textContent).toContain('Il totale dei giorni calcolato non tiene conto dei giorni festivi e dei giorni non lavorativi,come per esempio il week end.');
+    expect(fixture.nativeElement.textContent).toContain('Giornate che saranno dedotte dal saldo disponibile.');
+  });
+
+  it('blocks submit when the selected period has zero working days', () => {
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance as any;
+    fixture.detectChanges();
+
+    component.form.controls.leaveRequestTypeId.setValue('type-1');
+    component.form.controls.startDate.setValue('2026-05-23');
+    component.form.controls.endDate.setValue('2026-05-24');
+    component.form.updateValueAndValidity();
+    fixture.detectChanges();
+
+    expect(component.durationPreview()).toEqual({ calendarDays: 2, workingDays: 0 });
+    expect(component.form.hasError('noWorkingDays')).toBe(true);
+    expect(component.submitDisabled()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Non puoi salvare questa richiesta: il periodo selezionato non contiene giorni lavorativi.');
+
+    component.submit();
+
+    expect(service.createLeaveRequest).not.toHaveBeenCalled();
+    expect(component.validationMessage('endDate')).toBe('Non puoi salvare questa richiesta: il periodo selezionato non contiene giorni lavorativi.');
   });
 
   it('uses the real LeaveRequestType lookup and date fields in date mode', () => {
@@ -152,9 +182,7 @@ describe('MyLeaveRequestFormComponent', () => {
       leaveRequestTypeId: 'type-1',
       startDate: '2026-06-01',
       endDate: '2026-06-03',
-      durationDays: 3,
       deductFromBalance: true,
-      deductedDays: null,
       reason: 'Family event',
       urgent: false,
       urgentReason: null

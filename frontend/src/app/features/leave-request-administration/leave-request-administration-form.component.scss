@@ -113,6 +113,8 @@
   border-radius: 0.875rem;
   padding: 0.875rem 1rem;
   background: var(--color-muted, #f8fafc);
+  display: grid;
+  gap: 0.85rem;
 }
 
 .leave-request-form-period-divider {
@@ -122,6 +124,71 @@
 .leave-request-form-period-balance {
   display: grid;
   gap: 0.875rem;
+}
+
+.leave-request-form-period-preview-header {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.leave-request-form-period-preview-title,
+.leave-request-form-period-preview-label {
+  color: var(--color-secondary-foreground, #4b5563);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.leave-request-form-period-preview-note,
+.leave-request-form-period-preview-warning {
+  margin: 0;
+}
+
+.leave-request-form-period-preview-note {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.8125rem;
+}
+
+.leave-request-form-period-preview-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.leave-request-form-period-preview-field {
+  background: #fff;
+  border: 1px solid var(--color-border, #d6dbe6);
+  border-radius: 0.75rem;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.8rem 0.95rem;
+}
+
+.leave-request-form-period-preview-field--accent {
+  border-color: rgba(32, 48, 112, 0.16);
+}
+
+.leave-request-form-period-preview-value {
+  color: var(--color-text-default, #0f172a);
+  font-size: 1rem;
+}
+
+.leave-request-form-period-preview-help {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.leave-request-form-period-preview-warning {
+  background: rgb(254 242 242 / 88%);
+  border: 1px solid rgb(252 165 165 / 45%);
+  border-radius: 0.75rem;
+  color: #b42318;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.75rem 0.85rem;
 }
 
 .leave-request-form-textarea-field {

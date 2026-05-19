@@ -64,7 +64,6 @@ export interface LeaveRequestAdministrationCreateRequest {
   readonly leaveRequestTypeId: string;
   readonly startDate: string;
   readonly endDate: string;
-  readonly durationDays: number | null;
   readonly deductFromBalance: boolean;
   readonly deductedDays: number | null;
   readonly reason: string | null;
@@ -79,7 +78,6 @@ export interface LeaveRequestAdministrationUpdateRequest {
   readonly leaveRequestTypeId: string;
   readonly startDate: string;
   readonly endDate: string;
-  readonly durationDays: number | null;
   readonly deductFromBalance: boolean;
   readonly deductedDays: number | null;
   readonly reason: string | null;

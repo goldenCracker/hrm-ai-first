@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.04
+Versione: 3.06
 Ultimo aggiornamento: 2026-05-19
 Stato: In avanzamento
 
@@ -177,9 +177,10 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-068.15` completato come analisi documentale del futuro calcolo durata LeaveRequest su business day: creato `docs/analysis/leave-request-business-day-duration-analysis.md`, confermato che `durationDays` oggi e input/persistito con preview calendario inclusiva solo nel self-service, raccomandato backend autoritativo tramite `BusinessDayService` e lasciata aperta la decisione company profile/calendario.
 - `TASK-068.16` completato: configurazione working week a livello Company Profile con sette booleani, fallback lunedì-venerdì per dati legacy/null, validazione almeno un giorno selezionato, UI/i18n/test aggiornati e preparazione semantica della absence overview senza integrare ancora i dati reali del Company Profile.
 - `TASK-068.17` completato lato backend: `durationDays` LeaveRequest ora e calcolato in modo autoritativo tramite `BusinessDayService.countWorkingDays`, con working week `CompanyProfile`, fallback lunedi-venerdi, request admin/self-service allineate e test backend Maven verdi.
+- `TASK-068.18` completato lato frontend: preview non autoritativa dei giorni calendario / giorni lavorativi aggiunta ai form self-service e admin, payload frontend riallineati al backend autoritativo, submit bloccato con `0` giorni lavorativi, copy UX chiarito come stima frontend e absence overview aggiornata per evidenziare i giorni non lavorativi settimanali da working week `CompanyProfile` quando disponibile.
 - `TASK-071` pianificato come evoluzione autonoma del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, con analisi di validazioni, DTO/entity/API, UI e possibile formalizzazione in `DECISIONS.md`, evitando logiche basate sul nome della tipologia.
 - Prossimi passi operativi: `TASK-067.4` Git worktree workflow foundation come follow-up documentale e `TASK-067.8` QA Holiday Calendar come prossimo step di validazione dedicata.
-- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.18` Frontend LeaveRequest business day duration preview, `TASK-068.19` LeaveRequest QA hardening and documentation, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` LeaveRequest duration units and hourly permissions, `TASK-072` Audit UI / compliance explorer, `TASK-073` Security Admin UI completion/hardening, `TASK-074` UI Employee management enterprise
+- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.19` LeaveRequest QA hardening and documentation, `TASK-068.20` Holiday calendar integration for LeaveRequest business day calculation, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` LeaveRequest duration units and hourly permissions, `TASK-072` Audit UI / compliance explorer, `TASK-073` Security Admin UI completion/hardening, `TASK-074` UI Employee management enterprise
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
@@ -493,6 +494,8 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.06 | 2026-05-19 | Hardening roadmap post `TASK-068.18`: submit bloccato con `0` giorni lavorativi, preview chiarita come stima frontend con limite noto sulle festivita e backlog esteso con `TASK-068.20` per integrazione `HolidayCalendar` nel calcolo LeaveRequest e nella UX mensile. |
+| 3.05 | 2026-05-19 | `TASK-068.18` completato in roadmap lato frontend: preview non autoritativa dei giorni calendario / giorni lavorativi su self-service e admin, payload frontend riallineati al backend autoritativo e absence overview aggiornata per evidenziare i giorni non lavorativi settimanali da working week `CompanyProfile` quando disponibile. |
 | 3.04 | 2026-05-19 | `TASK-068.17` completato in roadmap: `durationDays` LeaveRequest calcolato lato backend tramite `BusinessDayService.countWorkingDays`, working week `CompanyProfile` rispettata con fallback lunedi-venerdi, `deductedDays` distinto tra admin e self-service e prossimo passo spostato a `TASK-068.18` per la preview frontend non autoritativa. |
 | 3.03 | 2026-05-19 | `TASK-068.16` esteso sulla UI dettaglio `CompanyProfile`: consultazione riallineata al pattern `Device` con card header/body, badge stato attivo/disattivo, card `Settimana lavorativa` con pill working/non-working e fallback visivo coerente con la configurazione legacy. |
 | 3.02 | 2026-05-18 | `TASK-068.16` completato in roadmap: introdotta la working week su `CompanyProfile` con fallback lunedì-venerdì per dati legacy/null, validazione almeno un giorno selezionato, aggiornamenti backend/frontend/i18n/test e preparazione semantica della absence overview senza cambiare il calcolo `LeaveRequest`. |
