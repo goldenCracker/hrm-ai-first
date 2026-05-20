@@ -113,6 +113,11 @@
   margin: 0;
 }
 
+.user-detail-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
 .user-detail-field {
   display: grid;
   gap: 0.2rem;

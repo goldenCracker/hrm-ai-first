@@ -31,7 +31,9 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
     children: [
       {
         id: 'people-employees',
-        titleKey: 'nav.peopleEmployees'
+        titleKey: 'nav.peopleEmployees',
+        route: '/admin/employees',
+        permissionModule: 'employees'
       }
     ]
   },
@@ -516,6 +518,7 @@ export class AppSidebarComponent {
                 'master-data',
                 'tenants',
                 'company-profiles',
+                'employees',
                 'roles',
                 'permissions',
                 'users',

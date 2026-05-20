@@ -80,6 +80,7 @@ export class UserAdministrationDetailComponent implements OnDestroy {
   protected readonly loading = signal(false);
   protected readonly hasError = signal(false);
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
+  protected readonly employeeModulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly user = signal<UserAdministrationUserDetail | null>(null);
   protected readonly selectedTenantId = signal<string | null>(null);
   protected readonly selectedRoleId = signal('');
@@ -573,6 +574,18 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     ];
   }
 
+  protected canOpenLinkedEmployee(user: UserAdministrationUserDetail): boolean {
+    return Boolean(user.hasEmployeeLink && user.employee && this.employeeModulePermissions().canView);
+  }
+
+  protected openLinkedEmployeeProfile(user: UserAdministrationUserDetail): void {
+    if (!this.canOpenLinkedEmployee(user) || !user.employee) {
+      return;
+    }
+
+    void this.router.navigate(['/admin/employees', user.employee.id]);
+  }
+
   private loadUser(): void {
     const userId = this.route.snapshot.paramMap.get('id');
     if (!userId) {
@@ -606,8 +619,14 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     this.authService.loadAuthenticatedUser()
       .pipe(take(1))
       .subscribe({
-        next: (user) => this.modulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'users')),
-        error: () => this.modulePermissions.set(FROZEN_MODULE_PERMISSION_SUMMARY)
+        next: (user) => {
+          this.modulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'users'));
+          this.employeeModulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'employees'));
+        },
+        error: () => {
+          this.modulePermissions.set(FROZEN_MODULE_PERMISSION_SUMMARY);
+          this.employeeModulePermissions.set(FROZEN_MODULE_PERMISSION_SUMMARY);
+        }
       });
   }
 

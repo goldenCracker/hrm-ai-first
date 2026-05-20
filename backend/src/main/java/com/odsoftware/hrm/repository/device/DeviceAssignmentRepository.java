@@ -13,4 +13,6 @@ public interface DeviceAssignmentRepository extends JpaRepository<DeviceAssignme
 
 	@EntityGraph(attributePaths = {"employee", "assignedByUser"})
 	List<DeviceAssignment> findByTenant_IdAndDevice_IdAndAssignedToIsNullOrderByAssignedFromAsc(UUID tenantId, UUID deviceId);
+
+	boolean existsByTenant_IdAndEmployee_Id(UUID tenantId, UUID employeeId);
 }

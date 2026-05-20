@@ -10,6 +10,9 @@ import { CompanyProfileAdministrationFormComponent } from './features/company-pr
 import { DeviceAdministrationComponent } from './features/device-administration/device-administration.component';
 import { DeviceAdministrationDetailComponent } from './features/device-administration/device-administration-detail.component';
 import { DeviceAdministrationFormComponent } from './features/device-administration/device-administration-form.component';
+import { EmployeeAdministrationComponent } from './features/employee-administration/employee-administration.component';
+import { EmployeeAdministrationDetailComponent } from './features/employee-administration/employee-administration-detail.component';
+import { EmployeeAdministrationFormComponent } from './features/employee-administration/employee-administration-form.component';
 import { HolidayCalendarAdministrationComponent } from './features/holiday-calendar-administration/holiday-calendar-administration.component';
 import { HolidayCalendarAdministrationDetailComponent } from './features/holiday-calendar-administration/holiday-calendar-administration-detail.component';
 import { HolidayCalendarAdministrationFormComponent } from './features/holiday-calendar-administration/holiday-calendar-administration-form.component';
@@ -130,6 +133,42 @@ export const routes: Routes = [
             canActivate: [permissionGuard],
             data: {
               permissionModule: 'company-profiles',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'employees',
+            component: EmployeeAdministrationComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'employees',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'employees/new',
+            component: EmployeeAdministrationFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'employees',
+              requiredAction: 'create'
+            }
+          },
+          {
+            path: 'employees/:id/edit',
+            component: EmployeeAdministrationFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'employees',
+              requiredAction: 'update'
+            }
+          },
+          {
+            path: 'employees/:id',
+            component: EmployeeAdministrationDetailComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'employees',
               requiredAction: 'view'
             }
           },

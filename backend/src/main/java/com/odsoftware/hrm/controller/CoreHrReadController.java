@@ -4,8 +4,9 @@ import com.odsoftware.hrm.dto.calendar.NonWorkingDaysResponse;
 import com.odsoftware.hrm.dto.corehr.AuditLogResponse;
 import com.odsoftware.hrm.dto.corehr.ContractResponse;
 import com.odsoftware.hrm.dto.corehr.DeviceResponse;
+import com.odsoftware.hrm.dto.corehr.EmployeeDetailResponse;
 import com.odsoftware.hrm.dto.corehr.EmployeeDisciplinaryActionResponse;
-import com.odsoftware.hrm.dto.corehr.EmployeeResponse;
+import com.odsoftware.hrm.dto.corehr.EmployeeListResponse;
 import com.odsoftware.hrm.dto.corehr.HolidayCalendarResponse;
 import com.odsoftware.hrm.dto.corehr.LeaveRequestResponse;
 import com.odsoftware.hrm.dto.corehr.PayrollDocumentResponse;
@@ -36,13 +37,13 @@ public class CoreHrReadController {
 
 	@GetMapping("/employees")
 	@Operation(summary = "List employees")
-	public List<EmployeeResponse> findEmployees() {
+	public List<EmployeeListResponse> findEmployees() {
 		return coreHrReadService.findEmployees();
 	}
 
 	@GetMapping("/employees/{id}")
 	@Operation(summary = "Get employee by id")
-	public EmployeeResponse findEmployeeById(@PathVariable UUID id) {
+	public EmployeeDetailResponse findEmployeeById(@PathVariable UUID id) {
 		return coreHrReadService.findEmployeeById(id);
 	}
 

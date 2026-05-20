@@ -1,0 +1,94 @@
+.detail-tabs {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.detail-tabs__tab {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  border-radius: 0.9rem;
+  color: #475569;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 0.5rem;
+  justify-content: center;
+  min-height: 2.75rem;
+  min-width: 0;
+  padding: 0.65rem 0.95rem;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    color 0.15s ease;
+}
+
+.detail-tabs__tab:hover:not(:disabled) {
+  border-color: #bfd8ff;
+  color: #203070;
+}
+
+.detail-tabs__tab:focus-visible {
+  border-color: #2080f0;
+  box-shadow: 0 0 0 3px rgba(32, 128, 240, 0.16);
+  outline: none;
+}
+
+.detail-tabs__tab:disabled {
+  background: #f8fafc;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.detail-tabs__tab--active {
+  background: #eef4ff;
+  border-color: #bfd8ff;
+  box-shadow: 0 12px 24px rgba(32, 48, 112, 0.08);
+  color: #203070;
+}
+
+.detail-tabs__tab--locked {
+  border-style: dashed;
+}
+
+.detail-tabs__icon,
+.detail-tabs__lock {
+  flex: 0 0 auto;
+  font-size: 0.95rem;
+}
+
+.detail-tabs__label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-tabs__badge {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  border-radius: 999px;
+  color: #203070;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0.15rem 0.45rem;
+}
+
+@media (max-width: 640px) {
+  .detail-tabs {
+    gap: 0.6rem;
+  }
+
+  .detail-tabs__tab {
+    flex: 1 1 calc(50% - 0.6rem);
+    justify-content: flex-start;
+  }
+}

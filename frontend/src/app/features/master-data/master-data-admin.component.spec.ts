@@ -1023,6 +1023,92 @@ describe('MasterDataAdminComponent', () => {
     );
   });
 
+  it('enables CRUD for national identifier types with backend auto-code and global payload', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const masterDataService = createMasterDataService({
+      fetchRows: vi
+        .fn()
+        .mockReturnValueOnce(of(createPage([])))
+        .mockReturnValueOnce(
+          of(
+            createPage([
+              {
+                id: 'national-identifier-type-1',
+                code: 'CF',
+                name: 'Codice fiscale',
+                regexPattern: '^[A-Z0-9]{16}$',
+                active: true,
+                country: {
+                  id: 'country-1',
+                  code: 'IT',
+                  name: 'Italy'
+                }
+              }
+            ])
+          )
+        )
+        .mockReturnValueOnce(
+          of(
+            createPage([
+              {
+                id: 'national-identifier-type-1',
+                code: 'CF',
+                name: 'Codice fiscale',
+                regexPattern: '^[A-Z0-9]{16}$',
+                active: true,
+                country: {
+                  id: 'country-1',
+                  code: 'IT',
+                  name: 'Italy'
+                }
+              }
+            ])
+          )
+        ),
+      createRow: vi.fn(() => of({ id: 'national-identifier-type-1' }))
+    });
+
+    const fixture = await createFixture(masterDataService);
+    const component = fixture.componentInstance as MasterDataAdminComponent & {
+      openCreateForm: () => void;
+      handleFormSave: (event: { mode: 'create'; value: Record<string, unknown> }) => void;
+    };
+    fixture.detectChanges();
+
+    const selects = fixture.nativeElement.querySelectorAll('select') as NodeListOf<HTMLSelectElement>;
+    selects[1].value = 'national-identifier-types';
+    selects[1].dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    const actionButtons = fixture.nativeElement.querySelectorAll('.data-table-action') as NodeListOf<HTMLButtonElement>;
+    expect(actionButtons).toHaveLength(3);
+
+    component.openCreateForm();
+    fixture.detectChanges();
+
+    component.handleFormSave({
+      mode: 'create',
+      value: {
+        countryId: 'country-1',
+        name: 'Tax identifier',
+        regexPattern: '^[A-Z0-9]+$',
+        active: true
+      }
+    });
+    fixture.detectChanges();
+
+    expect(masterDataService.createRow).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: '/api/master-data/global/national-identifier-types' }),
+      {
+        countryId: 'country-1',
+        name: 'Tax identifier',
+        regexPattern: '^[A-Z0-9]+$',
+        active: true
+      }
+    );
+  });
+
   it('keeps the form open and shows a readable error when save fails', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 

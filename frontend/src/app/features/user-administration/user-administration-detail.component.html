@@ -55,6 +55,16 @@
                 </div>
               }
             </dl>
+            @if (canOpenLinkedEmployee(currentUser)) {
+              <div class="user-detail-link-actions">
+                <app-button
+                  variant="ghost"
+                  size="sm"
+                  icon="ki-filled ki-right"
+                  [label]="i18n.t('employeeAdministration.actions.openProfile')"
+                  (pressed)="openLinkedEmployeeProfile(currentUser)" />
+              </div>
+            }
           </section>
 
           <section class="kt-card user-detail-card" aria-labelledby="user-detail-tenant">

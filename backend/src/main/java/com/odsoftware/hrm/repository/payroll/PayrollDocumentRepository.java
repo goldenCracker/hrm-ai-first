@@ -10,6 +10,8 @@ public interface PayrollDocumentRepository extends JpaRepository<PayrollDocument
 
 	List<PayrollDocument> findByTenant_IdAndEmployee_Id(UUID tenantId, UUID employeeId);
 
+	boolean existsByTenant_IdAndEmployee_Id(UUID tenantId, UUID employeeId);
+
 	boolean existsByUploadedBy_Id(UUID uploadedById);
 
 	boolean existsByDocumentType_Id(UUID documentTypeId);

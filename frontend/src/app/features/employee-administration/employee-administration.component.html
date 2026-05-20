@@ -1,0 +1,67 @@
+<section class="kt-container-fixed py-4 employee-admin-page" aria-labelledby="employee-admin-title">
+  <div class="employee-admin-layout">
+    <header class="employee-admin-page-header">
+      <div class="employee-admin-heading">
+        <span class="employee-admin-eyebrow">{{ i18n.t('nav.people') }}</span>
+        <h1 id="employee-admin-title" class="text-xl font-semibold text-mono">
+          {{ i18n.t('nav.peopleEmployees') }}
+        </h1>
+        <p class="employee-admin-subtitle">{{ i18n.t('employeeAdministration.list.subtitle') }}</p>
+      </div>
+
+      <div class="employee-admin-page-actions" role="group" [attr.aria-label]="i18n.t('employeeAdministration.actions.toolbar')">
+        <app-button
+          variant="primary"
+          size="sm"
+          icon="ki-filled ki-plus"
+          [label]="i18n.t('employeeAdministration.actions.create')"
+          [disabled]="loading() || !modulePermissions().canCreate"
+          (pressed)="createEmployee()" />
+      </div>
+    </header>
+
+    <section class="kt-card employee-admin-list-card" aria-labelledby="employee-admin-list-title">
+      <div class="employee-admin-list-toolbar">
+        <div class="employee-admin-list-heading">
+          <h2 id="employee-admin-list-title" class="employee-admin-list-title">
+            {{ i18n.t('employeeAdministration.list.title') }}
+          </h2>
+          <div class="employee-admin-list-meta-row">
+            <p class="employee-admin-list-meta">{{ i18n.t('employeeAdministration.list.description') }}</p>
+            <span class="employee-admin-record-count">
+              {{ pageData().totalElements }} {{ i18n.t('dataTable.pagination.results') }}
+            </span>
+          </div>
+        </div>
+
+        <label class="employee-admin-table-search">
+          <span class="employee-admin-search-label">{{ i18n.t('employeeAdministration.searchLabel') }}</span>
+          <input
+            class="kt-input employee-admin-search-input"
+            type="search"
+            [disabled]="loading()"
+            [value]="searchInput()"
+            [placeholder]="i18n.t('employeeAdministration.searchPlaceholder')"
+            (input)="updateSearch($event)" />
+        </label>
+      </div>
+
+      <app-data-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [rowActions]="rowActions()"
+        [actionsColumnSticky]="'right'"
+        [pageData]="pageData()"
+        [pageSizeOptions]="pageSizeOptions"
+        [loading]="loading()"
+        [hasError]="hasError()"
+        [errorMessageKey]="'employeeAdministration.errors.listLoad'"
+        [emptyMessageKey]="tableEmptyMessageKey()"
+        (rowAction)="handleRowAction($event)"
+        (previousPage)="goToPreviousPage()"
+        (nextPage)="goToNextPage()"
+        (pageChange)="goToPage($event)"
+        (pageSizeChange)="updatePageSize($event)" />
+    </section>
+  </div>
+</section>

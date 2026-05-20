@@ -593,20 +593,25 @@ public class MasterDataGlobalService {
 	@Transactional
 	public NationalIdentifierTypeResponse createNationalIdentifierType(NationalIdentifierTypeRequest request) {
 		Country country = findCountry(request.countryId());
-		String code = cleanUpper(request.code());
+		String code = generateNextGlobalCode("NI", nationalIdentifierTypeRepository, "National identifier type");
 		if (nationalIdentifierTypeRepository.existsByCountry_IdAndCode(country.getId(), code)) {
 			throw new ResourceConflictException("National identifier type code already exists for country: " + code);
 		}
 		NationalIdentifierType nationalIdentifierType = new NationalIdentifierType();
 		applyNationalIdentifierType(nationalIdentifierType, request, country, code);
-		return toNationalIdentifierTypeResponse(nationalIdentifierTypeRepository.save(nationalIdentifierType));
+		try {
+			return toNationalIdentifierTypeResponse(nationalIdentifierTypeRepository.save(nationalIdentifierType));
+		}
+		catch (DataIntegrityViolationException exception) {
+			throw new ResourceConflictException("National identifier type code generation collision. Retry create operation.");
+		}
 	}
 
 	@Transactional
 	public NationalIdentifierTypeResponse updateNationalIdentifierType(UUID id, NationalIdentifierTypeRequest request) {
 		NationalIdentifierType nationalIdentifierType = findNationalIdentifierType(id);
 		Country country = findCountry(request.countryId());
-		String code = cleanUpper(request.code());
+		String code = cleanUpper(nationalIdentifierType.getCode());
 		if (nationalIdentifierTypeRepository.existsByCountry_IdAndCodeAndIdNot(country.getId(), code, id)) {
 			throw new ResourceConflictException("National identifier type code already exists for country: " + code);
 		}
@@ -998,6 +1003,17 @@ public class MasterDataGlobalService {
 				(root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("tenantId"), tenantId),
 				Sort.by(Sort.Order.desc("code")));
 		return nextProgressiveCode(codePrefix, tenantEntities, BaseTenantMasterEntity::getCode, label);
+	}
+
+	private String generateNextGlobalCode(
+			String codePrefix,
+			com.odsoftware.hrm.repository.master.MasterDataRepository<NationalIdentifierType> repository,
+			String label) {
+		return nextProgressiveCode(
+				codePrefix,
+				repository.findAll(Sort.by(Sort.Order.desc("code"))),
+				NationalIdentifierType::getCode,
+				label);
 	}
 
 	private <T> String nextProgressiveCode(

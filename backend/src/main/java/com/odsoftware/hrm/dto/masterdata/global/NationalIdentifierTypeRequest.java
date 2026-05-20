@@ -7,7 +7,6 @@ import java.util.UUID;
 
 public record NationalIdentifierTypeRequest(
 		@NotNull UUID countryId,
-		@NotBlank @Size(max = 50) String code,
 		@NotBlank @Size(max = 100) String name,
 		@Size(max = 500) String regexPattern,
 		Boolean active) {

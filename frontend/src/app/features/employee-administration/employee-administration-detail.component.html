@@ -1,0 +1,126 @@
+<section class="kt-container-fixed py-4 employee-detail-page" aria-labelledby="employee-detail-title">
+  <div class="employee-detail-layout">
+    <header class="employee-detail-page-header">
+      <div class="employee-detail-heading">
+        <span class="employee-detail-eyebrow">{{ i18n.t('nav.peopleEmployees') }}</span>
+        <h1 id="employee-detail-title" class="text-xl font-semibold text-mono">{{ detailTitle() }}</h1>
+        <p class="employee-detail-subtitle">{{ i18n.t('employeeAdministration.detail.subtitle') }}</p>
+      </div>
+    </header>
+
+    <app-detail-action-bar
+      [ariaLabel]="i18n.t('employeeAdministration.detail.actions')"
+      [backLabel]="i18n.t('employeeAdministration.actions.back')"
+      [secondaryActions]="detailSecondaryActions()"
+      [primaryAction]="detailPrimaryAction()"
+      [destructiveActions]="detailDestructiveActions()"
+      (backPressed)="goBack()"
+      (actionPressed)="handleDetailAction($event)" />
+
+    @if (loading()) {
+      <section class="kt-card employee-detail-state" role="status" aria-live="polite">
+        {{ i18n.t('employeeAdministration.detail.loading') }}
+      </section>
+    } @else if (hasError()) {
+      <section class="kt-card employee-detail-state employee-detail-state-error" role="alert">
+        {{ i18n.t('employeeAdministration.errors.detailLoad') }}
+      </section>
+    } @else if (employee(); as detail) {
+      <app-detail-tabs
+        [ariaLabel]="i18n.t('employeeAdministration.tabs.ariaLabel')"
+        [tabs]="detailTabs()"
+        [activeTabId]="activeTabId()"
+        (activeTabChange)="selectTab($event)" />
+
+      @if (activeTabId() !== 'related') {
+        <section
+          [id]="'detail-tab-panel-' + activeTabId()"
+          class="employee-detail-panel"
+          role="tabpanel"
+          [attr.aria-labelledby]="'detail-tab-' + activeTabId()">
+          <div class="employee-detail-grid">
+            @for (section of sectionsForActiveTab(detail); track section.id) {
+              <section class="kt-card employee-detail-card" [attr.aria-labelledby]="'employee-detail-section-' + section.id">
+                <header class="employee-detail-card-header">
+                  <div class="employee-detail-card-heading">
+                    <span class="employee-detail-card-icon" aria-hidden="true">
+                      <i [class]="section.icon"></i>
+                    </span>
+                    <h2 [id]="'employee-detail-section-' + section.id" class="employee-detail-card-title">
+                      {{ sectionTitle(section) }}
+                    </h2>
+                  </div>
+                  @if (section.badgeLabel && section.badgeTone) {
+                    <app-status-badge
+                      [label]="section.badgeLabel"
+                      [tone]="section.badgeTone"
+                      size="sm"
+                      [showDot]="true" />
+                  }
+                </header>
+                <div class="employee-detail-card-body">
+                  <dl class="employee-detail-fields" [class.employee-detail-fields-compact]="section.compact === true">
+                    @for (field of section.fields; track field.labelKey) {
+                      <div class="employee-detail-field">
+                        <dt>{{ i18n.t(field.labelKey) }}</dt>
+                        <dd>{{ field.value }}</dd>
+                      </div>
+                    }
+                  </dl>
+                </div>
+              </section>
+            }
+          </div>
+        </section>
+      }
+
+      @if (activeTabId() === 'related') {
+        <section
+          id="detail-tab-panel-related"
+          class="employee-detail-panel"
+          role="tabpanel"
+          aria-labelledby="detail-tab-related">
+          <section class="kt-card employee-detail-card" aria-labelledby="employee-detail-related">
+            <header class="employee-detail-card-header">
+              <div class="employee-detail-card-heading">
+                <span class="employee-detail-card-icon" aria-hidden="true">
+                  <i class="ki-filled ki-notepad"></i>
+                </span>
+                <div>
+                  <h2 id="employee-detail-related" class="employee-detail-card-title">
+                    {{ i18n.t('employeeAdministration.sections.related') }}
+                  </h2>
+                  <p class="employee-detail-card-subtitle">
+                    {{ i18n.t('employeeAdministration.related.subtitle') }}
+                  </p>
+                </div>
+              </div>
+            </header>
+            <div class="employee-detail-card-body">
+              <div class="employee-detail-related-grid">
+                @for (card of relatedModuleCards(); track card.id) {
+                  <article class="employee-detail-related-card">
+                    <span class="employee-detail-related-icon" aria-hidden="true">
+                      <i [class]="card.icon"></i>
+                    </span>
+                    <div class="employee-detail-related-copy">
+                      <h3 class="employee-detail-related-title">{{ i18n.t(card.titleKey) }}</h3>
+                      <p class="employee-detail-related-description">{{ i18n.t(card.descriptionKey) }}</p>
+                    </div>
+                  </article>
+                }
+              </div>
+            </div>
+          </section>
+        </section>
+      }
+    }
+
+    @if (pendingConfirmation(); as pending) {
+      <app-confirm-dialog
+        [config]="pending.config"
+        (cancelled)="cancelPendingAction()"
+        (confirmed)="confirmPendingAction()" />
+    }
+  </div>
+</section>

@@ -192,15 +192,25 @@ class MasterDataGlobalControllerTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.name").value("Task 030 Status Updated"));
 
-		UUID nationalIdentifierTypeId = createNationalIdentifierType("TASK030_NID", "Task 030 NID");
+		MvcResult nationalIdentifierTypeResult = mockMvc.perform(
+				postJson("/api/master-data/global/national-identifier-types", nationalIdentifierTypeRequest("Task 030 NID")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.active").value(true))
+				.andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.matchesRegex("NI\\d{3}")))
+				.andReturn();
+		UUID nationalIdentifierTypeId = responseId(nationalIdentifierTypeResult);
+		String nationalIdentifierTypeCode = objectMapper.readTree(nationalIdentifierTypeResult.getResponse().getContentAsString())
+				.get("code")
+				.asText();
 		mockMvc.perform(get("/api/master-data/global/national-identifier-types"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content").isArray());
 		mockMvc.perform(get("/api/master-data/global/national-identifier-types/{id}", nationalIdentifierTypeId))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.code").value("TASK030_NID"));
-		mockMvc.perform(putJson("/api/master-data/global/national-identifier-types/" + nationalIdentifierTypeId, nationalIdentifierTypeRequest("TASK030_NID", "Task 030 NID Updated")))
+				.andExpect(jsonPath("$.code").value(nationalIdentifierTypeCode));
+		mockMvc.perform(putJson("/api/master-data/global/national-identifier-types/" + nationalIdentifierTypeId, nationalIdentifierTypeRequest("Task 030 NID Updated")))
 				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.code").value(nationalIdentifierTypeCode))
 				.andExpect(jsonPath("$.name").value("Task 030 NID Updated"));
 
 		mockMvc.perform(delete("/api/master-data/global/currencies/{id}", currencyId).with(csrf()))
@@ -825,8 +835,8 @@ class MasterDataGlobalControllerTests {
 		return responseId(result);
 	}
 
-	private UUID createNationalIdentifierType(String code, String name) throws Exception {
-		MvcResult result = mockMvc.perform(postJson("/api/master-data/global/national-identifier-types", nationalIdentifierTypeRequest(code, name)))
+	private UUID createNationalIdentifierType(String name) throws Exception {
+		MvcResult result = mockMvc.perform(postJson("/api/master-data/global/national-identifier-types", nationalIdentifierTypeRequest(name)))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.active").value(true))
 				.andReturn();
@@ -902,8 +912,9 @@ class MasterDataGlobalControllerTests {
 		return request;
 	}
 
-	private Map<String, Object> nationalIdentifierTypeRequest(String code, String name) {
-		Map<String, Object> request = codeNameRequest(code, name);
+	private Map<String, Object> nationalIdentifierTypeRequest(String name) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("name", name);
 		request.put("countryId", ITALY_COUNTRY_ID);
 		request.put("regexPattern", "^[A-Z0-9]+$");
 		return request;

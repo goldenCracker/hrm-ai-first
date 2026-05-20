@@ -22,7 +22,11 @@ import com.odsoftware.hrm.entity.master.Area;
 import com.odsoftware.hrm.entity.master.AuditActionType;
 import com.odsoftware.hrm.entity.master.ContractType;
 import com.odsoftware.hrm.entity.master.Country;
+import com.odsoftware.hrm.entity.master.Department;
+import com.odsoftware.hrm.entity.master.EmploymentStatus;
 import com.odsoftware.hrm.entity.master.LeaveRequestType;
+import com.odsoftware.hrm.entity.master.JobTitle;
+import com.odsoftware.hrm.entity.master.NationalIdentifierType;
 import com.odsoftware.hrm.entity.master.Permission;
 import com.odsoftware.hrm.entity.payroll.PayrollDocument;
 import com.odsoftware.hrm.entity.payroll.PayrollDocumentStatus;
@@ -52,14 +56,18 @@ import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.ContractTypeRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
+import com.odsoftware.hrm.repository.master.DepartmentRepository;
 import com.odsoftware.hrm.repository.master.DeviceBrandRepository;
 import com.odsoftware.hrm.repository.master.DeviceStatusRepository;
 import com.odsoftware.hrm.repository.master.DeviceTypeRepository;
 import com.odsoftware.hrm.repository.master.DisciplinaryActionTypeRepository;
 import com.odsoftware.hrm.repository.master.DocumentTypeRepository;
+import com.odsoftware.hrm.repository.master.EmploymentStatusRepository;
 import com.odsoftware.hrm.repository.master.GenderRepository;
+import com.odsoftware.hrm.repository.master.JobTitleRepository;
 import com.odsoftware.hrm.repository.master.LeaveRequestTypeRepository;
 import com.odsoftware.hrm.repository.master.MaritalStatusRepository;
+import com.odsoftware.hrm.repository.master.NationalIdentifierTypeRepository;
 import com.odsoftware.hrm.repository.master.OfficeLocationTypeRepository;
 import com.odsoftware.hrm.repository.master.PermissionRepository;
 import com.odsoftware.hrm.repository.master.RegionRepository;
@@ -78,21 +86,32 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.http.MediaType;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -188,6 +207,18 @@ class HrmBackendApplicationTests {
 	private ContractTypeRepository contractTypeRepository;
 
 	@Autowired
+	private DepartmentRepository departmentRepository;
+
+	@Autowired
+	private JobTitleRepository jobTitleRepository;
+
+	@Autowired
+	private EmploymentStatusRepository employmentStatusRepository;
+
+	@Autowired
+	private NationalIdentifierTypeRepository nationalIdentifierTypeRepository;
+
+	@Autowired
 	private ContractRepository contractRepository;
 
 	@Autowired
@@ -235,6 +266,7 @@ class HrmBackendApplicationTests {
 	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_COMPANY_ID = UUID.fromString("80000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_OFFICE_ID = UUID.fromString("81000000-0000-0000-0000-000000000001");
+	private static final UUID TENANT_CALLER_USER_ID = UUID.fromString("91000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_CURRENCY_ID = UUID.fromString("10000000-0000-0000-0000-000000000001");
 	private static final UUID ITALY_COUNTRY_ID = UUID.fromString("20000000-0000-0000-0000-000000000001");
 	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
@@ -460,6 +492,7 @@ class HrmBackendApplicationTests {
 		companyProfileRepository.saveAndFlush(companyProfile);
 
 		assertThat(foundationReadService.findCompanyProfiles())
+				.filteredOn(response -> FOUNDATION_COMPANY_ID.equals(response.id()))
 				.singleElement()
 				.satisfies(response -> {
 					assertThat(response.taxIdentifier()).isEqualTo("LEGACY-TAX-ID");
@@ -522,6 +555,9 @@ class HrmBackendApplicationTests {
 						"TENANT.PERMISSION.UPDATE",
 						"TENANT.PERMISSION.DELETE",
 						"TENANT.EMPLOYEE.READ",
+						"TENANT.EMPLOYEE.CREATE",
+						"TENANT.EMPLOYEE.UPDATE",
+						"TENANT.EMPLOYEE.DELETE",
 						"TENANT.COMPANY_PROFILE.READ",
 						"TENANT.COMPANY_PROFILE.CREATE",
 						"TENANT.COMPANY_PROFILE.UPDATE",
@@ -1175,6 +1211,9 @@ class HrmBackendApplicationTests {
 	})
 	void coreHrReadApiReturnsListsAndRecords() throws Exception {
 		Employee employee = employeeRepository.saveAndFlush(newEmployee("EMP-CORE-HR-API"));
+		employee.setGdprConsentAt(OffsetDateTime.parse("2026-05-02T09:15:00Z"));
+		employee.setPrivacyPolicyAcceptedAt(OffsetDateTime.parse("2026-05-02T09:20:00Z"));
+		employee = employeeRepository.saveAndFlush(employee);
 		Contract contract = contractRepository.saveAndFlush(newContract(employee, "TASK_028_CONTRACT"));
 		Device device = newDevice("Task 028 API Device", "SN-TASK-028-001");
 		device.setAssignedTo(employee);
@@ -1194,13 +1233,31 @@ class HrmBackendApplicationTests {
 		UserAccount issuer = userAccountRepository.saveAndFlush(newUserAccount("core.hr.disciplinary.issuer@example.com"));
 		EmployeeDisciplinaryAction disciplinaryAction = employeeDisciplinaryActionRepository.saveAndFlush(newEmployeeDisciplinaryAction(employee, issuer, WARNING_DISCIPLINARY_ACTION_TYPE_ID));
 
-		mockMvc.perform(get("/api/core-hr/employees"))
+		String employeeListResponse = mockMvc.perform(get("/api/core-hr/employees")
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$").isArray());
-		mockMvc.perform(get("/api/core-hr/employees/{id}", employee.getId()))
+				.andExpect(jsonPath("$").isArray())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+		assertThat(employeeListResponse)
+				.contains("EMP-CORE-HR-API")
+				.doesNotContain("fiscalCode")
+				.doesNotContain("birthDate")
+				.doesNotContain("gdprConsentAt");
+
+		mockMvc.perform(get("/api/core-hr/employees/{id}", employee.getId())
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.employeeCode").value("EMP-CORE-HR-API"))
-				.andExpect(jsonPath("$.companyProfile.code").value("CP001"));
+				.andExpect(jsonPath("$.companyProfile.code").value("CP001"))
+				.andExpect(jsonPath("$.fiscalCode").value("FISCAL-EMP-CORE-HR-API"))
+				.andExpect(jsonPath("$.birthDate").value("1990-01-01"))
+				.andExpect(jsonPath("$.workMode").value("HYBRID"))
+				.andExpect(jsonPath("$.gdprConsentAt").value("2026-05-02T09:15:00Z"))
+				.andExpect(jsonPath("$.privacyPolicyAcceptedAt").value("2026-05-02T09:20:00Z"))
+				.andExpect(jsonPath("$.createdAt").exists())
+				.andExpect(jsonPath("$.updatedAt").exists());
 
 		mockMvc.perform(get("/api/core-hr/contracts"))
 				.andExpect(status().isOk())
@@ -1260,21 +1317,262 @@ class HrmBackendApplicationTests {
 	}
 
 	@Test
-	@WithMockUser(authorities = "TENANT.EMPLOYEE.READ")
 	void coreHrReadApiReturnsNotFoundForMissingEmployee() throws Exception {
-		mockMvc.perform(get("/api/core-hr/employees/00000000-0000-0000-0000-000000000099"))
+		mockMvc.perform(get("/api/core-hr/employees/00000000-0000-0000-0000-000000000099")
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.status").value(404))
 				.andExpect(jsonPath("$.message").value("Employee not found: 00000000-0000-0000-0000-000000000099"));
 	}
 
 	@Test
-	@WithMockUser(authorities = "TENANT.EMPLOYEE.READ")
 	void coreHrReadApiReturnsValidationErrorForInvalidId() throws Exception {
-		mockMvc.perform(get("/api/core-hr/employees/not-a-uuid"))
+		mockMvc.perform(get("/api/core-hr/employees/not-a-uuid")
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.status").value(400))
 				.andExpect(jsonPath("$.validationErrors.id").value("Invalid value"));
+	}
+
+	@Test
+	void coreHrEmployeeDetailReturnsNullOptionalFields() throws Exception {
+		Employee employee = newEmployee("EMP-CORE-HR-NULLS");
+		employee.setOffice(null);
+		employee.setFiscalCode(null);
+		employee.setEmail(null);
+		employee.setResidenceCountry(null);
+		employee.setResidenceRegion(null);
+		employee.setResidenceArea(null);
+		employee.setResidenceGlobalZipCode(null);
+		employee.setResidenceCity(null);
+		employee.setResidenceAddressLine1(null);
+		employee.setResidenceStreetNumber(null);
+		employee.setResidenceAddressLine2(null);
+		employee.setResidencePostalCode(null);
+		employee.setNationalIdentifier(null);
+		employee.setNationalIdentifierType(null);
+		employee.setBirthDate(null);
+		employee.setBirthCountry(null);
+		employee.setBirthRegion(null);
+		employee.setBirthArea(null);
+		employee.setBirthCity(null);
+		employee.setGender(null);
+		employee.setMaritalStatus(null);
+		employee.setInternationalPhonePrefix(null);
+		employee.setPhoneNumber(null);
+		employee.setEmergencyContactName(null);
+		employee.setEmergencyContactPhonePrefix(null);
+		employee.setEmergencyContactPhoneNumber(null);
+		employee.setDepartment(null);
+		employee.setJobTitle(null);
+		employee.setContractType(null);
+		employee.setWorkMode(null);
+		employee.setHireDate(null);
+		employee.setTerminationDate(null);
+		employee.setGdprConsentAt(null);
+		employee.setPrivacyPolicyAcceptedAt(null);
+		employee = employeeRepository.saveAndFlush(employee);
+
+		mockMvc.perform(get("/api/core-hr/employees/{id}", employee.getId())
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.office").value(org.hamcrest.Matchers.nullValue()))
+				.andExpect(jsonPath("$.fiscalCode").value(org.hamcrest.Matchers.nullValue()))
+				.andExpect(jsonPath("$.birthDate").value(org.hamcrest.Matchers.nullValue()))
+				.andExpect(jsonPath("$.phoneNumber").value(org.hamcrest.Matchers.nullValue()))
+				.andExpect(jsonPath("$.gdprConsentAt").value(org.hamcrest.Matchers.nullValue()))
+				.andExpect(jsonPath("$.privacyPolicyAcceptedAt").value(org.hamcrest.Matchers.nullValue()));
+	}
+
+	@Test
+	void coreHrEmployeeReadIsTenantScoped() throws Exception {
+		Employee visibleEmployee = employeeRepository.saveAndFlush(newEmployee("EMP-TENANT-VISIBLE"));
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TE910", "Other tenant"));
+		CompanyProfile otherCompanyProfile = companyProfileRepository.saveAndFlush(newCompanyProfile(otherTenant, "CP910", "Other company"));
+		employeeRepository.saveAndFlush(newEmployee(otherTenant, otherCompanyProfile, "EMP-TENANT-HIDDEN"));
+
+		String employeeListResponse = mockMvc.perform(get("/api/core-hr/employees")
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		assertThat(employeeListResponse)
+				.contains(visibleEmployee.getEmployeeCode())
+				.doesNotContain("EMP-TENANT-HIDDEN");
+	}
+
+	@Test
+	void coreHrEmployeeDetailBlocksCrossTenantRead() throws Exception {
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TE911", "Other tenant detail"));
+		CompanyProfile otherCompanyProfile = companyProfileRepository.saveAndFlush(newCompanyProfile(otherTenant, "CP911", "Other company detail"));
+		Employee otherTenantEmployee = employeeRepository.saveAndFlush(newEmployee(otherTenant, otherCompanyProfile, "EMP-TENANT-BLOCKED"));
+
+		mockMvc.perform(get("/api/core-hr/employees/{id}", otherTenantEmployee.getId())
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Employee not found: " + otherTenantEmployee.getId()));
+	}
+
+	@Test
+	void employeeAdministrationCreateAutoGeneratesTenantScopedCode() throws Exception {
+		employeeRepository.saveAndFlush(newEmployee("EM001"));
+		employeeRepository.saveAndFlush(newEmployee("EM002"));
+
+		mockMvc.perform(post("/api/admin/employees")
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.CREATE"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(employeeCreateRequestJson(FOUNDATION_COMPANY_ID, FOUNDATION_OFFICE_ID)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.employeeCode").value("EM003"))
+				.andExpect(jsonPath("$.tenant.code").value("TE001"))
+				.andExpect(jsonPath("$.companyProfile.code").value("CP001"));
+
+		assertThat(employeeRepository.findByTenant_IdAndEmployeeCode(FOUNDATION_TENANT_ID, "EM003")).isPresent();
+	}
+
+	@Test
+	void employeeAdministrationCreateRejectsCrossTenantCompanyProfile() throws Exception {
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TE920", "Other tenant create"));
+		CompanyProfile otherCompanyProfile = companyProfileRepository.saveAndFlush(newCompanyProfile(otherTenant, "CP920", "Other company create"));
+
+		mockMvc.perform(post("/api/admin/employees")
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.CREATE"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(employeeCreateRequestJson(otherCompanyProfile.getId(), null)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Company profile does not belong to current tenant: " + otherCompanyProfile.getId()));
+	}
+
+	@Test
+	void employeeAdministrationCreateRejectsOfficeOutsideSelectedCompanyProfile() throws Exception {
+		CompanyProfile otherFoundationCompany = companyProfileRepository.saveAndFlush(
+				newCompanyProfile(
+						tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+						"CP921",
+						"Foundation branch"));
+		var otherOffice = officeLocationRepository.saveAndFlush(newOfficeLocation(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				otherFoundationCompany,
+				"OF921",
+				"Branch office"));
+
+		mockMvc.perform(post("/api/admin/employees")
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.CREATE"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(employeeCreateRequestJson(FOUNDATION_COMPANY_ID, otherOffice.getId())))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Office does not belong to company profile: " + otherOffice.getId()));
+	}
+
+	@Test
+	void employeeAdministrationUpdateKeepsTenantScopeAndMutatesEditableFields() throws Exception {
+		Employee employee = employeeRepository.saveAndFlush(newEmployee("EMP-ADMIN-UPDATE"));
+
+		mockMvc.perform(put("/api/admin/employees/{id}", employee.getId())
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.UPDATE"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(employeeUpdateRequestJson(FOUNDATION_COMPANY_ID, FOUNDATION_OFFICE_ID, "Grace", "Hopper", false)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.firstName").value("Grace"))
+				.andExpect(jsonPath("$.lastName").value("Hopper"))
+				.andExpect(jsonPath("$.active").value(false))
+				.andExpect(jsonPath("$.employeeCode").value("EMP-ADMIN-UPDATE"));
+
+		assertThat(employeeRepository.findById(employee.getId()))
+				.get()
+				.satisfies(updated -> {
+					assertThat(updated.getFirstName()).isEqualTo("Grace");
+					assertThat(updated.getLastName()).isEqualTo("Hopper");
+					assertThat(updated.getEmployeeCode()).isEqualTo("EMP-ADMIN-UPDATE");
+					assertThat(updated.getActive()).isFalse();
+				});
+	}
+
+	@Test
+	void employeeAdministrationUpdateBlocksCrossTenantTarget() throws Exception {
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TE922", "Other tenant update"));
+		CompanyProfile otherCompanyProfile = companyProfileRepository.saveAndFlush(newCompanyProfile(otherTenant, "CP922", "Other company update"));
+		Employee otherTenantEmployee = employeeRepository.saveAndFlush(newEmployee(otherTenant, otherCompanyProfile, "EMP-ADMIN-HIDDEN"));
+
+		mockMvc.perform(put("/api/admin/employees/{id}", otherTenantEmployee.getId())
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.UPDATE"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(employeeUpdateRequestJson(otherCompanyProfile.getId(), null, "Blocked", "Tenant", true)))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Employee not found: " + otherTenantEmployee.getId()));
+	}
+
+	@Test
+	void employeeAdministrationDeleteRemovesUnreferencedEmployee() throws Exception {
+		Employee employee = employeeRepository.saveAndFlush(newEmployee("EMP-ADMIN-DELETE"));
+
+		mockMvc.perform(delete("/api/admin/employees/{id}", employee.getId())
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.DELETE")))
+				.andExpect(status().isNoContent());
+
+		assertThat(employeeRepository.findById(employee.getId())).isEmpty();
+	}
+
+	@Test
+	void employeeAdministrationDeleteRejectsReferencedEmployee() throws Exception {
+		Employee employee = employeeRepository.saveAndFlush(newEmployee("EMP-ADMIN-CONTRACT"));
+		contractRepository.saveAndFlush(newContract(employee, "TASK_069_EMPLOYEE_DELETE_BLOCK"));
+
+		mockMvc.perform(delete("/api/admin/employees/{id}", employee.getId())
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.DELETE")))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("Employee cannot be deleted because it is referenced by one or more records"));
+
+		assertThat(employeeRepository.findById(employee.getId())).isPresent();
+	}
+
+	@Test
+	void employeeAdministrationCrudEndpointsEnforceDedicatedPermissions() throws Exception {
+		Employee employee = employeeRepository.saveAndFlush(newEmployee("EMP-ADMIN-PERMISSIONS"));
+
+		mockMvc.perform(post("/api/admin/employees")
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(employeeCreateRequestJson(FOUNDATION_COMPANY_ID, FOUNDATION_OFFICE_ID)))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(put("/api/admin/employees/{id}", employee.getId())
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(employeeUpdateRequestJson(FOUNDATION_COMPANY_ID, FOUNDATION_OFFICE_ID, "ReadOnly", "User", true)))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(delete("/api/admin/employees/{id}", employee.getId())
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@Transactional
+	void employeeAdministrationFormOptionsExposeExtendedLookupDatasets() throws Exception {
+		departmentRepository.saveAndFlush(newDepartment("TASK069_DEPT", "Task 069 Department"));
+		jobTitleRepository.saveAndFlush(newJobTitle("TASK069_JOB", "Task 069 Job"));
+		contractTypeRepository.saveAndFlush(newContractType("TASK069_CONTRACT"));
+		employmentStatusRepository.saveAndFlush(newEmploymentStatus("TASK069_STATUS", "Task 069 Status"));
+		nationalIdentifierTypeRepository.saveAndFlush(newNationalIdentifierType("TASK069_ID", "Task 069 Identifier"));
+
+		mockMvc.perform(get("/api/admin/employees/form-options")
+						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.tenantId").value(FOUNDATION_TENANT_ID.toString()))
+				.andExpect(jsonPath("$.companyProfiles[*].code").value(hasItem("CP001")))
+				.andExpect(jsonPath("$.offices[*].code").value(hasItem("HEADQUARTER")))
+				.andExpect(jsonPath("$.countries[*].code").value(hasItem("IT")))
+				.andExpect(jsonPath("$.departments[*].code").value(hasItem("TASK069_DEPT")))
+				.andExpect(jsonPath("$.jobTitles[*].code").value(hasItem("TASK069_JOB")))
+				.andExpect(jsonPath("$.contractTypes[*].code").value(hasItem("TASK069_CONTRACT")))
+				.andExpect(jsonPath("$.employmentStatuses[*].code").value(hasItem("TASK069_STATUS")))
+				.andExpect(jsonPath("$.workModes", hasSize(3)))
+				.andExpect(jsonPath("$.genders", hasSize(3)))
+				.andExpect(jsonPath("$.maritalStatuses", hasSize(4)))
+				.andExpect(jsonPath("$.nationalIdentifierTypes[*].code").value(hasItem("TASK069_ID")));
 	}
 
 	@Test
@@ -1300,10 +1598,19 @@ class HrmBackendApplicationTests {
 	}
 
 	private Employee newEmployee(String employeeCode) {
+		return newEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow(),
+				employeeCode);
+	}
+
+	private Employee newEmployee(Tenant tenant, CompanyProfile companyProfile, String employeeCode) {
 		Employee employee = new Employee();
-		employee.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
-		employee.setCompany(companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow());
-		employee.setOffice(officeLocationRepository.findById(FOUNDATION_OFFICE_ID).orElseThrow());
+		employee.setTenant(tenant);
+		employee.setCompany(companyProfile);
+		if (FOUNDATION_TENANT_ID.equals(tenant.getId())) {
+			employee.setOffice(officeLocationRepository.findById(FOUNDATION_OFFICE_ID).orElseThrow());
+		}
 		employee.setEmployeeCode(employeeCode);
 		employee.setFirstName("Foundation");
 		employee.setLastName("Employee");
@@ -1343,12 +1650,88 @@ class HrmBackendApplicationTests {
 		return employee;
 	}
 
+	private Tenant newTenant(String code, String name) {
+		Tenant tenant = new Tenant();
+		tenant.setCode(code);
+		tenant.setName(name);
+		tenant.setLegalName(name + " Srl");
+		tenant.setDefaultCountry(countryRepository.findById(ITALY_COUNTRY_ID).orElseThrow());
+		tenant.setDefaultCurrency(currencyRepository.findById(FOUNDATION_CURRENCY_ID).orElseThrow());
+		tenant.setActive(true);
+		return tenant;
+	}
+
+	private CompanyProfile newCompanyProfile(Tenant tenant, String code, String legalName) {
+		CompanyProfile companyProfile = new CompanyProfile();
+		companyProfile.setTenant(tenant);
+		companyProfile.setCompanyProfileType(companyProfileTypeRepository.findById(FOUNDATION_COMPANY_PROFILE_TYPE_ID).orElseThrow());
+		companyProfile.setCode(code);
+		companyProfile.setLegalName(legalName);
+		companyProfile.setTradeName(legalName);
+		companyProfile.setCountry(countryRepository.findById(ITALY_COUNTRY_ID).orElseThrow());
+		companyProfile.setStreet("Test street");
+		companyProfile.setStreetNumber("1");
+		companyProfile.setActive(true);
+		return companyProfile;
+	}
+
+	private com.odsoftware.hrm.entity.core.OfficeLocation newOfficeLocation(
+			Tenant tenant,
+			CompanyProfile companyProfile,
+			String code,
+			String name) {
+		com.odsoftware.hrm.entity.core.OfficeLocation office = new com.odsoftware.hrm.entity.core.OfficeLocation();
+		office.setTenant(tenant);
+		office.setCompanyProfile(companyProfile);
+		office.setOfficeLocationType(officeLocationTypeRepository.findById(FOUNDATION_HEADQUARTER_OFFICE_LOCATION_TYPE_ID).orElseThrow());
+		office.setCode(code);
+		office.setName(name);
+		office.setCountry(countryRepository.findById(ITALY_COUNTRY_ID).orElseThrow());
+		office.setStreet("Office street");
+		office.setStreetNumber("1");
+		office.setActive(true);
+		return office;
+	}
+
 	private ContractType newContractType(String code) {
 		ContractType contractType = new ContractType();
 		contractType.setTenantId(FOUNDATION_TENANT_ID);
 		contractType.setCode(code);
 		contractType.setName("Task 018 Contract");
 		return contractType;
+	}
+
+	private Department newDepartment(String code, String name) {
+		Department department = new Department();
+		department.setTenantId(FOUNDATION_TENANT_ID);
+		department.setCode(code);
+		department.setName(name);
+		return department;
+	}
+
+	private JobTitle newJobTitle(String code, String name) {
+		JobTitle jobTitle = new JobTitle();
+		jobTitle.setTenantId(FOUNDATION_TENANT_ID);
+		jobTitle.setCode(code);
+		jobTitle.setName(name);
+		return jobTitle;
+	}
+
+	private EmploymentStatus newEmploymentStatus(String code, String name) {
+		EmploymentStatus employmentStatus = new EmploymentStatus();
+		employmentStatus.setTenantId(FOUNDATION_TENANT_ID);
+		employmentStatus.setCode(code);
+		employmentStatus.setName(name);
+		return employmentStatus;
+	}
+
+	private NationalIdentifierType newNationalIdentifierType(String code, String name) {
+		NationalIdentifierType nationalIdentifierType = new NationalIdentifierType();
+		nationalIdentifierType.setCountry(countryRepository.findById(ITALY_COUNTRY_ID).orElseThrow());
+		nationalIdentifierType.setCode(code);
+		nationalIdentifierType.setName(name);
+		nationalIdentifierType.setRegexPattern(null);
+		return nationalIdentifierType;
 	}
 
 	private LeaveRequestType newLeaveRequestType(String code) {
@@ -1525,6 +1908,130 @@ class HrmBackendApplicationTests {
 		action.setDescription("Task 027 disciplinary action description");
 		action.setIssuedBy(issuedBy);
 		return action;
+	}
+
+	private RequestPostProcessor coreHrTenantCaller(String... authorities) {
+		String[] effectiveAuthorities = authorities.length == 0
+				? new String[] {"TENANT.EMPLOYEE.READ"}
+				: authorities;
+		var grantedAuthorities = Stream.concat(
+						Stream.of("USER_TYPE_TENANT_ADMIN"),
+						Stream.of(effectiveAuthorities))
+				.map(SimpleGrantedAuthority::new)
+				.map(authority -> (GrantedAuthority) authority)
+				.toList();
+		return jwt().jwt(jwt -> jwt
+						.subject("core-hr.employee.caller@example.com")
+						.claim("userId", TENANT_CALLER_USER_ID.toString())
+						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
+						.claim("userType", "TENANT_ADMIN"))
+				.authorities(grantedAuthorities);
+	}
+
+	private String employeeCreateRequestJson(UUID companyProfileId, UUID officeId) {
+		return """
+				{
+				  "companyProfileId": "%s",
+				  "officeId": %s,
+				  "firstName": "Ada",
+				  "lastName": "Lovelace",
+				  "fiscalCode": "FISCAL-T069",
+				  "email": "ada.lovelace@example.com",
+				  "residenceCountry": "IT",
+				  "residenceRegion": "Lazio",
+				  "residenceArea": "Roma",
+				  "residenceGlobalZipCode": "00100",
+				  "residenceCity": "Rome",
+				  "residenceAddressLine1": "Via Roma",
+				  "residenceStreetNumber": "1",
+				  "residenceAddressLine2": "Scala A",
+				  "residencePostalCode": "00100",
+				  "nationalIdentifier": "ID-T069",
+				  "nationalIdentifierType": "CARD",
+				  "birthDate": "1990-01-01",
+				  "birthCountry": "IT",
+				  "birthRegion": "Lazio",
+				  "birthArea": "Roma",
+				  "birthCity": "Rome",
+				  "gender": "FEMALE",
+				  "maritalStatus": "SINGLE",
+				  "internationalPhonePrefix": "+39",
+				  "phoneNumber": "123456789",
+				  "emergencyContactName": "Emergency Contact",
+				  "emergencyContactPhonePrefix": "+39",
+				  "emergencyContactPhoneNumber": "987654321",
+				  "hasChildren": true,
+				  "childrenCount": 1,
+				  "department": "Engineering",
+				  "jobTitle": "Architect",
+				  "contractType": "FULL_TIME",
+				  "employmentStatus": "ACTIVE",
+				  "workMode": "HYBRID",
+				  "hireDate": "2026-05-20",
+				  "terminationDate": null,
+				  "active": true,
+				  "gdprConsentAt": "2026-05-20T10:15:00Z",
+				  "privacyPolicyAcceptedAt": "2026-05-20T10:20:00Z"
+				}
+				""".formatted(companyProfileId, officeId == null ? "null" : "\"" + officeId + "\"");
+	}
+
+	private String employeeUpdateRequestJson(
+			UUID companyProfileId,
+			UUID officeId,
+			String firstName,
+			String lastName,
+			boolean active) {
+		return """
+				{
+				  "companyProfileId": "%s",
+				  "officeId": %s,
+				  "firstName": "%s",
+				  "lastName": "%s",
+				  "fiscalCode": "UPDATED-FISCAL",
+				  "email": "updated.employee@example.com",
+				  "residenceCountry": "IT",
+				  "residenceRegion": "Lombardy",
+				  "residenceArea": "Milano",
+				  "residenceGlobalZipCode": "20100",
+				  "residenceCity": "Milan",
+				  "residenceAddressLine1": "Via Milano",
+				  "residenceStreetNumber": "10",
+				  "residenceAddressLine2": null,
+				  "residencePostalCode": "20100",
+				  "nationalIdentifier": "UPDATED-ID",
+				  "nationalIdentifierType": "CARD",
+				  "birthDate": "1991-02-02",
+				  "birthCountry": "IT",
+				  "birthRegion": "Lombardy",
+				  "birthArea": "Milano",
+				  "birthCity": "Milan",
+				  "gender": "FEMALE",
+				  "maritalStatus": "MARRIED",
+				  "internationalPhonePrefix": "+39",
+				  "phoneNumber": "321654987",
+				  "emergencyContactName": "Updated Contact",
+				  "emergencyContactPhonePrefix": "+39",
+				  "emergencyContactPhoneNumber": "789456123",
+				  "hasChildren": false,
+				  "childrenCount": 3,
+				  "department": "Operations",
+				  "jobTitle": "Lead",
+				  "contractType": "PART_TIME",
+				  "employmentStatus": "ACTIVE",
+				  "workMode": "REMOTE",
+				  "hireDate": "2026-05-21",
+				  "terminationDate": null,
+				  "active": %s,
+				  "gdprConsentAt": "2026-05-21T08:00:00Z",
+				  "privacyPolicyAcceptedAt": "2026-05-21T08:05:00Z"
+				}
+				""".formatted(
+				companyProfileId,
+				officeId == null ? "null" : "\"" + officeId + "\"",
+				firstName,
+				lastName,
+				active);
 	}
 
 }

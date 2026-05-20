@@ -514,6 +514,41 @@ const AREA_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
   ]
 } as const;
 
+const NATIONAL_IDENTIFIER_TYPE_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
+  modes: ['create', 'edit', 'view'],
+  fields: [
+    {
+      key: 'countryId',
+      labelKey: 'masterData.columns.country',
+      type: 'lookup',
+      required: true,
+      placeholderKey: 'masterData.form.selectCountry',
+      searchPlaceholderKey: 'lookupSelect.searchPlaceholder',
+      clearable: true
+    },
+    {
+      key: 'code',
+      labelKey: 'masterData.columns.code',
+      readOnly: true,
+      modes: ['edit', 'view']
+    },
+    {
+      key: 'name',
+      labelKey: 'masterData.columns.name',
+      required: true
+    },
+    {
+      key: 'regexPattern',
+      labelKey: 'masterData.columns.regexPattern'
+    },
+    {
+      key: 'active',
+      labelKey: 'masterData.columns.active',
+      type: 'boolean'
+    }
+  ]
+} as const;
+
 const STANDARD_CRUD_AUTO_CODE_SEVERITY_FORM: MasterDataFormConfig = {
   modes: ['create', 'edit', 'view'],
   fields: [
@@ -611,7 +646,11 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         id: 'national-identifier-types',
         titleKey: 'masterData.entities.nationalIdentifierTypes',
         endpoint: '/api/master-data/global/national-identifier-types',
-        columns: [COUNTRY_COLUMN, CODE_COLUMN, NAME_COLUMN, REGEX_PATTERN_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN]
+        columns: [COUNTRY_COLUMN, CODE_COLUMN, NAME_COLUMN, REGEX_PATTERN_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
+        rowActions: STANDARD_CRUD_ROW_ACTIONS,
+        form: NATIONAL_IDENTIFIER_TYPE_CRUD_AUTO_CODE_FORM,
+        autoCode: true,
+        mutationScope: 'global'
       }
     ]
   },

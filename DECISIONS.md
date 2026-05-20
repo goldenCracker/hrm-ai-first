@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.55
-Ultimo aggiornamento: 2026-05-19
+Versione: 1.57
+Ultimo aggiornamento: 2026-05-20
 Stato: Attivo
 
 ---
@@ -2111,10 +2111,90 @@ Impatto:
 
 ---
 
+### DEC-053 - Employee read con DTO separati lista/dettaglio e tenant isolation obbligatoria
+
+Data: 2026-05-20  
+Stato: Approvata
+
+Decisione:
+
+Per il read del dominio `Employee` nel perimetro Core HR:
+
+- `GET /api/core-hr/employees` usa un DTO leggero `EmployeeListResponse`;
+- `GET /api/core-hr/employees/{id}` usa un DTO completo `EmployeeDetailResponse`;
+- i campi personali, identificativi, familiari, privacy/GDPR e audit sono ammessi solo nel DTO detail, non nella lista;
+- il read `Employee` deve essere sempre tenant-scoped usando il `tenantId` del caller;
+- il service non deve usare `findAll()` globale o `findById()` non scoped per questo modulo;
+- create/edit Employee restano fuori scope di questa decisione.
+
+Motivazione:
+
+- evitare di esporre dati sensibili nella lista amministrativa;
+- mantenere la lista veloce e leggibile;
+- consentire un dettaglio completo senza degradare la UX della lista;
+- chiudere il gap di isolamento tenant prima di ampliare la superficie dati esposta.
+
+Alternative escluse:
+
+- riusare un unico DTO comune a lista e dettaglio;
+- esporre i campi sensibili anche nella lista;
+- mantenere query globali non filtrate per tenant;
+- introdurre in questo step API create/update o policy RBAC nuove fuori modulo `EMPLOYEE`.
+
+Impatto:
+
+`TASK-069` aggiorna `CoreHrReadService`, `CoreHrReadController`, `EmployeeRepository`, test backend, frontend detail/list e documentazione. I task futuri su create/edit Employee devono preservare lo split DTO e il vincolo tenant-scoped come baseline minima.
+
+---
+
+### DEC-054 - Employee admin CRUD tenant-scoped con codice backend `EM###` e delete fisico protetto da relazioni
+
+Data: 2026-05-20  
+Stato: Approvata
+
+Decisione:
+
+Per il CRUD amministrativo `Employee` nel perimetro MVP:
+
+- gli endpoint read-only esistenti `GET /api/core-hr/employees` e `GET /api/core-hr/employees/{id}` restano invariati;
+- le operazioni amministrative usano endpoint separati sotto `/api/admin/employees`;
+- create/edit usano DTO dedicati separati dal read-only detail;
+- `employeeCode` e auto-generato dal backend per tenant con formato `EM001`, `EM002`, ...;
+- `employeeCode` non e editabile da UI e non entra nei DTO create/update;
+- tutte le operazioni admin sono tenant-scoped tramite `currentCallerService.requireCurrentCaller().tenantId()`;
+- `companyProfile` e `office` devono appartenere al tenant corrente e l office deve appartenere al company profile selezionato;
+- il delete Employee e fisico, ma ammesso solo se il dipendente non e referenziato da altri moduli;
+- in caso di relazioni esistenti il backend restituisce `409 Conflict` con messaggio business leggibile;
+- il ruolo foundation `TENANT_ADMIN` riceve bootstrap dei permessi `TENANT.EMPLOYEE.CREATE`, `TENANT.EMPLOYEE.UPDATE`, `TENANT.EMPLOYEE.DELETE`.
+
+Motivazione:
+
+- completare la Employee administration senza appesantire la lista read-only;
+- mantenere separazione pulita tra read Core HR e admin mutations;
+- standardizzare il business key Employee con auto-code backend coerente con la governance progetto;
+- chiudere prima la tenant isolation e poi ampliare la superficie CRUD;
+- evitare cancellazioni pericolose su record gia collegati a contratti, leave, payroll, device, disciplinary o account utente.
+
+Alternative escluse:
+
+- riusare gli endpoint read-only anche per create/update/delete;
+- rendere `employeeCode` editabile lato UI o passato dal client;
+- usare delete fisico senza controlli preventivi sulle relazioni;
+- introdurre soft delete Employee in questo step;
+- leggere il tenant dal payload o dalla route invece che dal caller corrente.
+
+Impatto:
+
+`TASK-069` esteso introduce `EmployeeAdministrationController` / `EmployeeAdministrationService`, DTO admin dedicati, hardening `SecurityConfig`, bootstrap RBAC `V48`, form frontend `/admin/employees/new` e `/admin/employees/:id/edit`, delete dal detail e test backend/frontend correlati. I task futuri devono preservare il codice backend-generated, il tenant scope obbligatorio e la distinzione lista sintetica vs dettaglio/form sensibile.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.57 | 2026-05-20 | Aggiunta DEC-054 per formalizzare il CRUD amministrativo `Employee` tenant-scoped con endpoint `/api/admin/employees`, DTO separati create/update, `employeeCode` backend-generated `EM###`, bootstrap permessi CRUD e delete fisico consentito solo in assenza di relazioni. |
+| 1.56 | 2026-05-20 | Aggiunta DEC-053 per formalizzare il read `Employee` con DTO separati `EmployeeListResponse`/`EmployeeDetailResponse`, lista sintetica senza campi sensibili e tenant isolation obbligatoria via `tenantId` del caller. |
 | 1.54 | 2026-05-19 | Aggiunta DEC-052 per formalizzare `LeaveRequest.durationMode` (`FULL_DAY` / `HALF_DAY` / `HOURLY`), il binding obbligatorio con `LeaveRequestType.unitType`, la semantica same-day di partial/hourly e `durationHours` autorevole con `durationDays = null` per le richieste orarie. |
 | 1.55 | 2026-05-19 | Estesa DEC-045 per chiarire l unicita durevole di `HolidayCalendar` per stesso scope effettivo/paese/anno, la coesistenza consentita solo tra scope diversi e l hardening di consistenza `CompanyProfile`/country sui calendari `COMPANY_PROFILE`. |
 | 1.53 | 2026-05-19 | Aggiunta DEC-051 per formalizzare che `LeaveRequest.durationDays` e sempre calcolato dal backend tramite `BusinessDayService.countWorkingDays`, con working week `CompanyProfile`, fallback lunedi-venerdi, periodi non lavorativi a `0` e regola distinta di `deductedDays` per admin e self-service. |

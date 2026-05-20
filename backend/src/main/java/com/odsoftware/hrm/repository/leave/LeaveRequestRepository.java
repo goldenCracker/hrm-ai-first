@@ -21,6 +21,10 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID
 
 	List<LeaveRequest> findByTenant_IdAndEmployee_Id(UUID tenantId, UUID employeeId);
 
+	boolean existsByTenant_IdAndEmployee_Id(UUID tenantId, UUID employeeId);
+
+	boolean existsByTenant_IdAndApprover_Id(UUID tenantId, UUID approverId);
+
 	List<LeaveRequest> findByTenant_IdAndEmployee_IdAndStatus(UUID tenantId, UUID employeeId, LeaveRequestStatus status);
 
 	List<LeaveRequest> findByTenant_IdAndCompanyProfile_Id(UUID tenantId, UUID companyProfileId);

@@ -18,6 +18,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID>,
 
 	Optional<UserAccount> findByEmailIgnoreCase(String email);
 
+	boolean existsByTenant_IdAndEmployee_Id(UUID tenantId, UUID employeeId);
+
 	boolean existsByCreatedBy_IdOrUpdatedBy_Id(UUID createdById, UUID updatedById);
 
 	@Override

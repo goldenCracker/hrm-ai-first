@@ -129,6 +129,30 @@ public class SecurityConfig {
 						.access(hasAnyAuthority(
 								"TENANT.COMPANY_PROFILE.DELETE",
 								"PLATFORM.COMPANY_PROFILE.DELETE"))
+						.requestMatchers(HttpMethod.GET, "/api/admin/employees/**")
+						.access(hasAnyAuthority(
+								"TENANT.EMPLOYEE.READ",
+								"TENANT.EMPLOYEE.MANAGE",
+								"PLATFORM.EMPLOYEE.READ",
+								"PLATFORM.EMPLOYEE.MANAGE"))
+						.requestMatchers(HttpMethod.POST, "/api/admin/employees/**")
+						.access(hasAnyAuthority(
+								"TENANT.EMPLOYEE.CREATE",
+								"TENANT.EMPLOYEE.MANAGE",
+								"PLATFORM.EMPLOYEE.CREATE",
+								"PLATFORM.EMPLOYEE.MANAGE"))
+						.requestMatchers(HttpMethod.PUT, "/api/admin/employees/**")
+						.access(hasAnyAuthority(
+								"TENANT.EMPLOYEE.UPDATE",
+								"TENANT.EMPLOYEE.MANAGE",
+								"PLATFORM.EMPLOYEE.UPDATE",
+								"PLATFORM.EMPLOYEE.MANAGE"))
+						.requestMatchers(HttpMethod.DELETE, "/api/admin/employees/**")
+						.access(hasAnyAuthority(
+								"TENANT.EMPLOYEE.DELETE",
+								"TENANT.EMPLOYEE.MANAGE",
+								"PLATFORM.EMPLOYEE.DELETE",
+								"PLATFORM.EMPLOYEE.MANAGE"))
 						.requestMatchers(HttpMethod.GET, "/api/admin/devices/**")
 						.access(hasAnyAuthority(
 								"TENANT.DEVICE.READ",

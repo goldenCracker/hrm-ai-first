@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.12
+Versione: 3.15
 Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
@@ -183,10 +183,10 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-068.22` completato cross-stack: supporto LeaveRequest `FULL_DAY` / `HALF_DAY` / `HOURLY` con binding obbligatorio a `LeaveRequestType.unitType`, migration Flyway `V47`, validazioni backend/frontend, `durationHours` autorevole per hourly, overview mensile aggiornata e test backend/frontend/build eseguiti.
 - `TASK-068.23` completato cross-stack: hardening governance `HolidayCalendar` con validazioni create/update/activate, blocco del cambio `CompanyProfile.country` in presenza di calendari `COMPANY_PROFILE` attivi incoerenti, scope summary/guidance UI, validazione client-side `country`/`companyProfile`, i18n `it` / `fr` / `en` e test backend/frontend/build eseguiti.
 - Backlog LeaveRequest / HolidayCalendar post PR #144 messo in pausa: `TASK-068.19`, `TASK-068.24`, `TASK-068.25`, `TASK-068.26` e `TASK-068.27` restano in backlog con stato `PAUSED` e non sono il prossimo focus operativo.
-- `TASK-069` pianificato come nuovo prossimo focus: Employee detail profile foundation, per rafforzare la scheda dipendente come punto centrale HR e predisporre sezioni future collegate a ferie, documenti, dispositivi, contratti e payroll.
+- `TASK-069` completato cross-stack: Employee administration con lista `/admin/employees`, dettaglio `/admin/employees/:id`, create `/admin/employees/new`, edit `/admin/employees/:id/edit`, delete fisico protetto da relazioni, `DetailTabsComponent` shared leggero, DTO backend separati lista/dettaglio e CRUD admin, `employeeCode` backend `EM###`, tenant isolation read/admin applicata, i18n `it` / `fr` / `en`, migration dati `V48`, documentazione aggiornata e test backend/frontend/build eseguiti.
 - `TASK-072` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
-- Prossimo passo operativo: `TASK-069 - Employee detail profile foundation`.
-- Sequenza backlog successiva aggiornata: `TASK-069` Employee detail profile foundation, `TASK-070` UI PayrollDocument foundation, `TASK-071` UI disciplinary governance, `TASK-072` LeaveRequest duration units and hourly permissions, `TASK-073` Audit UI / compliance explorer, `TASK-074` Security Admin UI completion/hardening, `TASK-075` UI Employee management enterprise, `TASK-076` Platform Operator / Super Admin governance, `TASK-077` Cross-tenant admin UI, `TASK-078` logging/monitoring/observability, `TASK-079` test integrato MVP enterprise completo.
+- Prossimo passo operativo: `TASK-070 - UI PayrollDocument foundation`.
+- Sequenza backlog successiva aggiornata: `TASK-070` UI PayrollDocument foundation, `TASK-071` UI disciplinary governance, `TASK-072` LeaveRequest duration units and hourly permissions, `TASK-073` Audit UI / compliance explorer, `TASK-074` Security Admin UI completion/hardening, `TASK-075` UI Employee management enterprise, `TASK-076` Platform Operator / Super Admin governance, `TASK-077` Cross-tenant admin UI, `TASK-078` logging/monitoring/observability, `TASK-079` test integrato MVP enterprise completo.
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
@@ -315,7 +315,7 @@ TASK-066.6 completed the frontend Device assignment UI by extending the admin de
 
 Prossimo passo:
 
-- TASK-069 Employee detail profile foundation
+- TASK-070 UI PayrollDocument foundation
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
 
 Sequenza immediata Core HR UI post-TASK-064.11:
@@ -335,7 +335,7 @@ Sequenza immediata Core HR UI post-TASK-064.11:
 - TASK-066.10: applicazione shared detail action bar a `User Detail` e `Company Profile Detail` completata;
 - TASK-067: Holiday Calendar governance raffinato in `TASK-067.1`..`TASK-067.8`, con backend operational foundation, BusinessDayService foundation, workflow `git worktree`, frontend UI foundation base, CRUD calendario frontend, gestione festivita frontend e QA;
 - TASK-068: LeaveRequest / HolidayCalendar residuo in pausa dopo PR #144;
-- TASK-069: Employee detail profile foundation come prossimo focus operativo;
+- TASK-069: Employee administration CRUD foundation completata con lista sintetica, dettaglio completo tenant-scoped, create/edit admin e delete fisico protetto;
 - TASK-070 -> TASK-074: blocco UI/CRUD piu circoscritto per consolidare pattern e verifiche permessi prima di Employee enterprise;
 - TASK-075: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
 
@@ -478,7 +478,7 @@ Nota Holiday Calendar:
 
 - il documento corrente non usa una "Fase 8" numerata; l'allineamento Holiday Calendar avviene nella Fase 2H esistente;
 - `TASK-067` e il contenitore ufficiale del blocco Holiday Calendar nella numerazione attiva, con `TASK-067.4` riservato al follow-up documentale su workflow `git worktree`;
-- i follow-up Holiday Calendar / LeaveRequest residui sono temporaneamente in pausa dopo PR #144, mentre il focus operativo passa a `TASK-069`;
+- i follow-up Holiday Calendar / LeaveRequest residui sono temporaneamente in pausa dopo PR #144, mentre `TASK-069` e stato completato cross-stack e il focus operativo passa a `TASK-070`;
 - la numerazione ufficiale del blocco resta `TASK-067.x`, senza riuso o rinumerazione dei task storici gia completati.
 
 ### Fase 2I - Platform Operations
@@ -503,6 +503,9 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.15 | 2026-05-20 | `TASK-069` esteso e completato come Employee administration CRUD foundation: lista `/admin/employees` resta sintetica, dettaglio `/admin/employees/:id` resta completo, create `/admin/employees/new`, edit `/admin/employees/:id/edit`, delete fisico protetto da relazioni, DTO backend separati read/admin, `employeeCode` backend `EM###`, migration dati `V48`, documentazione aggiornata e test backend/frontend/build eseguiti; prossimo focus resta `TASK-070`. |
+| 3.14 | 2026-05-20 | `TASK-069` completato cross-stack: lista Employee `/admin/employees` mantenuta sintetica, dettaglio `/admin/employees/:id` esteso a tutti i campi persistiti, DTO backend separati lista/dettaglio, tenant isolation read applicata, documentazione aggiornata e test backend/frontend/build eseguiti; prossimo focus riallineato a `TASK-070`. |
+| 3.13 | 2026-05-20 | `TASK-069` completato lato frontend: aggiunte lista Employee `/admin/employees`, dettaglio `/admin/employees/:id`, voce sidebar `People > Employees`, foundation tabs shared leggera, i18n `it/fr/en` e build/test frontend verdi; prossimo focus riallineato a `TASK-070`. |
 | 3.12 | 2026-05-20 | Backlog roadmap aggiornato dopo merge PR #144: messi in pausa i follow-up residui LeaveRequest / HolidayCalendar, inserito `TASK-069 - Employee detail profile foundation` come prossimo focus operativo sulla scheda dipendente e rinumerati i task successivi fino a `TASK-079`; nessuna modifica codice. |
 | 3.11 | 2026-05-19 | `TASK-068.23` completato in roadmap: hardening governance `HolidayCalendar` su coerenza `CompanyProfile`/country, validazioni create/update/activate, blocco del cambio country incoerente su `CompanyProfile`, guidance UI amministrativa, i18n `it/fr/en` e aggiornamento DEC-045/TASKS/ROADMAP senza migrazioni o modifiche al calcolo LeaveRequest. |
 | 3.10 | 2026-05-19 | `TASK-068.22` completato in roadmap: supporto LeaveRequest `FULL_DAY` / `HALF_DAY` / `HOURLY` con binding a `LeaveRequestType.unitType`, migration Flyway `V47`, validazioni backend/frontend, overview mensile aggiornata, i18n `it/fr/en` e test backend/frontend/build eseguiti; backlog LeaveRequest riallineato ai follow-up successivi. |

@@ -3,7 +3,7 @@ package com.odsoftware.hrm.dto.corehr;
 import java.time.LocalDate;
 import java.util.UUID;
 
-public record EmployeeResponse(
+public record EmployeeListResponse(
 		UUID id,
 		CoreHrReferenceResponse tenant,
 		CoreHrReferenceResponse companyProfile,

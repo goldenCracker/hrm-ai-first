@@ -5,8 +5,9 @@ import com.odsoftware.hrm.dto.corehr.AuditLogResponse;
 import com.odsoftware.hrm.dto.corehr.ContractResponse;
 import com.odsoftware.hrm.dto.corehr.CoreHrReferenceResponse;
 import com.odsoftware.hrm.dto.corehr.DeviceResponse;
+import com.odsoftware.hrm.dto.corehr.EmployeeDetailResponse;
 import com.odsoftware.hrm.dto.corehr.EmployeeDisciplinaryActionResponse;
-import com.odsoftware.hrm.dto.corehr.EmployeeResponse;
+import com.odsoftware.hrm.dto.corehr.EmployeeListResponse;
 import com.odsoftware.hrm.dto.corehr.HolidayCalendarResponse;
 import com.odsoftware.hrm.dto.corehr.LeaveRequestResponse;
 import com.odsoftware.hrm.dto.corehr.PayrollDocumentResponse;
@@ -89,16 +90,10 @@ public class CoreHrReadService {
 		this.currentCallerService = currentCallerService;
 	}
 
-	public List<EmployeeResponse> findEmployees() {
-		return employeeRepository.findAll().stream()
-				.sorted(Comparator.comparing(Employee::getEmployeeCode))
-				.map(this::toEmployeeResponse)
-				.toList();
-	}
-
-	public EmployeeResponse findEmployeeById(UUID id) {
-		return employeeRepository.findById(id)
-				.map(this::toEmployeeResponse)
+	public EmployeeDetailResponse findEmployeeById(UUID id) {
+		UUID tenantId = currentCallerService.requireCurrentCaller().tenantId();
+		return employeeRepository.findByIdAndTenant_Id(id, tenantId)
+				.map(this::toEmployeeDetailResponse)
 				.orElseThrow(() -> new ResourceNotFoundException("Employee not found: " + id));
 	}
 
@@ -201,8 +196,16 @@ public class CoreHrReadService {
 				.orElseThrow(() -> new ResourceNotFoundException("Employee disciplinary action not found: " + id));
 	}
 
-	private EmployeeResponse toEmployeeResponse(Employee employee) {
-		return new EmployeeResponse(
+	public List<EmployeeListResponse> findEmployees() {
+		UUID tenantId = currentCallerService.requireCurrentCaller().tenantId();
+		return employeeRepository.findByTenant_Id(tenantId).stream()
+				.sorted(Comparator.comparing(Employee::getEmployeeCode))
+				.map(this::toEmployeeListResponse)
+				.toList();
+	}
+
+	private EmployeeListResponse toEmployeeListResponse(Employee employee) {
+		return new EmployeeListResponse(
 				employee.getId(),
 				toReference(employee.getTenant()),
 				toReference(employee.getCompany()),
@@ -217,6 +220,56 @@ public class CoreHrReadService {
 				employee.getHireDate(),
 				employee.getTerminationDate(),
 				employee.getActive());
+	}
+
+	private EmployeeDetailResponse toEmployeeDetailResponse(Employee employee) {
+		return new EmployeeDetailResponse(
+				employee.getId(),
+				toReference(employee.getTenant()),
+				toReference(employee.getCompany()),
+				toReference(employee.getOffice()),
+				employee.getEmployeeCode(),
+				employee.getFirstName(),
+				employee.getLastName(),
+				employee.getFiscalCode(),
+				employee.getEmail(),
+				employee.getResidenceCountry(),
+				employee.getResidenceRegion(),
+				employee.getResidenceArea(),
+				employee.getResidenceGlobalZipCode(),
+				employee.getResidenceCity(),
+				employee.getResidenceAddressLine1(),
+				employee.getResidenceStreetNumber(),
+				employee.getResidenceAddressLine2(),
+				employee.getResidencePostalCode(),
+				employee.getNationalIdentifier(),
+				employee.getNationalIdentifierType(),
+				employee.getBirthDate(),
+				employee.getBirthCountry(),
+				employee.getBirthRegion(),
+				employee.getBirthArea(),
+				employee.getBirthCity(),
+				employee.getGender(),
+				employee.getMaritalStatus(),
+				employee.getInternationalPhonePrefix(),
+				employee.getPhoneNumber(),
+				employee.getEmergencyContactName(),
+				employee.getEmergencyContactPhonePrefix(),
+				employee.getEmergencyContactPhoneNumber(),
+				employee.getHasChildren(),
+				employee.getChildrenCount(),
+				employee.getDepartment(),
+				employee.getJobTitle(),
+				employee.getContractType(),
+				employee.getEmploymentStatus(),
+				employee.getWorkMode(),
+				employee.getHireDate(),
+				employee.getTerminationDate(),
+				employee.getActive(),
+				employee.getGdprConsentAt(),
+				employee.getPrivacyPolicyAcceptedAt(),
+				employee.getCreatedAt(),
+				employee.getUpdatedAt());
 	}
 
 	private ContractResponse toContractResponse(Contract contract) {

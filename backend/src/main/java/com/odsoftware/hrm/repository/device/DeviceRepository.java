@@ -21,6 +21,8 @@ public interface DeviceRepository extends JpaRepository<Device, UUID>, JpaSpecif
 
 	List<Device> findByTenant_IdAndAssignedTo_Id(UUID tenantId, UUID employeeId);
 
+	boolean existsByTenant_IdAndAssignedTo_Id(UUID tenantId, UUID employeeId);
+
 	boolean existsByType_Id(UUID deviceTypeId);
 
 	boolean existsByBrand_Id(UUID deviceBrandId);

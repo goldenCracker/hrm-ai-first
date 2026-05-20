@@ -1,0 +1,107 @@
+.employee-form-page {
+  display: block;
+}
+
+.employee-form-layout {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.employee-form-page-header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.employee-form-heading {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.employee-form-eyebrow {
+  color: var(--color-primary, #203070);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.employee-form-subtitle,
+.employee-form-state {
+  color: var(--color-text-muted, #64748b);
+}
+
+.employee-form-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.employee-form-card {
+  align-content: start;
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.employee-form-row {
+  display: grid;
+  gap: 1rem;
+}
+
+.employee-form-row > * {
+  min-width: 0;
+}
+
+.employee-form-row-address {
+  grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 7rem);
+}
+
+.employee-form-row-birth-header {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+}
+
+.employee-form-row-two-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.employee-form-field-address {
+  min-width: 0;
+}
+
+.employee-form-field-civic {
+  min-width: 0;
+}
+
+.employee-form-card-title {
+  color: var(--color-text-default, #0f172a);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.employee-form-state {
+  padding: 1.25rem;
+}
+
+.employee-form-state-error {
+  border-color: var(--color-destructive, #dc2626);
+  color: var(--color-destructive, #dc2626);
+}
+
+.employee-form-field-help {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+@media (max-width: 960px) {
+  .employee-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .employee-form-row,
+  .employee-form-row-address,
+  .employee-form-row-birth-header,
+  .employee-form-row-two-columns {
+    grid-template-columns: 1fr;
+  }
+}

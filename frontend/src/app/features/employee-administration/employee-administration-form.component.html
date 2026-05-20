@@ -1,0 +1,490 @@
+<section class="kt-container-fixed py-4 employee-form-page" aria-labelledby="employee-form-title">
+  <div class="employee-form-layout">
+    <header class="employee-form-page-header">
+      <div class="employee-form-heading">
+        <span class="employee-form-eyebrow">{{ i18n.t('nav.peopleEmployees') }}</span>
+        <h1 id="employee-form-title" class="text-xl font-semibold text-mono">{{ i18n.t(titleKey()) }}</h1>
+        <p class="employee-form-subtitle">{{ i18n.t(subtitleKey()) }}</p>
+      </div>
+    </header>
+
+    <app-detail-action-bar
+      [ariaLabel]="i18n.t('employeeAdministration.form.actions.toolbar')"
+      [backLabel]="i18n.t('employeeAdministration.form.actions.cancel')"
+      [secondaryActions]="secondaryActions()"
+      [primaryAction]="primaryAction()"
+      [backDisabled]="saving()"
+      (backPressed)="goBack()"
+      (actionPressed)="handleAction($event)" />
+
+    @if (loading()) {
+      <section class="kt-card employee-form-state" role="status" aria-live="polite">
+        {{ i18n.t('employeeAdministration.form.loading') }}
+      </section>
+    } @else if (hasError()) {
+      <section class="kt-card employee-form-state employee-form-state-error" role="alert">
+        {{ i18n.t('employeeAdministration.form.errors.load') }}
+      </section>
+    } @else {
+      <form class="employee-form-grid" [formGroup]="form" (ngSubmit)="$event.preventDefault(); submitDisabled() ? null : handleAction('save')">
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-identity">
+          <h2 id="employee-form-identity" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.identity') }}
+          </h2>
+
+          <app-input
+            formControlName="employeeCodeLabel"
+            [label]="i18n.t('employeeAdministration.fields.employeeCode')"
+            [helpText]="helpTextForEmployeeCode()" />
+
+          <app-input
+            formControlName="firstName"
+            [label]="i18n.t('userAdministration.columns.firstName')"
+            [labelRequired]="true"
+            [required]="true"
+            [errorText]="validationMessage('firstName')" />
+
+          <app-input
+            formControlName="lastName"
+            [label]="i18n.t('userAdministration.columns.lastName')"
+            [labelRequired]="true"
+            [required]="true"
+            [errorText]="validationMessage('lastName')" />
+
+          <app-checkbox
+            formControlName="active"
+            [label]="i18n.t('masterData.columns.active')" />
+        </section>
+
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-company">
+          <h2 id="employee-form-company" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.company') }}
+          </h2>
+
+          <app-lookup-select
+            formControlName="companyProfileId"
+            [label]="i18n.t('employeeAdministration.fields.companyProfile')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.companyProfile')"
+            [options]="companyProfileLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('companyProfileId')"
+            (valueChange)="selectCompanyProfile($event)" />
+
+          <app-lookup-select
+            formControlName="officeId"
+            [label]="i18n.t('employeeAdministration.fields.office')"
+            [clearable]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.office')"
+            [options]="officeLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder" />
+        </section>
+
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-contacts">
+          <h2 id="employee-form-contacts" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.contacts') }}
+          </h2>
+
+          <app-input
+            formControlName="email"
+            type="email"
+            [label]="i18n.t('userAdministration.columns.email')"
+            [errorText]="validationMessage('email')" />
+
+          <app-phone-field
+            formControlName="phone"
+            [label]="i18n.t('employeeAdministration.fields.phoneNumber')"
+            [selectedCountryCode]="form.controls.residenceCountry.getRawValue()"
+            [dialCodeLookup]="countryPhoneLookup"
+            [errorText]="validationMessage('phone')" />
+        </section>
+
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-residence">
+          <h2 id="employee-form-residence" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.residence') }}
+          </h2>
+
+          <app-lookup-select
+            formControlName="residenceCountry"
+            [label]="i18n.t('masterData.columns.country')"
+            [clearable]="true"
+            [placeholder]="i18n.t('masterData.form.selectCountry')"
+            [options]="countryLookupOptions()"
+            [initialOption]="selectedResidenceCountryOption()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('residenceCountry')"
+            (optionChange)="selectResidenceCountry($event)" />
+
+          <div class="employee-form-row employee-form-row-address">
+            <app-input
+              class="employee-form-field-address"
+              formControlName="residenceAddressLine1"
+              [label]="i18n.t('companyProfileAdministration.fields.street')"
+              [errorText]="validationMessage('residenceAddressLine1')" />
+
+            <app-input
+              class="employee-form-field-civic"
+              formControlName="residenceStreetNumber"
+              [label]="i18n.t('employeeAdministration.fields.streetNumberShort')"
+              [errorText]="validationMessage('residenceStreetNumber')" />
+          </div>
+
+          <div class="employee-form-row employee-form-row-two-columns">
+            @if (isItalianResidenceSelected()) {
+              <app-lookup-select
+                formControlName="residenceZipLookup"
+                [label]="i18n.t('masterData.columns.postalCode')"
+                [clearable]="true"
+                [placeholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [searchPlaceholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [loadPage]="residenceZipLookup"
+                [initialOption]="selectedResidenceZipOption()"
+                [disabled]="residenceZipLookupDisabled()"
+                [errorText]="validationMessage('residenceGlobalZipCode')"
+                (optionChange)="selectResidenceZipOption($event)" />
+
+              <app-input
+                formControlName="residenceCity"
+                [label]="i18n.t('masterData.columns.city')"
+                [disabled]="true"
+                [errorText]="validationMessage('residenceCity')" />
+            } @else {
+              <app-lookup-select
+                formControlName="residenceZipLookup"
+                [label]="i18n.t('masterData.columns.postalCode')"
+                [clearable]="true"
+                [placeholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [searchPlaceholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [loadPage]="residenceZipLookup"
+                [initialOption]="selectedResidenceZipOption()"
+                [disabled]="residenceZipLookupDisabled()"
+                [createEnabled]="geographyCreateEnabled()"
+                [createDisabled]="!canCreateResidenceZip()"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createZip')"
+                [errorText]="validationMessage('residenceGlobalZipCode')"
+                (optionChange)="selectResidenceZipOption($event)"
+                (createRequested)="openResidenceZipCreateDialog()" />
+
+              <app-input
+                formControlName="residenceCity"
+                [label]="i18n.t('masterData.columns.city')"
+                [disabled]="true"
+                [errorText]="validationMessage('residenceCity')" />
+            }
+          </div>
+
+          @if (isItalianResidenceSelected()) {
+            <app-input
+              formControlName="residenceArea"
+              [label]="i18n.t('employeeAdministration.fields.province')"
+              [disabled]="true"
+              [errorText]="validationMessage('residenceArea')" />
+          } @else {
+            <div class="employee-form-row employee-form-row-two-columns">
+              <app-lookup-select
+                formControlName="residenceRegionLookup"
+                [label]="i18n.t('masterData.columns.region')"
+                [clearable]="true"
+                [placeholder]="i18n.t('companyProfileAdministration.form.placeholders.region')"
+                [searchPlaceholder]="i18n.t('companyProfileAdministration.form.placeholders.region')"
+                [loadPage]="residenceRegionLookup"
+                [initialOption]="selectedResidenceRegionOption()"
+                [closedLabelBuilder]="geographyLookupClosedLabelBuilder"
+                [optionLabelBuilder]="geographyLookupOptionLabelBuilder"
+                [disabled]="residenceRegionLookupDisabled()"
+                [createEnabled]="canCreateResidenceRegion()"
+                [createDisabled]="false"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createRegion')"
+                [errorText]="validationMessage('residenceRegion')"
+                (optionChange)="selectResidenceRegionOption($event)"
+                (createRequested)="openResidenceRegionCreateDialog()" />
+
+              <app-lookup-select
+                formControlName="residenceAreaLookup"
+                [label]="i18n.t('masterData.columns.area')"
+                [clearable]="true"
+                [placeholder]="i18n.t('companyProfileAdministration.form.placeholders.area')"
+                [searchPlaceholder]="i18n.t('companyProfileAdministration.form.placeholders.area')"
+                [loadPage]="residenceAreaLookup"
+                [initialOption]="selectedResidenceAreaOption()"
+                [closedLabelBuilder]="geographyLookupClosedLabelBuilder"
+                [optionLabelBuilder]="geographyLookupOptionLabelBuilder"
+                [disabled]="residenceAreaLookupDisabled()"
+                [createEnabled]="geographyCreateEnabled()"
+                [createDisabled]="!canCreateResidenceArea()"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createArea')"
+                [errorText]="validationMessage('residenceArea')"
+                (optionChange)="selectResidenceAreaOption($event)"
+                (createRequested)="openResidenceAreaCreateDialog()" />
+            </div>
+          }
+
+          <app-input
+            formControlName="residenceAddressLine2"
+            [label]="i18n.t('employeeAdministration.fields.residenceAddressLine2')"
+            [errorText]="validationMessage('residenceAddressLine2')" />
+
+          <p class="employee-form-field-help">
+            {{ i18n.t(lookupNoteKey(isItalianResidenceSelected())) }}
+          </p>
+        </section>
+
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-identifiers">
+          <h2 id="employee-form-identifiers" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.identifiers') }}
+          </h2>
+
+          <app-input formControlName="fiscalCode" [label]="i18n.t('employeeAdministration.fields.fiscalCode')" [errorText]="validationMessage('fiscalCode')" />
+          <app-input formControlName="nationalIdentifier" [label]="i18n.t('employeeAdministration.fields.nationalIdentifier')" [errorText]="validationMessage('nationalIdentifier')" />
+          <app-lookup-select
+            formControlName="nationalIdentifierType"
+            [label]="i18n.t('employeeAdministration.fields.nationalIdentifierType')"
+            [clearable]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.nationalIdentifierType')"
+            [options]="nationalIdentifierTypeLookupOptions()"
+            [closedLabelBuilder]="nationalIdentifierTypeClosedLabelBuilder"
+            [optionLabelBuilder]="nationalIdentifierTypeOptionLabelBuilder"
+            [errorText]="validationMessage('nationalIdentifierType')" />
+        </section>
+
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-birth">
+          <h2 id="employee-form-birth" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.birth') }}
+          </h2>
+
+          <div class="employee-form-row employee-form-row-birth-header">
+            <app-date-time-field formControlName="birthDate" [label]="i18n.t('employeeAdministration.fields.birthDate')" [mode]="'date'" />
+
+            <app-lookup-select
+              formControlName="birthCountry"
+              [label]="i18n.t('employeeAdministration.fields.birthCountry')"
+              [clearable]="true"
+              [placeholder]="i18n.t('masterData.form.selectCountry')"
+              [options]="birthCountryLookupOptions()"
+              [initialOption]="selectedBirthCountryOption()"
+              [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+              [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+              [errorText]="validationMessage('birthCountry')"
+              (optionChange)="selectBirthCountry($event)" />
+          </div>
+
+          <div class="employee-form-row employee-form-row-two-columns">
+            @if (isItalianBirthSelected()) {
+              <app-lookup-select
+                formControlName="birthZipLookup"
+                [label]="i18n.t('masterData.columns.postalCode')"
+                [clearable]="true"
+                [placeholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [searchPlaceholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [loadPage]="birthZipLookup"
+                [initialOption]="selectedBirthZipOption()"
+                [disabled]="birthZipLookupDisabled()"
+                (optionChange)="selectBirthZipOption($event)" />
+
+              <app-input
+                formControlName="birthCity"
+                [label]="i18n.t('masterData.columns.city')"
+                [disabled]="true"
+                [errorText]="validationMessage('birthCity')" />
+            } @else {
+              <app-lookup-select
+                formControlName="birthZipLookup"
+                [label]="i18n.t('masterData.columns.postalCode')"
+                [clearable]="true"
+                [placeholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [searchPlaceholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [loadPage]="birthZipLookup"
+                [initialOption]="selectedBirthZipOption()"
+                [disabled]="birthZipLookupDisabled()"
+                [createEnabled]="geographyCreateEnabled()"
+                [createDisabled]="!canCreateBirthZip()"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createZip')"
+                (optionChange)="selectBirthZipOption($event)"
+                (createRequested)="openBirthZipCreateDialog()" />
+
+              <app-input
+                formControlName="birthCity"
+                [label]="i18n.t('masterData.columns.city')"
+                [disabled]="true"
+                [errorText]="validationMessage('birthCity')" />
+            }
+          </div>
+
+          @if (isItalianBirthSelected()) {
+            <app-input
+              formControlName="birthArea"
+              [label]="i18n.t('employeeAdministration.fields.province')"
+              [disabled]="true"
+              [errorText]="validationMessage('birthArea')" />
+          } @else {
+            <div class="employee-form-row employee-form-row-two-columns">
+              <app-lookup-select
+                formControlName="birthRegionLookup"
+                [label]="i18n.t('masterData.columns.region')"
+                [clearable]="true"
+                [placeholder]="i18n.t('companyProfileAdministration.form.placeholders.region')"
+                [searchPlaceholder]="i18n.t('companyProfileAdministration.form.placeholders.region')"
+                [loadPage]="birthRegionLookup"
+                [initialOption]="selectedBirthRegionOption()"
+                [closedLabelBuilder]="geographyLookupClosedLabelBuilder"
+                [optionLabelBuilder]="geographyLookupOptionLabelBuilder"
+                [disabled]="birthRegionLookupDisabled()"
+                [createEnabled]="canCreateBirthRegion()"
+                [createDisabled]="false"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createRegion')"
+                [errorText]="validationMessage('birthRegion')"
+                (optionChange)="selectBirthRegionOption($event)"
+                (createRequested)="openBirthRegionCreateDialog()" />
+
+              <app-lookup-select
+                formControlName="birthAreaLookup"
+                [label]="i18n.t('masterData.columns.area')"
+                [clearable]="true"
+                [placeholder]="i18n.t('companyProfileAdministration.form.placeholders.area')"
+                [searchPlaceholder]="i18n.t('companyProfileAdministration.form.placeholders.area')"
+                [loadPage]="birthAreaLookup"
+                [initialOption]="selectedBirthAreaOption()"
+                [closedLabelBuilder]="geographyLookupClosedLabelBuilder"
+                [optionLabelBuilder]="geographyLookupOptionLabelBuilder"
+                [disabled]="birthAreaLookupDisabled()"
+                [createEnabled]="geographyCreateEnabled()"
+                [createDisabled]="!canCreateBirthArea()"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createArea')"
+                [errorText]="validationMessage('birthArea')"
+                (optionChange)="selectBirthAreaOption($event)"
+                (createRequested)="openBirthAreaCreateDialog()" />
+            </div>
+          }
+
+          <p class="employee-form-field-help">
+            {{ i18n.t(lookupNoteKey(isItalianBirthSelected())) }}
+          </p>
+        </section>
+
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-personal">
+          <h2 id="employee-form-personal" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.personalData') }}
+          </h2>
+
+          <app-lookup-select
+            formControlName="gender"
+            [label]="i18n.t('employeeAdministration.fields.gender')"
+            [clearable]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.gender')"
+            [options]="genderLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('gender')" />
+          <app-lookup-select
+            formControlName="maritalStatus"
+            [label]="i18n.t('employeeAdministration.fields.maritalStatus')"
+            [clearable]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.maritalStatus')"
+            [options]="maritalStatusLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('maritalStatus')" />
+          <app-checkbox
+            formControlName="hasChildren"
+            [label]="i18n.t('employeeAdministration.fields.hasChildren')"
+            (checkedChange)="toggleHasChildren($event)" />
+          <app-input
+            formControlName="childrenCount"
+            type="number"
+            [label]="i18n.t('employeeAdministration.fields.childrenCount')"
+            [errorText]="validationMessage('childrenCount')" />
+        </section>
+
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-emergency">
+          <h2 id="employee-form-emergency" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.emergencyContact') }}
+          </h2>
+
+          <app-input formControlName="emergencyContactName" [label]="i18n.t('employeeAdministration.fields.emergencyContactName')" [errorText]="validationMessage('emergencyContactName')" />
+          <app-phone-field
+            formControlName="emergencyPhone"
+            [label]="i18n.t('employeeAdministration.fields.emergencyContactPhoneNumber')"
+            [selectedCountryCode]="form.controls.residenceCountry.getRawValue()"
+            [dialCodeLookup]="countryPhoneLookup"
+            [errorText]="validationMessage('emergencyPhone')" />
+        </section>
+
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-work">
+          <h2 id="employee-form-work" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.workData') }}
+          </h2>
+
+          <app-lookup-select
+            formControlName="department"
+            [label]="i18n.t('employeeAdministration.fields.department')"
+            [clearable]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.department')"
+            [options]="departmentLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('department')" />
+          <app-lookup-select
+            formControlName="jobTitle"
+            [label]="i18n.t('employeeAdministration.fields.jobTitle')"
+            [clearable]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.jobTitle')"
+            [options]="jobTitleLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('jobTitle')" />
+          <app-lookup-select
+            formControlName="contractType"
+            [label]="i18n.t('employeeAdministration.fields.contractType')"
+            [clearable]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.contractType')"
+            [options]="contractTypeLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('contractType')" />
+          <app-lookup-select
+            formControlName="employmentStatus"
+            [label]="i18n.t('employeeAdministration.fields.employmentStatus')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.employmentStatus')"
+            [options]="employmentStatusLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('employmentStatus')" />
+          <app-lookup-select
+            formControlName="workMode"
+            [label]="i18n.t('employeeAdministration.fields.workMode')"
+            [clearable]="true"
+            [placeholder]="i18n.t('employeeAdministration.form.placeholders.workMode')"
+            [options]="workModeLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('workMode')" />
+          <app-date-time-field formControlName="hireDate" [label]="i18n.t('employeeAdministration.fields.hireDate')" [mode]="'date'" />
+          <app-date-time-field formControlName="terminationDate" [label]="i18n.t('employeeAdministration.fields.terminationDate')" [mode]="'date'" />
+        </section>
+
+        <section class="kt-card employee-form-card" aria-labelledby="employee-form-privacy">
+          <h2 id="employee-form-privacy" class="employee-form-card-title">
+            {{ i18n.t('employeeAdministration.sections.privacy') }}
+          </h2>
+
+          <app-date-time-field formControlName="gdprConsentAt" [label]="i18n.t('employeeAdministration.fields.gdprConsentAt')" [mode]="'datetime'" />
+          <app-date-time-field formControlName="privacyPolicyAcceptedAt" [label]="i18n.t('employeeAdministration.fields.privacyPolicyAcceptedAt')" [mode]="'datetime'" />
+        </section>
+      </form>
+    }
+  </div>
+</section>
+
+@if (geographyDialog(); as dialogConfig) {
+  <app-company-profile-geography-create-dialog
+    [config]="dialogConfig"
+    [submitting]="geographyDialogSubmitting()"
+    (cancel)="closeGeographyDialog()"
+    (submitRequested)="submitGeographyCreateDialog($event)" />
+}

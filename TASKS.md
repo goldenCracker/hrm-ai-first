@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.10
+Versione: 3.13
 Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
@@ -6802,13 +6802,13 @@ Task enterprise / phase 2.
 
 ### TASK-069 - Employee detail profile foundation
 
-Stato: TODO
+Stato: DONE
 
-Tipo: Frontend / Core HR UI
+Tipo: Backend / Frontend / Core HR UI
 
 Obiettivo:
 
-Rafforzare la scheda dipendente come punto centrale HR, organizzando meglio il dettaglio `Employee` e predisponendo sezioni future collegate a ferie, documenti, dispositivi, contratti e payroll.
+Rafforzare la scheda dipendente come punto centrale HR, organizzando meglio il dettaglio `Employee`, aggiungendo una lista amministrativa foundation, introducendo il read completo dei campi persistiti con DTO separati lista/dettaglio, chiudendo il gap di tenant isolation e completando il CRUD amministrativo Employee con create/edit/delete fisico protetto da relazioni.
 
 Modello consigliato:
 
@@ -6819,9 +6819,22 @@ Modello consigliato:
 
 Scope:
 
+- introdurre una route lista Employee coerente con le administration page esistenti, con accesso al dettaglio validato;
 - introdurre o consolidare una route dettaglio Employee coerente con le administration page esistenti;
-- organizzare la scheda in sezioni leggibili: identita, dati HR/organizzazione, contatti, indirizzo/residenza, lifecycle e riferimenti aziendali;
+- introdurre route create/edit Employee coerenti con la scheda validata;
+- mantenere gli endpoint esistenti `GET /api/core-hr/employees` e `GET /api/core-hr/employees/{id}`;
+- introdurre DTO separati `EmployeeListResponse` e `EmployeeDetailResponse`;
+- introdurre DTO amministrativi dedicati per create/update Employee;
+- mantenere la lista sintetica e spostare i campi personali/sensibili solo nel dettaglio;
+- rendere il read Employee tenant-scoped tramite tenant del caller su lista e dettaglio;
+- introdurre endpoint amministrativi separati `POST /api/admin/employees`, `PUT /api/admin/employees/{id}`, `DELETE /api/admin/employees/{id}`;
+- auto-generare `employeeCode` backend tenant-scoped formato `EM###` senza input UI;
+- validare `companyProfile` / `office` nel tenant corrente su create/update;
+- consentire delete fisico solo per Employee non referenziati, con `409 Conflict` se esistono relazioni;
+- riusare `DataTableComponent` e il pattern lista amministrativa esistente con loading, error, empty state, ricerca locale e paginazione locale lato frontend finche l API resta non paginata;
+- organizzare la scheda in sezioni leggibili: identita, azienda e sede, contatti, residenza, identificativi, nascita, dati personali, contatto emergenza, dati lavorativi, privacy/GDPR e audit;
 - riusare `DetailActionBar`, card/panel pattern esistenti, `app-status-badge` dove coerente, i18n runtime `it` / `fr` / `en` e permission visibility gia disponibile;
+- collegare route e sidebar `People > Employees` nel rispetto dei permessi `EMPLOYEE`;
 - predisporre sezioni/tab read-only o empty-state per collegamenti futuri a:
   - richieste ferie/permessi;
   - payroll documents;
@@ -6836,27 +6849,45 @@ Vincoli:
 
 - non riprendere i subtask LeaveRequest / HolidayCalendar messi in pausa;
 - non introdurre payroll upload/download, balance engine, contract CRUD o assignment workflow in questo task;
-- non creare nuove API backend salvo esplicito subtask separato;
 - non introdurre redesign globale o nuove librerie UI;
 - non duplicare componenti shared se esistono pattern riusabili;
 - mantenere backend e frontend permission model coerenti con le risorse gia seedate.
 
 Output atteso:
 
-- scheda Employee piu strutturata e consultabile;
+- lista Employee amministrativa foundation disponibile e navigabile;
+- scheda Employee completa e organizzata in sezioni;
+- read backend Employee con DTO separati lista/dettaglio e tenant isolation applicata;
+- form amministrativi Employee create/edit disponibili su `/admin/employees/new` e `/admin/employees/:id/edit`;
+- delete fisico Employee disponibile dal detail con conferma e blocco relazioni;
 - foundation UI pronta a ospitare i futuri collegamenti HR senza funzionalita finte;
 - i18n completo `it` / `fr` / `en`;
-- test/build frontend coerenti con il perimetro implementato.
+- documentazione aggiornata (`TASKS.md`, `ROADMAP.md`, `DECISIONS.md`, `docs/analysis/employee-field-inventory.md`);
+- test/build backend e frontend coerenti con il perimetro implementato.
 
 Fuori scope:
 
-- CRUD Employee enterprise completo;
 - payroll document upload/consultation operativo;
 - saldo ferie/permessi;
 - contratti operativi;
 - dispositivi assignment workflow oltre ai link/read-only gia supportati;
 - notifiche email;
 - nuove regole RBAC.
+
+Validazione eseguita:
+
+- dettaglio Employee foundation implementato e validato manualmente come precondizione del proseguimento task;
+- lista amministrativa Employee aggiunta su `/admin/employees` con route dettaglio `/admin/employees/:id`;
+- form amministrativi Employee aggiunti su `/admin/employees/new` e `/admin/employees/:id/edit`;
+- delete fisico Employee aggiunto dal detail con conferma esplicita e ritorno alla lista;
+- voce sidebar `People > Employees` collegata con visibility basata sul modulo permessi `employees`;
+- backend riallineato con `EmployeeListResponse` per la lista, `EmployeeDetailResponse` per il dettaglio e query tenant-scoped su repository/service;
+- backend esteso con endpoint admin CRUD separati, `employeeCode` auto-generato `EM###`, validazioni tenant-scoped su company/office e bootstrap RBAC Employee CRUD tramite migration dati `V48`;
+- il dettaglio Employee ora espone tutti i campi persistiti in entity, con lista invariata lato privacy;
+- documentazione task/roadmap/decision/inventory aggiornata;
+- test backend `.\mvnw.cmd test` eseguiti con successo;
+- build frontend `npm.cmd run build` eseguita con successo;
+- test frontend `npm.cmd test` eseguiti con successo.
 
 ### TASK-070 - UI PayrollDocument foundation
 
@@ -6957,6 +6988,9 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.13 | 2026-05-20 | `TASK-069` esteso e completato come Employee administration CRUD foundation: lista `/admin/employees` sintetica, dettaglio `/admin/employees/:id` completo, create/edit `/admin/employees/new` e `/admin/employees/:id/edit`, delete fisico protetto da relazioni, `employeeCode` backend `EM###`, migration dati `V48`, documentazione aggiornata e test backend/frontend/build eseguiti. |
+| 3.12 | 2026-05-20 | `TASK-069` completato come estensione cross-stack Employee: lista `/admin/employees` mantenuta sintetica, dettaglio `/admin/employees/:id` esteso a tutti i campi persistiti, DTO backend separati lista/dettaglio, tenant isolation read applicata, documentazione aggiornata e test backend/frontend/build eseguiti. |
+| 3.11 | 2026-05-20 | `TASK-069` completato lato frontend: foundation Employee con dettaglio strutturato, lista amministrativa `/admin/employees`, navigazione lista -> dettaglio, voce sidebar `People > Employees`, i18n `it/fr/en` e build/test frontend verdi; nessuna modifica backend. |
 | 3.10 | 2026-05-20 | Backlog aggiornato dopo merge PR #144: messi in pausa i subtask residui LeaveRequest / HolidayCalendar (`TASK-068.19`, `TASK-068.24`..`TASK-068.27`), inserito `TASK-069 - Employee detail profile foundation` come prossimo focus sulla scheda dipendente e rinumerati i task top-level successivi fino a `TASK-079`; nessuna modifica applicativa. |
 | 3.09 | 2026-05-19 | `TASK-068.23` completato: hardening governance `HolidayCalendar` su coerenza `CompanyProfile`/country, validazioni create/update/activate, blocco del cambio country incoerente su `CompanyProfile`, guidance UI amministrativa, i18n `it/fr/en` e aggiornamento `DEC-045` senza migrazioni o modifiche al calcolo LeaveRequest. |
 | 3.08 | 2026-05-19 | `TASK-068.22` completato: supporto LeaveRequest `FULL_DAY` / `HALF_DAY` / `HOURLY` con binding a `LeaveRequestType.unitType`, migration Flyway `V47`, validazioni backend/frontend, overview mensile aggiornata, i18n `it/fr/en` e test backend/frontend/build eseguiti. |
