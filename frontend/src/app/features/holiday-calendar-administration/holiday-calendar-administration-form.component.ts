@@ -5,7 +5,6 @@ import { catchError, finalize, forkJoin, map, of, Subscription, switchMap, take 
 
 import { AuthService } from '../../core/auth/auth.service';
 import { AuthenticatedUser } from '../../core/auth/auth.models';
-import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { CompanyProfileAdministrationCompanyProfileListItem, CompanyProfileAdministrationQuery } from '../company-profile-administration/company-profile-administration.models';
@@ -25,6 +24,7 @@ import {
   HolidayCalendarAdministrationCalendarUpdateRequest,
   HolidayCalendarScope
 } from './holiday-calendar-administration.models';
+import { resolveHolidayCalendarAdministrationApiErrorMessage } from './holiday-calendar-administration-error.util';
 import { HolidayCalendarAdministrationService } from './holiday-calendar-administration.service';
 
 type HolidayCalendarAdministrationFormMode = 'create' | 'edit';
@@ -48,11 +48,15 @@ function yearRangeValidator(): ValidatorFn {
   };
 }
 
-function calendarScopeValidator(platformScope: () => boolean): ValidatorFn {
+function calendarScopeValidator(
+  platformScope: () => boolean,
+  companyProfileCountryIdResolver: (companyProfileId: string) => string | null
+): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const scope = String(control.get('scope')?.value ?? '').trim() as HolidayCalendarScope | '';
     const tenantId = String(control.get('tenantId')?.value ?? '').trim();
     const companyProfileId = String(control.get('companyProfileId')?.value ?? '').trim();
+    const countryId = String(control.get('countryId')?.value ?? '').trim();
 
     if (!scope) {
       return { scopeRequired: true };
@@ -79,6 +83,11 @@ function calendarScopeValidator(platformScope: () => boolean): ValidatorFn {
 
     if (!companyProfileId) {
       return { companyProfileRequired: true };
+    }
+
+    const companyProfileCountryId = companyProfileCountryIdResolver(companyProfileId);
+    if (countryId && companyProfileCountryId && companyProfileCountryId !== countryId) {
+      return { companyProfileCountryMismatch: true };
     }
 
     return null;
@@ -122,9 +131,11 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
   protected readonly platformScope = signal(false);
   protected readonly currentTenantId = signal('');
   protected readonly currentTenantLabel = signal('');
+  protected readonly selectedCountryIdSignal = signal('');
+  protected readonly countryCatalog = signal<readonly LookupOption[]>([]);
   protected readonly calendar = signal<HolidayCalendarAdministrationCalendarDetail | null>(null);
   protected readonly tenantOptions = signal<readonly LookupOption[]>([]);
-  protected readonly companyProfileOptions = signal<readonly LookupOption[]>([]);
+  protected readonly companyProfileCatalog = signal<readonly LookupOption[]>([]);
   protected readonly tenantsUnavailable = signal(false);
   protected readonly companyProfilesLoading = signal(false);
   protected readonly companyProfilesUnavailable = signal(false);
@@ -156,7 +167,21 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
 
     return baseOptions;
   });
-  protected readonly countryLookup = (query: LookupQuery) => this.lookupService.findCountryLookups(query);
+  protected readonly companyProfileOptions = computed<readonly LookupOption[]>(() => {
+    const selectedCountryId = this.form.controls.countryId.getRawValue().trim();
+    const companyProfiles = this.companyProfileCatalog();
+    if (!selectedCountryId) {
+      return companyProfiles;
+    }
+
+    return companyProfiles.filter((option) => (option.metadata?.['countryId'] ?? '') === selectedCountryId);
+  });
+  protected readonly countryLookup = (query: LookupQuery) => this.lookupService.findCountryLookups(query).pipe(
+    map((page) => {
+      this.mergeCountryCatalog(page.content);
+      return page;
+    })
+  );
   protected readonly referenceLookupClosedLabelBuilder = (option: LookupOption): string => `${option.name} (${option.code})`;
   protected readonly referenceLookupOptionLabelBuilder = (option: LookupOption): string => `${option.name} (${option.code})`;
 
@@ -169,7 +194,10 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
     tenantLabel: [{ value: '', disabled: true }],
     companyProfileId: ['']
   }, {
-    validators: calendarScopeValidator(() => this.platformScope())
+    validators: calendarScopeValidator(
+      () => this.platformScope(),
+      (companyProfileId) => this.companyProfileCountryId(companyProfileId)
+    )
   });
 
   constructor() {
@@ -210,12 +238,16 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
     return this.platformScope();
   }
 
+  protected showsScopeField(): boolean {
+    return this.platformScope();
+  }
+
   protected showsTenantField(): boolean {
     return this.selectedScope() !== 'GLOBAL';
   }
 
   protected showsCompanyProfileField(): boolean {
-    return this.selectedScope() === 'COMPANY_PROFILE';
+    return !this.platformScope() || this.selectedScope() === 'COMPANY_PROFILE';
   }
 
   protected submitDisabled(): boolean {
@@ -237,14 +269,15 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
   }
 
   protected selectScope(value: string | Event): void {
-    const scope = this.lookupValue(value) as HolidayCalendarScope | '';
+    const requestedScope = this.lookupValue(value) as HolidayCalendarScope | '';
+    const scope = this.platformScope() ? requestedScope : 'COMPANY_PROFILE';
     this.form.controls.scope.setValue(scope);
     this.form.controls.companyProfileId.setValue('');
 
     if (scope === 'GLOBAL') {
       this.form.controls.tenantId.setValue('');
       this.form.controls.tenantLabel.setValue('');
-      this.companyProfileOptions.set([]);
+      this.companyProfileCatalog.set([]);
       this.companyProfilesUnavailable.set(false);
       this.form.updateValueAndValidity({ emitEvent: false });
       return;
@@ -263,7 +296,7 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
     if (tenantId) {
       this.loadCompanyProfilesForTenant(tenantId);
     } else {
-      this.companyProfileOptions.set([]);
+      this.companyProfileCatalog.set([]);
     }
     this.form.updateValueAndValidity({ emitEvent: false });
   }
@@ -277,10 +310,47 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
     if (tenantId && this.selectedScope() !== 'GLOBAL') {
       this.loadCompanyProfilesForTenant(tenantId);
     } else {
-      this.companyProfileOptions.set([]);
+      this.companyProfileCatalog.set([]);
       this.companyProfilesUnavailable.set(false);
     }
 
+    this.form.updateValueAndValidity({ emitEvent: false });
+  }
+
+  protected selectCountry(value: string | Event): void {
+    const countryId = this.lookupValue(value);
+    this.form.controls.countryId.setValue(countryId);
+    this.selectedCountryIdSignal.set(countryId);
+    const selectedCompanyProfileId = this.form.controls.companyProfileId.getRawValue().trim();
+    if (selectedCompanyProfileId && !this.companyProfileOptions().some((option) => option.id === selectedCompanyProfileId)) {
+      this.form.controls.companyProfileId.setValue('');
+    }
+    this.form.updateValueAndValidity({ emitEvent: false });
+  }
+
+  protected selectCompanyProfile(option: LookupOption | null): void {
+    if (!option) {
+      this.form.updateValueAndValidity({ emitEvent: false });
+      return;
+    }
+
+    this.form.controls.companyProfileId.setValue(option.id);
+    const companyProfileCountryId = option.metadata?.['countryId'] ?? '';
+    const companyProfileCountryCode = option.metadata?.['countryCode'] ?? '';
+    const companyProfileCountryName = option.metadata?.['countryName'] ?? '';
+    if (companyProfileCountryId) {
+      this.mergeCountryCatalog([{
+        id: companyProfileCountryId,
+        code: companyProfileCountryCode,
+        name: companyProfileCountryName
+      }]);
+      this.form.controls.countryId.setValue(companyProfileCountryId);
+      this.selectedCountryIdSignal.set(companyProfileCountryId);
+    }
+
+    if (!this.platformScope()) {
+      this.form.controls.scope.setValue('COMPANY_PROFILE');
+    }
     this.form.updateValueAndValidity({ emitEvent: false });
   }
 
@@ -376,6 +446,9 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
       if (this.form.hasError('companyProfileRequired')) {
         return this.i18n.t('holidayCalendar.form.validation.companyProfileRequired');
       }
+      if (this.form.hasError('companyProfileCountryMismatch')) {
+        return this.i18n.t('holidayCalendar.form.validation.companyProfileCountryMismatch');
+      }
       if (this.form.hasError('invalidGlobalContext') || this.form.hasError('invalidTenantContext')) {
         return this.i18n.t('holidayCalendar.form.validation.invalidScopeContext');
       }
@@ -405,26 +478,65 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
       return this.i18n.t('holidayCalendar.form.companyProfileLookupUnavailable');
     }
 
+    if (this.form.hasError('companyProfileCountryMismatch')) {
+      return this.i18n.t('holidayCalendar.form.companyProfileCountryMismatchHelp');
+    }
+
     return this.i18n.t('holidayCalendar.form.companyProfileHint');
   }
 
   protected scopeHelpText(): string {
-    return this.i18n.t('holidayCalendar.form.scopeHelp');
+    return this.i18n.t(this.platformScope()
+      ? 'holidayCalendar.form.scopeHelp'
+      : 'holidayCalendar.form.scopeHelpTenantAdmin');
+  }
+
+  protected countryHelpText(): string {
+    const selectedCompanyProfile = this.selectedCompanyProfileOption();
+    if (!selectedCompanyProfile) {
+      return this.showsCompanyProfileField()
+        ? this.i18n.t('holidayCalendar.form.countryHelp')
+        : '';
+    }
+
+    const companyProfileCountryName = selectedCompanyProfile.metadata?.['countryName'] ?? '';
+    const companyProfileCountryCode = selectedCompanyProfile.metadata?.['countryCode'] ?? '';
+    const companyProfileCountryLabel = companyProfileCountryName && companyProfileCountryCode
+      ? `${companyProfileCountryName} (${companyProfileCountryCode})`
+      : companyProfileCountryName || companyProfileCountryCode || this.i18n.t('holidayCalendar.values.none');
+
+    return `${this.i18n.t('holidayCalendar.form.companyProfileCountryHelp')} ${companyProfileCountryLabel}`;
+  }
+
+  protected scopeSummaryHelpText(): string {
+    const scope = this.selectedScope();
+    if (!scope) {
+      return this.i18n.t('holidayCalendar.form.scopeSummaryEmpty');
+    }
+
+    return `${this.i18n.t('holidayCalendar.form.scopeSummaryLabel')} ${this.scopeSummaryText(scope)}`;
   }
 
   protected selectedCountryInitialOption(): LookupOption | null {
     const selectedCountryId = this.form.controls.countryId.getRawValue().trim();
+    const cachedCountry = this.countryCatalog().find((option) => option.id === selectedCountryId);
+    if (cachedCountry) {
+      return cachedCountry;
+    }
+
     const country = this.calendar()?.country;
 
     if (!selectedCountryId || !country || country.id !== selectedCountryId) {
       return null;
     }
 
-    return {
+    const option = {
       id: country.id,
       code: country.code,
       name: country.name
     };
+    this.mergeCountryCatalog([option]);
+    return option;
   }
 
   private load(): void {
@@ -479,7 +591,14 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
       )
       .subscribe({
         next: ({ authenticatedUser, detail, companyProfileOptions }) => {
-          this.companyProfileOptions.set(companyProfileOptions);
+          this.companyProfileCatalog.set(companyProfileOptions);
+          if (detail?.country) {
+            this.mergeCountryCatalog([{
+              id: detail.country.id,
+              code: detail.country.code,
+              name: detail.country.name
+            }]);
+          }
           if (detail) {
             this.populateEditForm(authenticatedUser, detail);
             return;
@@ -494,7 +613,7 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
   }
 
   private populateCreateForm(authenticatedUser: AuthenticatedUser): void {
-    const scope: HolidayCalendarScope = this.platformScope() ? 'GLOBAL' : 'TENANT';
+    const scope: HolidayCalendarScope = this.platformScope() ? 'GLOBAL' : 'COMPANY_PROFILE';
     const tenantId = this.platformScope() ? '' : authenticatedUser.tenantId;
     const currentYear = String(new Date().getFullYear());
 
@@ -507,27 +626,32 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
       tenantLabel: this.platformScope() ? '' : this.currentTenantLabel(),
       companyProfileId: ''
     });
+    this.selectedCountryIdSignal.set('');
 
     if (!this.platformScope() && tenantId) {
       this.loadCompanyProfilesForTenant(tenantId);
     }
+    this.form.updateValueAndValidity({ emitEvent: false });
   }
 
   private populateEditForm(authenticatedUser: AuthenticatedUser, detail: HolidayCalendarAdministrationCalendarDetail): void {
+    const scope: HolidayCalendarScope = this.platformScope() ? detail.scope : 'COMPANY_PROFILE';
     this.form.reset({
       name: detail.name,
       countryId: detail.country.id,
       year: String(detail.year),
-      scope: detail.scope,
+      scope,
       tenantId: detail.tenant?.id ?? (!this.platformScope() ? authenticatedUser.tenantId : ''),
       tenantLabel: detail.tenant ? this.referenceValue(detail.tenant) : this.currentTenantLabel(),
       companyProfileId: detail.companyProfile?.id ?? ''
     });
+    this.selectedCountryIdSignal.set(detail.country.id);
 
     if (!this.platformScope()) {
       this.form.controls.tenantId.setValue(detail.tenant?.id ?? authenticatedUser.tenantId);
       this.form.controls.tenantLabel.setValue(detail.tenant ? this.referenceValue(detail.tenant) : this.currentTenantLabel());
     }
+    this.form.updateValueAndValidity({ emitEvent: false });
   }
 
   private loadTenantOptions() {
@@ -557,7 +681,12 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
         const options = page.content.map((companyProfile: CompanyProfileAdministrationCompanyProfileListItem) => ({
           id: companyProfile.id,
           code: companyProfile.code,
-          name: companyProfile.tradeName || companyProfile.legalName
+          name: companyProfile.tradeName || companyProfile.legalName,
+          metadata: {
+            countryId: companyProfile.country.id,
+            countryCode: companyProfile.country.code,
+            countryName: companyProfile.country.name
+          }
         }));
 
         if (initialCompanyProfile && !options.some((option) => option.id === initialCompanyProfile.id)) {
@@ -579,7 +708,7 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
     this.companyProfilesUnavailable.set(false);
 
     if (!normalizedTenantId) {
-      this.companyProfileOptions.set([]);
+      this.companyProfileCatalog.set([]);
       this.companyProfilesLoading.set(false);
       return;
     }
@@ -595,16 +724,22 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
           const options = page.content.map((companyProfile) => ({
             id: companyProfile.id,
             code: companyProfile.code,
-            name: companyProfile.tradeName || companyProfile.legalName
+            name: companyProfile.tradeName || companyProfile.legalName,
+            metadata: {
+              countryId: companyProfile.country.id,
+              countryCode: companyProfile.country.code,
+              countryName: companyProfile.country.name
+            }
           }));
-          this.companyProfileOptions.set(options);
+          this.companyProfileCatalog.set(options);
           const selectedCompanyProfileId = this.form.controls.companyProfileId.getRawValue().trim();
-          if (selectedCompanyProfileId && !options.some((option) => option.id === selectedCompanyProfileId)) {
+          if (selectedCompanyProfileId && !this.companyProfileOptions().some((option) => option.id === selectedCompanyProfileId)) {
             this.form.controls.companyProfileId.setValue('');
           }
+          this.form.updateValueAndValidity({ emitEvent: false });
         },
         error: () => {
-          this.companyProfileOptions.set([]);
+          this.companyProfileCatalog.set([]);
           this.companyProfilesUnavailable.set(true);
         }
       });
@@ -676,7 +811,52 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
     fallbackKey: I18nKey,
     statusKeys?: Partial<Record<number, I18nKey>>
   ): string {
-    return resolveApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
+    return resolveHolidayCalendarAdministrationApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
+  }
+
+  private companyProfileCountryId(companyProfileId: string): string | null {
+    return this.companyProfileCatalog().find((option) => option.id === companyProfileId)?.metadata?.['countryId'] ?? null;
+  }
+
+  private selectedCompanyProfileOption(): LookupOption | null {
+    const selectedCompanyProfileId = this.form.controls.companyProfileId.getRawValue().trim();
+    return this.companyProfileCatalog().find((option) => option.id === selectedCompanyProfileId) ?? null;
+  }
+
+  private scopeSummaryText(scope: HolidayCalendarScope): string {
+    const selectedCountryId = this.form.controls.countryId.getRawValue().trim();
+    const selectedCountry = this.countryCatalog().find((option) => option.id === selectedCountryId)
+      ?? (() => {
+        const detailCountry = this.calendar()?.country;
+        if (!detailCountry || detailCountry.id !== selectedCountryId) {
+          return null;
+        }
+
+        return {
+          id: detailCountry.id,
+          code: detailCountry.code,
+          name: detailCountry.name
+        };
+      })();
+    const countryLabel = selectedCountry ? this.referenceLookupClosedLabelBuilder(selectedCountry) : this.i18n.t('holidayCalendar.values.none');
+
+    switch (scope) {
+      case 'GLOBAL':
+        return `${this.i18n.t('holidayCalendar.scope.global')} - ${countryLabel}`;
+      case 'TENANT': {
+        const tenantLabel = this.form.controls.tenantLabel.getRawValue().trim() || this.currentTenantLabel();
+        return `${this.i18n.t('holidayCalendar.scope.tenant')} - ${tenantLabel} - ${countryLabel}`;
+      }
+      case 'COMPANY_PROFILE': {
+        const companyProfile = this.selectedCompanyProfileOption();
+        const companyProfileLabel = companyProfile
+          ? this.referenceLookupClosedLabelBuilder(companyProfile)
+          : this.i18n.t('holidayCalendar.values.none');
+        return `${this.i18n.t('holidayCalendar.scope.companyProfile')} - ${companyProfileLabel} - ${countryLabel}`;
+      }
+      default:
+        return this.i18n.t('holidayCalendar.form.scopeSummaryEmpty');
+    }
   }
 
   private lookupValue(value: string | Event): string {
@@ -685,5 +865,17 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
     }
 
     return (value.target as HTMLSelectElement).value;
+  }
+
+  private mergeCountryCatalog(options: readonly LookupOption[]): void {
+    if (!options.length) {
+      return;
+    }
+
+    const countriesById = new Map(this.countryCatalog().map((option) => [option.id, option]));
+    for (const option of options) {
+      countriesById.set(option.id, option);
+    }
+    this.countryCatalog.set(Array.from(countriesById.values()));
   }
 }

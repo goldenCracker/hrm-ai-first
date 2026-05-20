@@ -1,5 +1,7 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.calendar.HolidayCalendar;
+import com.odsoftware.hrm.entity.calendar.HolidayCalendarScope;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.master.CompanyProfileType;
@@ -7,6 +9,7 @@ import com.odsoftware.hrm.entity.master.Country;
 import com.odsoftware.hrm.entity.master.GlobalZipCode;
 import com.odsoftware.hrm.entity.master.GlobalZipCodeSourceType;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
+import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
@@ -74,6 +77,9 @@ class CompanyProfileAdministrationControllerTests {
 
 	@Autowired
 	private GlobalZipCodeRepository globalZipCodeRepository;
+
+	@Autowired
+	private HolidayCalendarRepository holidayCalendarRepository;
 
 	@Test
 	@WithMockUser
@@ -256,6 +262,42 @@ class CompanyProfileAdministrationControllerTests {
 		assertThat(reloaded.getWorkingSaturday()).isFalse();
 		assertThat(reloaded.getWorkingSunday()).isFalse();
 		assertThat(reloaded.getActive()).isTrue();
+	}
+
+	@Test
+	@WithMockUser
+	void companyProfileAdministrationRejectsCountryChangeWhenActiveCompanyProfileHolidayCalendarsWouldBecomeInconsistent() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfileType type = foundFirstCompanyProfileType(FOUNDATION_TENANT_ID);
+		CompanyProfile companyProfile = saveCompanyProfile(tenant, type, "TASK06823_COMPANY");
+		UUID foreignCountryId = countryIdByIsoCode("FR");
+		HolidayCalendar holidayCalendar = new HolidayCalendar();
+		holidayCalendar.setCountry(countryRepository.findById(FOUNDATION_COUNTRY_ID).orElseThrow());
+		holidayCalendar.setYear(2030);
+		holidayCalendar.setName("Task 068.23 Company 2030");
+		holidayCalendar.setScope(HolidayCalendarScope.COMPANY_PROFILE);
+		holidayCalendar.setTenant(tenant);
+		holidayCalendar.setCompanyProfile(companyProfile);
+		holidayCalendar.setActive(true);
+		holidayCalendarRepository.saveAndFlush(holidayCalendar);
+
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("companyProfileTypeId", type.getId());
+		request.put("legalName", "Task 068.23 Updated Legal");
+		request.put("tradeName", "Task 068.23 Updated Trade");
+		request.put("taxIdentifier", "FR123456789");
+		request.put("email", "task06823@example.com");
+		request.put("phoneDialCode", "+33");
+		request.put("phoneNationalNumber", "123456789");
+		request.put("countryId", foreignCountryId);
+		request.put("globalZipCodeId", foundationGlobalZipCodeIdForCountry(foreignCountryId));
+		request.put("street", "Task 068.23 Street");
+		request.put("streetNumber", "23");
+
+		mockMvc.perform(putJson("/api/admin/company-profiles/" + companyProfile.getId(), request).with(companyProfileTenantCaller()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value(
+						"Company profile country cannot be changed while active company-profile holiday calendars still use a different country. Deactivate or realign those calendars first."));
 	}
 
 	@Test

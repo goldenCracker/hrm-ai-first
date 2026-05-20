@@ -23,6 +23,7 @@ import com.odsoftware.hrm.exception.ResourceConflictException;
 import com.odsoftware.hrm.exception.ResourceNotFoundException;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
 import com.odsoftware.hrm.repository.master.AreaRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
@@ -54,6 +55,8 @@ public class CompanyProfileAdministrationService {
 	private static final Pattern LEGACY_PHONE_SPLIT_PATTERN = Pattern.compile("^(\\+\\d+)\\s+(.+)$");
 	private static final WorkingWeekValues DEFAULT_WORKING_WEEK =
 			new WorkingWeekValues(true, true, true, true, true, false, false);
+	private static final String COMPANY_PROFILE_COUNTRY_CHANGE_BLOCKED_MESSAGE =
+			"Company profile country cannot be changed while active company-profile holiday calendars still use a different country. Deactivate or realign those calendars first.";
 
 	private final CompanyProfileRepository companyProfileRepository;
 	private final TenantRepository tenantRepository;
@@ -62,6 +65,7 @@ public class CompanyProfileAdministrationService {
 	private final RegionRepository regionRepository;
 	private final AreaRepository areaRepository;
 	private final GlobalZipCodeRepository globalZipCodeRepository;
+	private final HolidayCalendarRepository holidayCalendarRepository;
 	private final CurrentCallerService currentCallerService;
 	private final EntityManager entityManager;
 
@@ -73,6 +77,7 @@ public class CompanyProfileAdministrationService {
 			RegionRepository regionRepository,
 			AreaRepository areaRepository,
 			GlobalZipCodeRepository globalZipCodeRepository,
+			HolidayCalendarRepository holidayCalendarRepository,
 			CurrentCallerService currentCallerService,
 			EntityManager entityManager) {
 		this.companyProfileRepository = companyProfileRepository;
@@ -82,6 +87,7 @@ public class CompanyProfileAdministrationService {
 		this.regionRepository = regionRepository;
 		this.areaRepository = areaRepository;
 		this.globalZipCodeRepository = globalZipCodeRepository;
+		this.holidayCalendarRepository = holidayCalendarRepository;
 		this.currentCallerService = currentCallerService;
 		this.entityManager = entityManager;
 	}
@@ -205,6 +211,7 @@ public class CompanyProfileAdministrationService {
 		Region region = findRegionForTenantAndCountry(request.regionId(), tenant.getId(), country.getId());
 		Area area = findAreaForTenantAndCountry(request.areaId(), tenant.getId(), country.getId(), region);
 		GlobalZipCode globalZipCode = findGlobalZipCodeForTenantAndCountry(request.globalZipCodeId(), tenant.getId(), country.getId(), region, area);
+		assertCountryChangeAllowed(companyProfile, country);
 
 		companyProfile.setCompanyProfileType(companyProfileType);
 		companyProfile.setLegalName(clean(request.legalName()));
@@ -508,6 +515,16 @@ public class CompanyProfileAdministrationService {
 				|| existsByCompanyProfileColumn("leave_requests", "company_profile_id", companyProfileId)
 				|| existsByCompanyProfileColumn("audit_logs", "company_profile_id", companyProfileId)
 				|| existsByCompanyProfileColumn("employee_disciplinary_actions", "company_profile_id", companyProfileId);
+	}
+
+	private void assertCountryChangeAllowed(CompanyProfile companyProfile, Country nextCountry) {
+		Country currentCountry = companyProfile.getCountry();
+		if (currentCountry != null && currentCountry.getId().equals(nextCountry.getId())) {
+			return;
+		}
+		if (holidayCalendarRepository.existsByCompanyProfile_IdAndActiveTrueAndCountry_IdNot(companyProfile.getId(), nextCountry.getId())) {
+			throw new ResourceConflictException(COMPANY_PROFILE_COUNTRY_CHANGE_BLOCKED_MESSAGE);
+		}
 	}
 
 	private boolean existsByCompanyProfileColumn(String tableName, String columnName, UUID companyProfileId) {

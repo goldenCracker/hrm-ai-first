@@ -57,7 +57,9 @@
             [initialOption]="selectedCountryInitialOption()"
             [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
             [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
-            [errorText]="validationMessage('countryId')" />
+            [helpText]="countryHelpText()"
+            [errorText]="validationMessage('countryId')"
+            (valueChange)="selectCountry($event)" />
 
           <app-input
             formControlName="year"
@@ -74,18 +76,24 @@
             {{ i18n.t('holidayCalendar.form.sections.scope') }}
           </h2>
 
-          <app-lookup-select
-            formControlName="scope"
-            [label]="i18n.t('holidayCalendar.fields.scope')"
-            [labelRequired]="true"
-            [required]="true"
-            [placeholder]="i18n.t('holidayCalendar.form.placeholders.scope')"
-            [options]="scopeOptions()"
-            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
-            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
-            [helpText]="scopeHelpText()"
-            [errorText]="validationMessage('scope')"
-            (valueChange)="selectScope($event)" />
+          @if (showsScopeField()) {
+            <app-lookup-select
+              formControlName="scope"
+              [label]="i18n.t('holidayCalendar.fields.scope')"
+              [labelRequired]="true"
+              [required]="true"
+              [placeholder]="i18n.t('holidayCalendar.form.placeholders.scope')"
+              [options]="scopeOptions()"
+              [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+              [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+              [helpText]="scopeHelpText()"
+              [errorText]="validationMessage('scope')"
+              (valueChange)="selectScope($event)" />
+          } @else {
+            <p class="holiday-calendar-form-scope-summary">
+              {{ scopeHelpText() }}
+            </p>
+          }
 
           @if (showsTenantField()) {
             @if (canEditTenant()) {
@@ -121,7 +129,8 @@
               [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
               [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
               [helpText]="companyProfileHelpText()"
-              [errorText]="validationMessage('companyProfileId')" />
+              [errorText]="validationMessage('companyProfileId')"
+              (optionChange)="selectCompanyProfile($event)" />
           }
 
           <app-checkbox

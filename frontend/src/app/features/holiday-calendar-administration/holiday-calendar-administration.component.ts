@@ -5,7 +5,6 @@ import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize, sw
 import { FROZEN_MODULE_PERMISSION_SUMMARY, ModulePermissionSummary } from '../../core/authorization/permission-summary.models';
 import { PermissionSummaryService } from '../../core/authorization/permission-summary.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
@@ -21,6 +20,7 @@ import {
   HolidayCalendarAdministrationRowAction,
   HolidayCalendarAdministrationRowActionEvent
 } from './holiday-calendar-administration.models';
+import { resolveHolidayCalendarAdministrationApiErrorMessage } from './holiday-calendar-administration-error.util';
 import { HolidayCalendarAdministrationService } from './holiday-calendar-administration.service';
 
 @Component({
@@ -57,8 +57,12 @@ export class HolidayCalendarAdministrationComponent implements OnDestroy {
       minWidth: '10rem',
       formatter: (value) => this.scopeLabel(String(value ?? ''))
     },
-    { key: 'tenant.name', labelKey: 'masterData.columns.tenant', minWidth: '11rem' },
-    { key: 'companyProfile.name', labelKey: 'holidayCalendar.fields.companyProfile', minWidth: '13rem' },
+    {
+      key: 'scopeSummary',
+      labelKey: 'holidayCalendar.fields.scopeSummary',
+      minWidth: '18rem',
+      formatter: (_value, row) => this.scopeSummary(row as HolidayCalendarAdministrationCalendarListItem)
+    },
     { key: 'active', labelKey: 'masterData.columns.active', type: 'boolean', minWidth: '7rem' },
     { key: 'updatedAt', labelKey: 'masterData.columns.updatedAt', type: 'datetime', minWidth: '10rem' }
   ]);
@@ -361,6 +365,27 @@ export class HolidayCalendarAdministrationComponent implements OnDestroy {
     fallbackKey: I18nKey,
     statusKeys?: Partial<Record<number, I18nKey>>
   ): string {
-    return resolveApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
+    return resolveHolidayCalendarAdministrationApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
+  }
+
+  private scopeSummary(calendar: HolidayCalendarAdministrationCalendarListItem): string {
+    const country = `${calendar.country.name} (${calendar.country.code})`;
+
+    switch (calendar.scope) {
+      case 'GLOBAL':
+        return `${this.i18n.t('holidayCalendar.scope.global')} - ${country}`;
+      case 'TENANT': {
+        const tenant = calendar.tenant ? `${calendar.tenant.name} (${calendar.tenant.code})` : this.i18n.t('holidayCalendar.values.none');
+        return `${tenant} - ${country}`;
+      }
+      case 'COMPANY_PROFILE': {
+        const companyProfile = calendar.companyProfile
+          ? `${calendar.companyProfile.name} (${calendar.companyProfile.code})`
+          : this.i18n.t('holidayCalendar.values.none');
+        return `${companyProfile} - ${country}`;
+      }
+      default:
+        return country;
+    }
   }
 }

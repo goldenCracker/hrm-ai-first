@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.08
+Versione: 3.09
 Ultimo aggiornamento: 2026-05-19
 Stato: In avanzamento
 
@@ -6674,7 +6674,7 @@ Validazione:
 
 #### TASK-068.23 - HolidayCalendar governance and consistency hardening
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend
 
@@ -6694,6 +6694,14 @@ Scope indicativo:
 Note:
 
 Include validazioni dati e UX amministrativa, senza redesign completo.
+
+Validazione:
+
+- hardening backend su create/update/activate `HolidayCalendar` con controllo di coerenza `COMPANY_PROFILE`/country e messaggi errore piu chiari;
+- blocco backend del cambio `CompanyProfile.country` se esistono calendari `COMPANY_PROFILE` attivi incoerenti;
+- UI amministrativa Holiday Calendar aggiornata con scope summary, guidance operativa, filtraggio/validazione client-side `country`/`companyProfile` e mapping errori backend coerente con i18n `it/fr/en`;
+- aggiornati `DECISIONS.md` (DEC-045), `TASKS.md` e `ROADMAP.md`;
+- eseguiti test reali backend/frontend e build frontend.
 
 #### TASK-068.24 - Leave balance engine foundation
 
@@ -6886,6 +6894,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.09 | 2026-05-19 | `TASK-068.23` completato: hardening governance `HolidayCalendar` su coerenza `CompanyProfile`/country, validazioni create/update/activate, blocco del cambio country incoerente su `CompanyProfile`, guidance UI amministrativa, i18n `it/fr/en` e aggiornamento `DEC-045` senza migrazioni o modifiche al calcolo LeaveRequest. |
 | 3.08 | 2026-05-19 | `TASK-068.22` completato: supporto LeaveRequest `FULL_DAY` / `HALF_DAY` / `HOURLY` con binding a `LeaveRequestType.unitType`, migration Flyway `V47`, validazioni backend/frontend, overview mensile aggiornata, i18n `it/fr/en` e test backend/frontend/build eseguiti. |
 | 3.07 | 2026-05-19 | `TASK-068.21` completato: foundation configurativa `LeaveRequestType` con policy persistite/backend CRUD dedicato, migration Flyway `V46`, UI Master Data aggiornata con select/checkbox, i18n `it/fr/en` e test backend/frontend/build eseguiti. |
 | 3.06 | 2026-05-19 | Aggiornato il backlog LeaveRequest post `TASK-068.20` con i nuovi subtasks `TASK-068.21`..`TASK-068.27`, distinguendo foundation configurativa, hardening/governance, overview UX e filoni enterprise/phase 2 senza modifiche applicative o decisioni architetturali nuove. |

@@ -39,6 +39,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class HolidayCalendarAdministrationService {
 
+	private static final String HOLIDAY_CALENDAR_NAME_REQUIRED_MESSAGE = "Holiday calendar name is required";
+	private static final String HOLIDAY_CALENDAR_SCOPE_DUPLICATE_MESSAGE =
+			"Another holiday calendar already exists for the same scope, country and year";
+	private static final String HOLIDAY_CALENDAR_COMPANY_PROFILE_COUNTRY_REQUIRED_MESSAGE =
+			"The selected company profile must have a country before assigning a company-profile holiday calendar";
+	private static final String HOLIDAY_CALENDAR_COMPANY_PROFILE_COUNTRY_MISMATCH_MESSAGE =
+			"Holiday calendar country must match the selected company profile country";
+	private static final String HOLIDAY_CALENDAR_COMPANY_PROFILE_ACTIVATION_MISMATCH_MESSAGE =
+			"Holiday calendar cannot be activated because its country no longer matches the selected company profile country";
+
 	private final HolidayCalendarRepository holidayCalendarRepository;
 	private final HolidayRepository holidayRepository;
 	private final CountryRepository countryRepository;
@@ -101,7 +111,7 @@ public class HolidayCalendarAdministrationService {
 		HolidayCalendar holidayCalendar = new HolidayCalendar();
 		holidayCalendar.setCountry(country);
 		holidayCalendar.setYear(request.year());
-		holidayCalendar.setName(cleanRequired(request.name(), "Holiday calendar name is required"));
+		holidayCalendar.setName(cleanRequired(request.name(), HOLIDAY_CALENDAR_NAME_REQUIRED_MESSAGE));
 		holidayCalendar.setScope(context.scope());
 		holidayCalendar.setTenant(context.tenant());
 		holidayCalendar.setCompanyProfile(context.companyProfile());
@@ -122,7 +132,7 @@ public class HolidayCalendarAdministrationService {
 
 		holidayCalendar.setCountry(country);
 		holidayCalendar.setYear(request.year());
-		holidayCalendar.setName(cleanRequired(request.name(), "Holiday calendar name is required"));
+		holidayCalendar.setName(cleanRequired(request.name(), HOLIDAY_CALENDAR_NAME_REQUIRED_MESSAGE));
 		holidayCalendar.setScope(context.scope());
 		holidayCalendar.setTenant(context.tenant());
 		holidayCalendar.setCompanyProfile(context.companyProfile());
@@ -132,6 +142,7 @@ public class HolidayCalendarAdministrationService {
 	@Transactional
 	public HolidayCalendarAdministrationCalendarDetailResponse activateHolidayCalendar(UUID calendarId) {
 		HolidayCalendar holidayCalendar = findHolidayCalendar(calendarId);
+		assertCountryCompatibleWithExistingCalendar(holidayCalendar);
 		holidayCalendar.setActive(true);
 		return toCalendarDetailResponse(holidayCalendarRepository.saveAndFlush(holidayCalendar));
 	}
@@ -292,7 +303,7 @@ public class HolidayCalendarAdministrationService {
 							calendarId);
 		};
 		if (exists) {
-			throw new ResourceConflictException("Holiday calendar already exists for scope, country and year");
+			throw new ResourceConflictException(HOLIDAY_CALENDAR_SCOPE_DUPLICATE_MESSAGE);
 		}
 	}
 
@@ -301,9 +312,25 @@ public class HolidayCalendarAdministrationService {
 			return;
 		}
 		Country companyProfileCountry = context.companyProfile().getCountry();
-		if (companyProfileCountry == null || !companyProfileCountry.getId().equals(country.getId())) {
-			throw new InvalidRequestException(
-					"Holiday calendar country must match company profile country for COMPANY_PROFILE scope");
+		if (companyProfileCountry == null) {
+			throw new InvalidRequestException(HOLIDAY_CALENDAR_COMPANY_PROFILE_COUNTRY_REQUIRED_MESSAGE);
+		}
+		if (!companyProfileCountry.getId().equals(country.getId())) {
+			throw new InvalidRequestException(HOLIDAY_CALENDAR_COMPANY_PROFILE_COUNTRY_MISMATCH_MESSAGE);
+		}
+	}
+
+	private void assertCountryCompatibleWithExistingCalendar(HolidayCalendar holidayCalendar) {
+		if (holidayCalendar.getScope() != HolidayCalendarScope.COMPANY_PROFILE) {
+			return;
+		}
+		CompanyProfile companyProfile = holidayCalendar.getCompanyProfile();
+		Country companyProfileCountry = companyProfile == null ? null : companyProfile.getCountry();
+		if (companyProfileCountry == null) {
+			throw new InvalidRequestException(HOLIDAY_CALENDAR_COMPANY_PROFILE_COUNTRY_REQUIRED_MESSAGE);
+		}
+		if (!companyProfileCountry.getId().equals(holidayCalendar.getCountry().getId())) {
+			throw new InvalidRequestException(HOLIDAY_CALENDAR_COMPANY_PROFILE_ACTIVATION_MISMATCH_MESSAGE);
 		}
 	}
 

@@ -170,7 +170,7 @@ class HolidayCalendarAdministrationControllerTests {
 		mockMvc.perform(postJson("/api/admin/holiday-calendars", calendarRequest(ITALY_COUNTRY_ID, 2026, "Duplicate Calendar"))
 						.with(holidayTenantCaller()))
 				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.message").value("Holiday calendar already exists for scope, country and year"));
+				.andExpect(jsonPath("$.message").value("Another holiday calendar already exists for the same scope, country and year"));
 	}
 
 	@Test
@@ -227,8 +227,7 @@ class HolidayCalendarAdministrationControllerTests {
 								companyProfile.getId()))
 						.with(holidayTenantCaller()))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value(
-						"Holiday calendar country must match company profile country for COMPANY_PROFILE scope"));
+				.andExpect(jsonPath("$.message").value("Holiday calendar country must match the selected company profile country"));
 	}
 
 	@Test
@@ -394,8 +393,35 @@ class HolidayCalendarAdministrationControllerTests {
 								companyProfile.getId()))
 						.with(holidayTenantCaller()))
 				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Holiday calendar country must match the selected company profile country"));
+	}
+
+	@Test
+	@WithMockUser
+	void holidayCalendarAdministrationRejectsActivateWhenCompanyProfileCountryNoLongerMatchesCalendar() throws Exception {
+		CompanyProfile companyProfile = companyProfileRepository.findById(UUID.fromString("80000000-0000-0000-0000-000000000001")).orElseThrow();
+		Country originalCountry = companyProfile.getCountry();
+		Country differentCountry = countryRepository.findAll().stream()
+				.filter(candidate -> !candidate.getId().equals(originalCountry.getId()))
+				.findFirst()
+				.orElseThrow();
+		HolidayCalendar holidayCalendar = new HolidayCalendar();
+		holidayCalendar.setCountry(originalCountry);
+		holidayCalendar.setYear(2029);
+		holidayCalendar.setName("Company Profile 2029");
+		holidayCalendar.setScope(HolidayCalendarScope.COMPANY_PROFILE);
+		holidayCalendar.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		holidayCalendar.setCompanyProfile(companyProfile);
+		holidayCalendar.setActive(false);
+		holidayCalendar = holidayCalendarRepository.saveAndFlush(holidayCalendar);
+
+		companyProfile.setCountry(differentCountry);
+		companyProfileRepository.saveAndFlush(companyProfile);
+
+		mockMvc.perform(put("/api/admin/holiday-calendars/{calendarId}/activate", holidayCalendar.getId()).with(holidayTenantCaller()))
+				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value(
-						"Holiday calendar country must match company profile country for COMPANY_PROFILE scope"));
+						"Holiday calendar cannot be activated because its country no longer matches the selected company profile country"));
 	}
 
 	@Test

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
@@ -23,7 +24,7 @@ describe('HolidayCalendarAdministrationFormComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('creates a tenant scoped calendar for tenant users', async () => {
+  it('creates a company profile scoped calendar for tenant users', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const service = createHolidayService();
@@ -33,12 +34,14 @@ describe('HolidayCalendarAdministrationFormComponent', () => {
     await stabilizeFixture(fixture);
 
     const component = fixture.componentInstance as any;
+    expect(component.form.controls.scope.getRawValue()).toBe('COMPANY_PROFILE');
+    expect(component.showsScopeField()).toBe(false);
+
     component.form.patchValue({
       name: 'Italy 2027',
       countryId: 'country-1',
       year: '2027',
-      scope: 'TENANT',
-      companyProfileId: ''
+      companyProfileId: 'company-1'
     });
     component.submit();
 
@@ -46,9 +49,9 @@ describe('HolidayCalendarAdministrationFormComponent', () => {
       countryId: 'country-1',
       year: 2027,
       name: 'Italy 2027',
-      scope: 'TENANT',
+      scope: 'COMPANY_PROFILE',
       tenantId: 'tenant-1',
-      companyProfileId: null
+      companyProfileId: 'company-1'
     });
     expect(navigateSpy).toHaveBeenCalledWith(['/admin/holiday-calendars', 'calendar-2']);
   });
@@ -92,7 +95,7 @@ describe('HolidayCalendarAdministrationFormComponent', () => {
     });
   });
 
-  it('blocks submit when company profile scope is missing company profile id', async () => {
+  it('blocks submit when tenant admin does not select a company profile', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const service = createHolidayService();
@@ -104,13 +107,55 @@ describe('HolidayCalendarAdministrationFormComponent', () => {
       name: 'Italy 2027',
       countryId: 'country-1',
       year: '2027',
-      scope: 'COMPANY_PROFILE',
       companyProfileId: ''
     });
     component.submit();
 
     expect(service.createHolidayCalendar).not.toHaveBeenCalled();
-    expect(component.validationMessage('companyProfileId')).toContain('profilo');
+    expect(component.validationMessage('companyProfileId')).toContain('obbligatorio');
+  });
+
+  it('filters company profiles by country and blocks mismatched company profile scope submit', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createHolidayService();
+    const fixture = await createFixture(service);
+    await stabilizeFixture(fixture);
+
+    const component = fixture.componentInstance as any;
+    component.selectScope('COMPANY_PROFILE');
+    component.selectCountry('country-1');
+    fixture.detectChanges();
+
+    expect(component.companyProfileOptions().map((option: { id: string }) => option.id)).toEqual(['company-1']);
+
+    component.form.patchValue({
+      name: 'Mismatch 2027',
+      countryId: 'country-1',
+      year: '2027',
+      scope: 'COMPANY_PROFILE',
+      companyProfileId: 'company-2'
+    });
+    component.submit();
+
+    expect(service.createHolidayCalendar).not.toHaveBeenCalled();
+    expect(component.validationMessage('companyProfileId')).toContain('paese');
+  });
+
+  it('derives the country from the selected company profile for tenant admin', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createHolidayService());
+    await stabilizeFixture(fixture);
+
+    const component = fixture.componentInstance as any;
+    const companyProfileOption = component.companyProfileOptions().find((option: { id: string }) => option.id === 'company-2');
+
+    component.selectCompanyProfile(companyProfileOption);
+    fixture.detectChanges();
+
+    expect(component.form.controls.countryId.getRawValue()).toBe('country-2');
+    expect(component.validationMessage('companyProfileId')).toBe('');
   });
 
   it('defaults year to the current year in create mode', async () => {
@@ -176,6 +221,35 @@ describe('HolidayCalendarAdministrationFormComponent', () => {
     await stabilizeFixture(fixture);
 
     expect(fixture.nativeElement.textContent).toContain('Impossibile caricare il form del calendario festività.');
+  });
+  it('maps backend company profile country mismatch errors to translated holiday calendar messages', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createHolidayService({
+      createHolidayCalendar: vi.fn(() => throwError(() => new HttpErrorResponse({
+        status: 400,
+        error: { message: 'Holiday calendar country must match the selected company profile country' }
+      })))
+    });
+    const fixture = await createFixture(service);
+    const notificationService = TestBed.inject(NotificationService);
+    const errorSpy = vi.spyOn(notificationService, 'error');
+    await stabilizeFixture(fixture);
+
+    const component = fixture.componentInstance as any;
+    component.form.patchValue({
+      name: 'Mismatch 2027',
+      countryId: 'country-1',
+      year: '2027',
+      scope: 'COMPANY_PROFILE',
+      companyProfileId: 'company-1'
+    });
+    component.submit();
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Il paese del calendario deve coincidere con il paese del profilo aziendale selezionato.',
+      expect.objectContaining({ titleKey: 'alert.title.danger' })
+    );
   });
 });
 
@@ -252,11 +326,12 @@ function createDefaultDetail() {
   };
 }
 
-function createHolidayService() {
+function createHolidayService(overrides: Record<string, unknown> = {}) {
   return {
     findHolidayCalendarById: vi.fn(() => of(createDefaultDetail())),
     createHolidayCalendar: vi.fn(() => of({ id: 'calendar-2' })),
-    updateHolidayCalendar: vi.fn(() => of({ id: 'calendar-1' }))
+    updateHolidayCalendar: vi.fn(() => of({ id: 'calendar-1' })),
+    ...overrides
   };
 }
 
@@ -306,10 +381,22 @@ function createCompanyProfileService() {
         country: { id: 'country-1', code: 'IT', name: 'Italy' },
         active: true,
         updatedAt: '2026-05-15T10:00:00Z'
+      }, {
+        id: 'company-2',
+        tenant: { id: 'tenant-1', code: 'TENANT_1', name: 'Tenant 1' },
+        companyProfileType: { id: 'type-1', code: 'LEGAL', name: 'Legal entity' },
+        code: 'CP002',
+        legalName: 'Company Two Sas',
+        tradeName: 'Company Two',
+        vatNumber: null,
+        taxIdentifier: null,
+        country: { id: 'country-2', code: 'TN', name: 'Tunisia' },
+        active: true,
+        updatedAt: '2026-05-15T10:00:00Z'
       }],
       page: 0,
       size: 100,
-      totalElements: 1,
+      totalElements: 2,
       totalPages: 1,
       first: true,
       last: true

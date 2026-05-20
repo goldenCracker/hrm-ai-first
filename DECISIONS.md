@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.54
+Versione: 1.55
 Ultimo aggiornamento: 2026-05-19
 Stato: Attivo
 
@@ -1785,6 +1785,11 @@ Lo standard approvato e:
 - `HolidayType` ha valori iniziali `FIXED` e `MOBILE`;
 - `HolidayGenerationRule` ha valori iniziali `FIXED_DATE`, `MANUAL`, `EASTER_BASED`;
 - le date finali salvate nel DB restano fonte operativa, anche quando in futuro un algoritmo precompila o genera il calendario;
+- non possono esistere due `HolidayCalendar` con lo stesso scope effettivo, paese e anno, anche se uno dei due e inattivo;
+- la coesistenza tra calendari `GLOBAL`, `TENANT` e `COMPANY_PROFILE` sullo stesso paese/anno e ammessa solo tra scope diversi, perche la risoluzione runtime usa la priorita `COMPANY_PROFILE > TENANT > GLOBAL`;
+- un calendario `COMPANY_PROFILE` puo essere creato o aggiornato solo se il suo `country` coincide con il `country` effettivo del `CompanyProfile` selezionato;
+- un calendario `COMPANY_PROFILE` non puo essere attivato se il `CompanyProfile` e diventato incoerente dopo una modifica successiva del suo `country`;
+- il `CompanyProfile.country` non puo essere cambiato se esistono calendari `COMPANY_PROFILE` attivi che diventerebbero incoerenti; la governance operativa richiede prima disattivazione, riallineamento o sostituzione del calendario;
 - per default non sono consentite sovrapposizioni tra festivita dello stesso `HolidayCalendar` quando gli intervalli data si intersecano;
 - in update il controllo sovrapposizioni esclude la festivita corrente;
 - Aid al-Fitr e Aid al-Adha sono festivita mobili multi-giorno;
@@ -2111,6 +2116,7 @@ Impatto:
 | Versione | Data | Descrizione |
 |---|---|---|
 | 1.54 | 2026-05-19 | Aggiunta DEC-052 per formalizzare `LeaveRequest.durationMode` (`FULL_DAY` / `HALF_DAY` / `HOURLY`), il binding obbligatorio con `LeaveRequestType.unitType`, la semantica same-day di partial/hourly e `durationHours` autorevole con `durationDays = null` per le richieste orarie. |
+| 1.55 | 2026-05-19 | Estesa DEC-045 per chiarire l unicita durevole di `HolidayCalendar` per stesso scope effettivo/paese/anno, la coesistenza consentita solo tra scope diversi e l hardening di consistenza `CompanyProfile`/country sui calendari `COMPANY_PROFILE`. |
 | 1.53 | 2026-05-19 | Aggiunta DEC-051 per formalizzare che `LeaveRequest.durationDays` e sempre calcolato dal backend tramite `BusinessDayService.countWorkingDays`, con working week `CompanyProfile`, fallback lunedi-venerdi, periodi non lavorativi a `0` e regola distinta di `deductedDays` per admin e self-service. |
 | 1.52 | 2026-05-18 | Aggiunta DEC-050 per formalizzare la working week di `CompanyProfile` come sette booleani con fallback legacy lunedì-venerdì, response DTO sempre effettive, update conservativo e nessuna integrazione ancora con `LeaveRequest` o `BusinessDayService`. |
 | 1.51 | 2026-05-17 | Aggiunta DEC-049 per formalizzare che il reject amministrativo di `LeaveRequest` richiede una motivazione obbligatoria persistita nel campo dedicato `rejectionNote`, con divieto di usare `comments` come workaround. |

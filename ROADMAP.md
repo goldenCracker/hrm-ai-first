@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.10
+Versione: 3.11
 Ultimo aggiornamento: 2026-05-19
 Stato: In avanzamento
 
@@ -181,12 +181,13 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-068.20` completato cross-stack: `HolidayCalendar` integrato nel calcolo LeaveRequest e nella preview/overview frontend, con priorita `COMPANY_PROFILE > TENANT > GLOBAL`, endpoint read-only `core-hr/calendars/non-working-days`, `auth/me` esteso con `companyProfileId`, distinzione visuale `holiday` / `weekly non-working day` / `absence`, test backend Maven verdi e test/build frontend verdi.
 - `TASK-068.21` completato cross-stack: foundation configurativa `LeaveRequestType` con policy `calculationMode` / `unitType` / flags di validazione e saldo, migration Flyway `V46`, CRUD backend dedicato, UI Master Data aggiornata con select/checkbox, i18n `it` / `fr` / `en` e test backend/frontend/build eseguiti.
 - `TASK-068.22` completato cross-stack: supporto LeaveRequest `FULL_DAY` / `HALF_DAY` / `HOURLY` con binding obbligatorio a `LeaveRequestType.unitType`, migration Flyway `V47`, validazioni backend/frontend, `durationHours` autorevole per hourly, overview mensile aggiornata e test backend/frontend/build eseguiti.
+- `TASK-068.23` completato cross-stack: hardening governance `HolidayCalendar` con validazioni create/update/activate, blocco del cambio `CompanyProfile.country` in presenza di calendari `COMPANY_PROFILE` attivi incoerenti, scope summary/guidance UI, validazione client-side `country`/`companyProfile`, i18n `it` / `fr` / `en` e test backend/frontend/build eseguiti.
 - Backlog LeaveRequest post `TASK-068.22` riallineato:
-  - hardening / governance: `TASK-068.23` HolidayCalendar consistency hardening, `TASK-068.25` overview visualization refinement;
+  - hardening / governance: `TASK-068.25` overview visualization refinement;
   - enterprise / phase 2: `TASK-068.24` leave balance engine foundation, `TASK-068.26` public holiday generation/import foundation, `TASK-068.27` overlap and conflict engine.
 - `TASK-071` pianificato come evoluzione autonoma del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, con analisi di validazioni, DTO/entity/API, UI e possibile formalizzazione in `DECISIONS.md`, evitando logiche basate sul nome della tipologia.
 - Prossimi passi operativi: `TASK-067.4` Git worktree workflow foundation come follow-up documentale e `TASK-067.8` QA Holiday Calendar come prossimo step di validazione dedicata.
-- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.19` LeaveRequest QA hardening and documentation, `TASK-068.20` Holiday calendar integration for LeaveRequest business day calculation, `TASK-068.23`, `TASK-068.25`, `TASK-068.24`, `TASK-068.26`, `TASK-068.27`, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` LeaveRequest duration units and hourly permissions, `TASK-072` Audit UI / compliance explorer, `TASK-073` Security Admin UI completion/hardening, `TASK-074` UI Employee management enterprise
+- Sequenza backlog successiva aggiornata: `TASK-067.4` Git worktree workflow foundation, `TASK-067.8` QA Holiday Calendar, poi `TASK-068.19` LeaveRequest QA hardening and documentation, `TASK-068.25`, `TASK-068.24`, `TASK-068.26`, `TASK-068.27`, `TASK-069` UI PayrollDocument foundation, `TASK-070` UI disciplinary governance, `TASK-071` LeaveRequest duration units and hourly permissions, `TASK-072` Audit UI / compliance explorer, `TASK-073` Security Admin UI completion/hardening, `TASK-074` UI Employee management enterprise
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
@@ -500,6 +501,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.11 | 2026-05-19 | `TASK-068.23` completato in roadmap: hardening governance `HolidayCalendar` su coerenza `CompanyProfile`/country, validazioni create/update/activate, blocco del cambio country incoerente su `CompanyProfile`, guidance UI amministrativa, i18n `it/fr/en` e aggiornamento DEC-045/TASKS/ROADMAP senza migrazioni o modifiche al calcolo LeaveRequest. |
 | 3.10 | 2026-05-19 | `TASK-068.22` completato in roadmap: supporto LeaveRequest `FULL_DAY` / `HALF_DAY` / `HOURLY` con binding a `LeaveRequestType.unitType`, migration Flyway `V47`, validazioni backend/frontend, overview mensile aggiornata, i18n `it/fr/en` e test backend/frontend/build eseguiti; backlog LeaveRequest riallineato ai follow-up successivi. |
 | 3.09 | 2026-05-19 | `TASK-068.21` completato in roadmap: foundation configurativa `LeaveRequestType` con policy persistite, migration Flyway `V46`, CRUD backend dedicato, UI Master Data aggiornata, i18n `it/fr/en` e test backend/frontend/build eseguiti; backlog LeaveRequest riallineato ai follow-up successivi. |
 | 3.08 | 2026-05-19 | Aggiornata la roadmap LeaveRequest post `TASK-068.20` con i nuovi subtasks `TASK-068.21`..`TASK-068.27`, distinguendo MVP avanzato, hardening/governance ed enterprise/phase 2, senza modifiche applicative o decisioni nuove. |

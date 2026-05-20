@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -59,6 +60,8 @@ const WORKING_DAY_CONTROL_NAMES: readonly WorkingDayControlName[] = [
   'workingSaturday',
   'workingSunday'
 ] as const;
+const ACTIVE_HOLIDAY_CALENDAR_COUNTRY_CONFLICT_MESSAGE =
+  'Company profile country cannot be changed while active company-profile holiday calendars still use a different country. Deactivate or realign those calendars first.';
 
 function atLeastOneWorkingDaySelectedValidator(control: AbstractControl): ValidationErrors | null {
   const hasSelectedWorkingDay = WORKING_DAY_CONTROL_NAMES.some((controlName) => control.get(controlName)?.value === true);
@@ -1151,6 +1154,11 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
   }
 
   private resolveApiMessage(error: unknown, fallbackKey: I18nKey): string {
+    if (error instanceof HttpErrorResponse
+      && (error.error as { message?: unknown } | null)?.message === ACTIVE_HOLIDAY_CALENDAR_COUNTRY_CONFLICT_MESSAGE) {
+      return this.i18n.t('companyProfileAdministration.errors.activeHolidayCalendarCountryConflict');
+    }
+
     return resolveApiErrorMessage(this.i18n, error, { fallbackKey });
   }
 

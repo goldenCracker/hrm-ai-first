@@ -697,6 +697,45 @@ describe('CompanyProfileAdministrationFormComponent', () => {
       expect.objectContaining({ titleKey: 'alert.title.danger' })
     );
   });
+
+  it('maps active holiday calendar country conflicts to a translated company profile message', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService({
+      updateCompanyProfile: vi.fn(() => throwError(() => new HttpErrorResponse({
+        status: 409,
+        error: {
+          message: 'Company profile country cannot be changed while active company-profile holiday calendars still use a different country. Deactivate or realign those calendars first.'
+        }
+      })))
+    });
+    const fixture = await createFixture(service, undefined, 'company-1');
+    fixture.detectChanges();
+    const notificationService = TestBed.inject(NotificationService);
+    const errorSpy = vi.spyOn(notificationService, 'error');
+    const component = fixture.componentInstance as unknown as CompanyProfileFormHandle;
+    const phoneField = getPhoneFieldComponent(fixture);
+
+    component.form.controls.companyProfileTypeId.setValue('type-1');
+    component.form.controls.legalName.setValue('Updated Legal');
+    component.form.controls.tradeName.setValue('Updated Trade');
+    component.selectCountry({ target: { value: 'country-2' } } as unknown as Event);
+    component.form.controls.regionId.setValue('region-fr-1');
+    component.form.controls.areaId.setValue('area-fr-1');
+    component.form.controls.globalZipCodeId.setValue('zip-fr-1');
+    component.form.controls.taxIdentifier.setValue('FR-TID-2');
+    component.form.controls.email.setValue('updated@example.com');
+    (phoneField as any).handleDialCodeChange('+33');
+    (phoneField as any).handleNationalNumberInput(makeInputEvent('123456'));
+    component.form.controls.street.setValue('Updated Street');
+    component.form.controls.streetNumber.setValue('2');
+    component.submit();
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Impossibile cambiare il paese del profilo aziendale finché esistono calendari festività Company profile attivi su un paese diverso.',
+      expect.objectContaining({ titleKey: 'alert.title.danger' })
+    );
+  });
 });
 
 async function createFixture(

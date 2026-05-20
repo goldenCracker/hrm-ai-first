@@ -67,6 +67,8 @@ public interface HolidayCalendarRepository extends JpaRepository<HolidayCalendar
 			Integer year,
 			UUID id);
 
+	boolean existsByCompanyProfile_IdAndActiveTrueAndCountry_IdNot(UUID companyProfileId, UUID countryId);
+
 	boolean existsByRegion_Id(UUID regionId);
 
 	boolean existsByArea_Id(UUID areaId);

@@ -5,7 +5,6 @@ import { Subscription, finalize, forkJoin, take } from 'rxjs';
 import { FROZEN_MODULE_PERMISSION_SUMMARY, ModulePermissionSummary } from '../../core/authorization/permission-summary.models';
 import { PermissionSummaryService } from '../../core/authorization/permission-summary.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
@@ -27,6 +26,7 @@ import {
   HolidayCalendarAdministrationHolidayListItem,
   HolidayCalendarAdministrationPage
 } from './holiday-calendar-administration.models';
+import { resolveHolidayCalendarAdministrationApiErrorMessage } from './holiday-calendar-administration-error.util';
 import {
   HolidayCalendarHolidayFormDialogComponent,
   HolidayCalendarHolidayFormDialogConfig
@@ -291,6 +291,7 @@ export class HolidayCalendarAdministrationDetailComponent implements OnDestroy {
 
   protected contextFields(calendar: HolidayCalendarAdministrationCalendarDetail): readonly ReadOnlyField[] {
     return [
+      { labelKey: 'holidayCalendar.fields.scopeSummary', value: this.scopeSummary(calendar) },
       { labelKey: 'masterData.columns.tenant', value: this.referenceValue(calendar.tenant) },
       { labelKey: 'holidayCalendar.fields.companyProfile', value: this.referenceValue(calendar.companyProfile) }
     ];
@@ -727,6 +728,21 @@ export class HolidayCalendarAdministrationDetailComponent implements OnDestroy {
     fallbackKey: I18nKey,
     statusKeys?: Partial<Record<number, I18nKey>>
   ): string {
-    return resolveApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
+    return resolveHolidayCalendarAdministrationApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
+  }
+
+  private scopeSummary(calendar: HolidayCalendarAdministrationCalendarDetail): string {
+    const country = this.referenceValue(calendar.country);
+
+    switch (calendar.scope) {
+      case 'GLOBAL':
+        return `${this.i18n.t('holidayCalendar.scope.global')} - ${country}`;
+      case 'TENANT':
+        return `${this.referenceValue(calendar.tenant)} - ${country}`;
+      case 'COMPANY_PROFILE':
+        return `${this.referenceValue(calendar.companyProfile)} - ${country}`;
+      default:
+        return country;
+    }
   }
 }
