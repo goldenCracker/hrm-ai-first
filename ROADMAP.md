@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.15
+Versione: 3.18
 Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
@@ -183,10 +183,12 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-068.22` completato cross-stack: supporto LeaveRequest `FULL_DAY` / `HALF_DAY` / `HOURLY` con binding obbligatorio a `LeaveRequestType.unitType`, migration Flyway `V47`, validazioni backend/frontend, `durationHours` autorevole per hourly, overview mensile aggiornata e test backend/frontend/build eseguiti.
 - `TASK-068.23` completato cross-stack: hardening governance `HolidayCalendar` con validazioni create/update/activate, blocco del cambio `CompanyProfile.country` in presenza di calendari `COMPANY_PROFILE` attivi incoerenti, scope summary/guidance UI, validazione client-side `country`/`companyProfile`, i18n `it` / `fr` / `en` e test backend/frontend/build eseguiti.
 - Backlog LeaveRequest / HolidayCalendar post PR #144 messo in pausa: `TASK-068.19`, `TASK-068.24`, `TASK-068.25`, `TASK-068.26` e `TASK-068.27` restano in backlog con stato `PAUSED` e non sono il prossimo focus operativo.
+- `TASK-068.24` e stato decomposto nei subtasks `TASK-068.24.1`..`TASK-068.24.8` per consentire esecuzione incrementale del leave balance engine: persistence foundation, read-model saldo, opening/adjustment, deduction idempotente su approval, accrual mensile, UI saldo, carry-over/negative balance preparation e QA finale.
 - `TASK-069` completato cross-stack: Employee administration con lista `/admin/employees`, dettaglio `/admin/employees/:id`, create `/admin/employees/new`, edit `/admin/employees/:id/edit`, delete fisico protetto da relazioni, `DetailTabsComponent` shared leggero, DTO backend separati lista/dettaglio e CRUD admin, `employeeCode` backend `EM###`, tenant isolation read/admin applicata, i18n `it` / `fr` / `en`, migration dati `V48`, documentazione aggiornata e test backend/frontend/build eseguiti.
-- `TASK-072` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
-- Prossimo passo operativo: `TASK-070 - UI PayrollDocument foundation`.
-- Sequenza backlog successiva aggiornata: `TASK-070` UI PayrollDocument foundation, `TASK-071` UI disciplinary governance, `TASK-072` LeaveRequest duration units and hourly permissions, `TASK-073` Audit UI / compliance explorer, `TASK-074` Security Admin UI completion/hardening, `TASK-075` UI Employee management enterprise, `TASK-076` Platform Operator / Super Admin governance, `TASK-077` Cross-tenant admin UI, `TASK-078` logging/monitoring/observability, `TASK-079` test integrato MVP enterprise completo.
+- `TASK-070.1` completato come analisi documentale MFA/auth security: creato `docs/analysis/mfa-authentication-security-analysis.md`, confermato il target challenge-based senza JWT finale pre-MFA, definita la gestione forced logout su token scaduto e raffinati i subtasks `TASK-070.2`..`TASK-070.10`.
+- `TASK-073` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
+- Prossimo passo operativo: `TASK-070.2 - Backend MFA state and challenge persistence foundation`.
+- Sequenza backlog successiva aggiornata: `TASK-070` Accesso sicuro con MFA e gestione scadenza sessione, `TASK-071` UI PayrollDocument foundation, `TASK-072` UI disciplinary governance, `TASK-073` LeaveRequest duration units and hourly permissions, `TASK-074` Audit UI / compliance explorer, `TASK-075` Security Admin UI completion/hardening, `TASK-076` UI Employee management enterprise, `TASK-077` Platform Operator / Super Admin governance, `TASK-078` Cross-tenant admin UI, `TASK-079` logging/monitoring/observability, `TASK-080` test integrato MVP enterprise completo.
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
@@ -305,7 +307,7 @@ TASK-064.8 completed the guided foreign geography creation flow on `CompanyProfi
 TASK-064.9 completed the dedicated `CompanyProfile` phone persistence normalization by introducing `phoneDialCode` and `phoneNationalNumber` at DB/API level, keeping `phone` as a temporary compatibility bridge, applying a conservative legacy backfill strategy and formalizing the reusable standard for future contact entities in `DEC-041`.
 TASK-064.10 completed the progressive adoption of `app-lookup-select` on existing admin forms by covering `UserAdministrationForm` (`userTypeId`, `tenantId`, `companyProfileId`), `UserAdministrationDetail` (tenant and assignable role selectors) and `CompanyProfileAdministrationForm` (`tenantId`, `companyProfileTypeId`, `countryId`), while preserving API contracts/security, keeping `TenantAdministration.defaultCurrencyId` local for lack of a compatible lookup endpoint, and leaving `MasterDataAdmin` category/entity as static frontend filters.
 TASK-064.11 completed the dedicated `Region` and `Area` administrative CRUD in Master Data by extending the existing `/api/master-data/global` APIs, adding safe physical-delete constraints on references, backend-side auto-code (`RE###`/`AR###`), tenant-aware filters/lookups and Angular CRUD reuse without changes to tenant/security/RBAC or the approved geography model.
-TASK-065 completed the Core HR UI backlog reorganization by moving Employee enterprise to `TASK-075` and prioritizing smaller CRUD/UI modules first; `TASK-069` now introduces the narrower Employee detail profile foundation first.
+TASK-065 completed the Core HR UI backlog reorganization by moving Employee enterprise to `TASK-076` and prioritizing smaller CRUD/UI modules first; `TASK-069` now introduces the narrower Employee detail profile foundation first.
 TASK-066.1 completed the Device governance backlog refinement by splitting `TASK-066` into backend, frontend, asset-code/barcode, assignment-history, label-print and QA subtask slices without code changes.
 TASK-066.2 completed the backend Device administration CRUD by reusing the existing `Device` model, exposing `/api/admin/devices` list/detail/create/update/activate/deactivate/delete plus lookup form-options, enforcing tenant-scoped validations and reusing existing `DEVICE` permissions already seeded in `V18`.
 TASK-066.3 completed the backend-only Device asset identity foundation by adding tenant-scoped `assetCode` format `DEV000001`, `barcodeValue = assetCode`, vendor-specific Flyway `V35` backfill/unique constraints, admin API exposure on list/detail only and full backend test validation.
@@ -315,7 +317,7 @@ TASK-066.6 completed the frontend Device assignment UI by extending the admin de
 
 Prossimo passo:
 
-- TASK-070 UI PayrollDocument foundation
+- TASK-070.2 Backend MFA state and challenge persistence foundation
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
 
 Sequenza immediata Core HR UI post-TASK-064.11:
@@ -336,8 +338,8 @@ Sequenza immediata Core HR UI post-TASK-064.11:
 - TASK-067: Holiday Calendar governance raffinato in `TASK-067.1`..`TASK-067.8`, con backend operational foundation, BusinessDayService foundation, workflow `git worktree`, frontend UI foundation base, CRUD calendario frontend, gestione festivita frontend e QA;
 - TASK-068: LeaveRequest / HolidayCalendar residuo in pausa dopo PR #144;
 - TASK-069: Employee administration CRUD foundation completata con lista sintetica, dettaglio completo tenant-scoped, create/edit admin e delete fisico protetto;
-- TASK-070 -> TASK-074: blocco UI/CRUD piu circoscritto per consolidare pattern e verifiche permessi prima di Employee enterprise;
-- TASK-075: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
+- TASK-070 -> TASK-075: blocco operativo security/UI/CRUD piu circoscritto per consolidare auth, pattern e verifiche permessi prima di Employee enterprise;
+- TASK-076: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
 
 Sequenza funzionale prevista per il blocco Super Admin / permessi:
 
@@ -472,7 +474,7 @@ Profili Spring Boot configurati:
 
 ### Fase 2H - Geography / Frontend Shell / UI Admin / Operations
 
-- TASK-036 -> TASK-075
+- TASK-036 -> TASK-076
 
 Nota Holiday Calendar:
 
@@ -483,11 +485,11 @@ Nota Holiday Calendar:
 
 ### Fase 2I - Platform Operations
 
-- TASK-076 -> TASK-077
+- TASK-077 -> TASK-078
 
 ### Fase 3 - Stabilization
 
-- TASK-078 -> TASK-079
+- TASK-079 -> TASK-080
 
 ---
 
@@ -503,6 +505,9 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.18 | 2026-05-20 | Completato `TASK-070.1` come analisi documentale MFA/JWT/session expiration: aggiunto `docs/analysis/mfa-authentication-security-analysis.md`, fissato il target challenge-based senza JWT pre-MFA, chiarito il forced logout su expiry/`401` e spostato il prossimo passo operativo a `TASK-070.2`. |
+| 3.17 | 2026-05-20 | Inserito `TASK-070 - Accesso sicuro con MFA e gestione scadenza sessione` come nuovo prossimo passo operativo, riallineata la sequenza backlog con `TASK-071` PayrollDocument e task top-level successivi rinumerati fino a `TASK-080`, aggiornando anche i range di fase attivi. |
+| 3.16 | 2026-05-20 | Decomposto il backlog `TASK-068.24 - Leave balance engine foundation` nei subtasks `TASK-068.24.1`..`TASK-068.24.8`, chiarendo la sequenza incrementale tra persistence, read-model, opening/adjustment, deduction idempotente su approval, accrual, UI saldo, carry-over/negative balance preparation e QA; task ancora `PAUSED`, nessuna modifica applicativa. |
 | 3.15 | 2026-05-20 | `TASK-069` esteso e completato come Employee administration CRUD foundation: lista `/admin/employees` resta sintetica, dettaglio `/admin/employees/:id` resta completo, create `/admin/employees/new`, edit `/admin/employees/:id/edit`, delete fisico protetto da relazioni, DTO backend separati read/admin, `employeeCode` backend `EM###`, migration dati `V48`, documentazione aggiornata e test backend/frontend/build eseguiti; prossimo focus resta `TASK-070`. |
 | 3.14 | 2026-05-20 | `TASK-069` completato cross-stack: lista Employee `/admin/employees` mantenuta sintetica, dettaglio `/admin/employees/:id` esteso a tutti i campi persistiti, DTO backend separati lista/dettaglio, tenant isolation read applicata, documentazione aggiornata e test backend/frontend/build eseguiti; prossimo focus riallineato a `TASK-070`. |
 | 3.13 | 2026-05-20 | `TASK-069` completato lato frontend: aggiunte lista Employee `/admin/employees`, dettaglio `/admin/employees/:id`, voce sidebar `People > Employees`, foundation tabs shared leggera, i18n `it/fr/en` e build/test frontend verdi; prossimo focus riallineato a `TASK-070`. |

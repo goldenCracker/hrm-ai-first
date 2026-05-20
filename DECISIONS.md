@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.57
+Versione: 1.59
 Ultimo aggiornamento: 2026-05-20
 Stato: Attivo
 
@@ -2189,10 +2189,79 @@ Impatto:
 
 ---
 
+### DEC-055 - Leave balance engine modeled as annual accounts plus immutable transactions and executed in incremental subtasks
+
+Data: 2026-05-20  
+Stato: Approvata
+
+Decisione:
+
+La foundation del leave balance engine viene impostata con:
+
+- `LeaveBalanceAccount` annuale per `employee + LeaveRequestType + year`;
+- `LeaveBalanceTransaction` come registro storico dei movimenti;
+- saldo calcolato dai movimenti, non mantenuto come valore opaco sganciato dall audit trail;
+- integrazione progressiva con LeaveRequest approval tramite deduzione idempotente;
+- esecuzione backlog spezzata nei subtasks `TASK-068.24.1`..`TASK-068.24.8`.
+
+Motivazione:
+
+Il perimetro `TASK-068.24` e troppo ampio per essere sviluppato in un unico blocco senza aumentare il rischio di regressioni su LeaveRequest, idempotenza e regole future di accrual/carry-over. Il modello account + transaction consente auditabilita, riconciliazione, apertura a storni/rettifiche e basi pulite per policy future.
+
+Alternative escluse:
+
+- introdurre un solo campo saldo mutabile direttamente su `Employee` o entita analoghe;
+- implementare in un solo task persistence, workflow approval, accrual, UI e policy avanzate;
+- rinviare la modellazione dei movimenti e calcolare solo saldi aggregati non auditabili.
+
+Impatto:
+
+`TASK-068.24` resta `PAUSED` ma viene decomposto in subtasks incrementali per persistence foundation, read-model saldo, opening/adjustment, deduction idempotente, accrual mensile, UI di consultazione e preparation di carry-over / negative balance policy. I futuri task LeaveRequest devono preservare questo modello e non introdurre logiche di saldo fuori da questo filone dedicato.
+
+---
+
+### DEC-056 - MFA challenge-based authentication and forced logout on JWT expiry
+
+Data: 2026-05-20  
+Stato: Proposta
+
+Decisione:
+
+Per l evoluzione MFA del login JWT si propone di adottare queste regole:
+
+- il primo fattore resta `email + password`;
+- se MFA non e richiesta, `POST /api/auth/login` continua a restituire il JWT finale;
+- se MFA e richiesta, `POST /api/auth/login` non emette alcun JWT finale ma restituisce una challenge server-side temporanea;
+- il JWT finale viene emesso solo dopo verifica positiva del secondo fattore;
+- non viene introdotto alcun partial JWT pre-MFA;
+- il secret TOTP non deve essere salvato in chiaro ma come payload protetto a riposo;
+- il frontend deve forzare logout e redirect alla login quando il JWT e scaduto, sia tramite timer locale sul claim `exp` sia su `401` da sessione non piu valida;
+- la gestione amministrativa MFA deve usare permessi dedicati su resource `USER_MFA`, non solo i permessi generici `USER.UPDATE`;
+- nel MVP non vengono introdotti refresh token.
+
+Motivazione:
+
+Questa proposta chiude il gap principale dell auth attuale, che oggi emette subito il JWT finale dopo il solo controllo password. La challenge server-side consente OTP email e TOTP senza anticipare il token applicativo, mentre il forced logout su expiry mantiene coerente la UX e riduce il rischio di shell lasciata aperta con sessione non piu valida.
+
+Alternative escluse:
+
+- emettere un JWT parziale o un token applicativo prima del completamento MFA;
+- mantenere il secret TOTP in chiaro su `UserAccount`;
+- demandare al solo backend la gestione dell expiry senza pulizia e redirect espliciti lato frontend;
+- introdurre refresh token nel MVP come compensazione al posto del forced logout.
+
+Impatto:
+
+`TASK-070.2` dovra introdurre la persistence foundation per stato MFA e challenge temporanee; `TASK-070.3` e `TASK-070.4` implementeranno i flussi email OTP e TOTP; `TASK-070.7` introdurra forced logout e redirect login su token scaduto; `TASK-070.9` definira RBAC/policy dedicate per `USER_MFA`. La proposta nasce dall analisi documentata in `docs/analysis/mfa-authentication-security-analysis.md`.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.59 | 2026-05-20 | Aggiunta `DEC-056` con stato `Proposta` per formalizzare il target MFA challenge-based: JWT finale solo dopo il secondo fattore, secret TOTP protetto a riposo, forced logout frontend su expiry/`401`, resource RBAC dedicata `USER_MFA` e nessun refresh token nel MVP. |
+| 1.58 | 2026-05-20 | Aggiunta DEC-055 per formalizzare il leave balance engine come modello a conti annuali + movimenti auditabili e per registrare la scomposizione incrementale del backlog `TASK-068.24` nei subtasks `TASK-068.24.1`..`TASK-068.24.8`. |
 | 1.57 | 2026-05-20 | Aggiunta DEC-054 per formalizzare il CRUD amministrativo `Employee` tenant-scoped con endpoint `/api/admin/employees`, DTO separati create/update, `employeeCode` backend-generated `EM###`, bootstrap permessi CRUD e delete fisico consentito solo in assenza di relazioni. |
 | 1.56 | 2026-05-20 | Aggiunta DEC-053 per formalizzare il read `Employee` con DTO separati `EmployeeListResponse`/`EmployeeDetailResponse`, lista sintetica senza campi sensibili e tenant isolation obbligatoria via `tenantId` del caller. |
 | 1.54 | 2026-05-19 | Aggiunta DEC-052 per formalizzare `LeaveRequest.durationMode` (`FULL_DAY` / `HALF_DAY` / `HOURLY`), il binding obbligatorio con `LeaveRequestType.unitType`, la semantica same-day di partial/hourly e `durationHours` autorevole con `durationDays = null` per le richieste orarie. |

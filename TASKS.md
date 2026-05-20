@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.13
+Versione: 3.16
 Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
@@ -5712,7 +5712,7 @@ Subtask successivi raffinati:
 - `TASK-068.21`: foundation configurativa `LeaveRequestType` per policy di calcolo/validazione, senza introdurre ancora il balance engine completo.
 - `TASK-068.22`: supporto LeaveRequest a ore e mezze giornate, con aggiustamenti UI/DTO/overview coerenti con la policy del tipo richiesta.
 - `TASK-068.23`: hardening di governance e consistenza `HolidayCalendar`, con validazioni e UX amministrativa migliorate.
-- `TASK-068.24`: foundation del leave balance engine, con conti saldo, movimenti e preparazione di accrual/carry-over; in pausa.
+- `TASK-068.24`: foundation del leave balance engine, con conti saldo, movimenti e preparazione di accrual/carry-over; decomposto nei subtasks `TASK-068.24.1`..`TASK-068.24.8` e mantenuto in pausa.
 - `TASK-068.25`: refinement della visualizzazione overview LeaveRequest per holidays, weekly non-working days, absences e indicatori sovrapposti; in pausa.
 - `TASK-068.26`: foundation per generazione/import festivita pubbliche per country/year; in pausa.
 - `TASK-068.27`: conflict engine per overlap e conflitti LeaveRequest, con regole warning/blocking e visualizzazione dedicata; in pausa.
@@ -6716,7 +6716,7 @@ Tipo: Backend / Frontend
 
 Obiettivo:
 
-Introdurre la foundation del motore saldo ferie/permessi.
+Introdurre la foundation del motore saldo ferie/permessi con modello a conti annuali e movimenti auditabili.
 
 Scope indicativo:
 
@@ -6730,7 +6730,190 @@ Scope indicativo:
 
 Note:
 
-Task enterprise / phase 2. Integrazione payroll fuori scope.
+Epic enterprise / phase 2. Da non implementare in un unico blocco. Integrazione payroll fuori scope.
+
+Subtasks:
+
+- `TASK-068.24.1` persistence foundation;
+- `TASK-068.24.2` calculation service foundation;
+- `TASK-068.24.3` opening balance and manual adjustment operations;
+- `TASK-068.24.4` deduction on approval with idempotency;
+- `TASK-068.24.5` monthly accrual foundation and employee override;
+- `TASK-068.24.6` balance read APIs and employee/admin UI;
+- `TASK-068.24.7` carry-over and negative balance policy preparation;
+- `TASK-068.24.8` QA and regression hardening.
+
+#### TASK-068.24.1 - Leave balance domain and persistence foundation
+
+Stato: PAUSED
+
+Tipo: Backend
+
+Obiettivo:
+
+Introdurre il modello dati base del balance engine senza toccare ancora il workflow approvativo LeaveRequest.
+
+Scope indicativo:
+
+- entity `LeaveBalanceAccount` annuale per `employee + LeaveRequestType + year`;
+- entity `LeaveBalanceTransaction` come storico movimenti;
+- enum movimenti `OPENING` / `ACCRUAL` / `DEDUCTION` / `ADJUSTMENT` / `REVERSAL`;
+- causali movimento configurabili o seedate;
+- chiavi uniche e FK rigorose;
+- campi foundation per carry-over e negative balance policy, senza logica attiva.
+
+Note:
+
+Nessuna deduzione automatica, nessuna UI, nessun job accrual in questo subtask.
+
+#### TASK-068.24.2 - Leave balance calculation service foundation
+
+Stato: PAUSED
+
+Tipo: Backend
+
+Obiettivo:
+
+Costruire il modello di lettura saldo come somma movimenti auditabili.
+
+Scope indicativo:
+
+- service di calcolo saldo per account annuale;
+- DTO read-only per saldo e movimenti;
+- saldo residuo ricostruibile da `LeaveBalanceTransaction`;
+- test di calcolo e audit trail.
+
+Note:
+
+Nessuna mutazione automatica in questo subtask.
+
+#### TASK-068.24.3 - Opening balance and manual adjustment operations
+
+Stato: PAUSED
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Permettere inizializzazione e rettifica manuale dei saldi.
+
+Scope indicativo:
+
+- API per `opening balance`;
+- API per rettifiche manuali;
+- validazioni duplicate/idempotenza di base;
+- UI amministrativa minimale per inserimento carico/rettifica;
+- tabella movimenti saldo per dipendente.
+
+Note:
+
+No bulk import, no workflow approvativo avanzato.
+
+#### TASK-068.24.4 - Deduction on LeaveRequest approval with idempotency
+
+Stato: PAUSED
+
+Tipo: Backend
+
+Obiettivo:
+
+Dedurre automaticamente il saldo quando una LeaveRequest viene approvata, in modo idempotente.
+
+Scope indicativo:
+
+- aggancio al workflow `SUBMITTED -> APPROVED`;
+- deduzione solo se `LeaveRequestType.affectsBalance = true`;
+- prevenzione doppio scarico su retry/doppia approvazione;
+- foundation tecnica per reversal futuro tramite riferimenti sorgente.
+
+Note:
+
+No storni avanzati post-modifica richiesta approvata, salvo foundation tecnica.
+
+#### TASK-068.24.5 - Monthly accrual foundation and employee override
+
+Stato: PAUSED
+
+Tipo: Backend
+
+Obiettivo:
+
+Introdurre la maturazione mensile standard con override per dipendente.
+
+Scope indicativo:
+
+- policy standard di accrual mensile;
+- override accrual per employee;
+- generazione movimenti `ACCRUAL`;
+- esecuzione manuale o job semplice con idempotenza per mese/anno.
+
+Note:
+
+Fuori scope regole contrattuali avanzate e integrazione payroll.
+
+#### TASK-068.24.6 - Balance read APIs and employee/admin UI
+
+Stato: PAUSED
+
+Tipo: Backend / Frontend
+
+Obiettivo:
+
+Esporre la vista saldo e il registro movimenti per dipendente.
+
+Scope indicativo:
+
+- API read-only admin e/o self-service da definire nel task;
+- spaccato saldo per dipendente;
+- tabella movimenti saldo per dipendente;
+- filtri minimi per anno, tipo richiesta e causale;
+- UI tabellare standard coerente col repository.
+
+Note:
+
+Task di consultazione: non ridefinisce il dominio.
+
+#### TASK-068.24.7 - Carry-over and negative balance policy preparation
+
+Stato: PAUSED
+
+Tipo: Backend
+
+Obiettivo:
+
+Preparare il modello per carry-over e policy di saldo negativo senza automatizzare la chiusura anno completa.
+
+Scope indicativo:
+
+- campi/config per carry-over limit e scadenza;
+- campi/config per allow/disallow negative balance;
+- validazioni passive o feature-flagged;
+- nessuna chiusura anno automatica completa.
+
+Note:
+
+Foundation di policy, non implementazione completa.
+
+#### TASK-068.24.8 - Leave balance QA and regression hardening
+
+Stato: PAUSED
+
+Tipo: Backend / Frontend / QA
+
+Obiettivo:
+
+Consolidare la foundation del balance engine su idempotenza, auditabilita e coerenza con LeaveRequest.
+
+Scope indicativo:
+
+- regression su approve/reject/cancel;
+- test di concorrenza basilari;
+- verifica permessi, i18n e coerenza UI/API;
+- aggiornamento `docs/qa/QA-REPORTS.md`.
+
+Note:
+
+I fix emersi dal QA devono restare patch minime separate.
 
 #### TASK-068.25 - LeaveRequest overview visualization refinement
 
@@ -6889,15 +7072,298 @@ Validazione eseguita:
 - build frontend `npm.cmd run build` eseguita con successo;
 - test frontend `npm.cmd test` eseguiti con successo.
 
-### TASK-070 - UI PayrollDocument foundation
+### TASK-070 - Accesso sicuro con MFA e gestione scadenza sessione
+
+Stato: IN_PROGRESS
+
+Tipo: Backend / Frontend / Security
+
+Obiettivo:
+
+Introdurre un accesso sicuro con secondo fattore MFA e una gestione esplicita della scadenza sessione JWT, senza rompere il login esistente e senza implementare tutto il sistema end-to-end in un solo task.
+
+Modello consigliato:
+
+- Sviluppo / analisi: GPT-5.5 Thinking, per task security cross-stack con flusso auth, MFA, JWT, UX di sessione e rischio regressione elevato.
+- Alternativa primaria repository: GPT-5.3 Codex, adatto all implementazione incrementale successiva una volta chiuse analisi e decisioni operative.
+- Alternativa veloce/economica: GPT-5.3 Spark, solo per ritocchi documentali o micro-fix post-review.
+- Alternativa ragionata: GPT-5.4, utile se serve confronto architetturale piu prudente su dati persistenti, endpoint e hardening.
+- QA / regression test: QA Agent dedicato, eventualmente Gemini AI per revisione regressioni, scope creep, i18n, build/test e coerenza UI/API.
+
+Stato attuale analizzato:
+
+- il backend autentica username/password su `/api/auth/login` e, se validi, emette subito il JWT finale senza challenge MFA intermedio;
+- il JWT e stateless, firmato HS256, con `expiresIn` configurabile e default attuale `3600` secondi;
+- il frontend salva il token in `sessionStorage` e usa `authGuard` + `/api/auth/me` per ricostruire l utente autenticato;
+- il frontend non mantiene una scadenza locale della sessione, non gestisce un timer di expiry e non forza il logout globale su `401` da token scaduto;
+- `AuthenticationMethod`, `UserAccount.otpSecret`, `emailOtpEnabled`, `appOtpEnabled` e `strongAuthenticationRequired` esistono gia come foundation dati, ma oggi non governano il login runtime;
+- `SmtpConfiguration` esiste gia come foundation tenant/company-scoped e puo essere riusata per OTP via email;
+- `AuditLog` esiste gia come foundation, ma gli eventi MFA/login security vanno confermati e completati nel task dedicato di hardening.
+
+Scope:
+
+- OTP via email;
+- OTP tramite app compatibile Google Authenticator / TOTP;
+- scadenza token JWT;
+- blocco accesso app con token scaduto;
+- redirect forzato alla login;
+- gestione del caso browser lasciato aperto con sessione scaduta;
+- sicurezza tentativi OTP;
+- audit minimo di login/MFA;
+- configurazione MFA utente e futura estensione tenant policy.
+
+Analisi richiesta:
+
+- flusso login attuale;
+- generazione e validazione del JWT;
+- salvataggio token lato frontend;
+- comportamento attuale a token scaduto;
+- riuso di `AuthenticationMethod`;
+- integrazione OTP email tramite SMTP esistente;
+- introduzione TOTP compatibile Google Authenticator;
+- dati persistenti necessari per MFA;
+- endpoint necessari;
+- permessi/RBAC per gestione MFA admin;
+- rischi security: brute force, OTP reuse, expiration, error messages, reset MFA.
+
+Vincoli:
+
+- non rompere il login esistente;
+- non implementare tutto MFA end-to-end in un unico task se la complessita resta alta;
+- non salvare secret TOTP in chiaro;
+- non stampare OTP o secret nei log;
+- non esporre errori troppo dettagliati;
+- non introdurre nuove librerie senza motivazione esplicita;
+- rispettare i18n `it` / `fr` / `en`;
+- rispettare RBAC e tenant isolation;
+- mantenere il JWT finale emesso solo dopo MFA completato, se il flusso challenge-based viene adottato nei subtasks attuativi.
+
+Output atteso:
+
+- backlog MFA/session expiration documentato in modo incrementale;
+- subtasks chiari per backend, frontend, hardening e QA;
+- base pronta per implementazione successiva senza scope creep;
+- login corrente preservato fino ai task attuativi.
+
+Subtasks:
+
+- `TASK-070.1` MFA authentication analysis and security decision;
+- `TASK-070.2` backend MFA state and challenge persistence foundation;
+- `TASK-070.3` backend email OTP challenge login flow;
+- `TASK-070.4` backend TOTP / Google Authenticator setup and login flow;
+- `TASK-070.5` frontend MFA login second step;
+- `TASK-070.6` frontend and backend MFA self-service/admin setup;
+- `TASK-070.7` token expiration and forced logout UX;
+- `TASK-070.8` security hardening and audit;
+- `TASK-070.9` tenant/user MFA policy and RBAC;
+- `TASK-070.10` QA regression authentication/security.
+
+#### TASK-070.1 - MFA authentication analysis and security decision
+
+Stato: DONE
+
+Tipo: Analysis / Backend / Frontend / Security
+
+Obiettivo:
+
+Analizzare flusso login, JWT, OTP email, TOTP app, token expiration, dati persistenti, endpoint, UX, RBAC e rischi prima dell implementazione runtime.
+
+Output:
+
+- analisi documentata in `docs/analysis/mfa-authentication-security-analysis.md`;
+- decisione proposta: MFA challenge-based senza JWT finale pre-MFA;
+- decisione proposta: forced logout su scadenza token e su `401` da sessione non piu valida;
+- decomposizione definitiva `TASK-070.2`..`TASK-070.10`;
+- proposta formale per `DECISIONS.md`.
+
+#### TASK-070.2 - Backend MFA state and challenge persistence foundation
 
 Stato: TODO
 
-### TASK-071 - UI disciplinary governance
+Tipo: Backend
+
+Obiettivo:
+
+Introdurre la foundation dati MFA e challenge senza attivare ancora tutto il login runtime end-to-end.
+
+Scope indicativo:
+
+- protezione del secret TOTP a riposo;
+- stato MFA utente coerente con `authenticationMethod`, `emailOtpEnabled`, `appOtpEnabled` e `strongAuthenticationRequired`;
+- persistence challenge MFA per `EMAIL_OTP` e `TOTP`;
+- `attemptCount`, `maxAttempts`, `expiresAt`, `resendCount`, `consumedAt`;
+- foundation anti-replay TOTP;
+- cleanup o invalidazione challenge scadute/consumate.
+
+Note:
+
+Nessun JWT parziale e nessun invio OTP reale fuori dal perimetro del task dedicato successivo.
+
+#### TASK-070.3 - Backend email OTP challenge login flow
 
 Stato: TODO
 
-### TASK-072 - LeaveRequest duration units and hourly permissions
+Tipo: Backend
+
+Obiettivo:
+
+Aggiungere il flusso challenge-based con OTP email, emettendo il JWT finale solo dopo completamento del secondo fattore.
+
+Scope indicativo:
+
+- branch `MFA_REQUIRED` su `POST /api/auth/login`;
+- generazione challenge temporanea email OTP;
+- invio tramite SMTP esistente;
+- endpoint `verify` e `resend`;
+- codice OTP monouso con scadenza breve;
+- emissione JWT solo dopo MFA completato.
+
+#### TASK-070.4 - Backend TOTP / Google Authenticator setup and login flow
+
+Stato: TODO
+
+Tipo: Backend
+
+Obiettivo:
+
+Supportare TOTP compatibile Google Authenticator per setup e verifica al login.
+
+Scope indicativo:
+
+- generazione secret TOTP protetto;
+- provisioning data compatibile Google Authenticator;
+- conferma setup con primo codice valido;
+- verifica TOTP al login challenge-based;
+- anti-replay del time-step accettato;
+- eventuale QR come follow-up separato se richiede librerie non ancora approvate.
+
+#### TASK-070.5 - Frontend MFA login second step
+
+Stato: TODO
+
+Tipo: Frontend
+
+Obiettivo:
+
+Introdurre il secondo step di login MFA nel frontend.
+
+Scope indicativo:
+
+- inserimento codice OTP;
+- scelta metodo se piu metodi disponibili;
+- reinvio codice email;
+- nessun salvataggio token prima del completamento MFA;
+- messaggi errore/scadenza;
+- i18n `it` / `fr` / `en`.
+
+#### TASK-070.6 - Frontend and backend MFA self-service/admin setup
+
+Stato: TODO
+
+Tipo: Frontend / Backend
+
+Obiettivo:
+
+Introdurre la UI di configurazione MFA per utente e reset amministrativo autorizzato.
+
+Scope indicativo:
+
+- stato MFA self-service e amministrativo;
+- abilita/disabilita email OTP secondo policy;
+- configurazione app OTP;
+- reset MFA da admin autorizzato;
+- stato MFA su dettaglio utente.
+
+#### TASK-070.7 - Token expiration and forced logout UX
+
+Stato: TODO
+
+Tipo: Frontend / Backend
+
+Obiettivo:
+
+Gestire in modo esplicito sessione scaduta, token expired e browser lasciato aperto.
+
+Scope indicativo:
+
+- parse locale del claim `exp`;
+- timer locale di logout;
+- intercettare `401` da token expired;
+- pulire token locale;
+- bloccare navigazione;
+- redirect login;
+- messaggio `Sessione scaduta, effettua nuovamente l accesso`;
+- coprire caso browser lasciato aperto.
+
+#### TASK-070.8 - Security hardening and audit
+
+Stato: TODO
+
+Tipo: Backend / Frontend / Security
+
+Obiettivo:
+
+Applicare limiti, hardening dei challenge MFA e audit minimo degli eventi security.
+
+Scope indicativo:
+
+- hardening tentativi password riusando `failedLoginAttempts`;
+- limite tentativi OTP;
+- OTP monouso;
+- scadenza challenge;
+- messaggi errore non troppo dettagliati;
+- audit login/MFA success/failure;
+- test regressione security.
+
+#### TASK-070.9 - Tenant/user MFA policy and RBAC
+
+Stato: TODO
+
+Tipo: Backend / Frontend / Security
+
+Obiettivo:
+
+Preparare le policy MFA per tenant/ruoli elevati e i permessi amministrativi correlati.
+
+Scope indicativo:
+
+- MFA obbligatorio per tenant;
+- MFA obbligatorio per ruoli admin;
+- resource permission dedicata `USER_MFA`;
+- permessi per reset/configurazione MFA admin;
+- aggiornamento matrice ruolo/permessi se necessario.
+
+#### TASK-070.10 - QA regression authentication/security
+
+Stato: TODO
+
+Tipo: Backend / Frontend / QA
+
+Obiettivo:
+
+Validare regressioni auth/security e chiudere il task MFA per incrementi controllati.
+
+Scope indicativo:
+
+- login senza MFA se non abilitato;
+- login con OTP email;
+- login con TOTP;
+- OTP errato/scaduto/riusato;
+- token scaduto;
+- browser lasciato aperto;
+- route protette;
+- API con JWT scaduto;
+- build/test backend/frontend.
+
+### TASK-071 - UI PayrollDocument foundation
+
+Stato: TODO
+
+### TASK-072 - UI disciplinary governance
+
+Stato: TODO
+
+### TASK-073 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -6939,17 +7405,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come “Permesso” o “Ferie”.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-072` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-073` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-073 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-074 - Security Admin UI completion/hardening
+### TASK-074 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-075 - UI Employee management enterprise
+### TASK-075 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-076 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -6964,21 +7430,21 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-076 - Implementare Platform Operator / Super Admin governance
+### TASK-077 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-077 - Implementare Cross-tenant admin UI
+### TASK-078 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-078 - Configurare logging, monitoring e observability enterprise
+### TASK-079 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-079 - Test integrato MVP enterprise completo
+### TASK-080 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
@@ -6988,6 +7454,9 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.16 | 2026-05-20 | `TASK-070.1` completato come analisi documentale MFA/JWT/session expiration: creato `docs/analysis/mfa-authentication-security-analysis.md`, proposta decisione `DEC-056`, `TASK-070` portato `IN_PROGRESS`, `TASK-070.2` riallineato a persistence challenge/state e sottotask successivi raffinati per email OTP, TOTP, forced logout, hardening e RBAC. |
+| 3.15 | 2026-05-20 | Inserito `TASK-070 - Accesso sicuro con MFA e gestione scadenza sessione` con subtasks `TASK-070.1`..`TASK-070.10`, analisi dello stato auth/JWT corrente e backlog incrementale per OTP email, TOTP, token expiration e forced logout; task top-level successivi rinumerati da `TASK-070..TASK-079` a `TASK-071..TASK-080`. |
+| 3.14 | 2026-05-20 | `TASK-068.24` decomposto nei subtasks `TASK-068.24.1`..`TASK-068.24.8`, chiarendo sequenza incrementale per persistence, read-model, opening/adjustment, deduction idempotente, accrual, UI saldo, carry-over/negative balance preparation e QA; backlog ancora `PAUSED`, nessuna modifica applicativa. |
 | 3.13 | 2026-05-20 | `TASK-069` esteso e completato come Employee administration CRUD foundation: lista `/admin/employees` sintetica, dettaglio `/admin/employees/:id` completo, create/edit `/admin/employees/new` e `/admin/employees/:id/edit`, delete fisico protetto da relazioni, `employeeCode` backend `EM###`, migration dati `V48`, documentazione aggiornata e test backend/frontend/build eseguiti. |
 | 3.12 | 2026-05-20 | `TASK-069` completato come estensione cross-stack Employee: lista `/admin/employees` mantenuta sintetica, dettaglio `/admin/employees/:id` esteso a tutti i campi persistiti, DTO backend separati lista/dettaglio, tenant isolation read applicata, documentazione aggiornata e test backend/frontend/build eseguiti. |
 | 3.11 | 2026-05-20 | `TASK-069` completato lato frontend: foundation Employee con dettaglio strutturato, lista amministrativa `/admin/employees`, navigazione lista -> dettaglio, voce sidebar `People > Employees`, i18n `it/fr/en` e build/test frontend verdi; nessuna modifica backend. |
