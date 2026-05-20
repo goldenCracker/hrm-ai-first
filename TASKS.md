@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.09
-Ultimo aggiornamento: 2026-05-19
+Versione: 3.10
+Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
 ---
@@ -52,6 +52,7 @@ Legenda:
 - `IN_PROGRESS`: in corso
 - `DONE`: completato
 - `BLOCKED`: bloccato
+- `PAUSED`: temporaneamente sospeso per priorita di backlog
 
 ---
 
@@ -5168,7 +5169,7 @@ Completato:
 - formalizzato il contratto shared per le azioni standard `back`, `edit`, `save`, `cancel`, `activate`, `deactivate`, `deletePhysical`, mantenendo `id: string` aperto per azioni custom di dominio;
 - estesi i test del componente per coprire visibilita, back disabled, varianti bottone e assenza di emissione per azioni non visibili o non cliccabili;
 - applicato il pattern solo al dettaglio Device, riallineando l action bar a id espliciti `activate` / `deactivate` e mantenendo le azioni custom `assign` / `reassign` / `return`;
-- lasciata fuori scope la migrazione completa di `Company Profile`, `User Administration` ed `Employee`, demandandola rispettivamente a `TASK-066.10` e `TASK-074`;
+- lasciata fuori scope la migrazione completa di `Company Profile`, `User Administration` ed `Employee`, demandandola rispettivamente a `TASK-066.10` e `TASK-069`;
 - eseguiti fix prerequisiti build preesistenti e minimi per poter validare il task: chiavi i18n mancanti per `deviceAdministration.label.*` e typing browser-safe del timer in `AlertMessageComponent`, senza refactoring o cambi funzionali fuori scope.
 
 Validazione:
@@ -5540,7 +5541,7 @@ Vincoli QA:
 
 ### TASK-068 - UI LeaveRequest foundation
 
-Stato: TODO
+Stato: PAUSED
 
 Tipo: Frontend / Backend / Backlog governance
 
@@ -5561,9 +5562,13 @@ Vincoli:
 - non anticipare Employee UI enterprise oltre ai dati necessari alla lettura delle richieste;
 - non introdurre redesign globale.
 
+Nota pausa:
+
+Il lavoro residuo su LeaveRequest / HolidayCalendar e temporaneamente sospeso dopo il merge della PR #144 (`b6f2dc9 fix(holiday-calendar): harden governance consistency`). I subtask gia completati restano chiusi; i subtask residui sono mantenuti in backlog con stato `PAUSED` e non sono il prossimo focus operativo.
+
 #### TASK-068.1 - LeaveRequest backlog/API refinement
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Documentale / Backlog governance
 
@@ -5702,15 +5707,15 @@ Subtask successivi raffinati:
 - `TASK-068.16`: Company Profile working week configuration, per configurare i giorni lavorativi settimanali e preparare calcolo business day LeaveRequest e UX della vista riepilogo assenze mensile.
 - `TASK-068.17`: backend LeaveRequest business day duration calculation, con backend fonte autoritativa, `BusinessDayService`, working week Company Profile e test backend.
 - `TASK-068.18`: frontend LeaveRequest business day duration preview, con preview non autoritativa, i18n e test frontend.
-- `TASK-068.19`: QA hardening su coerenza working week, calcolo backend, preview frontend, absence overview, admin/self-service e documentazione.
+- `TASK-068.19`: QA hardening su coerenza working week, calcolo backend, preview frontend, absence overview, admin/self-service e documentazione; in pausa.
 - `TASK-068.20`: integrazione `HolidayCalendar` nel calcolo LeaveRequest e nella preview/overview frontend, con priorita calendario backend-authoritative e distinzione visuale `holiday` / `weekly non-working day` / `absence`.
 - `TASK-068.21`: foundation configurativa `LeaveRequestType` per policy di calcolo/validazione, senza introdurre ancora il balance engine completo.
 - `TASK-068.22`: supporto LeaveRequest a ore e mezze giornate, con aggiustamenti UI/DTO/overview coerenti con la policy del tipo richiesta.
 - `TASK-068.23`: hardening di governance e consistenza `HolidayCalendar`, con validazioni e UX amministrativa migliorate.
-- `TASK-068.24`: foundation del leave balance engine, con conti saldo, movimenti e preparazione di accrual/carry-over.
-- `TASK-068.25`: refinement della visualizzazione overview LeaveRequest per holidays, weekly non-working days, absences e indicatori sovrapposti.
-- `TASK-068.26`: foundation per generazione/import festivita pubbliche per country/year.
-- `TASK-068.27`: conflict engine per overlap e conflitti LeaveRequest, con regole warning/blocking e visualizzazione dedicata.
+- `TASK-068.24`: foundation del leave balance engine, con conti saldo, movimenti e preparazione di accrual/carry-over; in pausa.
+- `TASK-068.25`: refinement della visualizzazione overview LeaveRequest per holidays, weekly non-working days, absences e indicatori sovrapposti; in pausa.
+- `TASK-068.26`: foundation per generazione/import festivita pubbliche per country/year; in pausa.
+- `TASK-068.27`: conflict engine per overlap e conflitti LeaveRequest, con regole warning/blocking e visualizzazione dedicata; in pausa.
 
 Fuori scope:
 
@@ -5795,7 +5800,7 @@ Fuori scope:
 
 #### TASK-068.4 - UI LeaveRequest administration CRUD
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend
 
@@ -6560,7 +6565,7 @@ Validazione completamento:
 
 #### TASK-068.19 - LeaveRequest QA hardening and documentation
 
-Stato: TODO
+Stato: PAUSED
 
 Tipo: QA / Documentazione
 
@@ -6705,7 +6710,7 @@ Validazione:
 
 #### TASK-068.24 - Leave balance engine foundation
 
-Stato: TODO
+Stato: PAUSED
 
 Tipo: Backend / Frontend
 
@@ -6729,7 +6734,7 @@ Task enterprise / phase 2. Integrazione payroll fuori scope.
 
 #### TASK-068.25 - LeaveRequest overview visualization refinement
 
-Stato: TODO
+Stato: PAUSED
 
 Tipo: Frontend
 
@@ -6752,7 +6757,7 @@ No redesign globale della matrice.
 
 #### TASK-068.26 - Public holiday generation and import foundation
 
-Stato: TODO
+Stato: PAUSED
 
 Tipo: Backend / Frontend
 
@@ -6774,7 +6779,7 @@ Valutare prima seed statici vs provider esterni.
 
 #### TASK-068.27 - LeaveRequest overlap and conflict engine
 
-Stato: TODO
+Stato: PAUSED
 
 Tipo: Backend / Frontend
 
@@ -6795,15 +6800,73 @@ Note:
 
 Task enterprise / phase 2.
 
-### TASK-069 - UI PayrollDocument foundation
+### TASK-069 - Employee detail profile foundation
 
 Stato: TODO
 
-### TASK-070 - UI disciplinary governance
+Tipo: Frontend / Core HR UI
+
+Obiettivo:
+
+Rafforzare la scheda dipendente come punto centrale HR, organizzando meglio il dettaglio `Employee` e predisponendo sezioni future collegate a ferie, documenti, dispositivi, contratti e payroll.
+
+Modello consigliato:
+
+- Sviluppo: GPT-5.3 Codex, per task frontend Angular multi-file con riuso pattern esistenti e rischio medio di regressione UI/i18n.
+- Alternativa veloce/economica: GPT-5.3 Spark, solo per patch documentali o micro-fix localizzati post-review.
+- Alternativa ragionata: GPT-5.4, se emergono ambiguita su architettura frontend, permessi o coordinamento cross-modulo.
+- QA / regression test: QA Agent dedicato, eventualmente Gemini AI per revisione regressioni, scope creep, i18n e coerenza UI/API.
+
+Scope:
+
+- introdurre o consolidare una route dettaglio Employee coerente con le administration page esistenti;
+- organizzare la scheda in sezioni leggibili: identita, dati HR/organizzazione, contatti, indirizzo/residenza, lifecycle e riferimenti aziendali;
+- riusare `DetailActionBar`, card/panel pattern esistenti, `app-status-badge` dove coerente, i18n runtime `it` / `fr` / `en` e permission visibility gia disponibile;
+- predisporre sezioni/tab read-only o empty-state per collegamenti futuri a:
+  - richieste ferie/permessi;
+  - payroll documents;
+  - dispositivi assegnati;
+  - contratti;
+  - documenti HR futuri;
+- mostrare solo dati realmente esposti dalle API disponibili, senza inventare aggregazioni o saldi;
+- mantenere le sezioni collegate non operative se mancano endpoint dedicati;
+- documentare limiti API e follow-up necessari.
+
+Vincoli:
+
+- non riprendere i subtask LeaveRequest / HolidayCalendar messi in pausa;
+- non introdurre payroll upload/download, balance engine, contract CRUD o assignment workflow in questo task;
+- non creare nuove API backend salvo esplicito subtask separato;
+- non introdurre redesign globale o nuove librerie UI;
+- non duplicare componenti shared se esistono pattern riusabili;
+- mantenere backend e frontend permission model coerenti con le risorse gia seedate.
+
+Output atteso:
+
+- scheda Employee piu strutturata e consultabile;
+- foundation UI pronta a ospitare i futuri collegamenti HR senza funzionalita finte;
+- i18n completo `it` / `fr` / `en`;
+- test/build frontend coerenti con il perimetro implementato.
+
+Fuori scope:
+
+- CRUD Employee enterprise completo;
+- payroll document upload/consultation operativo;
+- saldo ferie/permessi;
+- contratti operativi;
+- dispositivi assignment workflow oltre ai link/read-only gia supportati;
+- notifiche email;
+- nuove regole RBAC.
+
+### TASK-070 - UI PayrollDocument foundation
 
 Stato: TODO
 
-### TASK-071 - LeaveRequest duration units and hourly permissions
+### TASK-071 - UI disciplinary governance
+
+Stato: TODO
+
+### TASK-072 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -6845,17 +6908,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come “Permesso” o “Ferie”.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-071` resta un task top-level futuro correlato allo stesso asse evolutivo.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-072` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-072 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-073 - Security Admin UI completion/hardening
+### TASK-073 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-074 - UI Employee management enterprise
+### TASK-074 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-075 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -6870,21 +6933,21 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-075 - Implementare Platform Operator / Super Admin governance
+### TASK-076 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-076 - Implementare Cross-tenant admin UI
+### TASK-077 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-077 - Configurare logging, monitoring e observability enterprise
+### TASK-078 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-078 - Test integrato MVP enterprise completo
+### TASK-079 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
@@ -6894,6 +6957,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.10 | 2026-05-20 | Backlog aggiornato dopo merge PR #144: messi in pausa i subtask residui LeaveRequest / HolidayCalendar (`TASK-068.19`, `TASK-068.24`..`TASK-068.27`), inserito `TASK-069 - Employee detail profile foundation` come prossimo focus sulla scheda dipendente e rinumerati i task top-level successivi fino a `TASK-079`; nessuna modifica applicativa. |
 | 3.09 | 2026-05-19 | `TASK-068.23` completato: hardening governance `HolidayCalendar` su coerenza `CompanyProfile`/country, validazioni create/update/activate, blocco del cambio country incoerente su `CompanyProfile`, guidance UI amministrativa, i18n `it/fr/en` e aggiornamento `DEC-045` senza migrazioni o modifiche al calcolo LeaveRequest. |
 | 3.08 | 2026-05-19 | `TASK-068.22` completato: supporto LeaveRequest `FULL_DAY` / `HALF_DAY` / `HOURLY` con binding a `LeaveRequestType.unitType`, migration Flyway `V47`, validazioni backend/frontend, overview mensile aggiornata, i18n `it/fr/en` e test backend/frontend/build eseguiti. |
 | 3.07 | 2026-05-19 | `TASK-068.21` completato: foundation configurativa `LeaveRequestType` con policy persistite/backend CRUD dedicato, migration Flyway `V46`, UI Master Data aggiornata con select/checkbox, i18n `it/fr/en` e test backend/frontend/build eseguiti. |
