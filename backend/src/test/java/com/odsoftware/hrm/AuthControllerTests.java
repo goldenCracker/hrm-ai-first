@@ -17,7 +17,11 @@ import com.odsoftware.hrm.repository.master.PermissionRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import com.odsoftware.hrm.service.MfaEmailSender;
+import com.odsoftware.hrm.service.MfaFoundationService;
 import com.odsoftware.hrm.service.OtpCodeGenerator;
+import com.odsoftware.hrm.service.TotpService;
+import com.odsoftware.hrm.security.HrmUserDetails;
+import com.odsoftware.hrm.security.JwtService;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -48,7 +52,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "hrm.security.mfa.totp.period-seconds=120")
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 class AuthControllerTests {
@@ -59,6 +63,7 @@ class AuthControllerTests {
 	private static final UUID TENANT_ADMIN_ROLE_ID = UUID.fromString("75000000-0000-0000-0000-000000000001");
 	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
 	private static final UUID EMAIL_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000002");
+	private static final UUID APP_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000003");
 	private static final String TENANT_USER_READ = "TENANT.USER.READ";
 	private static final String TENANT_USER_UPDATE = "TENANT.USER.UPDATE";
 	private static final String TENANT_MASTER_DATA_READ = "TENANT.MASTER_DATA.READ";
@@ -106,6 +111,15 @@ class AuthControllerTests {
 
 	@Autowired
 	private MfaChallengeRepository mfaChallengeRepository;
+
+	@Autowired
+	private MfaFoundationService mfaFoundationService;
+
+	@Autowired
+	private TotpService totpService;
+
+	@Autowired
+	private JwtService jwtService;
 
 	@MockitoBean
 	private OtpCodeGenerator otpCodeGenerator;
@@ -509,6 +523,253 @@ class AuthControllerTests {
 	}
 
 	@Test
+	void setupAndConfirmTotpReturnsProvisioningDataOnlyDuringInitialSetup() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0704.setup@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				APP_OTP_AUTHENTICATION_METHOD_ID,
+				false,
+				false,
+				false);
+		String token = issueToken(userAccount);
+
+		MvcResult setupResult = mockMvc.perform(post("/api/auth/mfa/totp/setup")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.secret").isString())
+				.andExpect(jsonPath("$.provisioningUri").isString())
+				.andExpect(jsonPath("$.issuer").value("HRM AI-first"))
+				.andExpect(jsonPath("$.account").value("task0704.setup@example.com"))
+				.andExpect(jsonPath("$.algorithm").value("SHA1"))
+				.andExpect(jsonPath("$.digits").value(6))
+				.andExpect(jsonPath("$.periodSeconds").value(120))
+				.andReturn();
+
+		String secret = objectMapper.readTree(setupResult.getResponse().getContentAsString()).path("secret").asText();
+		String provisioningUri = objectMapper.readTree(setupResult.getResponse().getContentAsString()).path("provisioningUri").asText();
+		assertThat(secret).isNotBlank();
+		assertThat(provisioningUri).startsWith("otpauth://totp/");
+		assertThat(provisioningUri).contains("issuer=HRM%20AI-first");
+		assertThat(provisioningUri).contains("algorithm=SHA1");
+		assertThat(provisioningUri).contains("digits=6");
+		assertThat(provisioningUri).contains("period=120");
+
+		UserAccount pendingUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		assertThat(pendingUser.getTotpSecretEncrypted()).startsWith("gcm:");
+		assertThat(pendingUser.getTotpSecretEncrypted()).doesNotContain(secret);
+		assertThat(pendingUser.getTotpConfirmedAt()).isNull();
+		assertThat(Boolean.TRUE.equals(pendingUser.getAppOtpEnabled())).isFalse();
+
+		String code = totpService.generateCode(secret, OffsetDateTime.now());
+		String confirmBody = mockMvc.perform(post("/api/auth/mfa/totp/confirm")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(totpCodeRequest(code))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.confirmed").value(true))
+				.andExpect(jsonPath("$.confirmedAt").isString())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		assertThat(confirmBody).doesNotContain("\"secret\"");
+		assertThat(confirmBody).doesNotContain("\"provisioningUri\"");
+
+		UserAccount confirmedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		assertThat(confirmedUser.getTotpConfirmedAt()).isNotNull();
+		assertThat(confirmedUser.getLastTotpTimeStepUsed()).isNull();
+		assertThat(confirmedUser.getAppOtpEnabled()).isTrue();
+	}
+
+	@Test
+	void confirmTotpRejectsInvalidCode() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0704.confirm.invalid@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				APP_OTP_AUTHENTICATION_METHOD_ID,
+				false,
+				false,
+				false);
+		String token = issueToken(userAccount);
+
+		MvcResult setupResult = mockMvc.perform(post("/api/auth/mfa/totp/setup")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andReturn();
+		String secret = objectMapper.readTree(setupResult.getResponse().getContentAsString()).path("secret").asText();
+
+		mockMvc.perform(post("/api/auth/mfa/totp/confirm")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(totpCodeRequest(differentCode(totpService.generateCode(secret, OffsetDateTime.now()))))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Invalid TOTP code"));
+	}
+
+	@Test
+	void pendingTotpSetupDoesNotEnableMfaLogin() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0704.pending@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				APP_OTP_AUTHENTICATION_METHOD_ID,
+				false,
+				false,
+				false);
+		mfaFoundationService.protectAndStoreTotpSecret(userAccount.getId(), "JBSWY3DPEHPK3PXP");
+		userAccountRepository.flush();
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_MFA_NOT_AVAILABLE"));
+	}
+
+	@Test
+	void loginWithConfirmedTotpReturnsMfaRequiredWithoutJwt() throws Exception {
+		String secret = "JBSWY3DPEHPK3PXP";
+		UserAccount userAccount = saveUser(
+				"task0704.login.totp@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				APP_OTP_AUTHENTICATION_METHOD_ID,
+				false,
+				false,
+				false);
+		provisionConfirmedTotp(userAccount, secret);
+
+		MvcResult result = mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+				.andExpect(jsonPath("$.accessToken").isEmpty())
+				.andExpect(jsonPath("$.tokenType").isEmpty())
+				.andExpect(jsonPath("$.expiresIn").value(0))
+				.andExpect(jsonPath("$.user").isEmpty())
+				.andExpect(jsonPath("$.mfaChallenge.challengeId").isString())
+				.andExpect(jsonPath("$.mfaChallenge.method").value("TOTP"))
+				.andExpect(jsonPath("$.mfaChallenge.resendAvailableAt").isEmpty())
+				.andExpect(jsonPath("$.mfaChallenge.destinationMasked").isEmpty())
+				.andReturn();
+
+		String responseBody = result.getResponse().getContentAsString();
+		assertThat(responseBody).doesNotContain(secret);
+
+		UUID challengeId = UUID.fromString(objectMapper.readTree(responseBody).path("mfaChallenge").path("challengeId").asText());
+		MfaChallenge challenge = mfaChallengeRepository.findById(challengeId).orElseThrow();
+		assertThat(challenge.getStatus()).isEqualTo(MfaChallengeStatus.PENDING);
+		assertThat(challenge.getOtpCodeVerifier()).isNull();
+	}
+
+	@Test
+	void verifyTotpWithValidCodeReturnsJwt() throws Exception {
+		String secret = "JBSWY3DPEHPK3PXP";
+		UserAccount userAccount = saveUser(
+				"task0704.verify.success@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				APP_OTP_AUTHENTICATION_METHOD_ID,
+				false,
+				false,
+				false);
+		provisionConfirmedTotp(userAccount, secret);
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD, "TOTP");
+		String code = totpService.generateCode(secret, OffsetDateTime.now());
+
+		mockMvc.perform(post("/api/auth/mfa/totp/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, code))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
+				.andExpect(jsonPath("$.accessToken").isString())
+				.andExpect(jsonPath("$.mfaChallenge").isEmpty());
+	}
+
+	@Test
+	void verifyTotpRejectsReplayAcrossLoginChallengesInSameTimeStep() throws Exception {
+		String secret = "JBSWY3DPEHPK3PXP";
+		UserAccount userAccount = saveUser(
+				"task0704.verify.replay@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				APP_OTP_AUTHENTICATION_METHOD_ID,
+				false,
+				false,
+				false);
+		provisionConfirmedTotp(userAccount, secret);
+		String code = totpService.generateCode(secret, OffsetDateTime.now());
+
+		UUID firstChallengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD, "TOTP");
+		mockMvc.perform(post("/api/auth/mfa/totp/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(firstChallengeId, code))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"));
+
+		UUID secondChallengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD, "TOTP");
+		mockMvc.perform(post("/api/auth/mfa/totp/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(secondChallengeId, code))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Invalid MFA challenge or code"));
+
+		MfaChallenge secondChallenge = mfaChallengeRepository.findById(secondChallengeId).orElseThrow();
+		assertThat(secondChallenge.getAttemptCount()).isEqualTo(1);
+		assertThat(secondChallenge.getStatus()).isEqualTo(MfaChallengeStatus.PENDING);
+	}
+
+	@Test
+	void confirmTotpDoesNotBlockImmediateLoginInSameTimeStep() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0704.confirm.login.same-step@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				APP_OTP_AUTHENTICATION_METHOD_ID,
+				false,
+				false,
+				false);
+		String token = issueToken(userAccount);
+		MvcResult setupResult = mockMvc.perform(post("/api/auth/mfa/totp/setup")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andReturn();
+		String secret = objectMapper.readTree(setupResult.getResponse().getContentAsString()).path("secret").asText();
+		String code = totpService.generateCode(secret, OffsetDateTime.now());
+
+		mockMvc.perform(post("/api/auth/mfa/totp/confirm")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(totpCodeRequest(code))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.confirmed").value(true));
+
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD, "TOTP");
+		mockMvc.perform(post("/api/auth/mfa/totp/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, code))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"));
+	}
+
+	@Test
 	void meWithoutTokenReturnsUnauthorized() throws Exception {
 		mockMvc.perform(get("/api/auth/me"))
 				.andExpect(status().isUnauthorized());
@@ -623,6 +884,9 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.paths['/api/auth/login']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/mfa/email/verify']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/mfa/email/resend']").exists())
+				.andExpect(jsonPath("$.paths['/api/auth/mfa/totp/setup']").exists())
+				.andExpect(jsonPath("$.paths['/api/auth/mfa/totp/confirm']").exists())
+				.andExpect(jsonPath("$.paths['/api/auth/mfa/totp/verify']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/me']").exists())
 				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth").exists())
 				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
@@ -656,6 +920,10 @@ class AuthControllerTests {
 	}
 
 	private UUID loginAndReadMfaChallengeId(String email, String password) throws Exception {
+		return loginAndReadMfaChallengeId(email, password, null);
+	}
+
+	private UUID loginAndReadMfaChallengeId(String email, String password, String expectedMethod) throws Exception {
 		MvcResult result = mockMvc.perform(post("/api/auth/login")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest(email, password))))
@@ -664,6 +932,12 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.accessToken").isEmpty())
 				.andExpect(jsonPath("$.mfaChallenge.challengeId").isString())
 				.andReturn();
+		if (expectedMethod != null) {
+			assertThat(objectMapper.readTree(result.getResponse().getContentAsString())
+					.path("mfaChallenge")
+					.path("method")
+					.asText()).isEqualTo(expectedMethod);
+		}
 		return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
 				.path("mfaChallenge")
 				.path("challengeId")
@@ -689,6 +963,19 @@ class AuthControllerTests {
 			boolean withPasswordHash,
 			UUID authenticationMethodId,
 			boolean emailOtpEnabled) {
+		return saveUser(email, password, active, locked, withPasswordHash, authenticationMethodId, emailOtpEnabled, false, false);
+	}
+
+	private UserAccount saveUser(
+			String email,
+			String password,
+			boolean active,
+			boolean locked,
+			boolean withPasswordHash,
+			UUID authenticationMethodId,
+			boolean emailOtpEnabled,
+			boolean appOtpEnabled,
+			boolean strongAuthenticationRequired) {
 		UserAccount userAccount = new UserAccount();
 		userAccount.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
 		userAccount.setUserType(userTypeRepository.findById(TENANT_ADMIN_USER_TYPE_ID).orElseThrow());
@@ -696,6 +983,8 @@ class AuthControllerTests {
 		userAccount.setEmail(email);
 		userAccount.setPasswordHash(withPasswordHash ? passwordEncoder.encode(password) : null);
 		userAccount.setEmailOtpEnabled(emailOtpEnabled);
+		userAccount.setAppOtpEnabled(appOtpEnabled);
+		userAccount.setStrongAuthenticationRequired(strongAuthenticationRequired);
 		userAccount.setActive(active);
 		userAccount.setLocked(locked);
 		return userAccountRepository.saveAndFlush(userAccount);
@@ -712,6 +1001,36 @@ class AuthControllerTests {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("challengeId", challengeId);
 		return request;
+	}
+
+	private Map<String, Object> totpCodeRequest(String code) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("code", code);
+		return request;
+	}
+
+	private String differentCode(String code) {
+		char[] characters = code.toCharArray();
+		int lastIndex = characters.length - 1;
+		characters[lastIndex] = characters[lastIndex] == '9' ? '0' : (char) (characters[lastIndex] + 1);
+		return new String(characters);
+	}
+
+	private String issueToken(UserAccount userAccount) {
+		return jwtService.generateAccessToken(new HrmUserDetails(
+				userAccount.getId(),
+				userAccount.getTenant().getId(),
+				userAccount.getEmail().toLowerCase(),
+				userAccount.getPasswordHash(),
+				userAccount.getUserType().getCode(),
+				Boolean.TRUE.equals(userAccount.getActive()),
+				!Boolean.TRUE.equals(userAccount.getLocked())));
+	}
+
+	private void provisionConfirmedTotp(UserAccount userAccount, String secret) {
+		mfaFoundationService.protectAndStoreTotpSecret(userAccount.getId(), secret);
+		mfaFoundationService.confirmTotpSecret(userAccount.getId(), OffsetDateTime.now());
+		userAccountRepository.flush();
 	}
 
 	private void assignPermissions(UserAccount userAccount, String... permissionCodes) {

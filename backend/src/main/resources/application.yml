@@ -40,3 +40,11 @@ hrm:
         resend-cooldown-seconds: ${HRM_MFA_EMAIL_OTP_RESEND_COOLDOWN_SECONDS:60}
         max-resend-count: ${HRM_MFA_EMAIL_OTP_MAX_RESEND_COUNT:3}
         code-length: ${HRM_MFA_EMAIL_OTP_CODE_LENGTH:6}
+      totp:
+        issuer: ${HRM_MFA_TOTP_ISSUER:HRM AI-first}
+        digits: ${HRM_MFA_TOTP_DIGITS:6}
+        period-seconds: ${HRM_MFA_TOTP_PERIOD_SECONDS:30}
+        validation-window-steps: ${HRM_MFA_TOTP_VALIDATION_WINDOW_STEPS:1}
+        challenge-ttl-seconds: ${HRM_MFA_TOTP_CHALLENGE_TTL_SECONDS:300}
+        max-attempts: ${HRM_MFA_TOTP_MAX_ATTEMPTS:5}
+        secret-bytes: ${HRM_MFA_TOTP_SECRET_BYTES:20}

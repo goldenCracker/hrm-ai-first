@@ -37,7 +37,7 @@ import com.odsoftware.hrm.security.PermissionAuthorityService;
 import java.util.UUID;
 
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, MfaProperties.class, MfaEmailOtpProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, MfaProperties.class, MfaEmailOtpProperties.class, MfaTotpProperties.class})
 public class SecurityConfig {
 
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
@@ -63,11 +63,16 @@ public class SecurityConfig {
 								"/api/auth/login",
 								"/api/auth/mfa/email/verify",
 								"/api/auth/mfa/email/resend",
+								"/api/auth/mfa/totp/verify",
 								"/v3/api-docs/**",
 								"/swagger-ui/**",
 								"/swagger-ui.html")
 						.permitAll()
-						.requestMatchers("/api/auth/me", "/actuator/**")
+						.requestMatchers(
+								"/api/auth/me",
+								"/api/auth/mfa/totp/setup",
+								"/api/auth/mfa/totp/confirm",
+								"/actuator/**")
 						.authenticated()
 						.requestMatchers(HttpMethod.GET, "/api/admin/tenants/**")
 						.access(hasAnyAuthority(

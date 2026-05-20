@@ -1,14 +1,20 @@
 package com.odsoftware.hrm.service;
 
 import com.odsoftware.hrm.config.MfaEmailOtpProperties;
+import com.odsoftware.hrm.config.MfaTotpProperties;
 import com.odsoftware.hrm.dto.auth.AuthenticatedUserResponse;
 import com.odsoftware.hrm.dto.auth.LoginRequest;
 import com.odsoftware.hrm.dto.auth.LoginResponse;
 import com.odsoftware.hrm.dto.auth.MfaChallengeResponse;
 import com.odsoftware.hrm.dto.auth.MfaEmailResendRequest;
 import com.odsoftware.hrm.dto.auth.MfaEmailVerifyRequest;
+import com.odsoftware.hrm.dto.auth.MfaTotpConfirmRequest;
+import com.odsoftware.hrm.dto.auth.MfaTotpConfirmResponse;
+import com.odsoftware.hrm.dto.auth.MfaTotpSetupResponse;
+import com.odsoftware.hrm.dto.auth.MfaTotpVerifyRequest;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.identity.MfaChallenge;
+import com.odsoftware.hrm.entity.identity.MfaChallengeType;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.exception.AuthenticationFailedException;
 import com.odsoftware.hrm.exception.InvalidRequestException;
@@ -47,6 +53,8 @@ public class AuthService {
 	private static final String AUTHENTICATED_STATUS = "AUTHENTICATED";
 	private static final String MFA_REQUIRED_STATUS = "MFA_REQUIRED";
 	private static final String MFA_METHOD_EMAIL_OTP = "EMAIL_OTP";
+	private static final String MFA_METHOD_TOTP = "TOTP";
+	private static final String TOTP_ALGORITHM = "SHA1";
 	private static final String TOKEN_TYPE = "Bearer";
 	private static final String USER_TYPE_AUTHORITY_PREFIX = "USER_TYPE_";
 
@@ -58,8 +66,10 @@ public class AuthService {
 	private final PasswordEncoder passwordEncoder;
 	private final MfaFoundationService mfaFoundationService;
 	private final MfaEmailOtpProperties mfaEmailOtpProperties;
+	private final MfaTotpProperties mfaTotpProperties;
 	private final OtpCodeGenerator otpCodeGenerator;
 	private final MfaEmailSender mfaEmailSender;
+	private final TotpService totpService;
 
 	public AuthService(
 			AuthenticationManager authenticationManager,
@@ -71,7 +81,9 @@ public class AuthService {
 			MfaFoundationService mfaFoundationService,
 			MfaEmailOtpProperties mfaEmailOtpProperties,
 			OtpCodeGenerator otpCodeGenerator,
-			MfaEmailSender mfaEmailSender) {
+			MfaEmailSender mfaEmailSender,
+			MfaTotpProperties mfaTotpProperties,
+			TotpService totpService) {
 		this.authenticationManager = authenticationManager;
 		this.jwtService = jwtService;
 		this.userAccountRepository = userAccountRepository;
@@ -82,11 +94,12 @@ public class AuthService {
 		this.mfaEmailOtpProperties = mfaEmailOtpProperties;
 		this.otpCodeGenerator = otpCodeGenerator;
 		this.mfaEmailSender = mfaEmailSender;
+		this.mfaTotpProperties = mfaTotpProperties;
+		this.totpService = totpService;
 	}
 
 	@Transactional
 	public LoginResponse login(LoginRequest request, HttpServletRequest servletRequest) {
-		validateMfaEmailOtpConfiguration();
 		String email = normalizeEmail(request == null ? null : request.email());
 		String password = request == null ? null : request.password();
 		if (email.isBlank() || password == null || password.isBlank()) {
@@ -111,10 +124,14 @@ public class AuthService {
 		HrmUserDetails userDetails = authenticate(email, password);
 		MfaUserState mfaUserState = mfaFoundationService.resolveUserState(userAccount);
 		if (mfaUserState.mfaRequired()) {
-			if (!mfaUserState.emailChallengeAllowed()) {
-				throw new AuthenticationFailedException("MFA challenge is not available", MFA_NOT_AVAILABLE_CODE);
+			if (mfaUserState.totpChallengeAllowed()) {
+				return createTotpChallengeResponse(userAccount, servletRequest);
 			}
-			return createEmailOtpChallengeResponse(userAccount, servletRequest);
+			if (mfaUserState.emailChallengeAllowed()) {
+				validateMfaEmailOtpConfiguration();
+				return createEmailOtpChallengeResponse(userAccount, servletRequest);
+			}
+			throw new AuthenticationFailedException("MFA challenge is not available", MFA_NOT_AVAILABLE_CODE);
 		}
 
 		updateLastLoginAt(userDetails.id());
@@ -129,6 +146,73 @@ public class AuthService {
 		}
 		String code = normalizeOtpCode(request.code());
 		MfaChallenge challenge = mfaFoundationService.verifyAndConsumeEmailChallenge(request.challengeId(), code, OffsetDateTime.now());
+		UserAccount userAccount = challenge.getUserAccount();
+		if (userAccount.getPasswordHash() == null || userAccount.getPasswordHash().isBlank()) {
+			throw invalidMfaChallengeOrCode();
+		}
+		if (!Boolean.TRUE.equals(userAccount.getActive()) || Boolean.TRUE.equals(userAccount.getLocked())) {
+			throw new AuthenticationFailedException("MFA challenge is no longer valid", MFA_INVALID_CODE);
+		}
+		HrmUserDetails userDetails = toUserDetails(userAccount);
+		updateLastLoginAt(userDetails.id());
+		return authenticatedLoginResponse(userDetails);
+	}
+
+	@Transactional
+	public MfaTotpSetupResponse setupTotp(Authentication authentication) {
+		validateTotpConfiguration();
+		UserAccount userAccount = requireCurrentUser(authentication);
+		MfaUserState state = mfaFoundationService.resolveUserState(userAccount);
+		if (!totpSetupAllowed(state)) {
+			throw new InvalidRequestException("TOTP setup is not enabled for this account");
+		}
+		if (state.totpConfirmed()) {
+			throw new InvalidRequestException("TOTP setup is already confirmed");
+		}
+		String secret = totpService.generateSecret();
+		String normalizedEmail = normalizeEmail(userAccount.getEmail());
+		mfaFoundationService.protectAndStoreTotpSecret(userAccount.getId(), secret);
+		return new MfaTotpSetupResponse(
+				secret,
+				totpService.buildProvisioningUri(secret, normalizedEmail),
+				mfaTotpProperties.issuer().trim(),
+				normalizedEmail,
+				TOTP_ALGORITHM,
+				mfaTotpProperties.digits(),
+				mfaTotpProperties.periodSeconds());
+	}
+
+	@Transactional
+	public MfaTotpConfirmResponse confirmTotp(MfaTotpConfirmRequest request, Authentication authentication) {
+		validateTotpConfiguration();
+		UserAccount userAccount = requireCurrentUser(authentication);
+		MfaUserState state = mfaFoundationService.resolveUserState(userAccount);
+		if (!totpSetupAllowed(state) && !state.totpSecretProtected()) {
+			throw new InvalidRequestException("TOTP setup is not enabled for this account");
+		}
+		if (state.totpConfirmed()) {
+			throw new InvalidRequestException("TOTP setup is already confirmed");
+		}
+		if (!state.totpSecretProtected()) {
+			throw new InvalidRequestException("TOTP setup was not initialized");
+		}
+		String code = normalizeTotpCode(request.code());
+		String secret = mfaFoundationService.revealProtectedTotpSecret(userAccount.getId());
+		if (totpService.validateCode(secret, code, OffsetDateTime.now()).isEmpty()) {
+			throw new InvalidRequestException("Invalid TOTP code");
+		}
+		UserAccount confirmedUser = mfaFoundationService.confirmTotpSecret(userAccount.getId(), OffsetDateTime.now());
+		return new MfaTotpConfirmResponse(true, confirmedUser.getTotpConfirmedAt());
+	}
+
+	@Transactional(noRollbackFor = InvalidRequestException.class)
+	public LoginResponse verifyTotp(MfaTotpVerifyRequest request) {
+		validateTotpConfiguration();
+		if (request == null || request.challengeId() == null) {
+			throw new InvalidRequestException("MFA challengeId is required");
+		}
+		String code = normalizeTotpCode(request.code());
+		MfaChallenge challenge = mfaFoundationService.verifyAndConsumeTotpChallenge(request.challengeId(), code, OffsetDateTime.now());
 		UserAccount userAccount = challenge.getUserAccount();
 		if (userAccount.getPasswordHash() == null || userAccount.getPasswordHash().isBlank()) {
 			throw invalidMfaChallengeOrCode();
@@ -158,7 +242,11 @@ public class AuthService {
 				mfaEmailOtpProperties.maxResendCount(),
 				mfaEmailOtpProperties.resendCooldownSeconds());
 		mfaEmailSender.sendLoginEmailOtp(challenge.getUserAccount(), otpCode, expiresAt);
-		return mfaRequiredLoginResponse(challenge, challenge.getUserAccount().getEmail());
+		return mfaRequiredLoginResponse(
+				challenge,
+				MFA_METHOD_EMAIL_OTP,
+				challenge.getUserAccount().getEmail(),
+				mfaEmailOtpProperties.resendCooldownSeconds());
 	}
 
 	public AuthenticatedUserResponse me(Authentication authentication) {
@@ -186,7 +274,22 @@ public class AuthService {
 				extractClientIp(servletRequest),
 				extractUserAgent(servletRequest));
 		mfaEmailSender.sendLoginEmailOtp(userAccount, otpCode, expiresAt);
-		return mfaRequiredLoginResponse(challenge, userAccount.getEmail());
+		return mfaRequiredLoginResponse(challenge, MFA_METHOD_EMAIL_OTP, userAccount.getEmail(), mfaEmailOtpProperties.resendCooldownSeconds());
+	}
+
+	private LoginResponse createTotpChallengeResponse(UserAccount userAccount, HttpServletRequest servletRequest) {
+		validateTotpConfiguration();
+		OffsetDateTime now = OffsetDateTime.now();
+		mfaFoundationService.invalidateOpenChallenges(userAccount.getId(), now);
+		MfaChallenge challenge = mfaFoundationService.createLoginChallenge(
+				userAccount.getId(),
+				MfaChallengeType.TOTP,
+				null,
+				mfaTotpProperties.maxAttempts(),
+				now.plusSeconds(mfaTotpProperties.challengeTtlSeconds()),
+				extractClientIp(servletRequest),
+				extractUserAgent(servletRequest));
+		return mfaRequiredLoginResponse(challenge, MFA_METHOD_TOTP, null, 0);
 	}
 
 	private LoginResponse authenticatedLoginResponse(HrmUserDetails userDetails) {
@@ -199,16 +302,20 @@ public class AuthService {
 				null);
 	}
 
-	private LoginResponse mfaRequiredLoginResponse(MfaChallenge challenge, String destinationEmail) {
+	private LoginResponse mfaRequiredLoginResponse(
+			MfaChallenge challenge,
+			String method,
+			String destinationEmail,
+			int resendCooldownSeconds) {
 		OffsetDateTime resendAvailableAt = challenge.getLastSentAt() == null
 				? null
-				: challenge.getLastSentAt().plusSeconds(mfaEmailOtpProperties.resendCooldownSeconds());
+				: challenge.getLastSentAt().plusSeconds(resendCooldownSeconds);
 		MfaChallengeResponse mfaChallengeResponse = new MfaChallengeResponse(
 				challenge.getId(),
-				MFA_METHOD_EMAIL_OTP,
+				method,
 				challenge.getExpiresAt(),
 				resendAvailableAt,
-				maskEmail(destinationEmail));
+				destinationEmail == null ? null : maskEmail(destinationEmail));
 		return new LoginResponse(
 				MFA_REQUIRED_STATUS,
 				null,
@@ -335,6 +442,17 @@ public class AuthService {
 		return normalized;
 	}
 
+	private String normalizeTotpCode(String totpCode) {
+		if (totpCode == null) {
+			throw invalidMfaChallengeOrCode();
+		}
+		String normalized = totpCode.trim();
+		if (normalized.length() != mfaTotpProperties.digits() || !normalized.chars().allMatch(Character::isDigit)) {
+			throw invalidMfaChallengeOrCode();
+		}
+		return normalized;
+	}
+
 	private String maskEmail(String email) {
 		String normalized = normalizeEmail(email);
 		int atIndex = normalized.indexOf('@');
@@ -372,6 +490,47 @@ public class AuthService {
 				|| mfaEmailOtpProperties.codeLength() < 4) {
 			throw new InvalidRequestException("MFA email OTP configuration is invalid");
 		}
+	}
+
+	private void validateTotpConfiguration() {
+		if (mfaTotpProperties.issuer() == null
+				|| mfaTotpProperties.issuer().isBlank()
+				|| mfaTotpProperties.digits() < 6
+				|| mfaTotpProperties.periodSeconds() <= 0
+				|| mfaTotpProperties.validationWindowSteps() < 0
+				|| mfaTotpProperties.challengeTtlSeconds() <= 0
+				|| mfaTotpProperties.maxAttempts() <= 0
+				|| mfaTotpProperties.secretBytes() < 10) {
+			throw new InvalidRequestException("MFA TOTP configuration is invalid");
+		}
+	}
+
+	private UserAccount requireCurrentUser(Authentication authentication) {
+		if (authentication == null || !authentication.isAuthenticated() || !(authentication.getPrincipal() instanceof Jwt jwt)) {
+			throw new AuthenticationFailedException("Authentication required");
+		}
+		UUID userId = UUID.fromString(jwt.getClaimAsString("userId"));
+		UUID tenantId = UUID.fromString(jwt.getClaimAsString("tenantId"));
+		UserAccount userAccount = userAccountRepository.findByIdAndTenant_Id(userId, tenantId)
+				.orElseThrow(() -> new AuthenticationFailedException("Authentication required"));
+		if (!Boolean.TRUE.equals(userAccount.getActive())) {
+			throw new AuthenticationFailedException(ACCOUNT_INACTIVE_MESSAGE, ACCOUNT_INACTIVE_CODE);
+		}
+		if (Boolean.TRUE.equals(userAccount.getLocked())) {
+			throw new AuthenticationFailedException(ACCOUNT_LOCKED_MESSAGE, ACCOUNT_LOCKED_CODE);
+		}
+		return userAccount;
+	}
+
+	private boolean totpSetupAllowed(MfaUserState state) {
+		return supportsTotpAuthenticationMethod(state.authenticationMethodCode())
+				|| state.appOtpEnabled()
+				|| state.totpSecretProtected();
+	}
+
+	private boolean supportsTotpAuthenticationMethod(String authenticationMethodCode) {
+		return "APP_OTP".equals(authenticationMethodCode)
+				|| "PASSWORD_PLUS_APP_OTP".equals(authenticationMethodCode);
 	}
 
 	private AuthenticationFailedException invalidMfaChallengeOrCode() {

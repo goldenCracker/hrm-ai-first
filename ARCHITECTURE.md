@@ -220,6 +220,13 @@ Regole:
 - `EMAIL_OTP` e `TOTP` condividono lo stesso boundary challenge persistence, con differenze limitate al verifier OTP e alla verifica del secondo fattore nei task successivi;
 - il runtime login `EMAIL_OTP` usa un flusso challenge-based: `POST /api/auth/login` risponde `MFA_REQUIRED` senza JWT finale quando MFA email e richiesta, mentre il JWT finale viene emesso solo dopo verify OTP valido;
 - la foundation anti-replay TOTP e tenant-aware e usa l ultimo time-step accettato sullo stato utente, non il JWT;
+- il runtime TOTP usa un setup self-service con secret protetto a riposo, stato `pending` fino alla conferma del primo codice valido e challenge login dedicate `TOTP`;
+- il provisioning Google Authenticator usa URI `otpauth://totp/...` compatibile RFC 6238 con issuer applicativo coerente, account email normalizzato, algoritmo `HmacSHA1`, `6` cifre e time-step `30` secondi;
+- il secret TOTP puo essere restituito solo nella response iniziale di setup e non deve essere riesposto, loggato o incluso in response successive;
+- il setup `pending` non abilita il login MFA TOTP: il login challenge-based richiede `appOtpEnabled=true`, secret protetto presente e `totpConfirmedAt` valorizzato;
+- l anti-replay TOTP e obbligatorio nella verify della challenge di login e persiste l ultimo time-step accettato sullo stato utente; la conferma setup non deve bloccare un login immediato nello stesso time-step;
+- la validazione TOTP accetta una finestra temporale backend ragionevole e rifiuta il riuso dello stesso time-step o di step piu vecchi gia consumati;
+- la generazione QR non fa parte di questa foundation: se servira una libreria dedicata, restera un follow-up separato e approvato;
 - cleanup e invalidazione dei challenge restano server-side e non richiedono ancora endpoint pubblici dedicati;
 - `TASK-070.2` non cambia il contratto di `POST /api/auth/login`, non introduce partial JWT, non invia OTP reali e non attiva ancora il runtime MFA end-to-end.
 

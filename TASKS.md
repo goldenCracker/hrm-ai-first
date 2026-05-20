@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.18
+Versione: 3.19
 Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
@@ -7248,7 +7248,7 @@ Completato:
 
 #### TASK-070.4 - Backend TOTP / Google Authenticator setup and login flow
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend
 
@@ -7256,14 +7256,22 @@ Obiettivo:
 
 Supportare TOTP compatibile Google Authenticator per setup e verifica al login.
 
-Scope indicativo:
+Completato:
 
-- generazione secret TOTP protetto;
-- provisioning data compatibile Google Authenticator;
-- conferma setup con primo codice valido;
-- verifica TOTP al login challenge-based;
-- anti-replay del time-step accettato;
-- eventuale QR come follow-up separato se richiede librerie non ancora approvate.
+- aggiornato `ARCHITECTURE.md` prima del codice per fissare la policy runtime TOTP: RFC 6238 compatibile Google Authenticator, `HmacSHA1`, `6` cifre, time-step `30` secondi, provisioning `otpauth://totp/...`, setup `pending` e anti-replay persistito sul login verify;
+- confermato che la foundation persistence di `TASK-070.2` era sufficiente: nessuna migration Flyway nuova, riuso dei campi `totpSecretEncrypted`, `totpSecretKeyVersion`, `totpConfirmedAt`, `lastTotpTimeStepUsed` e delle challenge `auth_mfa_challenges`;
+- aggiunta configurazione backend `hrm.security.mfa.totp` (issuer, digits, period, validation window, challenge TTL, max attempts, secret bytes) senza nuove dipendenze esterne;
+- introdotto setup self-service autenticato `POST /api/auth/mfa/totp/setup`: generazione secret TOTP sicuro, protezione a riposo con `MfaSecretProtector`, provisioning URI compatibile Google Authenticator e secret restituito solo nella response iniziale;
+- aggiunto `POST /api/auth/mfa/totp/confirm`: conferma setup tramite primo codice valido, attivazione `appOtpEnabled`, stato `totpConfirmedAt` e nessuna riesposizione successiva di secret o provisioning URI;
+- mantenuta la regola MFA richiesta: TOTP `pending` non abilita il login MFA, TOTP confermato/attivo su account `APP_OTP` produce challenge `TOTP`, il branch `EMAIL_OTP` resta invariato come fallback/logica esistente;
+- esteso `POST /api/auth/login` con branch TOTP challenge-based senza JWT finale, aggiunto endpoint pubblico `POST /api/auth/mfa/totp/verify` e mantenuta l emissione JWT solo dopo verify MFA riuscita;
+- implementata verify TOTP con anti-replay persistito per time-step accettato, challenge monouso, max tentativi e blocco del riuso della stessa finestra temporale su challenge successive;
+- la conferma setup non aggiorna `lastTotpTimeStepUsed`, evitando di bloccare un login immediato nello stesso time-step;
+- QR code esplicitamente escluso dal task: resta follow-up separato se servira una libreria approvata dedicata;
+- aggiunti/aggiornati test backend per setup TOTP, provisioning URI, confirm valido/non valido, login `MFA_REQUIRED` con method `TOTP`, verify challenge con successo, anti-replay dello stesso time-step, setup pending non attivo per login, login immediato dopo confirm nello stesso time-step e regressione email OTP invariata;
+- eseguiti test reali richiesti:
+  - `cd backend && .\\mvnw.cmd --% -Dtest=AuthControllerTests,MfaFoundationServiceTests,HrmBackendApplicationTests test` -> `AuthControllerTests=35`, `MfaFoundationServiceTests=6`, `HrmBackendApplicationTests=74`, tutti verdi;
+  - `cd backend && .\\mvnw.cmd test` -> `477` test totali, `0` failure, `0` error, `0` skipped.
 
 #### TASK-070.5 - Frontend MFA login second step
 
@@ -7482,6 +7490,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.19 | 2026-05-20 | `TASK-070.4` completato lato backend: aggiunti setup e confirm TOTP compatibili Google Authenticator, provisioning URI `otpauth://totp/...`, verify challenge-based `TOTP` con anti-replay persistito, nessuna nuova migration o libreria QR, e test reali verdi (`AuthControllerTests=35`, `MfaFoundationServiceTests=6`, `HrmBackendApplicationTests=74`, suite completa Maven `477/0/0/0`). |
 | 3.18 | 2026-05-20 | `TASK-070.3` completato lato backend: login challenge-based `EMAIL_OTP` con risposta `MFA_REQUIRED` senza JWT finale, endpoint `POST /api/auth/mfa/email/verify` e `POST /api/auth/mfa/email/resend`, OTP monouso hashato con scadenza/tentativi/cooldown/max resend, riuso SMTP esistente `SmtpConfiguration` (password `passwordEncrypted`), test reali eseguiti (`AuthControllerTests,MfaFoundationServiceTests,HrmBackendApplicationTests` e suite completa Maven) tutti verdi. |
 | 3.17 | 2026-05-20 | `TASK-070.2` completato come foundation backend-only MFA state/challenge persistence: aggiornato `ARCHITECTURE.md`, introdotta config `hrm.security.mfa`, migration `V49` con `auth_mfa_challenges` e nuovi campi protetti su `user_accounts`, aggiunti entity/repository/service per stato MFA, lifecycle challenge e anti-replay TOTP, eseguiti test backend mirati e suite Maven completa senza cambiare il contratto di `/api/auth/login`. |
 | 3.16 | 2026-05-20 | `TASK-070.1` completato come analisi documentale MFA/JWT/session expiration: creato `docs/analysis/mfa-authentication-security-analysis.md`, proposta decisione `DEC-056`, `TASK-070` portato `IN_PROGRESS`, `TASK-070.2` riallineato a persistence challenge/state e sottotask successivi raffinati per email OTP, TOTP, forced logout, hardening e RBAC. |

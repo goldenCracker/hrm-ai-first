@@ -29,16 +29,19 @@ public class MfaFoundationService {
 	private final MfaChallengeRepository mfaChallengeRepository;
 	private final MfaSecretProtector mfaSecretProtector;
 	private final PasswordEncoder passwordEncoder;
+	private final TotpService totpService;
 
 	public MfaFoundationService(
 			UserAccountRepository userAccountRepository,
 			MfaChallengeRepository mfaChallengeRepository,
 			MfaSecretProtector mfaSecretProtector,
-			PasswordEncoder passwordEncoder) {
+			PasswordEncoder passwordEncoder,
+			TotpService totpService) {
 		this.userAccountRepository = userAccountRepository;
 		this.mfaChallengeRepository = mfaChallengeRepository;
 		this.mfaSecretProtector = mfaSecretProtector;
 		this.passwordEncoder = passwordEncoder;
+		this.totpService = totpService;
 	}
 
 	@Transactional(readOnly = true)
@@ -99,6 +102,7 @@ public class MfaFoundationService {
 		if (!hasProtectedTotpSecret(userAccount)) {
 			throw new InvalidRequestException("Protected TOTP secret is not configured for user: " + userId);
 		}
+		userAccount.setAppOtpEnabled(true);
 		userAccount.setTotpConfirmedAt(confirmedAt == null ? OffsetDateTime.now() : confirmedAt);
 		return userAccount;
 	}
@@ -217,6 +221,49 @@ public class MfaFoundationService {
 			throw new InvalidRequestException("Invalid MFA challenge or code");
 		}
 
+		challenge.setStatus(MfaChallengeStatus.CONSUMED);
+		challenge.setVerifiedAt(effectiveVerifiedAt);
+		challenge.setConsumedAt(effectiveVerifiedAt);
+		return challenge;
+	}
+
+	@Transactional(noRollbackFor = InvalidRequestException.class)
+	public MfaChallenge verifyAndConsumeTotpChallenge(UUID challengeId, String otpCode, OffsetDateTime verifiedAt) {
+		if (otpCode == null || otpCode.isBlank()) {
+			throw new InvalidRequestException("Invalid MFA challenge or code");
+		}
+
+		MfaChallenge challenge = findChallengeForUpdate(challengeId);
+		OffsetDateTime effectiveVerifiedAt = verifiedAt == null ? OffsetDateTime.now() : verifiedAt;
+		ensurePendingAndNotExpired(challenge, effectiveVerifiedAt);
+		if (challenge.getChallengeType() != MfaChallengeType.TOTP
+				|| challenge.getPurpose() != MfaChallengePurpose.LOGIN) {
+			throw new InvalidRequestException("Invalid MFA challenge or code");
+		}
+
+		UserAccount userAccount = challenge.getUserAccount();
+		if (!hasProtectedTotpSecret(userAccount)
+				|| userAccount.getTotpConfirmedAt() == null
+				|| !Boolean.TRUE.equals(userAccount.getAppOtpEnabled())) {
+			registerTotpFailure(challenge, effectiveVerifiedAt);
+			throw new InvalidRequestException("Invalid MFA challenge or code");
+		}
+
+		String secret = mfaSecretProtector.reveal(userAccount.getTotpSecretEncrypted(), userAccount.getTotpSecretKeyVersion());
+		TotpValidationResult validationResult = totpService.validateCode(secret, otpCode, effectiveVerifiedAt)
+				.orElse(null);
+		if (validationResult == null) {
+			registerTotpFailure(challenge, effectiveVerifiedAt);
+			throw new InvalidRequestException("Invalid MFA challenge or code");
+		}
+
+		Long lastAccepted = userAccount.getLastTotpTimeStepUsed();
+		if (lastAccepted != null && validationResult.acceptedTimeStep() <= lastAccepted) {
+			registerTotpFailure(challenge, effectiveVerifiedAt);
+			throw new InvalidRequestException("Invalid MFA challenge or code");
+		}
+
+		userAccount.setLastTotpTimeStepUsed(validationResult.acceptedTimeStep());
 		challenge.setStatus(MfaChallengeStatus.CONSUMED);
 		challenge.setVerifiedAt(effectiveVerifiedAt);
 		challenge.setConsumedAt(effectiveVerifiedAt);
@@ -343,6 +390,14 @@ public class MfaFoundationService {
 				&& challenge.getExpiresAt() != null
 				&& !challenge.getExpiresAt().isAfter(referenceTime)) {
 			challenge.setStatus(MfaChallengeStatus.EXPIRED);
+		}
+	}
+
+	private void registerTotpFailure(MfaChallenge challenge, OffsetDateTime attemptedAt) {
+		challenge.setAttemptCount(challenge.getAttemptCount() + 1);
+		if (challenge.getAttemptCount() >= challenge.getMaxAttempts()) {
+			challenge.setStatus(MfaChallengeStatus.CANCELLED);
+			challenge.setInvalidatedAt(attemptedAt);
 		}
 	}
 

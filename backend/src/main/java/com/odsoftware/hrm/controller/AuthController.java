@@ -5,6 +5,10 @@ import com.odsoftware.hrm.dto.auth.LoginRequest;
 import com.odsoftware.hrm.dto.auth.LoginResponse;
 import com.odsoftware.hrm.dto.auth.MfaEmailResendRequest;
 import com.odsoftware.hrm.dto.auth.MfaEmailVerifyRequest;
+import com.odsoftware.hrm.dto.auth.MfaTotpConfirmRequest;
+import com.odsoftware.hrm.dto.auth.MfaTotpConfirmResponse;
+import com.odsoftware.hrm.dto.auth.MfaTotpSetupResponse;
+import com.odsoftware.hrm.dto.auth.MfaTotpVerifyRequest;
 import com.odsoftware.hrm.service.AuthService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -40,6 +44,21 @@ public class AuthController {
 	@PostMapping("/mfa/email/resend")
 	public LoginResponse resendEmailOtp(@Valid @RequestBody MfaEmailResendRequest request) {
 		return authService.resendEmailOtp(request);
+	}
+
+	@PostMapping("/mfa/totp/setup")
+	public MfaTotpSetupResponse setupTotp(Authentication authentication) {
+		return authService.setupTotp(authentication);
+	}
+
+	@PostMapping("/mfa/totp/confirm")
+	public MfaTotpConfirmResponse confirmTotp(@Valid @RequestBody MfaTotpConfirmRequest request, Authentication authentication) {
+		return authService.confirmTotp(request, authentication);
+	}
+
+	@PostMapping("/mfa/totp/verify")
+	public LoginResponse verifyTotp(@Valid @RequestBody MfaTotpVerifyRequest request) {
+		return authService.verifyTotp(request);
 	}
 
 	@GetMapping("/me")
