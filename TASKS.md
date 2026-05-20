@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.16
+Versione: 3.17
 Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
@@ -7178,7 +7178,7 @@ Output:
 
 #### TASK-070.2 - Backend MFA state and challenge persistence foundation
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend
 
@@ -7198,6 +7198,19 @@ Scope indicativo:
 Note:
 
 Nessun JWT parziale e nessun invio OTP reale fuori dal perimetro del task dedicato successivo.
+
+Completato:
+
+- aggiornato `ARCHITECTURE.md` prima del codice per fissare la foundation MFA persistence, la separazione tra stato utente e challenge server-side e il vincolo di non alterare ancora `POST /api/auth/login`;
+- aggiunta la configurazione backend `hrm.security.mfa` con `secret-protection-key` e `secret-protection-key-version`, riusando solo JCA standard senza nuove librerie;
+- introdotto `MfaSecretProtector` con protezione TOTP a riposo via `AES/GCM/NoPadding`, payload protetto e `keyVersion` esplicita;
+- esteso `user_accounts` con `totp_secret_encrypted`, `totp_secret_key_version`, `totp_confirmed_at`, `last_totp_time_step_used`, `mfa_reset_at` e `mfa_reset_by`, lasciando `otp_secret` legacy non usato dai nuovi flussi;
+- introdotta la migration Flyway `V49__create_mfa_state_and_challenge_persistence_foundation.sql` con tabella `auth_mfa_challenges`, constraint, indici e guardrail su counters/status;
+- aggiunte entity/enums/repository `MfaChallenge*` e `MfaChallengeRepository`, senza introdurre endpoint MFA o mutazioni del contratto auth esistente;
+- aggiunto `MfaFoundationService` per derivazione coerente dello stato MFA utente, creazione challenge `EMAIL_OTP` / `TOTP`, lifecycle challenge, invalidazione/expiry e foundation anti-replay TOTP;
+- aggiunti test reali per cifratura TOTP, stato MFA, lifecycle challenge, anti-replay, migration/persistence e regressione login invariato;
+- eseguiti con successo i test backend mirati `cd backend && .\\mvnw.cmd "-Dtest=MfaSecretProtectorTests,MfaFoundationServiceTests,HrmBackendApplicationTests,AuthControllerTests" test` e la suite completa `cd backend && .\\mvnw.cmd test`;
+- nessun endpoint MFA pubblico, nessun invio/verifica OTP reale, nessun partial JWT, nessuna modifica frontend/RBAC/audit fuori scope.
 
 #### TASK-070.3 - Backend email OTP challenge login flow
 
@@ -7454,6 +7467,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.17 | 2026-05-20 | `TASK-070.2` completato come foundation backend-only MFA state/challenge persistence: aggiornato `ARCHITECTURE.md`, introdotta config `hrm.security.mfa`, migration `V49` con `auth_mfa_challenges` e nuovi campi protetti su `user_accounts`, aggiunti entity/repository/service per stato MFA, lifecycle challenge e anti-replay TOTP, eseguiti test backend mirati e suite Maven completa senza cambiare il contratto di `/api/auth/login`. |
 | 3.16 | 2026-05-20 | `TASK-070.1` completato come analisi documentale MFA/JWT/session expiration: creato `docs/analysis/mfa-authentication-security-analysis.md`, proposta decisione `DEC-056`, `TASK-070` portato `IN_PROGRESS`, `TASK-070.2` riallineato a persistence challenge/state e sottotask successivi raffinati per email OTP, TOTP, forced logout, hardening e RBAC. |
 | 3.15 | 2026-05-20 | Inserito `TASK-070 - Accesso sicuro con MFA e gestione scadenza sessione` con subtasks `TASK-070.1`..`TASK-070.10`, analisi dello stato auth/JWT corrente e backlog incrementale per OTP email, TOTP, token expiration e forced logout; task top-level successivi rinumerati da `TASK-070..TASK-079` a `TASK-071..TASK-080`. |
 | 3.14 | 2026-05-20 | `TASK-068.24` decomposto nei subtasks `TASK-068.24.1`..`TASK-068.24.8`, chiarendo sequenza incrementale per persistence, read-model, opening/adjustment, deduction idempotente, accrual, UI saldo, carry-over/negative balance preparation e QA; backlog ancora `PAUSED`, nessuna modifica applicativa. |

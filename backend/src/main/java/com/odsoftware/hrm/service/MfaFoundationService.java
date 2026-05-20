@@ -1,0 +1,310 @@
+package com.odsoftware.hrm.service;
+
+import com.odsoftware.hrm.entity.identity.MfaChallenge;
+import com.odsoftware.hrm.entity.identity.MfaChallengePurpose;
+import com.odsoftware.hrm.entity.identity.MfaChallengeStatus;
+import com.odsoftware.hrm.entity.identity.MfaChallengeType;
+import com.odsoftware.hrm.entity.identity.UserAccount;
+import com.odsoftware.hrm.exception.InvalidRequestException;
+import com.odsoftware.hrm.exception.ResourceNotFoundException;
+import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
+import com.odsoftware.hrm.repository.identity.UserAccountRepository;
+import com.odsoftware.hrm.security.MfaSecretProtector;
+import java.time.OffsetDateTime;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+public class MfaFoundationService {
+
+	private static final EnumSet<MfaChallengeStatus> OPEN_CHALLENGE_STATUSES = EnumSet.of(MfaChallengeStatus.PENDING, MfaChallengeStatus.VERIFIED);
+
+	private final UserAccountRepository userAccountRepository;
+	private final MfaChallengeRepository mfaChallengeRepository;
+	private final MfaSecretProtector mfaSecretProtector;
+
+	public MfaFoundationService(
+			UserAccountRepository userAccountRepository,
+			MfaChallengeRepository mfaChallengeRepository,
+			MfaSecretProtector mfaSecretProtector) {
+		this.userAccountRepository = userAccountRepository;
+		this.mfaChallengeRepository = mfaChallengeRepository;
+		this.mfaSecretProtector = mfaSecretProtector;
+	}
+
+	@Transactional(readOnly = true)
+	public MfaUserState resolveUserState(UUID userId) {
+		return resolveUserState(findUser(userId));
+	}
+
+	@Transactional(readOnly = true)
+	public MfaUserState resolveUserState(UserAccount userAccount) {
+		String authenticationMethodCode = normalizeAuthenticationMethodCode(userAccount);
+		boolean strongAuthenticationRequired = Boolean.TRUE.equals(userAccount.getStrongAuthenticationRequired());
+		boolean emailOtpEnabled = Boolean.TRUE.equals(userAccount.getEmailOtpEnabled());
+		boolean appOtpEnabled = Boolean.TRUE.equals(userAccount.getAppOtpEnabled());
+		boolean totpSecretProtected = hasProtectedTotpSecret(userAccount);
+		boolean totpConfirmed = totpSecretProtected && userAccount.getTotpConfirmedAt() != null;
+		boolean mfaRequired = strongAuthenticationRequired
+				|| authenticationMethodRequiresStrongAuthentication(userAccount)
+				|| methodSupportsEmail(authenticationMethodCode)
+				|| methodSupportsTotp(authenticationMethodCode);
+		boolean emailChallengeAllowed = emailOtpEnabled && methodSupportsEmail(authenticationMethodCode);
+		boolean totpChallengeAllowed = appOtpEnabled && totpConfirmed && methodSupportsTotp(authenticationMethodCode);
+		boolean stateConsistent = !mfaRequired || emailChallengeAllowed || totpChallengeAllowed;
+
+		return new MfaUserState(
+				authenticationMethodCode,
+				strongAuthenticationRequired,
+				emailOtpEnabled,
+				appOtpEnabled,
+				totpSecretProtected,
+				totpConfirmed,
+				mfaRequired,
+				emailChallengeAllowed,
+				totpChallengeAllowed,
+				stateConsistent);
+	}
+
+	public UserAccount protectAndStoreTotpSecret(UUID userId, String plainSecret) {
+		UserAccount userAccount = findUserForUpdate(userId);
+		userAccount.setTotpSecretEncrypted(mfaSecretProtector.protect(plainSecret));
+		userAccount.setTotpSecretKeyVersion(mfaSecretProtector.currentKeyVersion());
+		userAccount.setTotpConfirmedAt(null);
+		userAccount.setLastTotpTimeStepUsed(null);
+		userAccount.setOtpSecret(null);
+		return userAccount;
+	}
+
+	@Transactional(readOnly = true)
+	public String revealProtectedTotpSecret(UUID userId) {
+		UserAccount userAccount = findUser(userId);
+		if (!hasProtectedTotpSecret(userAccount)) {
+			throw new InvalidRequestException("Protected TOTP secret is not configured for user: " + userId);
+		}
+		return mfaSecretProtector.reveal(userAccount.getTotpSecretEncrypted(), userAccount.getTotpSecretKeyVersion());
+	}
+
+	public UserAccount confirmTotpSecret(UUID userId, OffsetDateTime confirmedAt) {
+		UserAccount userAccount = findUserForUpdate(userId);
+		if (!hasProtectedTotpSecret(userAccount)) {
+			throw new InvalidRequestException("Protected TOTP secret is not configured for user: " + userId);
+		}
+		userAccount.setTotpConfirmedAt(confirmedAt == null ? OffsetDateTime.now() : confirmedAt);
+		return userAccount;
+	}
+
+	public UserAccount resetTotpState(UUID userId, OffsetDateTime resetAt, UUID resetByUserId) {
+		UserAccount userAccount = findUserForUpdate(userId);
+		userAccount.setTotpSecretEncrypted(null);
+		userAccount.setTotpSecretKeyVersion(null);
+		userAccount.setTotpConfirmedAt(null);
+		userAccount.setLastTotpTimeStepUsed(null);
+		userAccount.setMfaResetAt(resetAt == null ? OffsetDateTime.now() : resetAt);
+		userAccount.setMfaResetBy(resolveResetBy(resetByUserId));
+		return userAccount;
+	}
+
+	public UserAccount recordAcceptedTotpTimeStep(UUID userId, long acceptedTimeStep) {
+		if (acceptedTimeStep < 0) {
+			throw new InvalidRequestException("Accepted TOTP time-step must be non-negative");
+		}
+		UserAccount userAccount = findUserForUpdate(userId);
+		Long lastAccepted = userAccount.getLastTotpTimeStepUsed();
+		if (lastAccepted != null && acceptedTimeStep <= lastAccepted) {
+			throw new InvalidRequestException("TOTP code has already been used for this or a newer time-step");
+		}
+		userAccount.setLastTotpTimeStepUsed(acceptedTimeStep);
+		return userAccount;
+	}
+
+	public MfaChallenge createLoginChallenge(
+			UUID userId,
+			MfaChallengeType challengeType,
+			String otpCodeVerifier,
+			int maxAttempts,
+			OffsetDateTime expiresAt,
+			String createdIp,
+			String createdUserAgent) {
+		if (challengeType == null) {
+			throw new InvalidRequestException("MFA challenge type is required");
+		}
+		if (maxAttempts < 1) {
+			throw new InvalidRequestException("MFA challenge maxAttempts must be positive");
+		}
+		if (expiresAt == null) {
+			throw new InvalidRequestException("MFA challenge expiresAt is required");
+		}
+
+		UserAccount userAccount = findUserForUpdate(userId);
+		MfaChallenge challenge = new MfaChallenge();
+		challenge.setTenant(userAccount.getTenant());
+		challenge.setUserAccount(userAccount);
+		challenge.setChallengeType(challengeType);
+		challenge.setPurpose(MfaChallengePurpose.LOGIN);
+		challenge.setStatus(MfaChallengeStatus.PENDING);
+		challenge.setOtpCodeVerifier(trimToNull(otpCodeVerifier));
+		challenge.setAttemptCount(0);
+		challenge.setMaxAttempts(maxAttempts);
+		challenge.setExpiresAt(expiresAt);
+		challenge.setResendCount(0);
+		challenge.setLastSentAt(challengeType == MfaChallengeType.EMAIL_OTP && otpCodeVerifier != null ? OffsetDateTime.now() : null);
+		challenge.setCreatedIp(trimToNull(createdIp));
+		challenge.setCreatedUserAgent(trimToNull(createdUserAgent));
+		return mfaChallengeRepository.save(challenge);
+	}
+
+	public MfaChallenge registerFailedAttempt(UUID challengeId, OffsetDateTime attemptedAt) {
+		MfaChallenge challenge = findChallengeForUpdate(challengeId);
+		OffsetDateTime effectiveAttemptedAt = attemptedAt == null ? OffsetDateTime.now() : attemptedAt;
+		ensurePendingAndNotExpired(challenge, effectiveAttemptedAt);
+		challenge.setAttemptCount(challenge.getAttemptCount() + 1);
+		if (challenge.getAttemptCount() >= challenge.getMaxAttempts()) {
+			challenge.setStatus(MfaChallengeStatus.CANCELLED);
+			challenge.setInvalidatedAt(effectiveAttemptedAt);
+		}
+		return challenge;
+	}
+
+	public MfaChallenge registerResend(UUID challengeId, String otpCodeVerifier, OffsetDateTime expiresAt, OffsetDateTime sentAt) {
+		MfaChallenge challenge = findChallengeForUpdate(challengeId);
+		OffsetDateTime effectiveSentAt = sentAt == null ? OffsetDateTime.now() : sentAt;
+		ensurePendingAndNotExpired(challenge, effectiveSentAt);
+		if (challenge.getChallengeType() != MfaChallengeType.EMAIL_OTP) {
+			throw new InvalidRequestException("Resend is supported only for EMAIL_OTP challenges");
+		}
+		if (expiresAt == null) {
+			throw new InvalidRequestException("MFA resend expiresAt is required");
+		}
+		challenge.setOtpCodeVerifier(trimToNull(otpCodeVerifier));
+		challenge.setExpiresAt(expiresAt);
+		challenge.setResendCount(challenge.getResendCount() + 1);
+		challenge.setLastSentAt(effectiveSentAt);
+		return challenge;
+	}
+
+	public MfaChallenge markVerified(UUID challengeId, OffsetDateTime verifiedAt) {
+		MfaChallenge challenge = findChallengeForUpdate(challengeId);
+		OffsetDateTime effectiveVerifiedAt = verifiedAt == null ? OffsetDateTime.now() : verifiedAt;
+		ensurePendingAndNotExpired(challenge, effectiveVerifiedAt);
+		challenge.setStatus(MfaChallengeStatus.VERIFIED);
+		challenge.setVerifiedAt(effectiveVerifiedAt);
+		return challenge;
+	}
+
+	public MfaChallenge consumeChallenge(UUID challengeId, OffsetDateTime consumedAt) {
+		MfaChallenge challenge = findChallengeForUpdate(challengeId);
+		OffsetDateTime effectiveConsumedAt = consumedAt == null ? OffsetDateTime.now() : consumedAt;
+		expireIfNecessary(challenge, effectiveConsumedAt);
+		if (challenge.getStatus() != MfaChallengeStatus.VERIFIED) {
+			throw new InvalidRequestException("Only verified MFA challenges can be consumed");
+		}
+		challenge.setStatus(MfaChallengeStatus.CONSUMED);
+		challenge.setConsumedAt(effectiveConsumedAt);
+		return challenge;
+	}
+
+	public int invalidateOpenChallenges(UUID userId, OffsetDateTime invalidatedAt) {
+		OffsetDateTime effectiveInvalidatedAt = invalidatedAt == null ? OffsetDateTime.now() : invalidatedAt;
+		List<MfaChallenge> openChallenges = mfaChallengeRepository.findByUserAccount_IdAndStatusIn(userId, OPEN_CHALLENGE_STATUSES);
+		for (MfaChallenge challenge : openChallenges) {
+			expireIfNecessary(challenge, effectiveInvalidatedAt);
+			if (OPEN_CHALLENGE_STATUSES.contains(challenge.getStatus())) {
+				challenge.setStatus(MfaChallengeStatus.CANCELLED);
+				challenge.setInvalidatedAt(effectiveInvalidatedAt);
+			}
+		}
+		return (int) openChallenges.stream()
+				.filter(challenge -> challenge.getStatus() == MfaChallengeStatus.CANCELLED)
+				.count();
+	}
+
+	public int expireChallenges(OffsetDateTime now) {
+		OffsetDateTime effectiveNow = now == null ? OffsetDateTime.now() : now;
+		List<MfaChallenge> expirableChallenges = mfaChallengeRepository.findByStatusInAndExpiresAtLessThanEqual(OPEN_CHALLENGE_STATUSES, effectiveNow);
+		for (MfaChallenge challenge : expirableChallenges) {
+			expireIfNecessary(challenge, effectiveNow);
+		}
+		return (int) expirableChallenges.stream()
+				.filter(challenge -> challenge.getStatus() == MfaChallengeStatus.EXPIRED)
+				.count();
+	}
+
+	private UserAccount findUser(UUID userId) {
+		return userAccountRepository.findById(userId)
+				.orElseThrow(() -> new ResourceNotFoundException("User account not found: " + userId));
+	}
+
+	private UserAccount findUserForUpdate(UUID userId) {
+		return userAccountRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new ResourceNotFoundException("User account not found: " + userId));
+	}
+
+	private UserAccount resolveResetBy(UUID resetByUserId) {
+		if (resetByUserId == null) {
+			return null;
+		}
+		return findUser(resetByUserId);
+	}
+
+	private MfaChallenge findChallengeForUpdate(UUID challengeId) {
+		return mfaChallengeRepository.findByIdForUpdate(challengeId)
+				.orElseThrow(() -> new ResourceNotFoundException("MFA challenge not found: " + challengeId));
+	}
+
+	private void ensurePendingAndNotExpired(MfaChallenge challenge, OffsetDateTime referenceTime) {
+		expireIfNecessary(challenge, referenceTime);
+		if (challenge.getStatus() != MfaChallengeStatus.PENDING) {
+			throw new InvalidRequestException("MFA challenge is not pending");
+		}
+	}
+
+	private void expireIfNecessary(MfaChallenge challenge, OffsetDateTime referenceTime) {
+		if (OPEN_CHALLENGE_STATUSES.contains(challenge.getStatus())
+				&& challenge.getExpiresAt() != null
+				&& !challenge.getExpiresAt().isAfter(referenceTime)) {
+			challenge.setStatus(MfaChallengeStatus.EXPIRED);
+		}
+	}
+
+	private boolean authenticationMethodRequiresStrongAuthentication(UserAccount userAccount) {
+		return userAccount.getAuthenticationMethod() != null
+				&& Boolean.TRUE.equals(userAccount.getAuthenticationMethod().getStrongAuthRequired());
+	}
+
+	private boolean hasProtectedTotpSecret(UserAccount userAccount) {
+		return userAccount.getTotpSecretEncrypted() != null
+				&& !userAccount.getTotpSecretEncrypted().isBlank()
+				&& userAccount.getTotpSecretKeyVersion() != null;
+	}
+
+	private String normalizeAuthenticationMethodCode(UserAccount userAccount) {
+		if (userAccount.getAuthenticationMethod() == null || userAccount.getAuthenticationMethod().getCode() == null) {
+			return "";
+		}
+		return userAccount.getAuthenticationMethod().getCode().trim().toUpperCase(Locale.ROOT);
+	}
+
+	private boolean methodSupportsEmail(String authenticationMethodCode) {
+		return "EMAIL_OTP".equals(authenticationMethodCode)
+				|| "PASSWORD_PLUS_EMAIL_OTP".equals(authenticationMethodCode);
+	}
+
+	private boolean methodSupportsTotp(String authenticationMethodCode) {
+		return "APP_OTP".equals(authenticationMethodCode)
+				|| "PASSWORD_PLUS_APP_OTP".equals(authenticationMethodCode);
+	}
+
+	private String trimToNull(String value) {
+		if (value == null) {
+			return null;
+		}
+		String trimmed = value.trim();
+		return trimmed.isEmpty() ? null : trimmed;
+	}
+}

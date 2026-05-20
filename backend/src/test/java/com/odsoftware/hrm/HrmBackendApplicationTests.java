@@ -14,6 +14,10 @@ import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.device.Device;
 import com.odsoftware.hrm.entity.disciplinary.EmployeeDisciplinaryAction;
 import com.odsoftware.hrm.entity.employee.Employee;
+import com.odsoftware.hrm.entity.identity.MfaChallenge;
+import com.odsoftware.hrm.entity.identity.MfaChallengePurpose;
+import com.odsoftware.hrm.entity.identity.MfaChallengeStatus;
+import com.odsoftware.hrm.entity.identity.MfaChallengeType;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.leave.LeaveRequest;
 import com.odsoftware.hrm.entity.leave.LeaveRequestDurationMode;
@@ -43,6 +47,7 @@ import com.odsoftware.hrm.repository.device.DeviceRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
+import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
 import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
 import com.odsoftware.hrm.repository.rbac.RolePermissionRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
@@ -226,6 +231,9 @@ class HrmBackendApplicationTests {
 
 	@Autowired
 	private UserAccountRepository userAccountRepository;
+
+	@Autowired
+	private MfaChallengeRepository mfaChallengeRepository;
 
 	@Autowired
 	private UserRoleRepository userRoleRepository;
@@ -528,6 +536,11 @@ class HrmBackendApplicationTests {
 	}
 
 	@Test
+	void flywayMigrationCreatesMfaChallengeFoundation() {
+		assertThatCode(() -> mfaChallengeRepository.count()).doesNotThrowAnyException();
+	}
+
+	@Test
 	void flywayMigrationCreatesRbacBridgeFoundation() {
 		assertThatCode(() -> userRoleRepository.count()).doesNotThrowAnyException();
 		assertThatCode(() -> rolePermissionRepository.count()).doesNotThrowAnyException();
@@ -693,11 +706,66 @@ class HrmBackendApplicationTests {
 	}
 
 	@Test
+	void userAccountRepositoryPersistsProtectedTotpStateFields() {
+		UserAccount userAccount = newUserAccount("tenant.mfa@example.com");
+		UserAccount resetBy = userAccountRepository.saveAndFlush(newUserAccount("tenant.mfa.reset.by@example.com"));
+		userAccount.setTotpSecretEncrypted("gcm:iv:cipher");
+		userAccount.setTotpSecretKeyVersion(1);
+		userAccount.setTotpConfirmedAt(OffsetDateTime.parse("2026-05-20T09:15:00Z"));
+		userAccount.setLastTotpTimeStepUsed(12345L);
+		userAccount.setMfaResetAt(OffsetDateTime.parse("2026-05-20T10:15:00Z"));
+		userAccount.setMfaResetBy(resetBy);
+
+		UserAccount saved = userAccountRepository.saveAndFlush(userAccount);
+
+		assertThat(saved.getTotpSecretEncrypted()).isEqualTo("gcm:iv:cipher");
+		assertThat(saved.getTotpSecretKeyVersion()).isEqualTo(1);
+		assertThat(saved.getTotpConfirmedAt()).isEqualTo(OffsetDateTime.parse("2026-05-20T09:15:00Z"));
+		assertThat(saved.getLastTotpTimeStepUsed()).isEqualTo(12345L);
+		assertThat(saved.getMfaResetAt()).isEqualTo(OffsetDateTime.parse("2026-05-20T10:15:00Z"));
+		assertThat(saved.getMfaResetBy()).isNotNull();
+		assertThat(saved.getMfaResetBy().getId()).isEqualTo(resetBy.getId());
+	}
+
+	@Test
 	void userAccountRepositoryEnforcesUniqueTenantEmail() {
 		userAccountRepository.saveAndFlush(newUserAccount("duplicate.user@example.com"));
 
 		assertThatThrownBy(() -> userAccountRepository.saveAndFlush(newUserAccount("duplicate.user@example.com")))
 				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void mfaChallengeRepositoryPersistsPendingEmailOtpChallenge() {
+		UserAccount userAccount = userAccountRepository.saveAndFlush(newUserAccount("mfa.challenge@example.com"));
+		MfaChallenge challenge = new MfaChallenge();
+		challenge.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		challenge.setUserAccount(userAccount);
+		challenge.setChallengeType(MfaChallengeType.EMAIL_OTP);
+		challenge.setPurpose(MfaChallengePurpose.LOGIN);
+		challenge.setStatus(MfaChallengeStatus.PENDING);
+		challenge.setOtpCodeVerifier("hashed-otp");
+		challenge.setAttemptCount(0);
+		challenge.setMaxAttempts(5);
+		challenge.setExpiresAt(OffsetDateTime.parse("2026-05-20T12:00:00Z"));
+		challenge.setResendCount(1);
+		challenge.setLastSentAt(OffsetDateTime.parse("2026-05-20T11:55:00Z"));
+		challenge.setCreatedIp("127.0.0.1");
+		challenge.setCreatedUserAgent("JUnit");
+
+		MfaChallenge saved = mfaChallengeRepository.saveAndFlush(challenge);
+
+		assertThat(saved.getId()).isNotNull();
+		assertThat(saved.getCreatedAt()).isNotNull();
+		assertThat(saved.getUpdatedAt()).isNotNull();
+		assertThat(saved.getChallengeType()).isEqualTo(MfaChallengeType.EMAIL_OTP);
+		assertThat(saved.getPurpose()).isEqualTo(MfaChallengePurpose.LOGIN);
+		assertThat(saved.getStatus()).isEqualTo(MfaChallengeStatus.PENDING);
+		assertThat(saved.getMaxAttempts()).isEqualTo(5);
+		assertThat(saved.getResendCount()).isEqualTo(1);
+		assertThat(saved.getUserAccount().getId()).isEqualTo(userAccount.getId());
+		assertThat(mfaChallengeRepository.findByUserAccount_IdAndStatusIn(userAccount.getId(), java.util.List.of(MfaChallengeStatus.PENDING)))
+				.hasSize(1);
 	}
 
 	@Test

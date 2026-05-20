@@ -9,6 +9,10 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+
+import static jakarta.persistence.LockModeType.PESSIMISTIC_WRITE;
 
 public interface UserAccountRepository extends JpaRepository<UserAccount, UUID>, JpaSpecificationExecutor<UserAccount> {
 
@@ -17,6 +21,10 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID>,
 	Optional<UserAccount> findByTenant_IdAndEmail(UUID tenantId, String email);
 
 	Optional<UserAccount> findByEmailIgnoreCase(String email);
+
+	@Lock(PESSIMISTIC_WRITE)
+	@Query("select userAccount from UserAccount userAccount where userAccount.id = :id")
+	Optional<UserAccount> findByIdForUpdate(UUID id);
 
 	boolean existsByTenant_IdAndEmployee_Id(UUID tenantId, UUID employeeId);
 

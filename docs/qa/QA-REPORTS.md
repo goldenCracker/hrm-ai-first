@@ -1356,6 +1356,61 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Backend QA reports
 
+### TASK-070.2 - Backend MFA state and challenge persistence foundation
+
+- Data: 2026-05-20
+- Branch: `task-070-2-backend-mfa-state-challenge-persistence`
+- Task: TASK-070.2 - Backend MFA state and challenge persistence foundation
+- Modello consigliato nel prompt operativo: GPT-5.3 Codex
+- Area verificata:
+  - `ARCHITECTURE.md`
+  - `backend/src/main/resources/db/migration/V49__create_mfa_state_and_challenge_persistence_foundation.sql`
+  - `backend/src/main/java/com/odsoftware/hrm/config/MfaProperties.java`
+  - `backend/src/main/java/com/odsoftware/hrm/config/SecurityConfig.java`
+  - `backend/src/main/java/com/odsoftware/hrm/entity/identity/UserAccount.java`
+  - `backend/src/main/java/com/odsoftware/hrm/entity/identity/MfaChallenge*.java`
+  - `backend/src/main/java/com/odsoftware/hrm/repository/identity/MfaChallengeRepository.java`
+  - `backend/src/main/java/com/odsoftware/hrm/repository/identity/UserAccountRepository.java`
+  - `backend/src/main/java/com/odsoftware/hrm/security/MfaSecretProtector.java`
+  - `backend/src/main/java/com/odsoftware/hrm/service/MfaFoundationService.java`
+  - `backend/src/test/java/com/odsoftware/hrm/MfaFoundationServiceTests.java`
+  - `backend/src/test/java/com/odsoftware/hrm/security/MfaSecretProtectorTests.java`
+  - `backend/src/test/java/com/odsoftware/hrm/HrmBackendApplicationTests.java`
+  - `backend/src/test/java/com/odsoftware/hrm/AuthControllerTests.java`
+  - `TASKS.md`
+  - `ROADMAP.md`
+- Analisi eseguita:
+  - verificato che il task restasse backend-only, senza modifiche a frontend, RBAC runtime, audit runtime o contratti pubblici MFA;
+  - verificato che `POST /api/auth/login` mantenesse il contratto esistente e continuasse a emettere il JWT finale senza branch `MFA_REQUIRED`;
+  - verificato il riuso della foundation `UserAccount` senza introdurre architetture parallele, aggiungendo solo stato TOTP protetto e challenge persistence dedicata;
+  - verificata la scelta di usare solo JCA standard (`AES/GCM`) senza nuove dipendenze.
+- Patch applicata:
+  - aggiornata `ARCHITECTURE.md` prima del codice per fissare il boundary MFA persistence e il divieto di attivare runtime login MFA in `TASK-070.2`;
+  - aggiunta config `hrm.security.mfa` con chiave di protezione e key version;
+  - introdotto `MfaSecretProtector` per protezione del secret TOTP a riposo;
+  - aggiunta migration `V49` con nuovi campi MFA su `user_accounts` e tabella `auth_mfa_challenges`;
+  - aggiunti entity/enums/repository/service per stato MFA, lifecycle challenge, cleanup/invalidation e foundation anti-replay TOTP;
+  - aggiunti test unitari/integrati e verificata la regressione auth esistente.
+- Comandi eseguiti:
+  - `cd backend && .\mvnw.cmd "-Dtest=MfaSecretProtectorTests,MfaFoundationServiceTests,HrmBackendApplicationTests,AuthControllerTests" test`
+  - `cd backend && .\mvnw.cmd test`
+- Esiti reali:
+  - suite backend mirata: `BUILD SUCCESS`, `104` test eseguiti, `0` failure, `0` error, `0` skipped;
+  - suite backend completa: `BUILD SUCCESS`, `463` test eseguiti, `0` failure, `0` error, `0` skipped.
+- Verifiche funzionali confermate:
+  - `UserAccount` ora supporta secret TOTP protetto, conferma setup, reset MFA e ultimo time-step TOTP accettato;
+  - `auth_mfa_challenges` persiste `EMAIL_OTP` e `TOTP` con `attemptCount`, `maxAttempts`, `expiresAt`, `resendCount`, `verifiedAt`, `consumedAt`, `invalidatedAt` e metadati tecnici minimi;
+  - il backend espone foundation service per creare challenge, segnare verify/consume, invalidare/expire e bloccare replay TOTP;
+  - nessun endpoint MFA pubblico nuovo introdotto;
+  - nessun partial JWT o token pre-MFA introdotto;
+  - nessun invio/verifica OTP reale introdotto;
+  - `POST /api/auth/login` resta invariato e coperto dalla regressione `AuthControllerTests`.
+- Limiti/note:
+  - la colonna legacy `user_accounts.otp_secret` resta nello schema per compatibilita storica ma i nuovi flussi introdotti in `TASK-070.2` non la usano piu; la bonifica definitiva e demandata a task runtime/follow-up dedicato;
+  - la gestione `keyVersion` supporta la chiave corrente configurata; una rotazione multi-versione completa richiedera follow-up esplicito;
+  - nei log Maven restano warning ambiente non bloccanti gia noti: messaggio shell residuale `'D' n’est pas reconnu...` e warning Mockito/ByteBuddy dynamic agent.
+- Stato finale: PASS WITH NOTES
+
 ### TASK-066.2 - Device backend administration CRUD
 
 - Data: 2026-05-15

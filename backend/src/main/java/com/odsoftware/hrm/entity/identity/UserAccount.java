@@ -75,6 +75,13 @@ public class UserAccount {
 	@Column(name = "otp_secret", length = 255)
 	private String otpSecret;
 
+	@Size(max = 512)
+	@Column(name = "totp_secret_encrypted", length = 512)
+	private String totpSecretEncrypted;
+
+	@Column(name = "totp_secret_key_version")
+	private Integer totpSecretKeyVersion;
+
 	@NotNull
 	@Column(name = "email_otp_enabled", nullable = false)
 	private Boolean emailOtpEnabled = false;
@@ -95,6 +102,19 @@ public class UserAccount {
 
 	@Column(name = "last_login_at")
 	private OffsetDateTime lastLoginAt;
+
+	@Column(name = "totp_confirmed_at")
+	private OffsetDateTime totpConfirmedAt;
+
+	@Column(name = "last_totp_time_step_used")
+	private Long lastTotpTimeStepUsed;
+
+	@Column(name = "mfa_reset_at")
+	private OffsetDateTime mfaResetAt;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "mfa_reset_by")
+	private UserAccount mfaResetBy;
 
 	@NotNull
 	@Min(0)
@@ -240,6 +260,22 @@ public class UserAccount {
 		this.otpSecret = otpSecret;
 	}
 
+	public String getTotpSecretEncrypted() {
+		return totpSecretEncrypted;
+	}
+
+	public void setTotpSecretEncrypted(String totpSecretEncrypted) {
+		this.totpSecretEncrypted = totpSecretEncrypted;
+	}
+
+	public Integer getTotpSecretKeyVersion() {
+		return totpSecretKeyVersion;
+	}
+
+	public void setTotpSecretKeyVersion(Integer totpSecretKeyVersion) {
+		this.totpSecretKeyVersion = totpSecretKeyVersion;
+	}
+
 	public Boolean getEmailOtpEnabled() {
 		return emailOtpEnabled;
 	}
@@ -286,6 +322,38 @@ public class UserAccount {
 
 	public void setLastLoginAt(OffsetDateTime lastLoginAt) {
 		this.lastLoginAt = lastLoginAt;
+	}
+
+	public OffsetDateTime getTotpConfirmedAt() {
+		return totpConfirmedAt;
+	}
+
+	public void setTotpConfirmedAt(OffsetDateTime totpConfirmedAt) {
+		this.totpConfirmedAt = totpConfirmedAt;
+	}
+
+	public Long getLastTotpTimeStepUsed() {
+		return lastTotpTimeStepUsed;
+	}
+
+	public void setLastTotpTimeStepUsed(Long lastTotpTimeStepUsed) {
+		this.lastTotpTimeStepUsed = lastTotpTimeStepUsed;
+	}
+
+	public OffsetDateTime getMfaResetAt() {
+		return mfaResetAt;
+	}
+
+	public void setMfaResetAt(OffsetDateTime mfaResetAt) {
+		this.mfaResetAt = mfaResetAt;
+	}
+
+	public UserAccount getMfaResetBy() {
+		return mfaResetBy;
+	}
+
+	public void setMfaResetBy(UserAccount mfaResetBy) {
+		this.mfaResetBy = mfaResetBy;
 	}
 
 	public Integer getFailedLoginAttempts() {

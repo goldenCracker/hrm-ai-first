@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.4
-Ultimo aggiornamento: 2026-05-15
+Versione: 1.5
+Ultimo aggiornamento: 2026-05-20
 Stato: Bozza
 
 ---
@@ -101,6 +101,7 @@ Fonti gia presenti:
 - `RolePermission` collega ruoli e permessi dentro un tenant;
 - il JWT corrente espone `userId`, `tenantId` e `userType`, mantenendo autenticazione stateless;
 - le permission authority runtime vengono risolte lato backend a ogni request dal bridge `UserTenantAccess` + `UserRole` + `RolePermission` + `Permission`, includendo solo record attivi;
+- la persistence MFA usa challenge server-side e stato utente dedicato, separando secret TOTP protetti a riposo da challenge temporanee di login;
 - tenant switching e impersonation restano demandati a task successivi.
 
 ### 4.1 PLATFORM_SUPER_ADMIN
@@ -203,6 +204,23 @@ Regole:
 - tenant isolation deve essere verificata lato backend su ogni API tenant-scoped;
 - il backend non deve fidarsi della sola visibilita frontend;
 - gli endpoint admin utente/ruolo devono bloccare cross-tenant non autorizzato, gestione utenti platform da parte di tenant admin e self-delete amministrativo.
+
+### 4.7.1 MFA persistence foundation
+
+La foundation MFA backend mantiene separati:
+
+- stato MFA durevole dell utente su `UserAccount`;
+- secret TOTP protetto a riposo con cifratura applicativa e key version esplicita;
+- challenge temporanee server-side in tabella dedicata `auth_mfa_challenges`.
+
+Regole:
+
+- il secret TOTP non deve essere salvato o riutilizzato in chiaro per i nuovi flussi MFA;
+- i challenge MFA devono persistere almeno `challengeType`, `purpose`, `status`, `attemptCount`, `maxAttempts`, `expiresAt`, `resendCount`, `verifiedAt`, `consumedAt` e metadati minimi tecnici;
+- `EMAIL_OTP` e `TOTP` condividono lo stesso boundary challenge persistence, con differenze limitate al verifier OTP e alla verifica del secondo fattore nei task successivi;
+- la foundation anti-replay TOTP e tenant-aware e usa l ultimo time-step accettato sullo stato utente, non il JWT;
+- cleanup e invalidazione dei challenge restano server-side e non richiedono ancora endpoint pubblici dedicati;
+- `TASK-070.2` non cambia il contratto di `POST /api/auth/login`, non introduce partial JWT, non invia OTP reali e non attiva ancora il runtime MFA end-to-end.
 
 ### 4.8 Impatto frontend visibility
 

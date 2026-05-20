@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.18
+Versione: 3.19
 Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
@@ -186,8 +186,9 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-068.24` e stato decomposto nei subtasks `TASK-068.24.1`..`TASK-068.24.8` per consentire esecuzione incrementale del leave balance engine: persistence foundation, read-model saldo, opening/adjustment, deduction idempotente su approval, accrual mensile, UI saldo, carry-over/negative balance preparation e QA finale.
 - `TASK-069` completato cross-stack: Employee administration con lista `/admin/employees`, dettaglio `/admin/employees/:id`, create `/admin/employees/new`, edit `/admin/employees/:id/edit`, delete fisico protetto da relazioni, `DetailTabsComponent` shared leggero, DTO backend separati lista/dettaglio e CRUD admin, `employeeCode` backend `EM###`, tenant isolation read/admin applicata, i18n `it` / `fr` / `en`, migration dati `V48`, documentazione aggiornata e test backend/frontend/build eseguiti.
 - `TASK-070.1` completato come analisi documentale MFA/auth security: creato `docs/analysis/mfa-authentication-security-analysis.md`, confermato il target challenge-based senza JWT finale pre-MFA, definita la gestione forced logout su token scaduto e raffinati i subtasks `TASK-070.2`..`TASK-070.10`.
+- `TASK-070.2` completato backend-only: `ARCHITECTURE.md` aggiornata prima del codice, aggiunta config `hrm.security.mfa`, migration Flyway `V49` per `auth_mfa_challenges` e campi TOTP protetti su `user_accounts`, introdotti service/repository/entity per stato MFA, lifecycle challenge e anti-replay TOTP, con test backend mirati e suite Maven completa verdi.
 - `TASK-073` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
-- Prossimo passo operativo: `TASK-070.2 - Backend MFA state and challenge persistence foundation`.
+- Prossimo passo operativo: `TASK-070.3 - Backend email OTP challenge login flow`.
 - Sequenza backlog successiva aggiornata: `TASK-070` Accesso sicuro con MFA e gestione scadenza sessione, `TASK-071` UI PayrollDocument foundation, `TASK-072` UI disciplinary governance, `TASK-073` LeaveRequest duration units and hourly permissions, `TASK-074` Audit UI / compliance explorer, `TASK-075` Security Admin UI completion/hardening, `TASK-076` UI Employee management enterprise, `TASK-077` Platform Operator / Super Admin governance, `TASK-078` Cross-tenant admin UI, `TASK-079` logging/monitoring/observability, `TASK-080` test integrato MVP enterprise completo.
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
@@ -505,6 +506,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.19 | 2026-05-20 | Completato `TASK-070.2` come foundation backend-only MFA persistence: aggiornata `ARCHITECTURE.md`, introdotta config `hrm.security.mfa`, aggiunta migration `V49` con challenge table e campi TOTP protetti su `user_accounts`, implementati entity/repository/service per stato MFA, lifecycle challenge e anti-replay TOTP, test backend mirati e suite completa verdi, prossimo passo riallineato a `TASK-070.3`. |
 | 3.18 | 2026-05-20 | Completato `TASK-070.1` come analisi documentale MFA/JWT/session expiration: aggiunto `docs/analysis/mfa-authentication-security-analysis.md`, fissato il target challenge-based senza JWT pre-MFA, chiarito il forced logout su expiry/`401` e spostato il prossimo passo operativo a `TASK-070.2`. |
 | 3.17 | 2026-05-20 | Inserito `TASK-070 - Accesso sicuro con MFA e gestione scadenza sessione` come nuovo prossimo passo operativo, riallineata la sequenza backlog con `TASK-071` PayrollDocument e task top-level successivi rinumerati fino a `TASK-080`, aggiornando anche i range di fase attivi. |
 | 3.16 | 2026-05-20 | Decomposto il backlog `TASK-068.24 - Leave balance engine foundation` nei subtasks `TASK-068.24.1`..`TASK-068.24.8`, chiarendo la sequenza incrementale tra persistence, read-model, opening/adjustment, deduction idempotente su approval, accrual, UI saldo, carry-over/negative balance preparation e QA; task ancora `PAUSED`, nessuna modifica applicativa. |
