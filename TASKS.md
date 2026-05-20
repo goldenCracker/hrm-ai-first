@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.17
+Versione: 3.18
 Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
@@ -7214,7 +7214,7 @@ Completato:
 
 #### TASK-070.3 - Backend email OTP challenge login flow
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend
 
@@ -7230,6 +7230,21 @@ Scope indicativo:
 - endpoint `verify` e `resend`;
 - codice OTP monouso con scadenza breve;
 - emissione JWT solo dopo MFA completato.
+
+Completato:
+
+- aggiornato `ARCHITECTURE.md` prima del codice per esplicitare che `EMAIL_OTP` attiva il runtime login challenge flow (`MFA_REQUIRED` senza JWT finale su `/api/auth/login`);
+- mantenuto invariato il branch password-only: login senza MFA continua a rispondere `AUTHENTICATED` con JWT come nel comportamento corrente;
+- esteso `POST /api/auth/login` con branch MFA email: validazione credenziali invariata, creazione challenge temporanea, OTP monouso hashato (`otpCodeVerifier`), invio email SMTP e risposta controllata `MFA_REQUIRED` senza JWT;
+- aggiunti endpoint pubblici `POST /api/auth/mfa/email/verify` e `POST /api/auth/mfa/email/resend`;
+- implementata verifica OTP con vincoli security: scadenza breve configurabile, max tentativi, invalidazione challenge dopo successo (`CONSUMED`), non riusabilita su doppia verify ravvicinata;
+- implementato resend con vincoli security: cooldown minimo, max resend, rotazione OTP, invalidazione OTP precedente e blocco resend su challenge consumata/cancellata/scaduta;
+- riusata la configurazione SMTP esistente (`SmtpConfiguration`) senza introdurre nuove tabelle/configurazioni SMTP; per questo task usato `passwordEncrypted` come password SMTP;
+- aggiunta configurazione backend `hrm.security.mfa.email-otp` (TTL, attempts, resend cooldown, max resend, code length) e service dedicato di invio email MFA;
+- aggiunti/aggiornati test backend per branch `MFA_REQUIRED`, verify/resend, OTP monouso, doppia verify, vecchio OTP invalido dopo resend, cooldown/max resend, assenza JWT in `MFA_REQUIRED` e assenza OTP in response;
+- eseguiti test reali richiesti:
+  - `cd backend && .\\mvnw.cmd --% -Dtest=AuthControllerTests,MfaFoundationServiceTests,HrmBackendApplicationTests test` -> `AuthControllerTests=28`, `MfaFoundationServiceTests=6`, `HrmBackendApplicationTests=74`, tutti verdi;
+  - `cd backend && .\\mvnw.cmd test` -> `470` test totali, `0` failure, `0` error, `0` skipped.
 
 #### TASK-070.4 - Backend TOTP / Google Authenticator setup and login flow
 
@@ -7467,6 +7482,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.18 | 2026-05-20 | `TASK-070.3` completato lato backend: login challenge-based `EMAIL_OTP` con risposta `MFA_REQUIRED` senza JWT finale, endpoint `POST /api/auth/mfa/email/verify` e `POST /api/auth/mfa/email/resend`, OTP monouso hashato con scadenza/tentativi/cooldown/max resend, riuso SMTP esistente `SmtpConfiguration` (password `passwordEncrypted`), test reali eseguiti (`AuthControllerTests,MfaFoundationServiceTests,HrmBackendApplicationTests` e suite completa Maven) tutti verdi. |
 | 3.17 | 2026-05-20 | `TASK-070.2` completato come foundation backend-only MFA state/challenge persistence: aggiornato `ARCHITECTURE.md`, introdotta config `hrm.security.mfa`, migration `V49` con `auth_mfa_challenges` e nuovi campi protetti su `user_accounts`, aggiunti entity/repository/service per stato MFA, lifecycle challenge e anti-replay TOTP, eseguiti test backend mirati e suite Maven completa senza cambiare il contratto di `/api/auth/login`. |
 | 3.16 | 2026-05-20 | `TASK-070.1` completato come analisi documentale MFA/JWT/session expiration: creato `docs/analysis/mfa-authentication-security-analysis.md`, proposta decisione `DEC-056`, `TASK-070` portato `IN_PROGRESS`, `TASK-070.2` riallineato a persistence challenge/state e sottotask successivi raffinati per email OTP, TOTP, forced logout, hardening e RBAC. |
 | 3.15 | 2026-05-20 | Inserito `TASK-070 - Accesso sicuro con MFA e gestione scadenza sessione` con subtasks `TASK-070.1`..`TASK-070.10`, analisi dello stato auth/JWT corrente e backlog incrementale per OTP email, TOTP, token expiration e forced logout; task top-level successivi rinumerati da `TASK-070..TASK-079` a `TASK-071..TASK-080`. |

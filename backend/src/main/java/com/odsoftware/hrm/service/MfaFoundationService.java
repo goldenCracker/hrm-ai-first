@@ -15,6 +15,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,14 +28,17 @@ public class MfaFoundationService {
 	private final UserAccountRepository userAccountRepository;
 	private final MfaChallengeRepository mfaChallengeRepository;
 	private final MfaSecretProtector mfaSecretProtector;
+	private final PasswordEncoder passwordEncoder;
 
 	public MfaFoundationService(
 			UserAccountRepository userAccountRepository,
 			MfaChallengeRepository mfaChallengeRepository,
-			MfaSecretProtector mfaSecretProtector) {
+			MfaSecretProtector mfaSecretProtector,
+			PasswordEncoder passwordEncoder) {
 		this.userAccountRepository = userAccountRepository;
 		this.mfaChallengeRepository = mfaChallengeRepository;
 		this.mfaSecretProtector = mfaSecretProtector;
+		this.passwordEncoder = passwordEncoder;
 	}
 
 	@Transactional(readOnly = true)
@@ -181,6 +185,76 @@ public class MfaFoundationService {
 		if (expiresAt == null) {
 			throw new InvalidRequestException("MFA resend expiresAt is required");
 		}
+		challenge.setOtpCodeVerifier(trimToNull(otpCodeVerifier));
+		challenge.setExpiresAt(expiresAt);
+		challenge.setResendCount(challenge.getResendCount() + 1);
+		challenge.setLastSentAt(effectiveSentAt);
+		return challenge;
+	}
+
+	@Transactional(noRollbackFor = InvalidRequestException.class)
+	public MfaChallenge verifyAndConsumeEmailChallenge(UUID challengeId, String otpCode, OffsetDateTime verifiedAt) {
+		if (otpCode == null || otpCode.isBlank()) {
+			throw new InvalidRequestException("Invalid MFA challenge or code");
+		}
+
+		MfaChallenge challenge = findChallengeForUpdate(challengeId);
+		OffsetDateTime effectiveVerifiedAt = verifiedAt == null ? OffsetDateTime.now() : verifiedAt;
+		ensurePendingAndNotExpired(challenge, effectiveVerifiedAt);
+		if (challenge.getChallengeType() != MfaChallengeType.EMAIL_OTP
+				|| challenge.getPurpose() != MfaChallengePurpose.LOGIN
+				|| challenge.getOtpCodeVerifier() == null
+				|| challenge.getOtpCodeVerifier().isBlank()) {
+			throw new InvalidRequestException("Invalid MFA challenge or code");
+		}
+
+		if (!passwordEncoder.matches(otpCode, challenge.getOtpCodeVerifier())) {
+			challenge.setAttemptCount(challenge.getAttemptCount() + 1);
+			if (challenge.getAttemptCount() >= challenge.getMaxAttempts()) {
+				challenge.setStatus(MfaChallengeStatus.CANCELLED);
+				challenge.setInvalidatedAt(effectiveVerifiedAt);
+			}
+			throw new InvalidRequestException("Invalid MFA challenge or code");
+		}
+
+		challenge.setStatus(MfaChallengeStatus.CONSUMED);
+		challenge.setVerifiedAt(effectiveVerifiedAt);
+		challenge.setConsumedAt(effectiveVerifiedAt);
+		return challenge;
+	}
+
+	@Transactional(noRollbackFor = InvalidRequestException.class)
+	public MfaChallenge resendEmailChallenge(
+			UUID challengeId,
+			String otpCodeVerifier,
+			OffsetDateTime expiresAt,
+			OffsetDateTime sentAt,
+			int maxResendCount,
+			int resendCooldownSeconds) {
+		if (maxResendCount < 1) {
+			throw new InvalidRequestException("MFA resend max count must be positive");
+		}
+		if (resendCooldownSeconds < 0) {
+			throw new InvalidRequestException("MFA resend cooldown must be zero or positive");
+		}
+
+		MfaChallenge challenge = findChallengeForUpdate(challengeId);
+		OffsetDateTime effectiveSentAt = sentAt == null ? OffsetDateTime.now() : sentAt;
+		ensurePendingAndNotExpired(challenge, effectiveSentAt);
+		if (challenge.getChallengeType() != MfaChallengeType.EMAIL_OTP || challenge.getPurpose() != MfaChallengePurpose.LOGIN) {
+			throw new InvalidRequestException("MFA challenge does not support email resend");
+		}
+		if (challenge.getResendCount() >= maxResendCount) {
+			throw new InvalidRequestException("MFA resend limit reached");
+		}
+		if (challenge.getLastSentAt() != null
+				&& effectiveSentAt.isBefore(challenge.getLastSentAt().plusSeconds(resendCooldownSeconds))) {
+			throw new InvalidRequestException("MFA resend is not available yet");
+		}
+		if (expiresAt == null) {
+			throw new InvalidRequestException("MFA resend expiresAt is required");
+		}
+
 		challenge.setOtpCodeVerifier(trimToNull(otpCodeVerifier));
 		challenge.setExpiresAt(expiresAt);
 		challenge.setResendCount(challenge.getResendCount() + 1);

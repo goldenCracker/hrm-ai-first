@@ -1,6 +1,8 @@
 package com.odsoftware.hrm;
 
 import com.odsoftware.hrm.entity.master.Permission;
+import com.odsoftware.hrm.entity.identity.MfaChallenge;
+import com.odsoftware.hrm.entity.identity.MfaChallengeStatus;
 import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
@@ -8,14 +10,19 @@ import com.odsoftware.hrm.entity.rbac.UserRole;
 import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.PermissionRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
+import com.odsoftware.hrm.service.MfaEmailSender;
+import com.odsoftware.hrm.service.OtpCodeGenerator;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,12 +32,17 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -46,6 +58,7 @@ class AuthControllerTests {
 	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
 	private static final UUID TENANT_ADMIN_ROLE_ID = UUID.fromString("75000000-0000-0000-0000-000000000001");
 	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
+	private static final UUID EMAIL_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000002");
 	private static final String TENANT_USER_READ = "TENANT.USER.READ";
 	private static final String TENANT_USER_UPDATE = "TENANT.USER.UPDATE";
 	private static final String TENANT_MASTER_DATA_READ = "TENANT.MASTER_DATA.READ";
@@ -91,6 +104,21 @@ class AuthControllerTests {
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
+	@Autowired
+	private MfaChallengeRepository mfaChallengeRepository;
+
+	@MockitoBean
+	private OtpCodeGenerator otpCodeGenerator;
+
+	@MockitoBean
+	private MfaEmailSender mfaEmailSender;
+
+	@BeforeEach
+	void setupMocks() {
+		when(otpCodeGenerator.generateNumericCode(anyInt())).thenReturn("123456");
+		doNothing().when(mfaEmailSender).sendLoginEmailOtp(any(UserAccount.class), any(String.class), any());
+	}
+
 	@Test
 	void loginWithValidEmailAndPasswordReturnsBearerToken() throws Exception {
 		UserAccount userAccount = saveUser("task034.valid@example.com", VALID_PASSWORD, true, false, true);
@@ -100,6 +128,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest("task034.valid@example.com", VALID_PASSWORD))))
 				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
 				.andExpect(jsonPath("$.accessToken").isString())
 				.andExpect(jsonPath("$.tokenType").value("Bearer"))
 				.andExpect(jsonPath("$.expiresIn").value(3600))
@@ -122,6 +151,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest("  TASK034.CASE@EXAMPLE.COM ", VALID_PASSWORD))))
 				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
 				.andExpect(jsonPath("$.user.email").value("task034.case@example.com"))
 				.andReturn();
 
@@ -138,6 +168,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest("task034.legacy.password@example.com", existingPassword))))
 				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
 				.andExpect(jsonPath("$.accessToken").isString())
 				.andExpect(jsonPath("$.user.id").value(userAccount.getId().toString()));
 	}
@@ -222,6 +253,259 @@ class AuthControllerTests {
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.message").value("Invalid email or password"))
 				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+	}
+
+	@Test
+	void inactiveOrWrongCredentialsDoNotCreateMfaChallenges() throws Exception {
+		UserAccount wrongPasswordUser = saveUser(
+				"task0703.wrong.password@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UserAccount inactiveUser = saveUser(
+				"task0703.inactive@example.com",
+				VALID_PASSWORD,
+				false,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(wrongPasswordUser.getEmail(), "Wrong1!"))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(inactiveUser.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_INACTIVE"));
+
+		assertThat(mfaChallengeRepository.findByUserAccount_IdAndStatusIn(
+				wrongPasswordUser.getId(),
+				java.util.List.of(MfaChallengeStatus.values()))).isEmpty();
+		assertThat(mfaChallengeRepository.findByUserAccount_IdAndStatusIn(
+				inactiveUser.getId(),
+				java.util.List.of(MfaChallengeStatus.values()))).isEmpty();
+	}
+
+	@Test
+	void loginWithEmailOtpMethodReturnsMfaRequiredWithoutJwt() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0703.mfa.required@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+
+		MvcResult result = mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+				.andExpect(jsonPath("$.accessToken").isEmpty())
+				.andExpect(jsonPath("$.tokenType").isEmpty())
+				.andExpect(jsonPath("$.expiresIn").value(0))
+				.andExpect(jsonPath("$.user").isEmpty())
+				.andExpect(jsonPath("$.mfaChallenge.challengeId").isString())
+				.andExpect(jsonPath("$.mfaChallenge.method").value("EMAIL_OTP"))
+				.andExpect(jsonPath("$.mfaChallenge.destinationMasked").value("t***@example.com"))
+				.andReturn();
+
+		String responseBody = result.getResponse().getContentAsString();
+		assertThat(responseBody).doesNotContain("123456");
+
+		UUID challengeId = UUID.fromString(objectMapper.readTree(responseBody).path("mfaChallenge").path("challengeId").asText());
+		MfaChallenge challenge = mfaChallengeRepository.findById(challengeId).orElseThrow();
+		assertThat(challenge.getStatus()).isEqualTo(MfaChallengeStatus.PENDING);
+		assertThat(challenge.getOtpCodeVerifier()).isNotBlank();
+		assertThat(challenge.getOtpCodeVerifier()).doesNotContain("123456");
+	}
+
+	@Test
+	void verifyEmailOtpWithValidCodeReturnsJwtAndChallengeCannotBeReused() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0703.verify.success@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
+				.andExpect(jsonPath("$.accessToken").isString())
+				.andExpect(jsonPath("$.mfaChallenge").isEmpty());
+
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("MFA challenge is not pending"));
+	}
+
+	@Test
+	void resendRotatesOtpAndOldOtpFails() throws Exception {
+		when(otpCodeGenerator.generateNumericCode(anyInt())).thenReturn("123456", "654321");
+		UserAccount userAccount = saveUser(
+				"task0703.resend.rotate@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+		MfaChallenge challenge = mfaChallengeRepository.findById(challengeId).orElseThrow();
+		challenge.setLastSentAt(OffsetDateTime.now().minusMinutes(5));
+		mfaChallengeRepository.saveAndFlush(challenge);
+
+		mockMvc.perform(post("/api/auth/mfa/email/resend")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(resendRequest(challengeId))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+				.andExpect(jsonPath("$.accessToken").isEmpty());
+
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Invalid MFA challenge or code"));
+
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "654321"))))
+				.andExpect(status().isOk())
+					.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
+					.andExpect(jsonPath("$.accessToken").isString());
+	}
+
+	@Test
+	void resendFailsDuringCooldown() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0703.resend.cooldown@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+
+		mockMvc.perform(post("/api/auth/mfa/email/resend")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(resendRequest(challengeId))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("MFA resend is not available yet"));
+	}
+
+	@Test
+	void resendFailsAfterMaxResendCount() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0703.resend.max@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+
+		for (int resend = 0; resend < 3; resend++) {
+			MfaChallenge challenge = mfaChallengeRepository.findById(challengeId).orElseThrow();
+			challenge.setLastSentAt(OffsetDateTime.now().minusMinutes(5));
+			mfaChallengeRepository.saveAndFlush(challenge);
+
+			mockMvc.perform(post("/api/auth/mfa/email/resend")
+							.contentType(MediaType.APPLICATION_JSON)
+							.content(objectMapper.writeValueAsString(resendRequest(challengeId))))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+					.andExpect(jsonPath("$.accessToken").isEmpty());
+		}
+
+		MfaChallenge challenge = mfaChallengeRepository.findById(challengeId).orElseThrow();
+		challenge.setLastSentAt(OffsetDateTime.now().minusMinutes(5));
+		mfaChallengeRepository.saveAndFlush(challenge);
+
+		mockMvc.perform(post("/api/auth/mfa/email/resend")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(resendRequest(challengeId))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("MFA resend limit reached"));
+	}
+
+	@Test
+	void resendFailsAfterChallengeIsConsumedCancelledOrExpired() throws Exception {
+		UserAccount consumedUser = saveUser(
+				"task0703.resend.consumed@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID consumedChallengeId = loginAndReadMfaChallengeId(consumedUser.getEmail(), VALID_PASSWORD);
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(consumedChallengeId, "123456"))))
+				.andExpect(status().isOk());
+		mockMvc.perform(post("/api/auth/mfa/email/resend")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(resendRequest(consumedChallengeId))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("MFA challenge is not pending"));
+
+		UserAccount cancelledUser = saveUser(
+				"task0703.resend.cancelled@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID cancelledChallengeId = loginAndReadMfaChallengeId(cancelledUser.getEmail(), VALID_PASSWORD);
+		for (int attempt = 0; attempt < 5; attempt++) {
+			mockMvc.perform(post("/api/auth/mfa/email/verify")
+							.contentType(MediaType.APPLICATION_JSON)
+							.content(objectMapper.writeValueAsString(verifyRequest(cancelledChallengeId, "000000"))))
+					.andExpect(status().isBadRequest());
+		}
+		mockMvc.perform(post("/api/auth/mfa/email/resend")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(resendRequest(cancelledChallengeId))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("MFA challenge is not pending"));
+
+		UserAccount expiredUser = saveUser(
+				"task0703.resend.expired@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID expiredChallengeId = loginAndReadMfaChallengeId(expiredUser.getEmail(), VALID_PASSWORD);
+		MfaChallenge expiredChallenge = mfaChallengeRepository.findById(expiredChallengeId).orElseThrow();
+		expiredChallenge.setExpiresAt(OffsetDateTime.now().minusMinutes(1));
+		mfaChallengeRepository.saveAndFlush(expiredChallenge);
+		mockMvc.perform(post("/api/auth/mfa/email/resend")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(resendRequest(expiredChallengeId))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("MFA challenge is not pending"));
 	}
 
 	@Test
@@ -337,6 +621,8 @@ class AuthControllerTests {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.paths['/api/auth/login']").exists())
+				.andExpect(jsonPath("$.paths['/api/auth/mfa/email/verify']").exists())
+				.andExpect(jsonPath("$.paths['/api/auth/mfa/email/resend']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/me']").exists())
 				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth").exists())
 				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
@@ -364,8 +650,24 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest(email, password))))
 				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
 				.andReturn();
 		return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+	}
+
+	private UUID loginAndReadMfaChallengeId(String email, String password) throws Exception {
+		MvcResult result = mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(email, password))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+				.andExpect(jsonPath("$.accessToken").isEmpty())
+				.andExpect(jsonPath("$.mfaChallenge.challengeId").isString())
+				.andReturn();
+		return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
+				.path("mfaChallenge")
+				.path("challengeId")
+				.asText());
 	}
 
 	private Map<String, String> loginRequest(String email, String password) {
@@ -376,15 +678,40 @@ class AuthControllerTests {
 	}
 
 	private UserAccount saveUser(String email, String password, boolean active, boolean locked, boolean withPasswordHash) {
+		return saveUser(email, password, active, locked, withPasswordHash, PASSWORD_ONLY_AUTHENTICATION_METHOD_ID, false);
+	}
+
+	private UserAccount saveUser(
+			String email,
+			String password,
+			boolean active,
+			boolean locked,
+			boolean withPasswordHash,
+			UUID authenticationMethodId,
+			boolean emailOtpEnabled) {
 		UserAccount userAccount = new UserAccount();
 		userAccount.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
 		userAccount.setUserType(userTypeRepository.findById(TENANT_ADMIN_USER_TYPE_ID).orElseThrow());
-		userAccount.setAuthenticationMethod(authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow());
+		userAccount.setAuthenticationMethod(authenticationMethodRepository.findById(authenticationMethodId).orElseThrow());
 		userAccount.setEmail(email);
 		userAccount.setPasswordHash(withPasswordHash ? passwordEncoder.encode(password) : null);
+		userAccount.setEmailOtpEnabled(emailOtpEnabled);
 		userAccount.setActive(active);
 		userAccount.setLocked(locked);
 		return userAccountRepository.saveAndFlush(userAccount);
+	}
+
+	private Map<String, Object> verifyRequest(UUID challengeId, String code) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("challengeId", challengeId);
+		request.put("code", code);
+		return request;
+	}
+
+	private Map<String, Object> resendRequest(UUID challengeId) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("challengeId", challengeId);
+		return request;
 	}
 
 	private void assignPermissions(UserAccount userAccount, String... permissionCodes) {

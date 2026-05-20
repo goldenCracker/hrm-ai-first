@@ -37,7 +37,7 @@ import com.odsoftware.hrm.security.PermissionAuthorityService;
 import java.util.UUID;
 
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, MfaProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, MfaProperties.class, MfaEmailOtpProperties.class})
 public class SecurityConfig {
 
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
@@ -61,6 +61,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(authorize -> authorize
 						.requestMatchers(
 								"/api/auth/login",
+								"/api/auth/mfa/email/verify",
+								"/api/auth/mfa/email/resend",
 								"/v3/api-docs/**",
 								"/swagger-ui/**",
 								"/swagger-ui.html")

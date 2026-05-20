@@ -1,16 +1,23 @@
 package com.odsoftware.hrm.service;
 
+import com.odsoftware.hrm.config.MfaEmailOtpProperties;
 import com.odsoftware.hrm.dto.auth.AuthenticatedUserResponse;
 import com.odsoftware.hrm.dto.auth.LoginRequest;
 import com.odsoftware.hrm.dto.auth.LoginResponse;
+import com.odsoftware.hrm.dto.auth.MfaChallengeResponse;
+import com.odsoftware.hrm.dto.auth.MfaEmailResendRequest;
+import com.odsoftware.hrm.dto.auth.MfaEmailVerifyRequest;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
+import com.odsoftware.hrm.entity.identity.MfaChallenge;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.exception.AuthenticationFailedException;
+import com.odsoftware.hrm.exception.InvalidRequestException;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
 import com.odsoftware.hrm.security.HrmUserDetails;
 import com.odsoftware.hrm.security.JwtService;
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,6 +42,11 @@ public class AuthService {
 	private static final String AUTHENTICATION_FAILED_CODE = "AUTH_INVALID_CREDENTIALS";
 	private static final String ACCOUNT_INACTIVE_CODE = "AUTH_ACCOUNT_INACTIVE";
 	private static final String ACCOUNT_LOCKED_CODE = "AUTH_ACCOUNT_LOCKED";
+	private static final String MFA_INVALID_CODE = "AUTH_MFA_INVALID";
+	private static final String MFA_NOT_AVAILABLE_CODE = "AUTH_MFA_NOT_AVAILABLE";
+	private static final String AUTHENTICATED_STATUS = "AUTHENTICATED";
+	private static final String MFA_REQUIRED_STATUS = "MFA_REQUIRED";
+	private static final String MFA_METHOD_EMAIL_OTP = "EMAIL_OTP";
 	private static final String TOKEN_TYPE = "Bearer";
 	private static final String USER_TYPE_AUTHORITY_PREFIX = "USER_TYPE_";
 
@@ -44,6 +56,10 @@ public class AuthService {
 	private final UserRoleRepository userRoleRepository;
 	private final UserTenantAccessRepository userTenantAccessRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final MfaFoundationService mfaFoundationService;
+	private final MfaEmailOtpProperties mfaEmailOtpProperties;
+	private final OtpCodeGenerator otpCodeGenerator;
+	private final MfaEmailSender mfaEmailSender;
 
 	public AuthService(
 			AuthenticationManager authenticationManager,
@@ -51,17 +67,26 @@ public class AuthService {
 			UserAccountRepository userAccountRepository,
 			UserRoleRepository userRoleRepository,
 			UserTenantAccessRepository userTenantAccessRepository,
-			PasswordEncoder passwordEncoder) {
+			PasswordEncoder passwordEncoder,
+			MfaFoundationService mfaFoundationService,
+			MfaEmailOtpProperties mfaEmailOtpProperties,
+			OtpCodeGenerator otpCodeGenerator,
+			MfaEmailSender mfaEmailSender) {
 		this.authenticationManager = authenticationManager;
 		this.jwtService = jwtService;
 		this.userAccountRepository = userAccountRepository;
 		this.userRoleRepository = userRoleRepository;
 		this.userTenantAccessRepository = userTenantAccessRepository;
 		this.passwordEncoder = passwordEncoder;
+		this.mfaFoundationService = mfaFoundationService;
+		this.mfaEmailOtpProperties = mfaEmailOtpProperties;
+		this.otpCodeGenerator = otpCodeGenerator;
+		this.mfaEmailSender = mfaEmailSender;
 	}
 
 	@Transactional
-	public LoginResponse login(LoginRequest request) {
+	public LoginResponse login(LoginRequest request, HttpServletRequest servletRequest) {
+		validateMfaEmailOtpConfiguration();
 		String email = normalizeEmail(request == null ? null : request.email());
 		String password = request == null ? null : request.password();
 		if (email.isBlank() || password == null || password.isBlank()) {
@@ -82,18 +107,58 @@ public class AuthService {
 		if (Boolean.TRUE.equals(userAccount.getLocked())) {
 			throw new AuthenticationFailedException(ACCOUNT_LOCKED_MESSAGE, ACCOUNT_LOCKED_CODE);
 		}
-		try {
-			Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, password));
-			HrmUserDetails userDetails = (HrmUserDetails) authentication.getPrincipal();
-			updateLastLoginAt(userDetails.id());
-			return new LoginResponse(
-					jwtService.generateAccessToken(userDetails),
-					TOKEN_TYPE,
-					jwtService.expiresIn(),
-					toUserResponse(userDetails));
-		} catch (AuthenticationException exception) {
-			throw invalidCredentials();
+
+		HrmUserDetails userDetails = authenticate(email, password);
+		MfaUserState mfaUserState = mfaFoundationService.resolveUserState(userAccount);
+		if (mfaUserState.mfaRequired()) {
+			if (!mfaUserState.emailChallengeAllowed()) {
+				throw new AuthenticationFailedException("MFA challenge is not available", MFA_NOT_AVAILABLE_CODE);
+			}
+			return createEmailOtpChallengeResponse(userAccount, servletRequest);
 		}
+
+		updateLastLoginAt(userDetails.id());
+		return authenticatedLoginResponse(userDetails);
+	}
+
+	@Transactional(noRollbackFor = InvalidRequestException.class)
+	public LoginResponse verifyEmailOtp(MfaEmailVerifyRequest request) {
+		validateMfaEmailOtpConfiguration();
+		if (request == null || request.challengeId() == null) {
+			throw new InvalidRequestException("MFA challengeId is required");
+		}
+		String code = normalizeOtpCode(request.code());
+		MfaChallenge challenge = mfaFoundationService.verifyAndConsumeEmailChallenge(request.challengeId(), code, OffsetDateTime.now());
+		UserAccount userAccount = challenge.getUserAccount();
+		if (userAccount.getPasswordHash() == null || userAccount.getPasswordHash().isBlank()) {
+			throw invalidMfaChallengeOrCode();
+		}
+		if (!Boolean.TRUE.equals(userAccount.getActive()) || Boolean.TRUE.equals(userAccount.getLocked())) {
+			throw new AuthenticationFailedException("MFA challenge is no longer valid", MFA_INVALID_CODE);
+		}
+		HrmUserDetails userDetails = toUserDetails(userAccount);
+		updateLastLoginAt(userDetails.id());
+		return authenticatedLoginResponse(userDetails);
+	}
+
+	@Transactional
+	public LoginResponse resendEmailOtp(MfaEmailResendRequest request) {
+		validateMfaEmailOtpConfiguration();
+		if (request == null || request.challengeId() == null) {
+			throw new InvalidRequestException("MFA challengeId is required");
+		}
+		OffsetDateTime now = OffsetDateTime.now();
+		String otpCode = otpCodeGenerator.generateNumericCode(mfaEmailOtpProperties.codeLength());
+		OffsetDateTime expiresAt = now.plusSeconds(mfaEmailOtpProperties.ttlSeconds());
+		MfaChallenge challenge = mfaFoundationService.resendEmailChallenge(
+				request.challengeId(),
+				passwordEncoder.encode(otpCode),
+				expiresAt,
+				now,
+				mfaEmailOtpProperties.maxResendCount(),
+				mfaEmailOtpProperties.resendCooldownSeconds());
+		mfaEmailSender.sendLoginEmailOtp(challenge.getUserAccount(), otpCode, expiresAt);
+		return mfaRequiredLoginResponse(challenge, challenge.getUserAccount().getEmail());
 	}
 
 	public AuthenticatedUserResponse me(Authentication authentication) {
@@ -105,6 +170,72 @@ public class AuthService {
 				UUID.fromString(jwt.getClaimAsString("tenantId")),
 				normalizeEmail(jwt.getSubject()),
 				jwt.getClaimAsString("userType"));
+	}
+
+	private LoginResponse createEmailOtpChallengeResponse(UserAccount userAccount, HttpServletRequest servletRequest) {
+		OffsetDateTime now = OffsetDateTime.now();
+		mfaFoundationService.invalidateOpenChallenges(userAccount.getId(), now);
+		String otpCode = otpCodeGenerator.generateNumericCode(mfaEmailOtpProperties.codeLength());
+		OffsetDateTime expiresAt = now.plusSeconds(mfaEmailOtpProperties.ttlSeconds());
+		MfaChallenge challenge = mfaFoundationService.createLoginChallenge(
+				userAccount.getId(),
+				com.odsoftware.hrm.entity.identity.MfaChallengeType.EMAIL_OTP,
+				passwordEncoder.encode(otpCode),
+				mfaEmailOtpProperties.maxAttempts(),
+				expiresAt,
+				extractClientIp(servletRequest),
+				extractUserAgent(servletRequest));
+		mfaEmailSender.sendLoginEmailOtp(userAccount, otpCode, expiresAt);
+		return mfaRequiredLoginResponse(challenge, userAccount.getEmail());
+	}
+
+	private LoginResponse authenticatedLoginResponse(HrmUserDetails userDetails) {
+		return new LoginResponse(
+				AUTHENTICATED_STATUS,
+				jwtService.generateAccessToken(userDetails),
+				TOKEN_TYPE,
+				jwtService.expiresIn(),
+				toUserResponse(userDetails),
+				null);
+	}
+
+	private LoginResponse mfaRequiredLoginResponse(MfaChallenge challenge, String destinationEmail) {
+		OffsetDateTime resendAvailableAt = challenge.getLastSentAt() == null
+				? null
+				: challenge.getLastSentAt().plusSeconds(mfaEmailOtpProperties.resendCooldownSeconds());
+		MfaChallengeResponse mfaChallengeResponse = new MfaChallengeResponse(
+				challenge.getId(),
+				MFA_METHOD_EMAIL_OTP,
+				challenge.getExpiresAt(),
+				resendAvailableAt,
+				maskEmail(destinationEmail));
+		return new LoginResponse(
+				MFA_REQUIRED_STATUS,
+				null,
+				null,
+				0,
+				null,
+				mfaChallengeResponse);
+	}
+
+	private HrmUserDetails authenticate(String email, String password) {
+		try {
+			Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, password));
+			return (HrmUserDetails) authentication.getPrincipal();
+		} catch (AuthenticationException exception) {
+			throw invalidCredentials();
+		}
+	}
+
+	private HrmUserDetails toUserDetails(UserAccount userAccount) {
+		return new HrmUserDetails(
+				userAccount.getId(),
+				userAccount.getTenant().getId(),
+				normalizeEmail(userAccount.getEmail()),
+				userAccount.getPasswordHash(),
+				userAccount.getUserType().getCode(),
+				Boolean.TRUE.equals(userAccount.getActive()),
+				!Boolean.TRUE.equals(userAccount.getLocked()));
 	}
 
 	private void updateLastLoginAt(UUID userId) {
@@ -191,6 +322,60 @@ public class AuthService {
 			return "";
 		}
 		return email.trim().toLowerCase(Locale.ROOT);
+	}
+
+	private String normalizeOtpCode(String otpCode) {
+		if (otpCode == null) {
+			throw invalidMfaChallengeOrCode();
+		}
+		String normalized = otpCode.trim();
+		if (normalized.length() != mfaEmailOtpProperties.codeLength() || !normalized.chars().allMatch(Character::isDigit)) {
+			throw invalidMfaChallengeOrCode();
+		}
+		return normalized;
+	}
+
+	private String maskEmail(String email) {
+		String normalized = normalizeEmail(email);
+		int atIndex = normalized.indexOf('@');
+		if (atIndex <= 1 || atIndex >= normalized.length() - 1) {
+			return "***";
+		}
+		return normalized.charAt(0) + "***" + normalized.substring(atIndex);
+	}
+
+	private String extractClientIp(HttpServletRequest servletRequest) {
+		if (servletRequest == null) {
+			return null;
+		}
+		String forwardedFor = servletRequest.getHeader("X-Forwarded-For");
+		if (forwardedFor != null && !forwardedFor.isBlank()) {
+			return forwardedFor.split(",")[0].trim();
+		}
+		String remoteAddress = servletRequest.getRemoteAddr();
+		return remoteAddress == null || remoteAddress.isBlank() ? null : remoteAddress.trim();
+	}
+
+	private String extractUserAgent(HttpServletRequest servletRequest) {
+		if (servletRequest == null) {
+			return null;
+		}
+		String userAgent = servletRequest.getHeader("User-Agent");
+		return userAgent == null || userAgent.isBlank() ? null : userAgent.trim();
+	}
+
+	private void validateMfaEmailOtpConfiguration() {
+		if (mfaEmailOtpProperties.ttlSeconds() <= 0
+				|| mfaEmailOtpProperties.maxAttempts() <= 0
+				|| mfaEmailOtpProperties.resendCooldownSeconds() < 0
+				|| mfaEmailOtpProperties.maxResendCount() <= 0
+				|| mfaEmailOtpProperties.codeLength() < 4) {
+			throw new InvalidRequestException("MFA email OTP configuration is invalid");
+		}
+	}
+
+	private AuthenticationFailedException invalidMfaChallengeOrCode() {
+		return new AuthenticationFailedException("Invalid MFA challenge or code", MFA_INVALID_CODE);
 	}
 
 	private AuthenticationFailedException invalidCredentials() {

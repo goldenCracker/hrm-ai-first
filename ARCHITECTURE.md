@@ -218,6 +218,7 @@ Regole:
 - il secret TOTP non deve essere salvato o riutilizzato in chiaro per i nuovi flussi MFA;
 - i challenge MFA devono persistere almeno `challengeType`, `purpose`, `status`, `attemptCount`, `maxAttempts`, `expiresAt`, `resendCount`, `verifiedAt`, `consumedAt` e metadati minimi tecnici;
 - `EMAIL_OTP` e `TOTP` condividono lo stesso boundary challenge persistence, con differenze limitate al verifier OTP e alla verifica del secondo fattore nei task successivi;
+- il runtime login `EMAIL_OTP` usa un flusso challenge-based: `POST /api/auth/login` risponde `MFA_REQUIRED` senza JWT finale quando MFA email e richiesta, mentre il JWT finale viene emesso solo dopo verify OTP valido;
 - la foundation anti-replay TOTP e tenant-aware e usa l ultimo time-step accettato sullo stato utente, non il JWT;
 - cleanup e invalidazione dei challenge restano server-side e non richiedono ancora endpoint pubblici dedicati;
 - `TASK-070.2` non cambia il contratto di `POST /api/auth/login`, non introduce partial JWT, non invia OTP reali e non attiva ancora il runtime MFA end-to-end.
