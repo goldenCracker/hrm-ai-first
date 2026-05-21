@@ -46,6 +46,7 @@ describe('AppSidebarComponent', () => {
           {
             path: 'my',
             children: [
+              { path: 'security', component: DummyRouteComponent },
               { path: 'leave-requests', component: DummyRouteComponent }
             ]
           },
@@ -88,7 +89,9 @@ describe('AppSidebarComponent', () => {
     expect(compiled.textContent).toContain('Home');
     expect(compiled.textContent).toContain('Persone');
     expect(compiled.textContent).toContain('Personale');
+    expect(compiled.textContent).toContain('Sicurezza account');
     expect(compiled.textContent).toContain('Dati di base');
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/security"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/devices"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/leave-requests"]')).toBeTruthy();
@@ -195,6 +198,7 @@ describe('AppSidebarComponent', () => {
           {
             path: 'my',
             children: [
+              { path: 'security', component: DummyRouteComponent },
               { path: 'leave-requests', component: DummyRouteComponent }
             ]
           },

@@ -115,6 +115,13 @@
                 </p>
               }
 
+              <app-checkbox
+                id="loginRememberDevice"
+                formControlName="rememberDevice"
+                [label]="i18n.t('auth.mfa.rememberDevice')"
+                [helpText]="i18n.t('auth.mfa.rememberDeviceHelp')"
+                [disabled]="verifyLoading() || resendLoading()" />
+
               <button
                 class="kt-btn kt-btn-primary w-full login-submit-button"
                 type="submit"

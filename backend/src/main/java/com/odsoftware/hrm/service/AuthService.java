@@ -19,11 +19,13 @@ import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.exception.AuthenticationFailedException;
 import com.odsoftware.hrm.exception.InvalidRequestException;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
+import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
 import com.odsoftware.hrm.security.HrmUserDetails;
 import com.odsoftware.hrm.security.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -61,6 +63,7 @@ public class AuthService {
 	private final AuthenticationManager authenticationManager;
 	private final JwtService jwtService;
 	private final UserAccountRepository userAccountRepository;
+	private final AuthenticationMethodRepository authenticationMethodRepository;
 	private final UserRoleRepository userRoleRepository;
 	private final UserTenantAccessRepository userTenantAccessRepository;
 	private final PasswordEncoder passwordEncoder;
@@ -70,11 +73,13 @@ public class AuthService {
 	private final OtpCodeGenerator otpCodeGenerator;
 	private final MfaEmailSender mfaEmailSender;
 	private final TotpService totpService;
+	private final TrustedDeviceService trustedDeviceService;
 
 	public AuthService(
 			AuthenticationManager authenticationManager,
 			JwtService jwtService,
 			UserAccountRepository userAccountRepository,
+			AuthenticationMethodRepository authenticationMethodRepository,
 			UserRoleRepository userRoleRepository,
 			UserTenantAccessRepository userTenantAccessRepository,
 			PasswordEncoder passwordEncoder,
@@ -83,10 +88,12 @@ public class AuthService {
 			OtpCodeGenerator otpCodeGenerator,
 			MfaEmailSender mfaEmailSender,
 			MfaTotpProperties mfaTotpProperties,
-			TotpService totpService) {
+			TotpService totpService,
+			TrustedDeviceService trustedDeviceService) {
 		this.authenticationManager = authenticationManager;
 		this.jwtService = jwtService;
 		this.userAccountRepository = userAccountRepository;
+		this.authenticationMethodRepository = authenticationMethodRepository;
 		this.userRoleRepository = userRoleRepository;
 		this.userTenantAccessRepository = userTenantAccessRepository;
 		this.passwordEncoder = passwordEncoder;
@@ -96,6 +103,7 @@ public class AuthService {
 		this.mfaEmailSender = mfaEmailSender;
 		this.mfaTotpProperties = mfaTotpProperties;
 		this.totpService = totpService;
+		this.trustedDeviceService = trustedDeviceService;
 	}
 
 	@Transactional
@@ -124,6 +132,10 @@ public class AuthService {
 		HrmUserDetails userDetails = authenticate(email, password);
 		MfaUserState mfaUserState = mfaFoundationService.resolveUserState(userAccount);
 		if (mfaUserState.mfaRequired()) {
+			if (trustedDeviceService.useTrustedDeviceForLogin(userAccount, servletRequest)) {
+				updateLastLoginAt(userDetails.id());
+				return authenticatedLoginResponse(userDetails);
+			}
 			if (mfaUserState.totpChallengeAllowed()) {
 				return createTotpChallengeResponse(userAccount, servletRequest);
 			}
@@ -139,7 +151,7 @@ public class AuthService {
 	}
 
 	@Transactional(noRollbackFor = InvalidRequestException.class)
-	public LoginResponse verifyEmailOtp(MfaEmailVerifyRequest request) {
+	public LoginResponse verifyEmailOtp(MfaEmailVerifyRequest request, HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
 		validateMfaEmailOtpConfiguration();
 		if (request == null || request.challengeId() == null) {
 			throw new InvalidRequestException("MFA challengeId is required");
@@ -154,6 +166,7 @@ public class AuthService {
 			throw new AuthenticationFailedException("MFA challenge is no longer valid", MFA_INVALID_CODE);
 		}
 		HrmUserDetails userDetails = toUserDetails(userAccount);
+		applyTrustedDevicePreference(userAccount, request.rememberDevice(), servletRequest, servletResponse);
 		updateLastLoginAt(userDetails.id());
 		return authenticatedLoginResponse(userDetails);
 	}
@@ -202,11 +215,15 @@ public class AuthService {
 			throw new InvalidRequestException("Invalid TOTP code");
 		}
 		UserAccount confirmedUser = mfaFoundationService.confirmTotpSecret(userAccount.getId(), OffsetDateTime.now());
+		if (!supportsTotpAuthenticationMethod(state.authenticationMethodCode())) {
+			confirmedUser.setAuthenticationMethod(requireAuthenticationMethod("APP_OTP"));
+		}
+		trustedDeviceService.revokeAllTrustedDevices(confirmedUser.getId(), trustedDeviceService.manualReason(), OffsetDateTime.now());
 		return new MfaTotpConfirmResponse(true, confirmedUser.getTotpConfirmedAt());
 	}
 
 	@Transactional(noRollbackFor = InvalidRequestException.class)
-	public LoginResponse verifyTotp(MfaTotpVerifyRequest request) {
+	public LoginResponse verifyTotp(MfaTotpVerifyRequest request, HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
 		validateTotpConfiguration();
 		if (request == null || request.challengeId() == null) {
 			throw new InvalidRequestException("MFA challengeId is required");
@@ -221,6 +238,7 @@ public class AuthService {
 			throw new AuthenticationFailedException("MFA challenge is no longer valid", MFA_INVALID_CODE);
 		}
 		HrmUserDetails userDetails = toUserDetails(userAccount);
+		applyTrustedDevicePreference(userAccount, request.rememberDevice(), servletRequest, servletResponse);
 		updateLastLoginAt(userDetails.id());
 		return authenticatedLoginResponse(userDetails);
 	}
@@ -258,6 +276,16 @@ public class AuthService {
 				UUID.fromString(jwt.getClaimAsString("tenantId")),
 				normalizeEmail(jwt.getSubject()),
 				jwt.getClaimAsString("userType"));
+	}
+
+	@Transactional
+	public void logout(Authentication authentication, HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+		UserAccount userAccount = requireCurrentUser(authentication);
+		trustedDeviceService.revokeCurrentTrustedDevice(
+				userAccount,
+				servletRequest,
+				servletResponse,
+				trustedDeviceService.logoutReason());
 	}
 
 	private LoginResponse createEmailOtpChallengeResponse(UserAccount userAccount, HttpServletRequest servletRequest) {
@@ -332,6 +360,18 @@ public class AuthService {
 		} catch (AuthenticationException exception) {
 			throw invalidCredentials();
 		}
+	}
+
+	private void applyTrustedDevicePreference(
+			UserAccount userAccount,
+			Boolean rememberDevice,
+			HttpServletRequest servletRequest,
+			HttpServletResponse servletResponse) {
+		if (Boolean.TRUE.equals(rememberDevice)) {
+			trustedDeviceService.issueTrustedDevice(userAccount, servletRequest, servletResponse);
+			return;
+		}
+		trustedDeviceService.clearTrustedDeviceCookie(servletRequest, servletResponse);
 	}
 
 	private HrmUserDetails toUserDetails(UserAccount userAccount) {
@@ -523,14 +563,19 @@ public class AuthService {
 	}
 
 	private boolean totpSetupAllowed(MfaUserState state) {
-		return supportsTotpAuthenticationMethod(state.authenticationMethodCode())
-				|| state.appOtpEnabled()
-				|| state.totpSecretProtected();
+		return true;
 	}
 
 	private boolean supportsTotpAuthenticationMethod(String authenticationMethodCode) {
 		return "APP_OTP".equals(authenticationMethodCode)
 				|| "PASSWORD_PLUS_APP_OTP".equals(authenticationMethodCode);
+	}
+
+	private com.odsoftware.hrm.entity.master.AuthenticationMethod requireAuthenticationMethod(String code) {
+		return authenticationMethodRepository.findAll().stream()
+				.filter(authenticationMethod -> code.equals(authenticationMethod.getCode()))
+				.findFirst()
+				.orElseThrow(() -> new InvalidRequestException("Authentication method not found: " + code));
 	}
 
 	private AuthenticationFailedException invalidMfaChallengeOrCode() {

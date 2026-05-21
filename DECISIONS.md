@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.59
-Ultimo aggiornamento: 2026-05-20
+Versione: 1.61
+Ultimo aggiornamento: 2026-05-21
 Stato: Attivo
 
 ---
@@ -2256,10 +2256,86 @@ Impatto:
 
 ---
 
+### DEC-057 - Trusted device MFA minimale sicuro e reset MFA strong-auth-safe
+
+Data: 2026-05-21  
+Stato: Approvata
+
+Decisione:
+
+Per `TASK-070.6` il remember device MFA adotta il seguente modello durevole:
+
+- il browser riceve un cookie trusted device `HttpOnly` e `SameSite` con token random opaco;
+- il token trusted device in chiaro non viene mai persistito o loggato;
+- lato server viene salvato solo l hash `SHA-256` del token in tabella dedicata `auth_trusted_devices`;
+- la durata massima del trusted device e `30` giorni;
+- la revoca trusted device avviene su logout completo, revoca manuale, reset MFA amministrativo e nei punti centralizzati di cambio/reset password gia esistenti che aggiornano `passwordChangedAt`;
+- lo stato MFA self-service autenticato usa il boundary `/api/my/mfa`, mentre la gestione amministrativa usa `/api/admin/users/{userId}/mfa` e `/api/admin/users/{userId}/mfa/reset`;
+- la gestione amministrativa MFA usa la resource RBAC dedicata `USER_MFA` end-to-end;
+- il modello corrente non consente di lasciare l utente senza MFA: tra `EMAIL_OTP` e `TOTP` deve restare almeno un metodo attivo;
+- nei flussi correnti di creazione utente e reset MFA il default sicuro e `EMAIL_OTP`, cosi l utente puo accedere e riconfigurare `TOTP` senza setup admin dei secret;
+- l utente puo disattivare `EMAIL_OTP` solo se `TOTP` e gia confermato e attivo; puo disattivare `TOTP` solo se `EMAIL_OTP` resta attivo;
+- `strongAuthenticationRequired` continua a rappresentare la policy di account che richiede MFA, ma il vincolo "mai zero metodi attivi" viene applicato dal boundary MFA esistente, non da una nuova architettura di policy;
+- non viene introdotto alcun method chooser esplicito tra `EMAIL_OTP` e `TOTP`: il backend continua a esporre una sola challenge MFA per volta.
+
+Motivazione:
+
+Questa decisione soddisfa il requisito remember device di `TASK-070.6` senza introdurre una seconda architettura di sessione o token applicativi paralleli. Il solo hash persistito riduce l impatto di una eventuale esposizione del database, mentre il default/fallback `EMAIL_OTP` su create/reset MFA evita di lasciare account in uno stato incoerente o senza fattori disponibili.
+
+Alternative escluse:
+
+- persistere il token trusted device in chiaro nel database;
+- memorizzare lo stato trusted device solo lato browser senza controllo server-side;
+- introdurre refresh token o una session architecture separata per ricordare il dispositivo;
+- riportare gli account a `PASSWORD_ONLY` dopo reset MFA o consentire il disable dell ultimo metodo MFA rimasto;
+- introdurre un chooser frontend/API tra `EMAIL_OTP` e `TOTP` fuori dal contratto challenge-based esistente.
+
+Impatto:
+
+I futuri task MFA devono riusare `auth_trusted_devices`, la resource `USER_MFA` e le regole di revoca qui fissate. Eventuali estensioni su forced logout UX, revoca granulare di device o selezione esplicita del metodo MFA dovranno evolvere da questo modello, non sostituirlo con una struttura parallela.
+
+---
+
+### DEC-058 - Email OTP MFA localizzata tramite Company Profile country
+
+Data: 2026-05-21  
+Stato: Approvata
+
+Decisione:
+
+Le email OTP del login MFA usano un template backend localizzato per subject, preheader, body HTML e fallback plain text. La lingua viene risolta temporaneamente dal paese del `CompanyProfile` coerente con il tenant dell utente destinatario:
+
+- Tunisia / `TN` -> francese;
+- Italia / Italy / `IT` -> italiano;
+- tutti gli altri paesi -> inglese;
+- se `CompanyProfile` o paese non sono disponibili -> inglese.
+
+Se l utente non ha un `CompanyProfile` assegnato, il backend usa il primo `CompanyProfile` attivo del tenant ordinato per codice come profilo coerente di fallback. Non viene introdotto un nuovo campo `preferredLanguage` in questo task.
+
+Motivazione:
+
+Il flusso MFA Email OTP e gia validato e non deve cambiare logica. Serve pero un email template piu professionale, multilingua e coerente con SMTP esistente, usando il logo applicativo reale come asset inline del messaggio ed evitando valori demo, link placeholder, immagini remote non governate o una nuova architettura email.
+
+Alternative escluse:
+
+- usare `UserAccount.preferredLanguage` o introdurre una nuova preferenza lingua in questo task;
+- introdurre provider email esterni;
+- introdurre una libreria template pesante;
+- hardcodare OTP, scadenza, link o immagini placeholder;
+- modificare il login MFA, trusted device o la policy "almeno un metodo MFA attivo".
+
+Impatto:
+
+La regola country-based e temporanea e potra essere sostituita in futuro da una preferenza lingua utente o tenant. I futuri template email MFA devono mantenere output HTML + plain text coerenti, lingua unica per subject/preheader/body, valori OTP/scadenza dinamici e nessun logging di OTP o secret.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.61 | 2026-05-21 | Aggiunta `DEC-058` per formalizzare il template Email OTP MFA localizzato via `CompanyProfile.country`: Tunisia/TN -> francese, Italia/Italy/IT -> italiano, altri/fallback -> inglese; regola temporanea country-based senza nuovo `preferredLanguage`, SMTP esistente invariato, logo applicativo inline e template HTML/plain text senza placeholder demo. |
+| 1.60 | 2026-05-21 | Aggiunta `DEC-057` per formalizzare il modello trusted device MFA minimale sicuro: cookie `HttpOnly`/`SameSite`, token random opaco con solo hash `SHA-256` persistito server-side, durata `30` giorni, revoca su logout/reset/revoca password-aware, resource `USER_MFA` end-to-end, default/fallback `EMAIL_OTP` su create/reset e vincolo runtime che impedisce di lasciare l utente senza metodi MFA attivi. |
 | 1.59 | 2026-05-20 | Aggiunta `DEC-056` con stato `Proposta` per formalizzare il target MFA challenge-based: JWT finale solo dopo il secondo fattore, secret TOTP protetto a riposo, forced logout frontend su expiry/`401`, resource RBAC dedicata `USER_MFA` e nessun refresh token nel MVP. |
 | 1.58 | 2026-05-20 | Aggiunta DEC-055 per formalizzare il leave balance engine come modello a conti annuali + movimenti auditabili e per registrare la scomposizione incrementale del backlog `TASK-068.24` nei subtasks `TASK-068.24.1`..`TASK-068.24.8`. |
 | 1.57 | 2026-05-20 | Aggiunta DEC-054 per formalizzare il CRUD amministrativo `Employee` tenant-scoped con endpoint `/api/admin/employees`, DTO separati create/update, `employeeCode` backend-generated `EM###`, bootstrap permessi CRUD e delete fisico consentito solo in assenza di relazioni. |

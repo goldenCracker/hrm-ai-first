@@ -4,6 +4,7 @@ import {
   DataTableRow,
   DataTableRowActionEvent
 } from '../../shared/components/data-table/data-table.models';
+import { MfaStatusResponse } from '../../core/auth/auth.models';
 
 export const DEFAULT_USER_ADMIN_PAGE_SIZE = 20;
 
@@ -142,6 +143,8 @@ export interface UserAdministrationPage<T> {
   readonly first: boolean;
   readonly last: boolean;
 }
+
+export type UserAdministrationMfaStatus = MfaStatusResponse;
 
 export type UserAdministrationColumn = DataTableColumn;
 export type UserAdministrationRowAction = DataTableAction;

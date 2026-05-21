@@ -4,12 +4,13 @@ import com.odsoftware.hrm.entity.core.SmtpConfiguration;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.exception.InvalidRequestException;
 import com.odsoftware.hrm.repository.core.SmtpConfigurationRepository;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.Properties;
-import org.springframework.mail.SimpleMailMessage;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,12 +18,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class SmtpMfaEmailSender implements MfaEmailSender {
 
-	private static final DateTimeFormatter EXPIRY_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'");
+	private static final String LOGO_RESOURCE_PATH = "email/assets/hrm-logo.png";
 
 	private final SmtpConfigurationRepository smtpConfigurationRepository;
+	private final MfaEmailOtpLanguageResolver languageResolver;
+	private final MfaEmailOtpTemplateService templateService;
 
-	public SmtpMfaEmailSender(SmtpConfigurationRepository smtpConfigurationRepository) {
+	public SmtpMfaEmailSender(
+			SmtpConfigurationRepository smtpConfigurationRepository,
+			MfaEmailOtpLanguageResolver languageResolver,
+			MfaEmailOtpTemplateService templateService) {
 		this.smtpConfigurationRepository = smtpConfigurationRepository;
+		this.languageResolver = languageResolver;
+		this.templateService = templateService;
 	}
 
 	@Override
@@ -32,15 +40,31 @@ public class SmtpMfaEmailSender implements MfaEmailSender {
 				.orElseThrow(() -> new InvalidRequestException("Email delivery configuration is unavailable"));
 
 		JavaMailSenderImpl mailSender = buildMailSender(smtpConfiguration);
-		SimpleMailMessage message = new SimpleMailMessage();
-		message.setTo(userAccount.getEmail());
-		message.setFrom(smtpConfiguration.getSenderEmail());
-		message.setSubject("HRM verification code");
-		message.setText(buildBody(otpCode, expiresAt));
+		MfaEmailOtpLanguage language = languageResolver.resolve(userAccount);
+		MfaEmailOtpMessage message = templateService.build(language, otpCode, expiresAt);
 		try {
-			mailSender.send(message);
+			mailSender.send(buildMessage(mailSender, smtpConfiguration, userAccount, message));
 		} catch (RuntimeException exception) {
 			throw new InvalidRequestException("Unable to deliver MFA email challenge");
+		}
+	}
+
+	private MimeMessage buildMessage(
+			JavaMailSenderImpl mailSender,
+			SmtpConfiguration smtpConfiguration,
+			UserAccount userAccount,
+			MfaEmailOtpMessage message) {
+		try {
+			MimeMessage mimeMessage = mailSender.createMimeMessage();
+			MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+			helper.setTo(userAccount.getEmail());
+			helper.setFrom(smtpConfiguration.getSenderEmail());
+			helper.setSubject(message.subject());
+			helper.setText(message.plainText(), message.htmlBody());
+			helper.addInline(MfaEmailOtpTemplateService.LOGO_CONTENT_ID, new ClassPathResource(LOGO_RESOURCE_PATH), "image/png");
+			return mimeMessage;
+		} catch (MessagingException exception) {
+			throw new InvalidRequestException("Unable to prepare MFA email challenge");
 		}
 	}
 
@@ -61,13 +85,6 @@ public class SmtpMfaEmailSender implements MfaEmailSender {
 			}
 		}
 		return sender;
-	}
-
-	private String buildBody(String otpCode, OffsetDateTime expiresAt) {
-		String formattedExpiry = expiresAt.withOffsetSameInstant(ZoneOffset.UTC).format(EXPIRY_FORMATTER);
-		return "Your one-time verification code is: " + otpCode + "\n"
-				+ "This code expires at " + formattedExpiry + ".\n"
-				+ "If you did not request this login, please contact your administrator.";
 	}
 
 	private boolean hasAuthCredentials(SmtpConfiguration smtpConfiguration) {

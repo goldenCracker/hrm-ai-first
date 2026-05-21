@@ -113,6 +113,73 @@
                 }
               </dl>
             </div>
+
+            @if (canShowMfaSection()) {
+              <div class="mfa-management-section">
+                <div class="password-reset-section-heading">
+                  <h3 id="user-detail-mfa-management" class="user-detail-section-title">
+                    {{ i18n.t('userAdministration.mfa.title') }}
+                  </h3>
+                  <p class="user-detail-role-management-subtitle">{{ i18n.t('userAdministration.mfa.subtitle') }}</p>
+                </div>
+
+                @if (canViewMfaSection() && mfaLoading()) {
+                  <div class="user-detail-role-state" role="status" aria-live="polite">
+                    {{ i18n.t('userAdministration.mfa.loading') }}
+                  </div>
+                } @else if (canViewMfaSection() && mfaLoadError()) {
+                  <div class="user-detail-role-state user-detail-role-state-error" role="alert">
+                    {{ i18n.t('userAdministration.mfa.errors.load') }}
+                  </div>
+                } @else if (canViewMfaSection() && mfaStatus(); as currentMfaStatus) {
+                  <dl class="security-secondary-grid">
+                    <div class="user-detail-field security-secondary-field">
+                      <dt>{{ i18n.t('userAdministration.mfa.fields.state') }}</dt>
+                      <dd>{{ mfaStateLabel(currentMfaStatus) }}</dd>
+                    </div>
+                    <div class="user-detail-field security-secondary-field">
+                      <dt>{{ i18n.t('userAdministration.mfa.fields.methods') }}</dt>
+                      <dd>{{ activeMfaMethods(currentMfaStatus) }}</dd>
+                    </div>
+                    <div class="user-detail-field security-secondary-field">
+                      <dt>{{ i18n.t('userAdministration.mfa.fields.trustedDevices') }}</dt>
+                      <dd>{{ currentMfaStatus.trustedDeviceCount }}</dd>
+                    </div>
+                    <div class="user-detail-field security-secondary-field">
+                      <dt>{{ i18n.t('userAdministration.mfa.fields.lastReset') }}</dt>
+                      <dd>{{ dateValue(currentMfaStatus.mfaResetAt, 'userAdministration.values.never') }}</dd>
+                    </div>
+                  </dl>
+                } @else {
+                  <div class="user-detail-role-state" role="status" aria-live="polite">
+                    {{ mfaPermissionMessage() }}
+                  </div>
+                }
+
+                @if (canShowMfaResetAction()) {
+                  <div class="user-detail-password-actions">
+                    <app-button
+                      variant="outline"
+                      size="sm"
+                      icon="ki-filled ki-shield-cross"
+                      [label]="i18n.t('userAdministration.mfa.reset.action')"
+                      [loadingLabel]="i18n.t('userAdministration.mfa.reset.processing')"
+                      [loading]="mfaSaving()"
+                      [disabled]="!canResetMfa()"
+                      (pressed)="triggerMfaReset()" />
+                  </div>
+                }
+
+                @if (mfaPermissionMessage() && canViewMfaSection()) {
+                  <p class="user-detail-inline-hint">{{ mfaPermissionMessage() }}</p>
+                }
+              </div>
+            } @else {
+              <div class="user-detail-role-state" role="status" aria-live="polite">
+                {{ mfaPermissionMessage() }}
+              </div>
+            }
+
             <div class="password-reset-section">
               <div class="password-reset-section-heading">
                 <h3 id="user-detail-password-management" class="user-detail-section-title">

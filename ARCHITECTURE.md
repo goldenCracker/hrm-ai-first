@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.5
-Ultimo aggiornamento: 2026-05-20
+Versione: 1.7
+Ultimo aggiornamento: 2026-05-21
 Stato: Bozza
 
 ---
@@ -227,8 +227,34 @@ Regole:
 - l anti-replay TOTP e obbligatorio nella verify della challenge di login e persiste l ultimo time-step accettato sullo stato utente; la conferma setup non deve bloccare un login immediato nello stesso time-step;
 - la validazione TOTP accetta una finestra temporale backend ragionevole e rifiuta il riuso dello stesso time-step o di step piu vecchi gia consumati;
 - la generazione QR non fa parte di questa foundation: se servira una libreria dedicata, restera un follow-up separato e approvato;
+- il backend continua a esporre un solo metodo challenge MFA alla volta; anche se `EMAIL_OTP` e `TOTP` risultano entrambi attivi sul profilo, non viene introdotto un method chooser ne un nuovo contratto API parallelo;
+- la policy runtime MFA corrente non consente di lasciare l utente senza metodi MFA attivi: tra `EMAIL_OTP` e `TOTP` deve restarne almeno uno;
+- nei flussi correnti di creazione utente e reset MFA amministrativo il fallback/default sicuro e `EMAIL_OTP`, cosi l utente puo accedere e configurare poi `TOTP` in self-service senza intervento admin sui secret;
+- `strongAuthenticationRequired` continua a segnalare gli account che richiedono MFA, ma il vincolo "mai zero metodi attivi" viene applicato dal boundary di gestione MFA e non da un architettura parallela di policy;
+- il self-service MFA autenticato usa il boundary `/api/my/mfa` per stato, enable/disable `EMAIL_OTP`, setup/confirm/disable `TOTP` e revoca dei trusted device, riusando shell e i18n esistenti lato frontend tramite la pagina `/my/security`;
+- l utente puo disattivare `EMAIL_OTP` solo quando `TOTP` e gia confermato e attivo; puo disattivare `TOTP` solo quando `EMAIL_OTP` resta attivo;
+- l amministrazione MFA utente usa endpoint dedicati `/api/admin/users/{userId}/mfa` e `/api/admin/users/{userId}/mfa/reset`, protetti da matcher security specifici e permessi dedicati `USER_MFA` prima dei matcher generici `/api/admin/users/**`;
+- il remember device usa un trusted-device cookie `HttpOnly` + `SameSite` con token random opaco lato browser e solo hash `SHA-256` persistito server-side in `auth_trusted_devices`;
+- il token trusted device in chiaro non deve mai essere persistito o loggato, ha durata massima `30` giorni e viene invalidato da logout completo, revoca manuale, reset MFA e dai punti di cambio password gia centralizzati che aggiornano `passwordChangedAt`;
+- il reset MFA amministrativo deve revocare challenge aperte e trusted device del target e riportare il profilo al default `EMAIL_OTP`, non a `PASSWORD_ONLY`;
 - cleanup e invalidazione dei challenge restano server-side e non richiedono ancora endpoint pubblici dedicati;
 - `TASK-070.2` non cambia il contratto di `POST /api/auth/login`, non introduce partial JWT, non invia OTP reali e non attiva ancora il runtime MFA end-to-end.
+
+### 4.7.2 Email OTP template and temporary language resolution
+
+Le email OTP del login MFA usano un template backend HTML email-compatible con fallback plain text e invio tramite la `SmtpConfiguration` esistente.
+
+Regole:
+
+- subject, preheader, body HTML e plain text devono essere generati dalla stessa lingua risolta;
+- il codice OTP e la scadenza sono sempre dinamici e non devono essere loggati;
+- la durata visualizzata deriva dalla configurazione `hrm.security.mfa.email-otp.ttl-seconds`;
+- il template non deve usare immagini remote placeholder, link fittizi o valori demo;
+- il logo applicativo `hrm-logo.png` viene incluso come risorsa inline CID del messaggio MIME, senza dipendere da URL pubblici o immagini remote;
+- la lingua e risolta temporaneamente dal paese del `CompanyProfile` coerente con il tenant dell utente destinatario: `Tunisia` / `TN` -> francese, `Italia` / `Italy` / `IT` -> italiano, tutti gli altri paesi -> inglese;
+- se l utente non ha un `CompanyProfile`, il backend usa il primo `CompanyProfile` attivo del tenant ordinato per codice come profilo coerente di fallback;
+- se `CompanyProfile` o paese non sono disponibili, la lingua fallback e inglese;
+- questa regola country-based e temporanea e potra essere sostituita in futuro da una preferenza lingua utente o tenant, senza introdurre ora un nuovo campo `preferredLanguage`.
 
 ### 4.8 Impatto frontend visibility
 

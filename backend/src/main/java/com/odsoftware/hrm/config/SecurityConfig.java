@@ -37,7 +37,7 @@ import com.odsoftware.hrm.security.PermissionAuthorityService;
 import java.util.UUID;
 
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, MfaProperties.class, MfaEmailOtpProperties.class, MfaTotpProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, MfaProperties.class, MfaEmailOtpProperties.class, MfaTotpProperties.class, MfaTrustedDeviceProperties.class})
 public class SecurityConfig {
 
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
@@ -70,10 +70,24 @@ public class SecurityConfig {
 						.permitAll()
 						.requestMatchers(
 								"/api/auth/me",
+								"/api/auth/logout",
 								"/api/auth/mfa/totp/setup",
 								"/api/auth/mfa/totp/confirm",
+								"/api/my/mfa/**",
 								"/actuator/**")
 						.authenticated()
+						.requestMatchers(HttpMethod.GET, "/api/admin/users/*/mfa")
+						.access(hasAnyAuthority(
+								"TENANT.USER_MFA.READ",
+								"TENANT.USER_MFA.MANAGE",
+								"PLATFORM.USER_MFA.READ",
+								"PLATFORM.USER_MFA.MANAGE"))
+						.requestMatchers(HttpMethod.POST, "/api/admin/users/*/mfa/reset")
+						.access(hasAnyAuthority(
+								"TENANT.USER_MFA.UPDATE",
+								"TENANT.USER_MFA.MANAGE",
+								"PLATFORM.USER_MFA.UPDATE",
+								"PLATFORM.USER_MFA.MANAGE"))
 						.requestMatchers(HttpMethod.GET, "/api/admin/tenants/**")
 						.access(hasAnyAuthority(
 								"PLATFORM.TENANT.READ",

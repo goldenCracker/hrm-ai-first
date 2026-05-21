@@ -11,6 +11,7 @@ import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
+import com.odsoftware.hrm.repository.identity.TrustedDeviceRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.PermissionRepository;
@@ -26,6 +27,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,8 +49,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -111,6 +115,9 @@ class AuthControllerTests {
 
 	@Autowired
 	private MfaChallengeRepository mfaChallengeRepository;
+
+	@Autowired
+	private TrustedDeviceRepository trustedDeviceRepository;
 
 	@Autowired
 	private MfaFoundationService mfaFoundationService;
@@ -367,6 +374,79 @@ class AuthControllerTests {
 						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value("MFA challenge is not pending"));
+	}
+
+	@Test
+	void verifyEmailOtpWithRememberDeviceIssuesTrustedDeviceCookieAndSkipsNextMfaChallenge() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0706.remember.email@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+
+		MvcResult verifyResult = mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456", true))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
+				.andReturn();
+
+		String setCookie = verifyResult.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+		assertThat(setCookie).contains("hrm.trustedDevice=");
+		assertThat(setCookie).contains("HttpOnly");
+		assertThat(setCookie).contains("SameSite=Lax");
+		assertThat(trustedDeviceRepository.findByUserAccount_IdAndRevokedAtIsNull(userAccount.getId())).hasSize(1);
+
+		mockMvc.perform(post("/api/auth/login")
+						.cookie(trustedDeviceCookie(setCookie))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
+				.andExpect(jsonPath("$.mfaChallenge").isEmpty());
+	}
+
+	@Test
+	void logoutRevokesCurrentTrustedDeviceAndForcesMfaAgain() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0706.logout@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+
+		MvcResult verifyResult = mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456", true))))
+				.andExpect(status().isOk())
+				.andReturn();
+
+		String accessToken = objectMapper.readTree(verifyResult.getResponse().getContentAsString()).path("accessToken").asText();
+		Cookie trustedCookie = trustedDeviceCookie(verifyResult.getResponse().getHeader(HttpHeaders.SET_COOKIE));
+
+		mockMvc.perform(post("/api/auth/logout")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+						.cookie(trustedCookie))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+						.contains("hrm.trustedDevice=")
+						.contains("Max-Age=0"));
+
+		assertThat(trustedDeviceRepository.findByUserAccount_IdAndRevokedAtIsNull(userAccount.getId())).isEmpty();
+
+		mockMvc.perform(post("/api/auth/login")
+						.cookie(trustedCookie)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"));
 	}
 
 	@Test
@@ -878,6 +958,149 @@ class AuthControllerTests {
 	}
 
 	@Test
+	void myMfaStatusReturnsCurrentUserConfiguration() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0706.my.status@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(get("/api/my/mfa")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.authenticationMethodCode").value("EMAIL_OTP"))
+				.andExpect(jsonPath("$.mfaRequired").value(true))
+				.andExpect(jsonPath("$.emailOtpEnabled").value(true))
+				.andExpect(jsonPath("$.appOtpEnabled").value(false))
+				.andExpect(jsonPath("$.trustedDeviceCount").value(0));
+	}
+
+	@Test
+	void myMfaEmailOtpCanBeEnabledAndDisabled() throws Exception {
+		UserAccount userAccount = saveUser("task0706.my.email.toggle@example.com", VALID_PASSWORD, true, false, true);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(putJson("/api/my/mfa/email-otp", Map.of("enabled", true))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.authenticationMethodCode").value("EMAIL_OTP"))
+				.andExpect(jsonPath("$.emailOtpEnabled").value(true))
+				.andExpect(jsonPath("$.mfaRequired").value(true));
+
+		mockMvc.perform(putJson("/api/my/mfa/email-otp", Map.of("enabled", false))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Email OTP cannot be disabled for this account"));
+	}
+
+	@Test
+	void myMfaEmailOtpCanBeDisabledOnlyAfterConfirmedTotp() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0706.my.email.disable.after.totp@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		provisionConfirmedTotp(userAccount, totpService.generateSecret());
+		userAccount = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		userAccount.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		userAccount.setUserType(userTypeRepository.findById(TENANT_ADMIN_USER_TYPE_ID).orElseThrow());
+		userAccount.setAuthenticationMethod(authenticationMethodRepository.findById(APP_OTP_AUTHENTICATION_METHOD_ID).orElseThrow());
+		userAccount.setAppOtpEnabled(true);
+		userAccountRepository.saveAndFlush(userAccount);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(putJson("/api/my/mfa/email-otp", Map.of("enabled", false))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.authenticationMethodCode").value("APP_OTP"))
+				.andExpect(jsonPath("$.emailOtpEnabled").value(false))
+				.andExpect(jsonPath("$.appOtpEnabled").value(true))
+				.andExpect(jsonPath("$.mfaRequired").value(true));
+	}
+
+	@Test
+	void myMfaTotpSetupConfirmAndDisableFlowWorksForEmailOtpDefaultUser() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0706.my.totp@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		String token = issueToken(userAccount);
+
+		MvcResult setupResult = mockMvc.perform(post("/api/my/mfa/totp/setup")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.secret").isString())
+				.andExpect(jsonPath("$.provisioningUri").isString())
+				.andReturn();
+
+		String secret = objectMapper.readTree(setupResult.getResponse().getContentAsString()).path("secret").asText();
+		String code = totpService.generateCode(secret, OffsetDateTime.now());
+
+		mockMvc.perform(postJson("/api/my/mfa/totp/confirm", totpCodeRequest(code))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.confirmed").value(true));
+
+		mockMvc.perform(get("/api/my/mfa")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.authenticationMethodCode").value("APP_OTP"))
+				.andExpect(jsonPath("$.appOtpEnabled").value(true))
+				.andExpect(jsonPath("$.totpConfirmed").value(true));
+
+		mockMvc.perform(delete("/api/my/mfa/totp")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.authenticationMethodCode").value("EMAIL_OTP"))
+				.andExpect(jsonPath("$.emailOtpEnabled").value(true))
+				.andExpect(jsonPath("$.appOtpEnabled").value(false))
+				.andExpect(jsonPath("$.totpConfigured").value(false))
+				.andExpect(jsonPath("$.totpConfirmed").value(false));
+	}
+
+	@Test
+	void myMfaTrustedDevicesCanBeRevoked() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0706.my.revoke@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+		MvcResult verifyResult = mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456", true))))
+				.andExpect(status().isOk())
+				.andReturn();
+
+		String accessToken = objectMapper.readTree(verifyResult.getResponse().getContentAsString()).path("accessToken").asText();
+		Cookie trustedCookie = trustedDeviceCookie(verifyResult.getResponse().getHeader(HttpHeaders.SET_COOKIE));
+
+		mockMvc.perform(delete("/api/my/mfa/trusted-devices")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+						.cookie(trustedCookie))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.trustedDeviceCount").value(0))
+				.andExpect(jsonPath("$.canRevokeTrustedDevices").value(false))
+				.andExpect(result -> assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+						.contains("hrm.trustedDevice=")
+						.contains("Max-Age=0"));
+	}
+
+	@Test
 	void openApiRemainsPublicAndIncludesAuthEndpoints() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
@@ -888,6 +1111,13 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.paths['/api/auth/mfa/totp/confirm']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/mfa/totp/verify']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/me']").exists())
+				.andExpect(jsonPath("$.paths['/api/auth/logout']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/mfa']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/mfa/email-otp']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/mfa/totp/setup']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/mfa/totp/confirm']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/mfa/totp']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/mfa/trusted-devices']").exists())
 				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth").exists())
 				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
 				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
@@ -991,9 +1221,16 @@ class AuthControllerTests {
 	}
 
 	private Map<String, Object> verifyRequest(UUID challengeId, String code) {
+		return verifyRequest(challengeId, code, null);
+	}
+
+	private Map<String, Object> verifyRequest(UUID challengeId, String code, Boolean rememberDevice) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("challengeId", challengeId);
 		request.put("code", code);
+		if (rememberDevice != null) {
+			request.put("rememberDevice", rememberDevice);
+		}
 		return request;
 	}
 
@@ -1007,6 +1244,25 @@ class AuthControllerTests {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("code", code);
 		return request;
+	}
+
+	private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder putJson(String path, Object request) throws Exception {
+		return put(path)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(request));
+	}
+
+	private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder postJson(String path, Object request) throws Exception {
+		return post(path)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(request));
+	}
+
+	private Cookie trustedDeviceCookie(String setCookieHeader) {
+		assertThat(setCookieHeader).isNotBlank();
+		String cookiePair = setCookieHeader.substring(0, setCookieHeader.indexOf(';'));
+		String[] parts = cookiePair.split("=", 2);
+		return new Cookie(parts[0], parts[1]);
 	}
 
 	private String differentCode(String code) {

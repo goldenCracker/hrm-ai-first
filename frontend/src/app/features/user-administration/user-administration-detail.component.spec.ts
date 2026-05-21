@@ -169,6 +169,67 @@ describe('UserAdministrationDetailComponent', () => {
     expect(editButton.disabled).toBe(true);
   });
 
+  it('shows an explicit MFA permission message without USER_MFA permissions', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService(), ['TENANT.USER.READ', 'TENANT.USER.UPDATE']);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Non hai permessi USER_MFA per visualizzare o gestire la MFA di questo utente.');
+    expect(fixture.nativeElement.querySelector('#user-detail-mfa-management')).toBeNull();
+  });
+
+  it('renders the MFA section and resets MFA after confirmation when USER_MFA is granted', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService();
+    const fixture = await createFixture(
+      service,
+      ['TENANT.USER.READ', 'TENANT.USER.UPDATE', 'TENANT.USER_MFA.READ', 'TENANT.USER_MFA.UPDATE']
+    );
+    fixture.detectChanges();
+    const notificationService = TestBed.inject(NotificationService);
+    const successSpy = vi.spyOn(notificationService, 'success');
+
+    expect(service.findUserMfaStatus).toHaveBeenCalledWith('user-1');
+    expect(fixture.nativeElement.textContent).toContain('Autenticazione multifattore');
+    expect(fixture.nativeElement.textContent).toContain('Codice OTP via email');
+
+    clickButtonByExactText(
+      fixture.nativeElement.querySelector('[aria-labelledby="user-detail-security"]') as HTMLElement,
+      'Reset MFA'
+    );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-confirm-dialog')).not.toBeNull();
+    clickButtonByExactText(fixture.nativeElement.querySelector('app-confirm-dialog') as HTMLElement, 'Reset MFA');
+    fixture.detectChanges();
+
+    expect(service.resetMfa).toHaveBeenCalledWith('user-1');
+    expect(successSpy).toHaveBeenCalledWith(
+      'MFA resettata correttamente.',
+      expect.objectContaining({ titleKey: 'alert.title.success' })
+    );
+  });
+
+  it('shows Reset MFA even with USER_MFA.UPDATE but without USER_MFA.READ', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService();
+    const fixture = await createFixture(
+      service,
+      ['TENANT.USER.READ', 'TENANT.USER.UPDATE', 'TENANT.USER_MFA.UPDATE']
+    );
+    fixture.detectChanges();
+
+    expect(service.findUserMfaStatus).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Puoi eseguire il reset MFA, ma il dettaglio MFA resta nascosto senza USER_MFA.READ.');
+    expect(findButtonByExactText(
+      fixture.nativeElement.querySelector('[aria-labelledby="user-detail-security"]') as HTMLElement,
+      'Reset MFA'
+    ).disabled).toBe(false);
+  });
+
   it('disables deletePhysical without delete permission', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
@@ -673,6 +734,28 @@ function createService(overrides: Partial<UserAdministrationService> = {}): User
   return {
     findUsers: vi.fn(),
     findUserById: vi.fn(() => of(user)),
+    findUserMfaStatus: vi.fn(() => of({
+      authenticationMethodCode: 'EMAIL_OTP',
+      authenticationMethodName: 'Email OTP',
+      loginMethod: 'EMAIL_OTP',
+      mfaRequired: true,
+      stateConsistent: true,
+      strongAuthenticationRequired: false,
+      emailOtpEnabled: true,
+      appOtpEnabled: false,
+      totpConfigured: false,
+      totpConfirmed: false,
+      canEnableEmailOtp: false,
+      canDisableEmailOtp: true,
+      canSetupTotp: true,
+      canDisableTotp: false,
+      canRevokeTrustedDevices: true,
+      trustedDeviceCount: 2,
+      totpConfirmedAt: null,
+      mfaResetAt: null,
+      mfaResetByUserId: null,
+      mfaResetByEmail: null
+    })),
     deleteUser: vi.fn(() => of(void 0)),
     activateUser: vi.fn(() => of({
       ...user,
@@ -714,6 +797,28 @@ function createService(overrides: Partial<UserAdministrationService> = {}): User
       passwordChangedAt: '2026-05-11T10:15:30Z',
       locked: false,
       failedLoginAttempts: 0
+    })),
+    resetMfa: vi.fn(() => of({
+      authenticationMethodCode: 'EMAIL_OTP',
+      authenticationMethodName: 'Email OTP',
+      loginMethod: 'EMAIL_OTP',
+      mfaRequired: true,
+      stateConsistent: true,
+      strongAuthenticationRequired: false,
+      emailOtpEnabled: true,
+      appOtpEnabled: false,
+      totpConfigured: false,
+      totpConfirmed: false,
+      canEnableEmailOtp: false,
+      canDisableEmailOtp: false,
+      canSetupTotp: true,
+      canDisableTotp: false,
+      canRevokeTrustedDevices: true,
+      trustedDeviceCount: 0,
+      totpConfirmedAt: null,
+      mfaResetAt: '2026-05-21T10:15:30Z',
+      mfaResetByUserId: 'admin-1',
+      mfaResetByEmail: 'admin@example.com'
     })),
     lockUser: vi.fn(() => of({
       ...user,

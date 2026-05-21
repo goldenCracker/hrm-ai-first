@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, Subscription, forkJoin, finalize, take } from 'rxjs';
 
+import { MfaStatusResponse } from '../../core/auth/auth.models';
 import { FROZEN_MODULE_PERMISSION_SUMMARY, ModulePermissionSummary } from '../../core/authorization/permission-summary.models';
 import { PermissionSummaryService } from '../../core/authorization/permission-summary.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -41,7 +42,7 @@ interface SecurityStatusField extends ReadOnlyField {
 }
 
 type UserLifecycleAction = 'activate' | 'deactivate' | 'lock' | 'unlock';
-type UserHeaderPendingAction = 'deactivate' | 'deletePhysical';
+type UserHeaderPendingAction = 'deactivate' | 'deletePhysical' | 'resetMfa';
 
 interface PendingUserConfirmation {
   readonly action: UserHeaderPendingAction;
@@ -76,12 +77,16 @@ export class UserAdministrationDetailComponent implements OnDestroy {
   private roleMutationSubscription?: Subscription;
   private passwordMutationSubscription?: Subscription;
   private lifecycleMutationSubscription?: Subscription;
+  private mfaLoadSubscription?: Subscription;
+  private mfaMutationSubscription?: Subscription;
 
   protected readonly loading = signal(false);
   protected readonly hasError = signal(false);
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly employeeModulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
+  protected readonly mfaModulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly user = signal<UserAdministrationUserDetail | null>(null);
+  protected readonly mfaStatus = signal<MfaStatusResponse | null>(null);
   protected readonly selectedTenantId = signal<string | null>(null);
   protected readonly selectedRoleId = signal('');
   protected readonly roleLoading = signal(false);
@@ -89,6 +94,9 @@ export class UserAdministrationDetailComponent implements OnDestroy {
   protected readonly roleError = signal(false);
   protected readonly passwordSaving = signal(false);
   protected readonly lifecycleSaving = signal(false);
+  protected readonly mfaLoading = signal(false);
+  protected readonly mfaSaving = signal(false);
+  protected readonly mfaLoadError = signal(false);
   protected readonly pendingLifecycleAction = signal<UserLifecycleAction | null>(null);
   protected readonly pendingConfirmation = signal<PendingUserConfirmation | null>(null);
   protected readonly assignedRoles = signal<readonly UserAdministrationRole[]>([]);
@@ -122,6 +130,14 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     const tenantId = this.selectedTenantId();
     return Boolean(user && tenantId) && !this.passwordSaving();
   });
+  protected readonly canViewMfaSection = computed(() => this.mfaModulePermissions().canView);
+  protected readonly canShowMfaSection = computed(() =>
+    this.mfaModulePermissions().canView || this.mfaModulePermissions().canUpdate
+  );
+  protected readonly canShowMfaResetAction = computed(() =>
+    this.mfaModulePermissions().canView || this.mfaModulePermissions().canUpdate
+  );
+  protected readonly canResetMfa = computed(() => this.mfaModulePermissions().canUpdate && !this.mfaSaving());
   protected readonly hasPendingLifecycleAction = computed(() => this.pendingLifecycleAction() !== null);
 
   protected detailTitle(user: UserAdministrationUserDetail | null): string {
@@ -166,6 +182,8 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     this.roleMutationSubscription?.unsubscribe();
     this.passwordMutationSubscription?.unsubscribe();
     this.lifecycleMutationSubscription?.unsubscribe();
+    this.mfaLoadSubscription?.unsubscribe();
+    this.mfaMutationSubscription?.unsubscribe();
   }
 
   protected goBack(): void {
@@ -430,6 +448,9 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     this.pendingConfirmation.set(null);
 
     switch (pending.action) {
+      case 'resetMfa':
+        this.executeMfaReset();
+        return;
       case 'deletePhysical':
         this.deleteUserPhysically();
         return;
@@ -567,6 +588,80 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     ];
   }
 
+  protected activeMfaMethods(status: MfaStatusResponse | null): string {
+    if (!status) {
+      return this.i18n.t('userAdministration.values.none');
+    }
+
+    const methods: string[] = [];
+    if (status.emailOtpEnabled) {
+      methods.push(this.i18n.t('auth.mfa.methods.emailOtp'));
+    }
+    if (status.appOtpEnabled) {
+      methods.push(this.i18n.t('auth.mfa.methods.totp'));
+    }
+
+    return methods.length > 0 ? methods.join(' · ') : this.i18n.t('userAdministration.values.none');
+  }
+
+  protected mfaStateLabel(status: MfaStatusResponse | null): string {
+    if (!status) {
+      return this.i18n.t('userAdministration.values.none');
+    }
+
+    if (status.emailOtpEnabled && status.appOtpEnabled) {
+      return this.i18n.t('userAdministration.mfa.states.emailAndTotp');
+    }
+
+    if (status.appOtpEnabled) {
+      return this.i18n.t('userAdministration.mfa.states.totp');
+    }
+
+    if (status.emailOtpEnabled) {
+      return this.i18n.t('userAdministration.mfa.states.emailOtp');
+    }
+
+    return this.i18n.t('userAdministration.mfa.states.none');
+  }
+
+  protected triggerMfaReset(): void {
+    const user = this.user();
+    if (!user || !this.canResetMfa()) {
+      return;
+    }
+
+    this.pendingConfirmation.set({
+      action: 'resetMfa',
+      config: {
+        titleKey: 'userAdministration.mfa.reset.confirmTitle',
+        messageKey: 'userAdministration.mfa.reset.confirmMessage',
+        confirmLabelKey: 'userAdministration.mfa.reset.confirmAction',
+        cancelLabelKey: 'masterData.form.cancel',
+        severity: 'warning',
+        mode: 'confirm',
+        targetLabelKey: 'confirmDialog.target.selectedEntity',
+        targetValue: user.displayName?.trim() || user.email,
+        loading: this.mfaSaving()
+      }
+    });
+  }
+
+  protected mfaPermissionMessage(): string {
+    if (this.mfaModulePermissions().canUpdate && !this.mfaModulePermissions().canView) {
+      return this.i18n.t('userAdministration.mfa.messages.resetWithoutRead');
+    }
+
+    if (!this.canShowMfaSection()) {
+      return this.i18n.t('userAdministration.mfa.messages.noPermission');
+    }
+
+    if (!this.mfaModulePermissions().canUpdate) {
+      return this.i18n.t('userAdministration.mfa.messages.readOnly');
+    }
+
+    return '';
+  }
+
   protected auditFields(user: UserAdministrationUserDetail): readonly ReadOnlyField[] {
     return [
       { labelKey: 'userAdministration.detail.createdAt', value: this.dateValue(user.createdAt) },
@@ -605,9 +700,11 @@ export class UserAdministrationDetailComponent implements OnDestroy {
           this.user.set(user);
           this.selectedTenantId.set(this.defaultRoleTenantId(user));
           this.loadRoleManagement();
+          this.loadUserMfaStatus(user.id);
         },
         error: () => {
           this.user.set(null);
+          this.mfaStatus.set(null);
           this.assignedRoles.set([]);
           this.availableRoles.set([]);
           this.hasError.set(true);
@@ -622,10 +719,16 @@ export class UserAdministrationDetailComponent implements OnDestroy {
         next: (user) => {
           this.modulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'users'));
           this.employeeModulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'employees'));
+          this.mfaModulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'user-mfa'));
+          const currentUserId = this.user()?.id;
+          if (currentUserId) {
+            this.loadUserMfaStatus(currentUserId);
+          }
         },
         error: () => {
           this.modulePermissions.set(FROZEN_MODULE_PERMISSION_SUMMARY);
           this.employeeModulePermissions.set(FROZEN_MODULE_PERMISSION_SUMMARY);
+          this.mfaModulePermissions.set(FROZEN_MODULE_PERMISSION_SUMMARY);
         }
       });
   }
@@ -788,6 +891,57 @@ export class UserAdministrationDetailComponent implements OnDestroy {
         failedLoginAttempts: response.failedLoginAttempts
       };
     });
+
+    if (response.userId === this.user()?.id) {
+      this.loadUserMfaStatus(response.userId);
+    }
+  }
+
+  private loadUserMfaStatus(userId: string): void {
+    if (!this.mfaModulePermissions().canView) {
+      this.mfaStatus.set(null);
+      this.mfaLoadError.set(false);
+      return;
+    }
+
+    this.mfaLoadSubscription?.unsubscribe();
+    this.mfaLoading.set(true);
+    this.mfaLoadError.set(false);
+    this.mfaLoadSubscription = this.userAdministrationService.findUserMfaStatus(userId)
+      .pipe(finalize(() => this.mfaLoading.set(false)))
+      .subscribe({
+        next: (status) => this.mfaStatus.set(status),
+        error: () => {
+          this.mfaStatus.set(null);
+          this.mfaLoadError.set(true);
+        }
+      });
+  }
+
+  private executeMfaReset(): void {
+    const user = this.user();
+    if (!user) {
+      return;
+    }
+
+    this.mfaSaving.set(true);
+    this.mfaMutationSubscription?.unsubscribe();
+    this.mfaMutationSubscription = this.userAdministrationService.resetMfa(user.id)
+      .pipe(finalize(() => this.mfaSaving.set(false)))
+      .subscribe({
+        next: (status) => {
+          this.mfaStatus.set(status);
+          this.notificationService.success(this.i18n.t('userAdministration.mfa.reset.feedback.success'), {
+            titleKey: 'alert.title.success'
+          });
+        },
+        error: (error) => {
+          this.notificationService.error(this.resolveApiMessage(error, 'userAdministration.mfa.reset.errors.generic'), {
+            titleKey: 'alert.title.danger',
+            dismissible: true
+          });
+        }
+      });
   }
 
   private lifecycleRequest(userId: string, action: UserLifecycleAction): Observable<UserAdministrationUserDetail> {
@@ -923,7 +1077,7 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     return value ? this.i18n.t('dataTable.boolean.yes') : this.i18n.t('dataTable.boolean.no');
   }
 
-  private dateValue(value: string | null, emptyValueKey: I18nKey = 'userAdministration.values.none'): string {
+  protected dateValue(value: string | null, emptyValueKey: I18nKey = 'userAdministration.values.none'): string {
     if (!value) {
       return this.i18n.t(emptyValueKey);
     }

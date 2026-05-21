@@ -151,6 +151,7 @@ export class PermissionSummaryService {
       || value === 'ROLE'
       || value === 'PERMISSION'
       || value === 'USER'
+      || value === 'USER_MFA'
       || value === 'DEVICE'
       || value === 'HOLIDAY_CALENDAR'
       || value === 'LEAVE_REQUEST';

@@ -3,6 +3,8 @@ package com.odsoftware.hrm;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.employee.Employee;
+import com.odsoftware.hrm.entity.identity.MfaChallengeType;
+import com.odsoftware.hrm.entity.identity.TrustedDevice;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.master.AuthenticationMethod;
 import com.odsoftware.hrm.entity.master.Role;
@@ -12,12 +14,15 @@ import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
+import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
+import com.odsoftware.hrm.repository.identity.TrustedDeviceRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
+import com.odsoftware.hrm.service.MfaFoundationService;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -60,6 +65,7 @@ class UserAdministrationControllerTests {
 	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
 	private static final UUID EMPLOYEE_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000004");
 	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
+	private static final UUID EMAIL_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000002");
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -93,6 +99,15 @@ class UserAdministrationControllerTests {
 
 	@Autowired
 	private UserTenantAccessRepository userTenantAccessRepository;
+
+	@Autowired
+	private TrustedDeviceRepository trustedDeviceRepository;
+
+	@Autowired
+	private MfaChallengeRepository mfaChallengeRepository;
+
+	@Autowired
+	private MfaFoundationService mfaFoundationService;
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
@@ -191,7 +206,7 @@ class UserAdministrationControllerTests {
 				.andExpect(jsonPath("$.userTypes[?(@.code=='TENANT_ADMIN')]").exists())
 				.andExpect(jsonPath("$.userTypes[?(@.code=='EMPLOYEE')]").exists())
 				.andExpect(jsonPath("$.userTypes[?(@.code=='PLATFORM_SUPER_ADMIN')]").isEmpty())
-				.andExpect(jsonPath("$.authenticationMethod.code").value("PASSWORD_ONLY"))
+				.andExpect(jsonPath("$.authenticationMethod.code").value("EMAIL_OTP"))
 				.andExpect(jsonPath("$.companyProfiles[?(@.id=='" + FOUNDATION_COMPANY_PROFILE_ID + "')].tenantId").value(FOUNDATION_TENANT_ID.toString()));
 	}
 
@@ -212,7 +227,9 @@ class UserAdministrationControllerTests {
 				.andExpect(jsonPath("$.primaryTenant.id").value(FOUNDATION_TENANT_ID.toString()))
 				.andExpect(jsonPath("$.companyProfile.id").value(FOUNDATION_COMPANY_PROFILE_ID.toString()))
 				.andExpect(jsonPath("$.userType.code").value("TENANT_ADMIN"))
-				.andExpect(jsonPath("$.authenticationMethod.code").value("PASSWORD_ONLY"))
+				.andExpect(jsonPath("$.authenticationMethod.code").value("EMAIL_OTP"))
+				.andExpect(jsonPath("$.emailOtpEnabled").value(true))
+				.andExpect(jsonPath("$.appOtpEnabled").value(false))
 				.andExpect(jsonPath("$.active").value(true))
 				.andExpect(jsonPath("$.locked").value(false))
 				.andExpect(jsonPath("$.passwordChangedAt").isNotEmpty())
@@ -227,6 +244,9 @@ class UserAdministrationControllerTests {
 		assertThat(createdUser.getPrimaryTenant().getId()).isEqualTo(FOUNDATION_TENANT_ID);
 		assertThat(createdUser.getActive()).isTrue();
 		assertThat(createdUser.getLocked()).isFalse();
+		assertThat(createdUser.getAuthenticationMethod().getId()).isEqualTo(EMAIL_OTP_AUTHENTICATION_METHOD_ID);
+		assertThat(createdUser.getEmailOtpEnabled()).isTrue();
+		assertThat(createdUser.getAppOtpEnabled()).isFalse();
 		UserTenantAccess tenantAccess = userTenantAccessRepository.findByUserAccount_IdAndTenant_Id(createdUser.getId(), FOUNDATION_TENANT_ID).orElseThrow();
 		assertThat(tenantAccess.getAccessRole()).isEqualTo("TENANT_ADMIN");
 		assertThat(tenantAccess.getActive()).isTrue();
@@ -571,6 +591,77 @@ class UserAdministrationControllerTests {
 	}
 
 	@Test
+	@WithMockUser
+	void userAdministrationReturnsUserMfaStatusWhenCallerHasSpecificMfaPermission() throws Exception {
+		UserAccount user = saveUser("task0706.admin.mfa.status@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+		user.setAuthenticationMethod(authenticationMethodRepository.findAll().stream()
+				.filter(method -> "EMAIL_OTP".equals(method.getCode()))
+				.findFirst()
+				.orElseThrow());
+		user.setEmailOtpEnabled(true);
+		userAccountRepository.saveAndFlush(user);
+		saveTrustedDevice(user);
+
+		mockMvc.perform(get("/api/admin/users/{userId}/mfa", user.getId())
+						.with(userAdminCaller("TENANT.USER_MFA.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.authenticationMethodCode").value("EMAIL_OTP"))
+				.andExpect(jsonPath("$.emailOtpEnabled").value(true))
+				.andExpect(jsonPath("$.trustedDeviceCount").value(1));
+	}
+
+	@Test
+	@WithMockUser
+	void userAdministrationResetMfaClearsChallengesAndTrustedDevices() throws Exception {
+		UserAccount caller = saveUser("task0706.admin.caller@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+		UserAccount user = saveUser("task0706.admin.mfa.reset@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+		user.setAuthenticationMethod(authenticationMethodRepository.findAll().stream()
+				.filter(method -> "APP_OTP".equals(method.getCode()))
+				.findFirst()
+				.orElseThrow());
+		user.setAppOtpEnabled(true);
+		userAccountRepository.saveAndFlush(user);
+		mfaFoundationService.protectAndStoreTotpSecret(user.getId(), "JBSWY3DPEHPK3PXP");
+		mfaFoundationService.confirmTotpSecret(user.getId(), OffsetDateTime.now());
+		var challenge = mfaFoundationService.createLoginChallenge(
+				user.getId(),
+				MfaChallengeType.TOTP,
+				null,
+				3,
+				OffsetDateTime.now().plusMinutes(5),
+				"127.0.0.1",
+				"JUnit");
+		saveTrustedDevice(user);
+
+		mockMvc.perform(post("/api/admin/users/{userId}/mfa/reset", user.getId())
+						.with(userAdminCallerForUser(caller.getId(), "TENANT.USER_MFA.UPDATE")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.authenticationMethodCode").value("EMAIL_OTP"))
+				.andExpect(jsonPath("$.emailOtpEnabled").value(true))
+				.andExpect(jsonPath("$.appOtpEnabled").value(false))
+				.andExpect(jsonPath("$.trustedDeviceCount").value(0))
+				.andExpect(jsonPath("$.mfaResetAt").isNotEmpty())
+				.andExpect(jsonPath("$.mfaResetByUserId").value(caller.getId().toString()));
+
+		assertThat(trustedDeviceRepository.findByUserAccount_IdAndRevokedAtIsNull(user.getId())).isEmpty();
+		assertThat(mfaChallengeRepository.findById(challenge.getId()).orElseThrow().getStatus().name()).isEqualTo("CANCELLED");
+	}
+
+	@Test
+	@WithMockUser
+	void userAdministrationMfaEndpointsRejectGenericUserPermissionsWithoutSpecificMfaPermission() throws Exception {
+		UserAccount user = saveUser("task0706.admin.mfa.denied@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+
+		mockMvc.perform(get("/api/admin/users/{userId}/mfa", user.getId())
+						.with(userAdminCaller("TENANT.USER.READ")))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(post("/api/admin/users/{userId}/mfa/reset", user.getId())
+						.with(userAdminCaller("TENANT.USER.UPDATE")))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
 	void userAdministrationRejectsCallerWithoutReadPermission() throws Exception {
 		mockMvc.perform(get("/api/admin/users/form-options")
 						.with(userAdminCaller("TENANT.USER.UPDATE")))
@@ -771,6 +862,10 @@ class UserAdministrationControllerTests {
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/roles/{roleId}'].delete").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/available-roles']").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/available-roles'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/mfa']").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/mfa'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/mfa/reset']").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/mfa/reset'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/password']").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/password'].put").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}'].delete").exists());
@@ -841,6 +936,15 @@ class UserAdministrationControllerTests {
 		userAccount.setActive(true);
 		userAccount.setLocked(false);
 		return userAccount;
+	}
+
+	private TrustedDevice saveTrustedDevice(UserAccount userAccount) {
+		TrustedDevice trustedDevice = new TrustedDevice();
+		trustedDevice.setTenant(userAccount.getTenant());
+		trustedDevice.setUserAccount(userAccount);
+		trustedDevice.setTokenHash("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+		trustedDevice.setExpiresAt(OffsetDateTime.now().plusDays(30));
+		return trustedDeviceRepository.saveAndFlush(trustedDevice);
 	}
 
 	private Role saveRole(String code, String name) {

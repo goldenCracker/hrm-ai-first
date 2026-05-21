@@ -48,3 +48,8 @@ hrm:
         challenge-ttl-seconds: ${HRM_MFA_TOTP_CHALLENGE_TTL_SECONDS:300}
         max-attempts: ${HRM_MFA_TOTP_MAX_ATTEMPTS:5}
         secret-bytes: ${HRM_MFA_TOTP_SECRET_BYTES:20}
+      trusted-device:
+        cookie-name: ${HRM_MFA_TRUSTED_DEVICE_COOKIE_NAME:hrm.trustedDevice}
+        ttl-days: ${HRM_MFA_TRUSTED_DEVICE_TTL_DAYS:30}
+        token-bytes: ${HRM_MFA_TRUSTED_DEVICE_TOKEN_BYTES:32}
+        same-site: ${HRM_MFA_TRUSTED_DEVICE_SAME_SITE:Lax}

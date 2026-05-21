@@ -72,11 +72,15 @@ describe('UserAdministrationService', () => {
 
   it('requests user detail', () => {
     service.findUserById('user-1').subscribe();
+    service.findUserMfaStatus('user-1').subscribe();
 
     const request = httpTestingController.expectOne('/api/admin/users/user-1');
+    const mfaRequest = httpTestingController.expectOne('/api/admin/users/user-1/mfa');
 
     expect(request.request.method).toBe('GET');
     request.flush({ id: 'user-1' });
+    expect(mfaRequest.request.method).toBe('GET');
+    mfaRequest.flush({ trustedDeviceCount: 0 });
   });
 
   it('requests user form options', () => {
@@ -88,7 +92,7 @@ describe('UserAdministrationService', () => {
     request.flush({
       tenants: [],
       userTypes: [],
-      authenticationMethod: { id: 'auth-1', code: 'PASSWORD_ONLY', name: 'Password only' },
+      authenticationMethod: { id: 'auth-1', code: 'EMAIL_OTP', name: 'Email OTP' },
       companyProfiles: []
     });
   });
@@ -208,5 +212,14 @@ describe('UserAdministrationService', () => {
       locked: false,
       failedLoginAttempts: 0
     });
+  });
+
+  it('resets user MFA', () => {
+    service.resetMfa('user-1').subscribe();
+
+    const request = httpTestingController.expectOne('/api/admin/users/user-1/mfa/reset');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({});
+    request.flush({ trustedDeviceCount: 0 });
   });
 });

@@ -1,6 +1,7 @@
 package com.odsoftware.hrm.service;
 
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
+import com.odsoftware.hrm.dto.auth.MfaStatusResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationCompanyProfileOptionResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationCompanyProfileResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationEmployeeResponse;
@@ -65,7 +66,7 @@ import com.odsoftware.hrm.security.PasswordPolicy;
 @Transactional(readOnly = true)
 public class UserAdministrationService {
 
-	private static final String PASSWORD_ONLY_AUTHENTICATION_METHOD_CODE = "PASSWORD_ONLY";
+	private static final String EMAIL_OTP_AUTHENTICATION_METHOD_CODE = "EMAIL_OTP";
 	private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
 	private final UserAccountRepository userAccountRepository;
@@ -82,6 +83,9 @@ public class UserAdministrationService {
 	private final PasswordPolicy passwordPolicy;
 	private final PasswordEncoder passwordEncoder;
 	private final CurrentCallerService currentCallerService;
+	private final MfaFoundationService mfaFoundationService;
+	private final TrustedDeviceService trustedDeviceService;
+	private final MfaManagementService mfaManagementService;
 
 	public UserAdministrationService(
 			UserAccountRepository userAccountRepository,
@@ -97,7 +101,10 @@ public class UserAdministrationService {
 			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
 			PasswordPolicy passwordPolicy,
 			PasswordEncoder passwordEncoder,
-			CurrentCallerService currentCallerService) {
+			CurrentCallerService currentCallerService,
+			MfaFoundationService mfaFoundationService,
+			TrustedDeviceService trustedDeviceService,
+			MfaManagementService mfaManagementService) {
 		this.userAccountRepository = userAccountRepository;
 		this.roleRepository = roleRepository;
 		this.tenantRepository = tenantRepository;
@@ -112,6 +119,9 @@ public class UserAdministrationService {
 		this.passwordPolicy = passwordPolicy;
 		this.passwordEncoder = passwordEncoder;
 		this.currentCallerService = currentCallerService;
+		this.mfaFoundationService = mfaFoundationService;
+		this.trustedDeviceService = trustedDeviceService;
+		this.mfaManagementService = mfaManagementService;
 	}
 
 	public MasterDataPageResponse<UserAdministrationUserListItemResponse> findUsers(UUID tenantId, Integer page, Integer size, String search) {
@@ -156,7 +166,7 @@ public class UserAdministrationService {
 		return new UserAdministrationFormOptionsResponse(
 				tenants,
 				userTypes,
-				toAuthenticationMethodResponse(findPasswordOnlyAuthenticationMethod()),
+				toAuthenticationMethodResponse(findDefaultMfaAuthenticationMethod()),
 				companyProfiles);
 	}
 
@@ -171,6 +181,11 @@ public class UserAdministrationService {
 		return toDetailResponse(user, roles, tenantAccesses);
 	}
 
+	public MfaStatusResponse findUserMfaStatus(UUID userId) {
+		UserAccount user = findUserForAdministration(userId);
+		return mfaManagementService.toStatusResponse(user);
+	}
+
 	@Transactional
 	public UserAdministrationUserDetailResponse createUser(UserAdministrationUserCreateRequest request) {
 		assertCallerCanManageTenant(request.tenantId());
@@ -182,7 +197,7 @@ public class UserAdministrationService {
 
 		Tenant tenant = findTenant(request.tenantId());
 		UserType userType = findAllowedUserType(request.userTypeId());
-		AuthenticationMethod authenticationMethod = findPasswordOnlyAuthenticationMethod();
+		AuthenticationMethod authenticationMethod = findDefaultMfaAuthenticationMethod();
 		CompanyProfile companyProfile = request.companyProfileId() == null
 				? null
 				: findCompanyProfileForTenant(request.companyProfileId(), tenant.getId());
@@ -196,6 +211,8 @@ public class UserAdministrationService {
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(request.initialPassword()));
 		user.setPasswordChangedAt(OffsetDateTime.now());
+		user.setEmailOtpEnabled(true);
+		user.setAppOtpEnabled(false);
 		user.setActive(true);
 		user.setLocked(false);
 		UserAccount savedUser = userAccountRepository.saveAndFlush(user);
@@ -308,6 +325,7 @@ public class UserAdministrationService {
 
 		user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
 		user.setPasswordChangedAt(OffsetDateTime.now());
+		trustedDeviceService.revokeAllTrustedDevices(user.getId(), trustedDeviceService.passwordChangedReason(), user.getPasswordChangedAt());
 		UserAccount savedUser = userAccountRepository.saveAndFlush(user);
 		return new UserPasswordResetResponse(
 				savedUser.getId(),
@@ -315,6 +333,22 @@ public class UserAdministrationService {
 				savedUser.getPasswordChangedAt(),
 				savedUser.getLocked(),
 				savedUser.getFailedLoginAttempts());
+	}
+
+	@Transactional
+	public MfaStatusResponse resetUserMfa(UUID userId) {
+		UserAccount user = findUser(userId);
+		assertUserNotDeleted(user);
+
+		UserAccount lockedUser = userAccountRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new ResourceNotFoundException("User account not found: " + userId));
+		OffsetDateTime now = OffsetDateTime.now();
+		lockedUser.setEmailOtpEnabled(true);
+		lockedUser.setAuthenticationMethod(findDefaultMfaAuthenticationMethod());
+		mfaFoundationService.resetTotpState(lockedUser.getId(), now, currentCaller().userId());
+		mfaFoundationService.invalidateOpenChallenges(lockedUser.getId(), now);
+		trustedDeviceService.revokeAllTrustedDevices(lockedUser.getId(), trustedDeviceService.mfaResetReason(), now);
+		return mfaManagementService.toStatusResponse(lockedUser);
 	}
 
 	@Transactional
@@ -510,11 +544,15 @@ public class UserAdministrationService {
 		return userType;
 	}
 
-	private AuthenticationMethod findPasswordOnlyAuthenticationMethod() {
+	private AuthenticationMethod findDefaultMfaAuthenticationMethod() {
+		return requireAuthenticationMethod(EMAIL_OTP_AUTHENTICATION_METHOD_CODE);
+	}
+
+	private AuthenticationMethod requireAuthenticationMethod(String code) {
 		return authenticationMethodRepository.findAll().stream()
-				.filter(authenticationMethod -> PASSWORD_ONLY_AUTHENTICATION_METHOD_CODE.equals(authenticationMethod.getCode()))
+				.filter(authenticationMethod -> code.equals(authenticationMethod.getCode()))
 				.findFirst()
-				.orElseThrow(() -> new ResourceNotFoundException("Authentication method not found: " + PASSWORD_ONLY_AUTHENTICATION_METHOD_CODE));
+				.orElseThrow(() -> new ResourceNotFoundException("Authentication method not found: " + code));
 	}
 
 	private CompanyProfile findCompanyProfileForTenant(UUID companyProfileId, UUID tenantId) {

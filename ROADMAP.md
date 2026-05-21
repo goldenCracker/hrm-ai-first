@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.22
-Ultimo aggiornamento: 2026-05-20
+Versione: 3.24
+Ultimo aggiornamento: 2026-05-21
 Stato: In avanzamento
 
 ---
@@ -192,7 +192,9 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-070.4` completato backend-only: aggiunti setup `POST /api/auth/mfa/totp/setup`, confirm `POST /api/auth/mfa/totp/confirm` e verify `POST /api/auth/mfa/totp/verify`, provisioning URI Google Authenticator `otpauth://totp/...`, challenge login `TOTP` senza JWT finale pre-verify, anti-replay persistito sul time-step accettato e test backend reali verdi senza nuove migration o librerie QR.
 - `TASK-073` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
 - `TASK-070.5` completato lato frontend: login Angular riallineato al flow `MFA_REQUIRED` senza token/sessione pre-verify, secondo step integrato nella login card con verify `EMAIL_OTP` / `TOTP`, resend email OTP, stato MFA solo in memoria, i18n `it` / `fr` / `en` e test/build frontend verdi.
-- Prossimo passo operativo: `TASK-070.6 - Frontend and backend MFA self-service/admin setup`.
+- `TASK-070.6` completato cross-stack: introdotti self-service MFA `/api/my/mfa` e pagina `/my/security`, trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, permessi dedicati `USER_MFA`, card MFA nel dettaglio utente admin, policy runtime che impedisce di lasciare l utente senza metodi MFA, default/fallback `EMAIL_OTP` su create/reset e test reali backend/frontend verdi.
+- `TASK-070.6` affinato lato backend: template Email OTP MFA HTML/plain text localizzato tramite regola temporanea `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, SMTP esistente invariato, nessun placeholder demo/link fittizio/immagine remota e suite backend Maven verde (`495` test).
+- Prossimo passo operativo: `TASK-070.7 - Token expiration and forced logout UX`.
 - Sequenza backlog successiva aggiornata: `TASK-070` Accesso sicuro con MFA e gestione scadenza sessione, `TASK-071` UI PayrollDocument foundation, `TASK-072` UI disciplinary governance, `TASK-073` LeaveRequest duration units and hourly permissions, `TASK-074` Audit UI / compliance explorer, `TASK-075` Security Admin UI completion/hardening, `TASK-076` UI Employee management enterprise, `TASK-077` Platform Operator / Super Admin governance, `TASK-078` Cross-tenant admin UI, `TASK-079` logging/monitoring/observability, `TASK-080` test integrato MVP enterprise completo.
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
@@ -510,6 +512,8 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.24 | 2026-05-21 | Affinato `TASK-070.6` lato backend con template Email OTP MFA professionale HTML/plain text, subject/preheader/body localizzati via `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, durata da config `hrm.security.mfa.email-otp.ttl-seconds`, nessun placeholder demo/link fittizio/immagine remota e test backend reali verdi (`.\\mvnw.cmd test` = `495` test). |
+| 3.23 | 2026-05-21 | Completato `TASK-070.6` cross-stack: self-service MFA `/my/security`, endpoint admin MFA con permessi `USER_MFA`, trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, reset MFA con revoca challenge/device, documentazione aggiornata e test reali verdi (`.\\mvnw.cmd test`, `npm.cmd run build`, `npm.cmd test` = `70` files / `588` test). |
 | 3.22 | 2026-05-20 | Completato `TASK-070.5` lato frontend: login Angular aggiornato al flow MFA challenge-based senza token pre-verify, secondo step nella card login con supporto `EMAIL_OTP` / `TOTP`, resend email OTP, stato MFA solo in memoria e test/build frontend reali verdi (`npm.cmd test` = `69` files / `568` test, `npm.cmd run build` OK con warning preesistenti di budget bundle e `qrcode` CommonJS). |
 | 3.21 | 2026-05-20 | Completato `TASK-070.4` lato backend: introdotti setup/confirm TOTP compatibili Google Authenticator, provisioning URI `otpauth://totp/...`, challenge login `TOTP` con JWT finale solo dopo verify, anti-replay persistito sul time-step accettato, nessuna nuova migration o libreria QR e test reali verdi (`AuthControllerTests=35`, `MfaFoundationServiceTests=6`, `HrmBackendApplicationTests=74`, suite completa Maven `477/0/0/0`). |
 | 3.20 | 2026-05-20 | Completato `TASK-070.3` lato backend: introdotto login challenge-based `EMAIL_OTP` con `MFA_REQUIRED` senza JWT finale pre-verify, aggiunti endpoint `POST /api/auth/mfa/email/verify` e `POST /api/auth/mfa/email/resend`, applicati vincoli OTP monouso/scadenza/tentativi/cooldown/max resend, riusata la SMTP config esistente (`SmtpConfiguration` con `passwordEncrypted`) ed eseguiti test reali verdi (`.\\mvnw.cmd --% -Dtest=AuthControllerTests,MfaFoundationServiceTests,HrmBackendApplicationTests test` e `.\\mvnw.cmd test`). |

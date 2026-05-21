@@ -6,5 +6,6 @@ import java.util.UUID;
 
 public record MfaTotpVerifyRequest(
 		@NotNull UUID challengeId,
-		@NotBlank String code) {
+		@NotBlank String code,
+		Boolean rememberDevice) {
 }

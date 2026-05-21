@@ -42,7 +42,7 @@ public class DevPlatformAdminBootstrap implements ApplicationRunner {
 
 	static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	static final UUID PLATFORM_SUPER_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000001");
-	static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
+	static final UUID EMAIL_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000002");
 	static final String DEV_PLATFORM_ROLE_CODE = "DEV_PLATFORM_TENANT_ADMIN_QA";
 	private static final String DEV_PLATFORM_ROLE_NAME = "Dev Platform Tenant Admin QA";
 	private static final String DEV_PLATFORM_ACCESS_ROLE = "PLATFORM_SUPER_ADMIN";
@@ -56,6 +56,9 @@ public class DevPlatformAdminBootstrap implements ApplicationRunner {
 			"PLATFORM.COMPANY_PROFILE.CREATE",
 			"PLATFORM.COMPANY_PROFILE.UPDATE",
 			"PLATFORM.COMPANY_PROFILE.DELETE",
+			"PLATFORM.USER_MFA.READ",
+			"PLATFORM.USER_MFA.UPDATE",
+			"PLATFORM.USER_MFA.MANAGE",
 			"PLATFORM.DEVICE.READ",
 			"PLATFORM.DEVICE.CREATE",
 			"PLATFORM.DEVICE.UPDATE",
@@ -133,13 +136,13 @@ public class DevPlatformAdminBootstrap implements ApplicationRunner {
 				.orElseThrow(() -> new IllegalStateException("Foundation tenant not found: " + FOUNDATION_TENANT_ID));
 		UserType platformSuperAdmin = userTypeRepository.findById(PLATFORM_SUPER_ADMIN_USER_TYPE_ID)
 				.orElseThrow(() -> new IllegalStateException("Platform super admin user type not found: " + PLATFORM_SUPER_ADMIN_USER_TYPE_ID));
-		AuthenticationMethod passwordOnly = authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID)
-				.orElseThrow(() -> new IllegalStateException("Password-only authentication method not found: " + PASSWORD_ONLY_AUTHENTICATION_METHOD_ID));
+		AuthenticationMethod emailOtp = authenticationMethodRepository.findById(EMAIL_OTP_AUTHENTICATION_METHOD_ID)
+				.orElseThrow(() -> new IllegalStateException("Email OTP authentication method not found: " + EMAIL_OTP_AUTHENTICATION_METHOD_ID));
 
 		Role role = ensureRole(foundationTenant);
 		List<Permission> permissions = resolvePermissions();
 		ensureRolePermissions(foundationTenant, role, permissions);
-		UserAccount userAccount = ensureUserAccount(foundationTenant, platformSuperAdmin, passwordOnly, normalizedEmail);
+		UserAccount userAccount = ensureUserAccount(foundationTenant, platformSuperAdmin, emailOtp, normalizedEmail);
 		ensureTenantAccess(userAccount, foundationTenant);
 		ensureUserRole(userAccount, foundationTenant, role);
 
@@ -190,17 +193,19 @@ public class DevPlatformAdminBootstrap implements ApplicationRunner {
 	private UserAccount ensureUserAccount(
 			Tenant foundationTenant,
 			UserType platformSuperAdmin,
-			AuthenticationMethod passwordOnly,
+			AuthenticationMethod emailOtp,
 			String normalizedEmail) {
 		UserAccount userAccount = userAccountRepository.findByEmailIgnoreCase(normalizedEmail)
 				.orElseGet(UserAccount::new);
 		userAccount.setTenant(foundationTenant);
 		userAccount.setPrimaryTenant(foundationTenant);
 		userAccount.setUserType(platformSuperAdmin);
-		userAccount.setAuthenticationMethod(passwordOnly);
+		userAccount.setAuthenticationMethod(emailOtp);
 		userAccount.setEmail(normalizedEmail);
 		userAccount.setPasswordHash(passwordEncoder.encode(password));
 		userAccount.setPasswordChangedAt(OffsetDateTime.now());
+		userAccount.setEmailOtpEnabled(true);
+		userAccount.setAppOtpEnabled(false);
 		userAccount.setStrongAuthenticationRequired(true);
 		userAccount.setActive(true);
 		userAccount.setLocked(false);

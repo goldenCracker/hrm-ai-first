@@ -95,10 +95,12 @@ describe('app routes', () => {
   it('registers self-service leave request routes with leave request permissions', () => {
     const rootChildren = findChildren(routes, '');
     const myChildren = findChildren(rootChildren, 'my');
+    const securityRoute = findRoute(myChildren, 'security');
     const leaveRequestsRoute = findRoute(myChildren, 'leave-requests');
     const leaveRequestsCreateRoute = findRoute(myChildren, 'leave-requests/new');
     const leaveRequestsEditRoute = findRoute(myChildren, 'leave-requests/:id/edit');
 
+    expect(securityRoute?.data).toBeUndefined();
     expect(leaveRequestsRoute?.data).toEqual({
       permissionModule: 'leave-requests',
       requiredAction: 'view'

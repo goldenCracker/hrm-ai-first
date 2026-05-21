@@ -8,6 +8,7 @@ export type PermissionModuleId =
   | 'roles'
   | 'permissions'
   | 'users'
+  | 'user-mfa'
   | 'devices'
   | 'holiday-calendars'
   | 'leave-requests';
@@ -22,6 +23,7 @@ export type PermissionResourceCode =
   | 'ROLE'
   | 'PERMISSION'
   | 'USER'
+  | 'USER_MFA'
   | 'DEVICE'
   | 'HOLIDAY_CALENDAR'
   | 'LEAVE_REQUEST';
@@ -51,6 +53,7 @@ export const MODULE_PERMISSION_RESOURCE_MAP: Record<PermissionModuleId, Permissi
   roles: 'ROLE',
   permissions: 'PERMISSION',
   users: 'USER',
+  'user-mfa': 'USER_MFA',
   devices: 'DEVICE',
   'holiday-calendars': 'HOLIDAY_CALENDAR',
   'leave-requests': 'LEAVE_REQUEST'
@@ -77,6 +80,7 @@ export function isPermissionModuleId(value: unknown): value is PermissionModuleI
     || value === 'roles'
     || value === 'permissions'
     || value === 'users'
+    || value === 'user-mfa'
     || value === 'devices'
     || value === 'holiday-calendars'
     || value === 'leave-requests';

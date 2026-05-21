@@ -109,12 +109,23 @@ public class MfaFoundationService {
 
 	public UserAccount resetTotpState(UUID userId, OffsetDateTime resetAt, UUID resetByUserId) {
 		UserAccount userAccount = findUserForUpdate(userId);
+		userAccount.setAppOtpEnabled(false);
 		userAccount.setTotpSecretEncrypted(null);
 		userAccount.setTotpSecretKeyVersion(null);
 		userAccount.setTotpConfirmedAt(null);
 		userAccount.setLastTotpTimeStepUsed(null);
 		userAccount.setMfaResetAt(resetAt == null ? OffsetDateTime.now() : resetAt);
 		userAccount.setMfaResetBy(resolveResetBy(resetByUserId));
+		return userAccount;
+	}
+
+	public UserAccount disableTotp(UUID userId) {
+		UserAccount userAccount = findUserForUpdate(userId);
+		userAccount.setAppOtpEnabled(false);
+		userAccount.setTotpSecretEncrypted(null);
+		userAccount.setTotpSecretKeyVersion(null);
+		userAccount.setTotpConfirmedAt(null);
+		userAccount.setLastTotpTimeStepUsed(null);
 		return userAccount;
 	}
 

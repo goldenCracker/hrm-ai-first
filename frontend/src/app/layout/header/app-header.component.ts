@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -49,6 +50,10 @@ export class AppHeaderComponent {
       return 'nav.myLeaveRequests';
     }
 
+    if (normalizedPath.startsWith('/my/security')) {
+      return 'nav.mySecurity';
+    }
+
     if (normalizedPath.startsWith('/admin/leave-requests/overview')) {
       return 'nav.leaveRequestOverview';
     }
@@ -84,9 +89,21 @@ export class AppHeaderComponent {
     this.profileMenuOpen.set(false);
   }
 
-  protected logout(): void {
-    this.authService.logout();
+  protected openProfile(): void {
     this.profileMenuOpen.set(false);
-    void this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl('/my/security');
+  }
+
+  protected logout(): void {
+    this.authService.logoutRequest()
+      .pipe(finalize(() => {
+        this.authService.logout();
+        this.profileMenuOpen.set(false);
+        void this.router.navigateByUrl('/login');
+      }))
+      .subscribe({
+        next: () => undefined,
+        error: () => undefined
+      });
   }
 }

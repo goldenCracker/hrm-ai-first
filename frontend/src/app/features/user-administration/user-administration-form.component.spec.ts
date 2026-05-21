@@ -44,6 +44,8 @@ describe('UserAdministrationFormComponent', () => {
     expect(fixture.nativeElement.querySelector('app-lookup-select[formcontrolname="userTypeId"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('app-password-field').length).toBe(2);
     expect(fixture.nativeElement.querySelectorAll('app-input').length).toBeGreaterThan(0);
+    const component = fixture.componentInstance as unknown as UserAdministrationFormComponentTestHandle;
+    expect(component.form.getRawValue()['authenticationMethodLabel']).toBe('Email OTP');
     expect(fixture.nativeElement.querySelectorAll('app-checkbox').length).toBe(2);
     const readonlyCheckboxes = Array.from(fixture.nativeElement.querySelectorAll('app-checkbox input')) as HTMLInputElement[];
     expect(readonlyCheckboxes.every((checkbox) => checkbox.disabled)).toBe(true);
@@ -257,7 +259,7 @@ function createService(overrides: Partial<UserAdministrationService> = {}): User
         { id: 'type-employee', code: 'EMPLOYEE', name: 'Employee' },
         { id: 'type-tenant-admin', code: 'TENANT_ADMIN', name: 'Tenant admin' }
       ],
-      authenticationMethod: { id: 'auth-1', code: 'PASSWORD_ONLY', name: 'Password only' },
+      authenticationMethod: { id: 'auth-1', code: 'EMAIL_OTP', name: 'Email OTP' },
       companyProfiles: [
         { id: 'company-1', tenantId: 'tenant-1', code: 'COMPANY_1', legalName: 'Company One Legal', tradeName: 'Company One' },
         { id: 'company-2', tenantId: 'tenant-2', code: 'COMPANY_2', legalName: 'Company Two Legal', tradeName: 'Company Two' }
@@ -290,7 +292,7 @@ function createUser() {
     primaryTenant: { id: 'tenant-1', code: 'TENANT', name: 'Tenant' },
     companyProfile: { id: 'company-1', code: 'COMPANY_1', legalName: 'Company One Legal', tradeName: 'Company One' },
     employee: { id: 'employee-1', employeeCode: 'EMP-001', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' },
-    authenticationMethod: { id: 'auth-1', code: 'PASSWORD_ONLY', name: 'Password only' },
+    authenticationMethod: { id: 'auth-1', code: 'EMAIL_OTP', name: 'Email OTP' },
     preferredLanguage: null,
     timeZone: null,
     active: true,

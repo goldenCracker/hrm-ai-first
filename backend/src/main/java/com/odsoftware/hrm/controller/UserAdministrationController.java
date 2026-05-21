@@ -1,6 +1,7 @@
 package com.odsoftware.hrm.controller;
 
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
+import com.odsoftware.hrm.dto.auth.MfaStatusResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationFormOptionsResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationRoleResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserCreateRequest;
@@ -71,6 +72,12 @@ public class UserAdministrationController {
 		return userAdministrationService.findUserById(userId);
 	}
 
+	@GetMapping("/{userId}/mfa")
+	@Operation(summary = "Get user MFA administration detail")
+	public MfaStatusResponse findUserMfaById(@PathVariable UUID userId) {
+		return userAdministrationService.findUserMfaStatus(userId);
+	}
+
 	@PutMapping("/{userId}")
 	@Operation(summary = "Update editable user account administration fields")
 	public UserAdministrationUserDetailResponse updateUser(
@@ -134,6 +141,12 @@ public class UserAdministrationController {
 			@PathVariable UUID userId,
 			@Valid @RequestBody UserPasswordResetRequest request) {
 		return userAdministrationService.resetPassword(userId, request);
+	}
+
+	@PostMapping("/{userId}/mfa/reset")
+	@Operation(summary = "Reset MFA configuration for a user")
+	public MfaStatusResponse resetMfa(@PathVariable UUID userId) {
+		return userAdministrationService.resetUserMfa(userId);
 	}
 
 	@DeleteMapping("/{userId}/roles/{roleId}")

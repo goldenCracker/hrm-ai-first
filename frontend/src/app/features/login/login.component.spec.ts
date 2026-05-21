@@ -158,8 +158,39 @@ describe('LoginComponent', () => {
     setMfaCode(fixture, '123456');
     submitForm(fixture, 'form');
 
-    expect(authService.verifyEmailOtp).toHaveBeenCalledWith('challenge-id', '123456');
+    expect(authService.verifyEmailOtp).toHaveBeenCalledWith('challenge-id', '123456', false);
     expect(navigateSpy).toHaveBeenCalledWith('/');
+  });
+
+  it('sends rememberDevice when the user selects the trusted-device checkbox', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse())),
+      verifyEmailOtp: vi.fn(() => of(authenticatedLoginResponse))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as LoginComponent & {
+      mfaForm: {
+        controls: {
+          rememberDevice: { setValue(value: boolean): void };
+        };
+      };
+    };
+    component.mfaForm.controls.rememberDevice.setValue(true);
+    fixture.detectChanges();
+
+    setMfaCode(fixture, '123456');
+    submitForm(fixture, 'form');
+
+    expect(authService.verifyEmailOtp).toHaveBeenCalledWith('challenge-id', '123456', true);
   });
 
   it('shows an inline invalid-code error without leaving the MFA step', async () => {

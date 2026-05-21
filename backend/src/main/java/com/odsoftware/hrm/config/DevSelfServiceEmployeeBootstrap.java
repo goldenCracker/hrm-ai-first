@@ -47,7 +47,7 @@ public class DevSelfServiceEmployeeBootstrap implements ApplicationRunner {
 	static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	static final UUID FOUNDATION_COMPANY_PROFILE_ID = UUID.fromString("80000000-0000-0000-0000-000000000001");
 	static final UUID EMPLOYEE_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000004");
-	static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
+	static final UUID EMAIL_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000002");
 	static final String DEV_SELF_SERVICE_ROLE_CODE = "DEV_SELF_SERVICE_EMPLOYEE_QA";
 	static final String DEV_SELF_SERVICE_EMPLOYEE_CODE = "DEV_SELF_SERVICE_EMPLOYEE";
 	private static final String DEV_SELF_SERVICE_ROLE_NAME = "Dev Self-Service Employee QA";
@@ -132,8 +132,8 @@ public class DevSelfServiceEmployeeBootstrap implements ApplicationRunner {
 				.orElseThrow(() -> new IllegalStateException("Foundation company profile not found: " + FOUNDATION_COMPANY_PROFILE_ID));
 		UserType employeeUserType = userTypeRepository.findById(EMPLOYEE_USER_TYPE_ID)
 				.orElseThrow(() -> new IllegalStateException("Employee user type not found: " + EMPLOYEE_USER_TYPE_ID));
-		AuthenticationMethod passwordOnly = authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID)
-				.orElseThrow(() -> new IllegalStateException("Password-only authentication method not found: " + PASSWORD_ONLY_AUTHENTICATION_METHOD_ID));
+		AuthenticationMethod emailOtp = authenticationMethodRepository.findById(EMAIL_OTP_AUTHENTICATION_METHOD_ID)
+				.orElseThrow(() -> new IllegalStateException("Email OTP authentication method not found: " + EMAIL_OTP_AUTHENTICATION_METHOD_ID));
 
 		Role role = ensureRole(foundationTenant);
 		List<Permission> permissions = resolvePermissions();
@@ -143,7 +143,7 @@ public class DevSelfServiceEmployeeBootstrap implements ApplicationRunner {
 				foundationTenant,
 				foundationCompanyProfile,
 				employeeUserType,
-				passwordOnly,
+				emailOtp,
 				employee,
 				normalizedEmail);
 		ensureTenantAccess(userAccount, foundationTenant);
@@ -216,7 +216,7 @@ public class DevSelfServiceEmployeeBootstrap implements ApplicationRunner {
 			Tenant foundationTenant,
 			CompanyProfile foundationCompanyProfile,
 			UserType employeeUserType,
-			AuthenticationMethod passwordOnly,
+			AuthenticationMethod emailOtp,
 			Employee employee,
 			String normalizedEmail) {
 		UserAccount userAccount = userAccountRepository.findByEmailIgnoreCase(normalizedEmail)
@@ -226,10 +226,12 @@ public class DevSelfServiceEmployeeBootstrap implements ApplicationRunner {
 		userAccount.setCompanyProfile(foundationCompanyProfile);
 		userAccount.setEmployee(employee);
 		userAccount.setUserType(employeeUserType);
-		userAccount.setAuthenticationMethod(passwordOnly);
+		userAccount.setAuthenticationMethod(emailOtp);
 		userAccount.setEmail(normalizedEmail);
 		userAccount.setPasswordHash(passwordEncoder.encode(password));
 		userAccount.setPasswordChangedAt(OffsetDateTime.now());
+		userAccount.setEmailOtpEnabled(true);
+		userAccount.setAppOtpEnabled(false);
 		userAccount.setStrongAuthenticationRequired(false);
 		userAccount.setActive(true);
 		userAccount.setLocked(false);

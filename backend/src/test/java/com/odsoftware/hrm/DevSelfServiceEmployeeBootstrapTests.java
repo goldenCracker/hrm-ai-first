@@ -41,7 +41,7 @@ class DevSelfServiceEmployeeBootstrapTests {
 	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_COMPANY_PROFILE_ID = UUID.fromString("80000000-0000-0000-0000-000000000001");
 	private static final UUID EMPLOYEE_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000004");
-	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
+	private static final UUID EMAIL_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000002");
 	private static final String DEV_SELF_SERVICE_ROLE_CODE = "DEV_SELF_SERVICE_EMPLOYEE_QA";
 	private static final String DEV_SELF_SERVICE_EMPLOYEE_CODE = "DEV_SELF_SERVICE_EMPLOYEE";
 
@@ -118,7 +118,7 @@ class DevSelfServiceEmployeeBootstrapTests {
 		setId(employeeUserType, EMPLOYEE_USER_TYPE_ID);
 
 		AuthenticationMethod authenticationMethod = new AuthenticationMethod();
-		setId(authenticationMethod, PASSWORD_ONLY_AUTHENTICATION_METHOD_ID);
+		setId(authenticationMethod, EMAIL_OTP_AUTHENTICATION_METHOD_ID);
 
 		Role savedRole = new Role();
 		setId(savedRole, UUID.fromString("75000000-0000-0000-0000-000000000091"));
@@ -136,7 +136,7 @@ class DevSelfServiceEmployeeBootstrapTests {
 		when(tenantRepository.findById(FOUNDATION_TENANT_ID)).thenReturn(Optional.of(foundationTenant));
 		when(companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID)).thenReturn(Optional.of(foundationCompanyProfile));
 		when(userTypeRepository.findById(EMPLOYEE_USER_TYPE_ID)).thenReturn(Optional.of(employeeUserType));
-		when(authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID)).thenReturn(Optional.of(authenticationMethod));
+		when(authenticationMethodRepository.findById(EMAIL_OTP_AUTHENTICATION_METHOD_ID)).thenReturn(Optional.of(authenticationMethod));
 		when(roleRepository.findByTenantIdAndCode(FOUNDATION_TENANT_ID, DEV_SELF_SERVICE_ROLE_CODE)).thenReturn(Optional.empty());
 		when(roleRepository.saveAndFlush(any(Role.class))).thenReturn(savedRole);
 		when(rolePermissionRepository.findPermissionCodesByTenantIdAndRoleId(FOUNDATION_TENANT_ID, savedRole.getId()))
@@ -205,6 +205,8 @@ class DevSelfServiceEmployeeBootstrapTests {
 		assertThat(userAccountCaptor.getValue().getEmployee()).isSameAs(savedEmployee);
 		assertThat(userAccountCaptor.getValue().getUserType()).isSameAs(employeeUserType);
 		assertThat(userAccountCaptor.getValue().getCompanyProfile()).isSameAs(foundationCompanyProfile);
+		assertThat(userAccountCaptor.getValue().getEmailOtpEnabled()).isTrue();
+		assertThat(userAccountCaptor.getValue().getAppOtpEnabled()).isFalse();
 	}
 
 	private static void setId(Object target, UUID id) throws Exception {

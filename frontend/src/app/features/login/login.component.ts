@@ -15,6 +15,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { LanguageCode } from '../../core/i18n/i18n.models';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { AppCheckboxComponent } from '../../shared/components/checkbox/app-checkbox.component';
 import { EmailFieldComponent } from '../../shared/form-fields/email-field.component';
 import { PasswordFieldComponent } from '../../shared/form-fields/password-field.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
@@ -29,6 +30,7 @@ type OtpFieldState = 'default' | 'error' | 'success';
   imports: [
     NgClass,
     ReactiveFormsModule,
+    AppCheckboxComponent,
     EmailFieldComponent,
     PasswordFieldComponent,
     MfaTimerPipe
@@ -67,7 +69,8 @@ export class LoginComponent implements OnInit, OnDestroy {
   });
 
   protected readonly mfaForm = this.formBuilder.group({
-    code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]]
+    code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
+    rememberDevice: false
   });
 
   protected submitted = false;
@@ -356,9 +359,10 @@ export class LoginComponent implements OnInit, OnDestroy {
   }
 
   private resolveVerifyRequest(challenge: MfaChallenge, code: string) {
+    const rememberDevice = this.mfaForm.controls.rememberDevice.getRawValue();
     return challenge.method === 'EMAIL_OTP'
-      ? this.authService.verifyEmailOtp(challenge.challengeId, code)
-      : this.authService.verifyTotp(challenge.challengeId, code);
+      ? this.authService.verifyEmailOtp(challenge.challengeId, code, rememberDevice)
+      : this.authService.verifyTotp(challenge.challengeId, code, rememberDevice);
   }
 
   private handleMfaError(error: unknown, context: MfaErrorContext): void {

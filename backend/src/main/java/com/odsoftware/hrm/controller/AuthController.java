@@ -12,6 +12,7 @@ import com.odsoftware.hrm.dto.auth.MfaTotpVerifyRequest;
 import com.odsoftware.hrm.service.AuthService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,8 +38,11 @@ public class AuthController {
 	}
 
 	@PostMapping("/mfa/email/verify")
-	public LoginResponse verifyEmailOtp(@Valid @RequestBody MfaEmailVerifyRequest request) {
-		return authService.verifyEmailOtp(request);
+	public LoginResponse verifyEmailOtp(
+			@Valid @RequestBody MfaEmailVerifyRequest request,
+			HttpServletRequest servletRequest,
+			HttpServletResponse servletResponse) {
+		return authService.verifyEmailOtp(request, servletRequest, servletResponse);
 	}
 
 	@PostMapping("/mfa/email/resend")
@@ -57,12 +61,20 @@ public class AuthController {
 	}
 
 	@PostMapping("/mfa/totp/verify")
-	public LoginResponse verifyTotp(@Valid @RequestBody MfaTotpVerifyRequest request) {
-		return authService.verifyTotp(request);
+	public LoginResponse verifyTotp(
+			@Valid @RequestBody MfaTotpVerifyRequest request,
+			HttpServletRequest servletRequest,
+			HttpServletResponse servletResponse) {
+		return authService.verifyTotp(request, servletRequest, servletResponse);
 	}
 
 	@GetMapping("/me")
 	public AuthenticatedUserResponse me(Authentication authentication) {
 		return authService.me(authentication);
+	}
+
+	@PostMapping("/logout")
+	public void logout(Authentication authentication, HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+		authService.logout(authentication, servletRequest, servletResponse);
 	}
 }

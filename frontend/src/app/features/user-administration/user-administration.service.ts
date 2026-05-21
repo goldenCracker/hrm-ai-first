@@ -2,8 +2,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
+import { MfaStatusResponse } from '../../core/auth/auth.models';
 import {
   UserAdministrationFormOptions,
+  UserAdministrationMfaStatus,
   UserAdministrationPage,
   UserPasswordResetRequest,
   UserPasswordResetResponse,
@@ -51,6 +53,10 @@ export class UserAdministrationService {
     return this.http.get<UserAdministrationUserDetail>(`/api/admin/users/${userId}`);
   }
 
+  findUserMfaStatus(userId: string): Observable<UserAdministrationMfaStatus> {
+    return this.http.get<MfaStatusResponse>(`/api/admin/users/${userId}/mfa`);
+  }
+
   updateUser(userId: string, payload: UserAdministrationUserUpdateRequest): Observable<UserAdministrationUserDetail> {
     return this.http.put<UserAdministrationUserDetail>(`/api/admin/users/${userId}`, payload);
   }
@@ -91,6 +97,10 @@ export class UserAdministrationService {
 
   resetPassword(userId: string, payload: UserPasswordResetRequest): Observable<UserPasswordResetResponse> {
     return this.http.put<UserPasswordResetResponse>(`/api/admin/users/${userId}/password`, payload);
+  }
+
+  resetMfa(userId: string): Observable<UserAdministrationMfaStatus> {
+    return this.http.post<MfaStatusResponse>(`/api/admin/users/${userId}/mfa/reset`, {});
   }
 
   removeRole(userId: string, roleId: string, tenantId: string): Observable<void> {

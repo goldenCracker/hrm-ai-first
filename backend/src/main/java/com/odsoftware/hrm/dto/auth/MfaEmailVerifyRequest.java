@@ -6,5 +6,6 @@ import java.util.UUID;
 
 public record MfaEmailVerifyRequest(
 		@NotNull UUID challengeId,
-		@NotBlank String code) {
+		@NotBlank String code,
+		Boolean rememberDevice) {
 }

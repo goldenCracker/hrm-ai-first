@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { AppHeaderComponent } from './app-header.component';
@@ -23,6 +24,7 @@ describe('AppHeaderComponent', () => {
           {
             path: 'my',
             children: [
+              { path: 'security', component: DummyRouteComponent },
               { path: 'leave-requests', component: DummyRouteComponent },
               { path: 'leave-requests/new', component: DummyRouteComponent }
             ]
@@ -48,6 +50,7 @@ describe('AppHeaderComponent', () => {
         {
           provide: AuthService,
           useValue: {
+            logoutRequest: vi.fn(() => of(void 0)),
             logout: vi.fn()
           }
         }
@@ -175,5 +178,35 @@ describe('AppHeaderComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Le mie richieste');
     expect(fixture.nativeElement.textContent).not.toContain('Home');
+  });
+
+  it('shows the account security title for the profile route', async () => {
+    const fixture = TestBed.createComponent(AppHeaderComponent);
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/my/security');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Sicurezza account');
+  });
+
+  it('navigates to account security from the profile menu', async () => {
+    const fixture = TestBed.createComponent(AppHeaderComponent);
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      toggleProfileMenu(): void;
+    };
+    component.toggleProfileMenu();
+    fixture.detectChanges();
+
+    const profileButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+      .find((button) => (button as HTMLButtonElement).textContent?.includes('Profilo')) as HTMLButtonElement;
+    profileButton.click();
+    fixture.detectChanges();
+
+    expect(navigateSpy).toHaveBeenCalledWith('/my/security');
   });
 });

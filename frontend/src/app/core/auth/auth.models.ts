@@ -17,6 +17,44 @@ export type AuthenticationStatus = 'AUTHENTICATED' | 'MFA_REQUIRED';
 
 export type MfaMethod = 'EMAIL_OTP' | 'TOTP';
 
+export interface MfaStatusResponse {
+  authenticationMethodCode: string;
+  authenticationMethodName: string;
+  loginMethod: string;
+  mfaRequired: boolean;
+  stateConsistent: boolean;
+  strongAuthenticationRequired: boolean;
+  emailOtpEnabled: boolean;
+  appOtpEnabled: boolean;
+  totpConfigured: boolean;
+  totpConfirmed: boolean;
+  canEnableEmailOtp: boolean;
+  canDisableEmailOtp: boolean;
+  canSetupTotp: boolean;
+  canDisableTotp: boolean;
+  canRevokeTrustedDevices: boolean;
+  trustedDeviceCount: number;
+  totpConfirmedAt: string | null;
+  mfaResetAt: string | null;
+  mfaResetByUserId: string | null;
+  mfaResetByEmail: string | null;
+}
+
+export interface MfaTotpSetupResponse {
+  secret: string;
+  provisioningUri: string;
+  issuer: string;
+  account: string;
+  algorithm: string;
+  digits: number;
+  periodSeconds: number;
+}
+
+export interface MfaTotpConfirmResponse {
+  confirmed: boolean;
+  confirmedAt: string | null;
+}
+
 export interface MfaChallenge {
   challengeId: string;
   method: MfaMethod;

@@ -23,6 +23,7 @@ import { LeaveRequestAdministrationFormComponent } from './features/leave-reques
 import { MasterDataAdminComponent } from './features/master-data/master-data-admin.component';
 import { MyLeaveRequestFormComponent } from './features/my-leave-requests/my-leave-request-form.component';
 import { MyLeaveRequestsComponent } from './features/my-leave-requests/my-leave-requests.component';
+import { MySecurityComponent } from './features/my-security/my-security.component';
 import { RoleAdministrationComponent } from './features/role-administration/role-administration.component';
 import { RolePermissionMatrixComponent } from './features/role-permissions/role-permission-matrix.component';
 import { TenantAdministrationComponent } from './features/tenant-administration/tenant-administration.component';
@@ -58,6 +59,10 @@ export const routes: Routes = [
       {
         path: 'my',
         children: [
+          {
+            path: 'security',
+            component: MySecurityComponent
+          },
           {
             path: 'leave-requests',
             component: MyLeaveRequestsComponent,

@@ -163,6 +163,26 @@ describe('PermissionSummaryService', () => {
     expect(summary.isFrozen).toBe(false);
   });
 
+  it('supports user MFA administration permissions', () => {
+    const summary = service.summaryForModule({
+      id: 'user-1',
+      tenantId: 'tenant-1',
+      email: 'qa@example.com',
+      userType: 'TENANT_ADMIN',
+      permissions: [
+        'TENANT.USER_MFA.READ',
+        'TENANT.USER_MFA.UPDATE'
+      ]
+    }, 'user-mfa');
+
+    expect(summary.canView).toBe(true);
+    expect(summary.canCreate).toBe(false);
+    expect(summary.canUpdate).toBe(true);
+    expect(summary.canDelete).toBe(false);
+    expect(summary.hasAnyPermission).toBe(true);
+    expect(summary.isFrozen).toBe(false);
+  });
+
   it('treats MANAGE as full CRUD access for the module', () => {
     const summary = service.summaryForModule({
       id: 'user-1',

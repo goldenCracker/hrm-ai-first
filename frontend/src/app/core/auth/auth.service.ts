@@ -6,6 +6,9 @@ import {
   AuthenticatedUser,
   LoginResponse,
   MfaChallenge,
+  MfaStatusResponse,
+  MfaTotpConfirmResponse,
+  MfaTotpSetupResponse,
   isAuthenticatedLoginResponse,
   isMfaRequiredLoginResponse
 } from './auth.models';
@@ -44,14 +47,14 @@ export class AuthService {
     return this.me();
   }
 
-  verifyEmailOtp(challengeId: string, code: string): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>('/api/auth/mfa/email/verify', { challengeId, code }).pipe(
+  verifyEmailOtp(challengeId: string, code: string, rememberDevice = false): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>('/api/auth/mfa/email/verify', { challengeId, code, rememberDevice }).pipe(
       tap((response) => this.applyLoginResponse(response))
     );
   }
 
-  verifyTotp(challengeId: string, code: string): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>('/api/auth/mfa/totp/verify', { challengeId, code }).pipe(
+  verifyTotp(challengeId: string, code: string, rememberDevice = false): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>('/api/auth/mfa/totp/verify', { challengeId, code, rememberDevice }).pipe(
       tap((response) => this.applyLoginResponse(response))
     );
   }
@@ -60,6 +63,34 @@ export class AuthService {
     return this.http.post<LoginResponse>('/api/auth/mfa/email/resend', { challengeId }).pipe(
       tap((response) => this.applyLoginResponse(response))
     );
+  }
+
+  logoutRequest(): Observable<void> {
+    return this.http.post<void>('/api/auth/logout', {});
+  }
+
+  getMfaStatus(): Observable<MfaStatusResponse> {
+    return this.http.get<MfaStatusResponse>('/api/my/mfa');
+  }
+
+  updateEmailOtp(enabled: boolean): Observable<MfaStatusResponse> {
+    return this.http.put<MfaStatusResponse>('/api/my/mfa/email-otp', { enabled });
+  }
+
+  startTotpSetup(): Observable<MfaTotpSetupResponse> {
+    return this.http.post<MfaTotpSetupResponse>('/api/my/mfa/totp/setup', {});
+  }
+
+  confirmTotpSetup(code: string): Observable<MfaTotpConfirmResponse> {
+    return this.http.post<MfaTotpConfirmResponse>('/api/my/mfa/totp/confirm', { code });
+  }
+
+  disableTotp(): Observable<MfaStatusResponse> {
+    return this.http.delete<MfaStatusResponse>('/api/my/mfa/totp');
+  }
+
+  revokeTrustedDevices(): Observable<MfaStatusResponse> {
+    return this.http.delete<MfaStatusResponse>('/api/my/mfa/trusted-devices');
   }
 
   logout(): void {

@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.20
-Ultimo aggiornamento: 2026-05-20
+Versione: 3.22
+Ultimo aggiornamento: 2026-05-21
 Stato: In avanzamento
 
 ---
@@ -7301,7 +7301,7 @@ Note implementative:
 
 #### TASK-070.6 - Frontend and backend MFA self-service/admin setup
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / Backend
 
@@ -7319,15 +7319,36 @@ Scope indicativo:
 
 Modalità MFA utente:
 
-- MFA non attivo: accesso solo con username/password;
 - Email OTP attivo: secondo step con codice via email;
 - TOTP attivo: secondo step con app autenticatore;
-- Email OTP + TOTP attivi: scelta metodo, se supportata dal backend.
+- Email OTP + TOTP attivi: nessun method chooser dedicato finche il backend espone una sola challenge per volta.
 
 MFA richiesto:
 - sempre al primo login da un nuovo browser/dispositivo;
 - poi non richiesto per 30 giorni se l’utente seleziona “Ricorda questo dispositivo”;
 - richiesto di nuovo se cambia password, fa logout completo, cambia dispositivo/browser, viene resettata la MFA o il trusted device viene revocato.
+
+Policy minima applicata:
+- l utente deve avere sempre almeno un metodo MFA attivo tra `EMAIL_OTP` e `TOTP`;
+- nei flussi correnti di creazione utente e reset MFA il default/fallback sicuro e `EMAIL_OTP`;
+- l utente puo disattivare `EMAIL_OTP` solo se `TOTP` e gia configurato, confermato e attivo;
+- l utente puo disattivare `TOTP` solo se `EMAIL_OTP` resta attivo;
+- l admin non configura i metodi MFA al posto dell utente: puo solo leggere stato e fare reset MFA se autorizzato.
+
+Validazione:
+
+- backend completato con endpoint self-service `/api/my/mfa`, endpoint admin `/api/admin/users/{userId}/mfa` e `/api/admin/users/{userId}/mfa/reset`, trusted device minimale sicuro (`HttpOnly`/`SameSite`, token random, hash SHA-256 server-side, TTL `30` giorni) e permission dedicata `USER_MFA` integrata end-to-end;
+- frontend completato con pagina `/my/security`, checkbox `remember this device` nello step MFA di login, sezione MFA nel dettaglio utente admin con confirm dialog shared e gating su `USER_MFA`, senza introdurre QR library o method chooser non supportato;
+- reset password admin e reset MFA revocano i trusted devices; il backend attuale non ha ancora un self-service password change dedicato, quindi non viene introdotto refactor extra-scope;
+- test reali eseguiti: `cd backend && .\\mvnw.cmd test` verde; `cd frontend && npm.cmd run build` verde con warning preesistenti di budget/`qrcode`; `cd frontend && npm.cmd test` verde (`70` file, `590` test).
+
+Affinamento Email OTP MFA:
+
+- template email OTP sostituito con HTML email-compatible e fallback plain text, usando il logo applicativo reale come risorsa inline CID e senza immagini remote placeholder, link fittizi o valori demo;
+- subject, preheader, body HTML e plain text localizzati con la stessa lingua risolta;
+- lingua risolta temporaneamente da `CompanyProfile.country`: Tunisia/TN -> francese, Italia/Italy/IT -> italiano, altri/fallback -> inglese;
+- durata visualizzata derivata da `hrm.security.mfa.email-otp.ttl-seconds`;
+- test backend reali eseguiti: `cd backend && .\\mvnw.cmd test` -> `495` test, `0` failure, `0` error.
 
 #### TASK-070.7 - Token expiration and forced logout UX
 
@@ -7509,6 +7530,8 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.22 | 2026-05-21 | Affinamento Email OTP MFA: introdotto template HTML/plain text localizzato per subject/preheader/body via regola temporanea `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, senza placeholder demo/link fittizi/immagini remote; test backend reali verdi (`cd backend && .\\mvnw.cmd test` = `495` test, `0` failure, `0` error). |
+| 3.21 | 2026-05-21 | `TASK-070.6` completato cross-stack: self-service MFA `/my/security`, remember/trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, endpoint/admin UI `USER_MFA`, policy runtime che impone almeno un metodo MFA attivo con default/fallback `EMAIL_OTP` su create/reset, documentazione aggiornata e test reali backend/frontend verdi. |
 | 3.20 | 2026-05-20 | `TASK-070.5` completato lato frontend: login Angular aggiornato al flow challenge-based MFA senza token pre-verify, secondo step integrato nella card login con supporto `EMAIL_OTP` / `TOTP`, resend email OTP, pulizia stato MFA in memoria, i18n `it/fr/en` e test/build frontend reali verdi (`npm.cmd test` = `69` files / `568` test, `npm.cmd run build` OK con warning preesistenti di budget e `qrcode` CommonJS). |
 | 3.19 | 2026-05-20 | `TASK-070.4` completato lato backend: aggiunti setup e confirm TOTP compatibili Google Authenticator, provisioning URI `otpauth://totp/...`, verify challenge-based `TOTP` con anti-replay persistito, nessuna nuova migration o libreria QR, e test reali verdi (`AuthControllerTests=35`, `MfaFoundationServiceTests=6`, `HrmBackendApplicationTests=74`, suite completa Maven `477/0/0/0`). |
 | 3.18 | 2026-05-20 | `TASK-070.3` completato lato backend: login challenge-based `EMAIL_OTP` con risposta `MFA_REQUIRED` senza JWT finale, endpoint `POST /api/auth/mfa/email/verify` e `POST /api/auth/mfa/email/resend`, OTP monouso hashato con scadenza/tentativi/cooldown/max resend, riuso SMTP esistente `SmtpConfiguration` (password `passwordEncrypted`), test reali eseguiti (`AuthControllerTests,MfaFoundationServiceTests,HrmBackendApplicationTests` e suite completa Maven) tutti verdi. |

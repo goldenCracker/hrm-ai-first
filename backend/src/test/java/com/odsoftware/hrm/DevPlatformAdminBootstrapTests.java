@@ -20,6 +20,7 @@ import java.lang.reflect.Field;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -36,7 +37,7 @@ class DevPlatformAdminBootstrapTests {
 
 	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID PLATFORM_SUPER_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000001");
-	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
+	private static final UUID EMAIL_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000002");
 	private static final String DEV_PLATFORM_ROLE_CODE = "DEV_PLATFORM_TENANT_ADMIN_QA";
 
 	@Test
@@ -102,7 +103,7 @@ class DevPlatformAdminBootstrapTests {
 		setId(platformUserType, PLATFORM_SUPER_ADMIN_USER_TYPE_ID);
 
 		AuthenticationMethod authenticationMethod = new AuthenticationMethod();
-		setId(authenticationMethod, PASSWORD_ONLY_AUTHENTICATION_METHOD_ID);
+		setId(authenticationMethod, EMAIL_OTP_AUTHENTICATION_METHOD_ID);
 
 		Role savedRole = new Role();
 		setId(savedRole, UUID.fromString("75000000-0000-0000-0000-000000000090"));
@@ -117,7 +118,7 @@ class DevPlatformAdminBootstrapTests {
 
 		when(tenantRepository.findById(FOUNDATION_TENANT_ID)).thenReturn(Optional.of(foundationTenant));
 		when(userTypeRepository.findById(PLATFORM_SUPER_ADMIN_USER_TYPE_ID)).thenReturn(Optional.of(platformUserType));
-		when(authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID)).thenReturn(Optional.of(authenticationMethod));
+		when(authenticationMethodRepository.findById(EMAIL_OTP_AUTHENTICATION_METHOD_ID)).thenReturn(Optional.of(authenticationMethod));
 		when(roleRepository.findByTenantIdAndCode(FOUNDATION_TENANT_ID, DEV_PLATFORM_ROLE_CODE))
 				.thenReturn(Optional.empty());
 		when(roleRepository.saveAndFlush(any(Role.class))).thenReturn(savedRole);
@@ -143,6 +144,9 @@ class DevPlatformAdminBootstrapTests {
 				"PLATFORM.COMPANY_PROFILE.CREATE",
 				"PLATFORM.COMPANY_PROFILE.UPDATE",
 				"PLATFORM.COMPANY_PROFILE.DELETE",
+				"PLATFORM.USER_MFA.READ",
+				"PLATFORM.USER_MFA.UPDATE",
+				"PLATFORM.USER_MFA.MANAGE",
 				"PLATFORM.DEVICE.READ",
 				"PLATFORM.DEVICE.CREATE",
 				"PLATFORM.DEVICE.UPDATE",
@@ -182,13 +186,18 @@ class DevPlatformAdminBootstrapTests {
 
 		bootstrap.run(new DefaultApplicationArguments(new String[0]));
 
+		ArgumentCaptor<UserAccount> userAccountCaptor = ArgumentCaptor.forClass(UserAccount.class);
+
 		verify(passwordEncoder).encode("Secret1!");
 		verify(roleRepository).saveAndFlush(any(Role.class));
-		verify(userAccountRepository).saveAndFlush(any(UserAccount.class));
-		verify(rolePermissionRepository, times(21)).save(any());
+		verify(userAccountRepository).saveAndFlush(userAccountCaptor.capture());
+		verify(rolePermissionRepository, times(24)).save(any());
 		verify(userTenantAccessRepository).saveAndFlush(any());
 		verify(userRoleRepository).saveAndFlush(any());
 		verify(userAccountRepository).findByEmailIgnoreCase("ottavio.lucifero@igesa.it");
+		assertThat(userAccountCaptor.getValue().getAuthenticationMethod()).isSameAs(authenticationMethod);
+		assertThat(userAccountCaptor.getValue().getEmailOtpEnabled()).isTrue();
+		assertThat(userAccountCaptor.getValue().getAppOtpEnabled()).isFalse();
 	}
 
 	private void verifyNoBootstrapInteractions(

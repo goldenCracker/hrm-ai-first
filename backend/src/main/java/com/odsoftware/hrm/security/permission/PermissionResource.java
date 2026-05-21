@@ -8,6 +8,7 @@ public enum PermissionResource {
 	PERMISSION,
 	MASTER_DATA,
 	EMPLOYEE,
+	USER_MFA,
 	CONTRACT,
 	DEVICE,
 	HOLIDAY_CALENDAR,
