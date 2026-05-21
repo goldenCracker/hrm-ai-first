@@ -1,5 +1,6 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.master.Permission;
 import com.odsoftware.hrm.entity.identity.MfaChallenge;
 import com.odsoftware.hrm.entity.identity.MfaChallengeStatus;
@@ -10,6 +11,7 @@ import com.odsoftware.hrm.entity.rbac.UserRole;
 import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
 import com.odsoftware.hrm.repository.identity.TrustedDeviceRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
@@ -25,7 +27,9 @@ import com.odsoftware.hrm.security.HrmUserDetails;
 import com.odsoftware.hrm.security.JwtService;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import jakarta.servlet.http.Cookie;
@@ -94,6 +98,9 @@ class AuthControllerTests {
 
 	@Autowired
 	private CompanyProfileRepository companyProfileRepository;
+
+	@Autowired
+	private AuditLogRepository auditLogRepository;
 
 	@Autowired
 	private UserTypeRepository userTypeRepository;
@@ -245,8 +252,8 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest("task034.inactive@example.com", VALID_PASSWORD))))
 				.andExpect(status().isUnauthorized())
-				.andExpect(jsonPath("$.message").value("Account inactive"))
-				.andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_INACTIVE"));
+				.andExpect(jsonPath("$.message").value("Invalid email or password"))
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
 	}
 
 	@Test
@@ -257,7 +264,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest("task034.locked@example.com", VALID_PASSWORD))))
 				.andExpect(status().isUnauthorized())
-				.andExpect(jsonPath("$.message").value("Account locked"))
+				.andExpect(jsonPath("$.message").value("Account locked due to too many login attempts"))
 				.andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_LOCKED"));
 	}
 
@@ -274,15 +281,212 @@ class AuthControllerTests {
 	}
 
 	@Test
-	void loginWithLockedAccountAndWrongPasswordStillReturnsGenericUnauthorized() throws Exception {
+	void loginWithLockedAccountAndWrongPasswordReturnsDedicatedLockedCode() throws Exception {
 		saveUser("task034.locked.wrong-password@example.com", VALID_PASSWORD, true, true, true);
 
 		mockMvc.perform(post("/api/auth/login")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest("task034.locked.wrong-password@example.com", "Wrong1!"))))
 				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.message").value("Account locked due to too many login attempts"))
+				.andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_LOCKED"));
+	}
+
+	@Test
+	void wrongPasswordIncrementsFailedLoginAttemptsAndLocksAtConfiguredLimit() throws Exception {
+		UserAccount userAccount = saveUser("task0708.failed-attempts@example.com", VALID_PASSWORD, true, false, true);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), "Wrong1!"))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+
+		assertThat(userAccountRepository.findById(userAccount.getId()).orElseThrow().getFailedLoginAttempts()).isEqualTo(1);
+		assertThat(userAccountRepository.findById(userAccount.getId()).orElseThrow().getLocked()).isFalse();
+
+		for (int attempt = 0; attempt < 8; attempt++) {
+			mockMvc.perform(post("/api/auth/login")
+							.contentType(MediaType.APPLICATION_JSON)
+							.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), "Wrong1!"))))
+					.andExpect(status().isUnauthorized())
+					.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+		}
+
+		UserAccount userAfterNinthFailure = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		assertThat(userAfterNinthFailure.getFailedLoginAttempts()).isEqualTo(9);
+		assertThat(userAfterNinthFailure.getLocked()).isFalse();
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), "Wrong1!"))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.message").value("Account locked due to too many login attempts"))
+				.andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_LOCKED"));
+
+		UserAccount lockedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		assertThat(lockedUser.getFailedLoginAttempts()).isEqualTo(10);
+		assertThat(lockedUser.getLocked()).isTrue();
+	}
+
+	@Test
+	void successfulDirectLoginResetsFailedLoginAttempts() throws Exception {
+		UserAccount userAccount = saveUser("task0708.direct.reset@example.com", VALID_PASSWORD, true, false, true);
+		userAccount.setFailedLoginAttempts(3);
+		userAccountRepository.saveAndFlush(userAccount);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"));
+
+		UserAccount reloaded = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		assertThat(reloaded.getFailedLoginAttempts()).isZero();
+		assertThat(reloaded.getLastLoginAt()).isNotNull();
+	}
+
+	@Test
+	void successfulEmailOtpLoginResetsFailedLoginAttemptsOnlyAfterVerify() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0708.email-otp.reset@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		userAccount.setFailedLoginAttempts(2);
+		userAccountRepository.saveAndFlush(userAccount);
+
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+		assertThat(userAccountRepository.findById(userAccount.getId()).orElseThrow().getFailedLoginAttempts()).isEqualTo(2);
+
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"));
+
+		UserAccount reloaded = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		assertThat(reloaded.getFailedLoginAttempts()).isZero();
+		assertThat(reloaded.getLastLoginAt()).isNotNull();
+	}
+
+	@Test
+	void unknownEmailLoginDoesNotCreateSecurityAuditLog() throws Exception {
+		long auditCountBefore = auditLogRepository.count();
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest("task0708.unknown.audit@example.com", VALID_PASSWORD))))
+				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.message").value("Invalid email or password"))
 				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+
+		assertThat(auditLogRepository.count()).isEqualTo(auditCountBefore);
+	}
+
+	@Test
+	void resolvedLoginFailureAndSuccessCreateSecurityAuditEvents() throws Exception {
+		UserAccount userAccount = saveUser("task0708.audit.login@example.com", VALID_PASSWORD, true, false, true);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), "Wrong1!"))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"));
+
+		assertThat(auditActionCodesForUser(userAccount.getId())).contains("LOGIN_FAILURE", "LOGIN_SUCCESS");
+	}
+
+	@Test
+	void passwordAttemptLimitCreatesAuditEvent() throws Exception {
+		UserAccount userAccount = saveUser("task0708.audit.limit@example.com", VALID_PASSWORD, true, false, true);
+
+		for (int attempt = 0; attempt < 9; attempt++) {
+			mockMvc.perform(post("/api/auth/login")
+							.contentType(MediaType.APPLICATION_JSON)
+							.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), "Wrong1!"))))
+					.andExpect(status().isUnauthorized())
+					.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+		}
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), "Wrong1!"))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_LOCKED"));
+
+		assertThat(auditActionCodesForUser(userAccount.getId())).contains("LOGIN_ATTEMPTS_LIMIT_REACHED");
+	}
+
+	@Test
+	void emailOtpFlowCreatesExpectedSecurityAuditEvents() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0708.audit.email-otp@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "000000"))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
+
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"));
+
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
+
+		assertThat(auditActionCodesForUser(userAccount.getId())).contains(
+				"MFA_CHALLENGE_CREATED",
+				"MFA_FAILURE",
+				"MFA_SUCCESS",
+				"LOGIN_SUCCESS",
+				"MFA_CHALLENGE_CONSUMED_REUSE_ATTEMPT");
+	}
+
+	@Test
+	void expiredEmailOtpChallengeCreatesExpiredAuditEvent() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0708.audit.expired@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+		MfaChallenge challenge = mfaChallengeRepository.findById(challengeId).orElseThrow();
+		challenge.setExpiresAt(OffsetDateTime.now().minusMinutes(1));
+		mfaChallengeRepository.saveAndFlush(challenge);
+
+		mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
+
+		assertThat(auditActionCodesForUser(userAccount.getId())).contains("MFA_CHALLENGE_EXPIRED");
 	}
 
 	@Test
@@ -313,7 +517,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest(inactiveUser.getEmail(), VALID_PASSWORD))))
 				.andExpect(status().isUnauthorized())
-				.andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_INACTIVE"));
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
 
 		assertThat(mfaChallengeRepository.findByUserAccount_IdAndStatusIn(
 				wrongPasswordUser.getId(),
@@ -382,7 +586,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("MFA challenge is not pending"));
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
 	}
 
 	@Test
@@ -485,7 +689,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456"))))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("Invalid MFA challenge or code"));
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
 
 		mockMvc.perform(post("/api/auth/mfa/email/verify")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -511,7 +715,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(resendRequest(challengeId))))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("MFA resend is not available yet"));
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
 	}
 
 	@Test
@@ -547,7 +751,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(resendRequest(challengeId))))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("MFA resend limit reached"));
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
 	}
 
 	@Test
@@ -569,7 +773,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(resendRequest(consumedChallengeId))))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("MFA challenge is not pending"));
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
 
 		UserAccount cancelledUser = saveUser(
 				"task0703.resend.cancelled@example.com",
@@ -590,7 +794,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(resendRequest(cancelledChallengeId))))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("MFA challenge is not pending"));
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
 
 		UserAccount expiredUser = saveUser(
 				"task0703.resend.expired@example.com",
@@ -608,7 +812,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(resendRequest(expiredChallengeId))))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("MFA challenge is not pending"));
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
 	}
 
 	@Test
@@ -720,7 +924,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
 				.andExpect(status().isUnauthorized())
-				.andExpect(jsonPath("$.code").value("AUTH_MFA_NOT_AVAILABLE"));
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
 	}
 
 	@Test
@@ -816,7 +1020,7 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(verifyRequest(secondChallengeId, code))))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("Invalid MFA challenge or code"));
+				.andExpect(jsonPath("$.message").value("Unable to complete MFA verification"));
 
 		MfaChallenge secondChallenge = mfaChallengeRepository.findById(secondChallengeId).orElseThrow();
 		assertThat(secondChallenge.getAttemptCount()).isEqualTo(1);
@@ -1156,6 +1360,13 @@ class AuthControllerTests {
 
 		assertThatThrownBy(() -> saveUser("TASK034.UNIQUE@example.com", VALID_PASSWORD, true, false, true))
 				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	private List<String> auditActionCodesForUser(UUID userId) {
+		return auditLogRepository.findByUserAccount_Id(userId).stream()
+				.sorted(Comparator.comparing(AuditLog::getCreatedAt))
+				.map(auditLog -> auditLog.getAuditActionType().getCode())
+				.toList();
 	}
 
 	private String loginAndReadToken(String email, String password) throws Exception {

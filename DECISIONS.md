@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.61
+Versione: 1.62
 Ultimo aggiornamento: 2026-05-21
 Stato: Attivo
 
@@ -2330,10 +2330,46 @@ La regola country-based e temporanea e potra essere sostituita in futuro da una 
 
 ---
 
+### DEC-059 - Login/MFA security hardening reuses UserAccount.failedLoginAttempts, MFA challenge state and AuditLog
+
+Data: 2026-05-21  
+Stato: Approvata
+
+Decisione:
+
+Per l hardening minimo del flusso auth/MFA del MVP si adottano queste regole durevoli:
+
+- i tentativi password falliti riusano esclusivamente `UserAccount.failedLoginAttempts` e `UserAccount.locked`, senza introdurre tabelle o contatori paralleli;
+- la soglia massima di tentativi password falliti e configurabile via application property e il contatore viene resettato solo dopo login completato con successo, inclusa l eventuale verifica MFA;
+- i challenge MFA persistiti restano l unico boundary per OTP/TOTP e devono applicare limite tentativi, scadenza temporale e consumo monouso;
+- un challenge `CONSUMED`, `EXPIRED` o invalidato non puo essere riutilizzato per emettere JWT;
+- verso il client i messaggi di errore di login/MFA restano generici e non devono distinguere utente inesistente, password errata, challenge inesistente, OTP errato o account bloccato/inattivo;
+- per tentativi con email sconosciuta non viene creato alcun `AuditLog`, perche il modello richiede `tenant_id` obbligatorio e il tenant non e risolto;
+- per utenti/challenge risolti gli eventi security minimi vengono registrati riusando `AuditLog` e `AuditActionType`, senza dashboard o framework paralleli.
+
+Motivazione:
+
+Il progetto aveva gia le fondamenta giuste: `failedLoginAttempts` sul modello utente, challenge MFA persistiti con stato/tentativi/scadenza e la tabella `audit_logs`. La decisione evita una seconda architettura di security tracking, riduce il rischio di regressioni sui flussi login/MFA gia introdotti e consolida un baseline minimo di protezione e tracciabilita.
+
+Alternative escluse:
+
+- introdurre un sistema parallelo di lockout separato da `UserAccount`;
+- consentire retry infiniti sul challenge MFA o riuso di challenge gia consumati;
+- esporre errori dettagliati al client per distinguere il punto esatto del fallimento;
+- creare audit per email sconosciute con tenant sintetici/fittizi;
+- introdurre dashboard audit, scheduler di unlock o nuove policy auth fuori scope.
+
+Impatto:
+
+I futuri task auth/security devono riusare `UserAccount.failedLoginAttempts`, il lifecycle dei challenge MFA persistiti e `AuditLog` come baseline del tracciamento security applicativo. Eventuali evoluzioni su auto-unlock, policy tenant/admin MFA o reporting audit dovranno estendere questo modello, non sostituirlo con strutture parallele.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.62 | 2026-05-21 | Aggiunta `DEC-059` per formalizzare l hardening auth/MFA del MVP: lockout password configurabile riusando `UserAccount.failedLoginAttempts`/`locked`, reset solo dopo login completato, challenge MFA con tentativi/scadenza/consumo monouso, errori client generici, nessun audit per email sconosciute e security event minimi riusati su `AuditLog`/`AuditActionType`. |
 | 1.61 | 2026-05-21 | Aggiunta `DEC-058` per formalizzare il template Email OTP MFA localizzato via `CompanyProfile.country`: Tunisia/TN -> francese, Italia/Italy/IT -> italiano, altri/fallback -> inglese; regola temporanea country-based senza nuovo `preferredLanguage`, SMTP esistente invariato, logo applicativo inline e template HTML/plain text senza placeholder demo. |
 | 1.60 | 2026-05-21 | Aggiunta `DEC-057` per formalizzare il modello trusted device MFA minimale sicuro: cookie `HttpOnly`/`SameSite`, token random opaco con solo hash `SHA-256` persistito server-side, durata `30` giorni, revoca su logout/reset/revoca password-aware, resource `USER_MFA` end-to-end, default/fallback `EMAIL_OTP` su create/reset e vincolo runtime che impedisce di lasciare l utente senza metodi MFA attivi. |
 | 1.59 | 2026-05-20 | Aggiunta `DEC-056` con stato `Proposta` per formalizzare il target MFA challenge-based: JWT finale solo dopo il secondo fattore, secret TOTP protetto a riposo, forced logout frontend su expiry/`401`, resource RBAC dedicata `USER_MFA` e nessun refresh token nel MVP. |

@@ -175,7 +175,8 @@ describe('UserAdministrationDetailComponent', () => {
     const fixture = await createFixture(createService(), ['TENANT.USER.READ', 'TENANT.USER.UPDATE']);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Non hai permessi USER_MFA per visualizzare o gestire la MFA di questo utente.');
+    expect(fixture.nativeElement.textContent).toContain('Non disponi dei permessi necessari per visualizzare o gestire la MFA di questo utente.');
+    expect(fixture.nativeElement.textContent).not.toContain('USER_MFA');
     expect(fixture.nativeElement.querySelector('#user-detail-mfa-management')).toBeNull();
   });
 

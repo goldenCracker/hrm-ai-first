@@ -353,7 +353,23 @@ class HrmBackendApplicationTests {
 	void flywayMigrationSeedsGovernanceSecurityMasterTables() {
 		assertThat(userTypeRepository.count()).isEqualTo(4);
 		assertThat(authenticationMethodRepository.count()).isEqualTo(4);
-		assertThat(auditActionTypeRepository.count()).isEqualTo(6);
+		assertThat(auditActionTypeRepository.findAll())
+				.extracting(auditActionType -> auditActionType.getCode())
+				.contains(
+						"CREATE",
+						"UPDATE",
+						"DELETE",
+						"LOGIN",
+						"LOGOUT",
+						"EXPORT",
+						"LOGIN_SUCCESS",
+						"LOGIN_FAILURE",
+						"MFA_CHALLENGE_CREATED",
+						"MFA_SUCCESS",
+						"MFA_FAILURE",
+						"MFA_CHALLENGE_EXPIRED",
+						"MFA_CHALLENGE_CONSUMED_REUSE_ATTEMPT",
+						"LOGIN_ATTEMPTS_LIMIT_REACHED");
 		assertThat(disciplinaryActionTypeRepository.count()).isEqualTo(3);
 		assertThat(smtpEncryptionTypeRepository.count()).isEqualTo(3);
 		assertThat(roleRepository.findAll())
@@ -1120,6 +1136,9 @@ class HrmBackendApplicationTests {
 
 	@Test
 	void auditLogRepositoryPersistsTenantSwitchMetadata() {
+		int existingCount = auditLogRepository
+				.findByActingTenant_IdAndTargetTenant_Id(FOUNDATION_TENANT_ID, FOUNDATION_TENANT_ID)
+				.size();
 		AuditLog auditLog = newAuditLog("TENANT_ACCESS", FOUNDATION_TENANT_ID);
 		auditLog.setActingTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
 		auditLog.setTargetTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
@@ -1131,7 +1150,10 @@ class HrmBackendApplicationTests {
 		assertThat(saved.getActingTenant().getId()).isEqualTo(FOUNDATION_TENANT_ID);
 		assertThat(saved.getTargetTenant().getId()).isEqualTo(FOUNDATION_TENANT_ID);
 		assertThat(saved.getImpersonationMode()).isEqualTo("TENANT_SWITCH");
-		assertThat(auditLogRepository.findByActingTenant_IdAndTargetTenant_Id(FOUNDATION_TENANT_ID, FOUNDATION_TENANT_ID)).hasSize(1);
+		assertThat(auditLogRepository.findByActingTenant_IdAndTargetTenant_Id(FOUNDATION_TENANT_ID, FOUNDATION_TENANT_ID))
+				.hasSize(existingCount + 1)
+				.extracting(AuditLog::getId)
+				.contains(saved.getId());
 	}
 
 	@Test

@@ -49,6 +49,28 @@ describe('LoginComponent', () => {
     expect(errorSpy).toHaveBeenCalledWith('Email o password non corretti.', expect.objectContaining({ titleKey: 'alert.title.danger' }));
   });
 
+  it('shows the dedicated locked-account message when the backend returns AUTH_ACCOUNT_LOCKED', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => throwError(() => ({ status: 401, error: { code: 'AUTH_ACCOUNT_LOCKED' } })))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    const notificationService = TestBed.inject(NotificationService);
+    const errorSpy = vi.spyOn(notificationService, 'error');
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Account bloccato per troppi tentativi di accesso. Contatta un amministratore.',
+      expect.objectContaining({ titleKey: 'alert.title.danger' })
+    );
+  });
+
   it('switches to the MFA step without navigating when the backend requires MFA', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
@@ -215,10 +237,31 @@ describe('LoginComponent', () => {
     submitForm(fixture, 'form');
 
     const input = fixture.nativeElement.querySelector('#loginMfaCode') as HTMLInputElement;
-    expect(errorSpy).not.toHaveBeenCalledWith('Codice non valido. Controlla e riprova.', expect.anything());
-    expect(fixture.nativeElement.textContent).toContain('Codice non valido. Controlla e riprova.');
+    expect(errorSpy).not.toHaveBeenCalledWith('Codice non valido o scaduto.', expect.anything());
+    expect(fixture.nativeElement.textContent).toContain('Codice non valido o scaduto.');
     expect(input.classList.contains('otp-error')).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Verifica multifattore');
+  });
+
+  it('maps generic backend MFA failures to a non-technical invalid-or-expired copy', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse())),
+      verifyEmailOtp: vi.fn(() => throwError(() => ({ status: 400, error: { message: 'Unable to complete MFA verification' } })))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    setMfaCode(fixture, '999999');
+    submitForm(fixture, 'form');
+
+    expect(fixture.nativeElement.textContent).toContain('Codice non valido o scaduto.');
   });
 
   it('shows the resend action only for EMAIL_OTP challenges', async () => {

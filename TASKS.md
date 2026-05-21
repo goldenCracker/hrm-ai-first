@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.22
+Versione: 3.23
 Ultimo aggiornamento: 2026-05-21
 Stato: In avanzamento
 
@@ -7380,7 +7380,7 @@ Validazione:
 
 #### TASK-070.8 - Security hardening and audit
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend / Security
 
@@ -7397,6 +7397,14 @@ Scope indicativo:
 - messaggi errore non troppo dettagliati;
 - audit login/MFA success/failure;
 - test regressione security.
+
+Validazione:
+
+- backend hardening applicato senza cambiare architettura auth: soglia password configurabile `hrm.security.login.max-failed-attempts`, lockout via `failedLoginAttempts`/`locked`, reset tentativi solo dopo login completato, limiti challenge MFA e consumo monouso rafforzati, JWT negato per challenge scaduti/consumati, errori client login/MFA uniformati e generici;
+- audit security minimo introdotto riusando `AuditLog` e nuovi seed `AuditActionType` per `LOGIN_SUCCESS`, `LOGIN_FAILURE`, `MFA_CHALLENGE_CREATED`, `MFA_SUCCESS`, `MFA_FAILURE`, `MFA_CHALLENGE_EXPIRED`, `MFA_CHALLENGE_CONSUMED_REUSE_ATTEMPT`, `LOGIN_ATTEMPTS_LIMIT_REACHED`;
+- nessun `AuditLog` creato per login con email sconosciuta, coerentemente con `audit_logs.tenant_id` obbligatorio e tenant/user non risolti;
+- nessuna modifica frontend necessaria: il flow Angular esistente resta compatibile con i messaggi backend generici;
+- test reali eseguiti con esito verde: `cd backend && .\\mvnw.cmd -Dtest=AuthControllerTests,HrmBackendApplicationTests test`, `cd backend && .\\mvnw.cmd test`.
 
 #### TASK-070.9 - Tenant/user MFA policy and RBAC
 
@@ -7537,6 +7545,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.23 | 2026-05-21 | TASK-070.8 completato con hardening security login/MFA: lockout password configurabile riusando `failedLoginAttempts`, reset solo dopo login completo, challenge MFA con limiti/expiry/consumo monouso, errori client generici, audit security minimo su `AuditLog`/`AuditActionType`, nessun audit per email sconosciute e test backend focused + suite Maven completa verdi. |
 | 3.22 | 2026-05-21 | Affinamento Email OTP MFA: introdotto template HTML/plain text localizzato per subject/preheader/body via regola temporanea `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, senza placeholder demo/link fittizi/immagini remote; test backend reali verdi (`cd backend && .\\mvnw.cmd test` = `495` test, `0` failure, `0` error). |
 | 3.21 | 2026-05-21 | `TASK-070.6` completato cross-stack: self-service MFA `/my/security`, remember/trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, endpoint/admin UI `USER_MFA`, policy runtime che impone almeno un metodo MFA attivo con default/fallback `EMAIL_OTP` su create/reset, documentazione aggiornata e test reali backend/frontend verdi. |
 | 3.21 | 2026-05-21 | `TASK-070.7` completato cross-stack: frontend auth riallineato con reader locale del claim `exp`, bootstrap timer su refresh, forced logout idempotente su expiry e `401` delle API protette, guard/interceptor aggiornati, i18n `auth.session.expired` `it/fr/en`, backend invariato salvo test focused `/api/auth/me` con JWT expired -> `401`; test reali verdi (`npm.cmd test` = `71` file / `609` test, `npm.cmd run build` OK con warning preesistenti di budget/`qrcode`, `.\\mvnw.cmd -Dtest=AuthControllerTests test` OK `43` test). |

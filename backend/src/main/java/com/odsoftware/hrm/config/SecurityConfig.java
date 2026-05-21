@@ -37,7 +37,7 @@ import com.odsoftware.hrm.security.PermissionAuthorityService;
 import java.util.UUID;
 
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, MfaProperties.class, MfaEmailOtpProperties.class, MfaTotpProperties.class, MfaTrustedDeviceProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, LoginSecurityProperties.class, MfaProperties.class, MfaEmailOtpProperties.class, MfaTotpProperties.class, MfaTrustedDeviceProperties.class})
 public class SecurityConfig {
 
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;

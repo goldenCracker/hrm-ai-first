@@ -46,6 +46,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   private static readonly accountLockedCode = 'AUTH_ACCOUNT_LOCKED';
   private static readonly mfaInvalidCode = 'AUTH_MFA_INVALID';
   private static readonly mfaNotAvailableCode = 'AUTH_MFA_NOT_AVAILABLE';
+  private static readonly genericMfaFailureMessage = 'Unable to complete MFA verification';
   private static readonly invalidMfaMessage = 'Invalid MFA challenge or code';
   private static readonly challengeNotPendingMessage = 'MFA challenge is not pending';
   private static readonly challengeNoLongerValidMessage = 'MFA challenge is no longer valid';
@@ -398,7 +399,11 @@ export class LoginComponent implements OnInit, OnDestroy {
       return { key: 'auth.mfa.errors.attemptsExceeded', kind: 'danger', blocking: false, inline: false };
     }
 
-    if (message === LoginComponent.invalidMfaMessage) {
+    if (
+      code === LoginComponent.mfaInvalidCode
+      || message === LoginComponent.invalidMfaMessage
+      || message === LoginComponent.genericMfaFailureMessage
+    ) {
       return { key: 'auth.mfa.errors.invalidCodeRetry', kind: 'danger', blocking: false, inline: true };
     }
 
