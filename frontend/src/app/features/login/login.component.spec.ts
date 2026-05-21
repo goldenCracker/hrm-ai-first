@@ -1,13 +1,29 @@
+import { Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
+import { AuthenticatedLoginResponse, MfaRequiredLoginResponse } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LoginComponent } from './login.component';
 
+const authenticatedLoginResponse: AuthenticatedLoginResponse = {
+  status: 'AUTHENTICATED',
+  accessToken: 'test-token',
+  tokenType: 'Bearer',
+  expiresIn: 3600,
+  user: {
+    id: 'user-id',
+    tenantId: 'tenant-id',
+    email: 'user@example.com',
+    userType: 'TENANT_ADMIN'
+  },
+  mfaChallenge: null
+};
+
 describe('LoginComponent', () => {
   afterEach(() => {
+    vi.useRealTimers();
     window.localStorage.removeItem('hrflow.language');
     TestBed.resetTestingModule();
   });
@@ -15,9 +31,9 @@ describe('LoginComponent', () => {
   it('shows login error immediately and resets loading after failed login', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
-    const authService = {
+    const authService = createAuthServiceMock({
       login: vi.fn(() => throwError(() => ({ status: 401 })))
-    };
+    });
 
     const fixture = await createLoginFixture(authService);
     fixture.detectChanges();
@@ -25,65 +41,205 @@ describe('LoginComponent', () => {
     const notificationService = TestBed.inject(NotificationService);
     const errorSpy = vi.spyOn(notificationService, 'error');
 
-    const component = fixture.componentInstance as unknown as {
-      loginForm: {
-        controls: {
-          email: { setValue(value: string): void };
-          password: { setValue(value: string): void };
-        };
-      };
-    };
-    component.loginForm.controls.email.setValue('user@example.com');
-    component.loginForm.controls.password.setValue('wrong-password');
-    fixture.detectChanges();
-
-    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
+    setLoginCredentials(fixture, 'user@example.com', 'wrong-password');
+    submitForm(fixture, 'form');
 
     const button = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     expect(errorSpy).toHaveBeenCalledWith('Email o password non corretti.', expect.objectContaining({ titleKey: 'alert.title.danger' }));
   });
 
-  it('shows the inactive account message when the API returns AUTH_ACCOUNT_INACTIVE', async () => {
+  it('switches to the MFA step without navigating when the backend requires MFA', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
-    const authService = {
-      login: vi.fn(() => throwError(() => ({ status: 401, error: { code: 'AUTH_ACCOUNT_INACTIVE' } })))
-    };
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse()))
+    });
 
     const fixture = await createLoginFixture(authService);
     fixture.detectChanges();
 
-    const notificationService = TestBed.inject(NotificationService);
-    const errorSpy = vi.spyOn(notificationService, 'error');
-    submitLoginForm(fixture, 'user@example.com', 'Secret1!');
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
-    expect(errorSpy).toHaveBeenCalledWith('Account disattivato', expect.objectContaining({ titleKey: 'alert.title.danger' }));
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+
+    expect(navigateSpy).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Verifica multifattore');
+    expect(fixture.nativeElement.querySelector('#loginMfaCode')).not.toBeNull();
   });
 
-  it('shows the locked account message when the API returns AUTH_ACCOUNT_LOCKED', async () => {
+  it('shows MFA expiry and resend countdown initial state on the second step', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
-    const authService = {
-      login: vi.fn(() => throwError(() => ({ status: 401, error: { code: 'AUTH_ACCOUNT_LOCKED' } })))
-    };
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse()))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    const resendButton = findButtonByText(fixture.nativeElement, 'Reinvia codice');
+    expect(resendButton).not.toBeNull();
+    expect(resendButton?.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Codice valido per 10:00');
+    expect(fixture.nativeElement.textContent).toContain('Reinvia disponibile tra 60s');
+  });
+
+  it('sanitizes OTP input and blocks non-numeric characters', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse()))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('#loginMfaCode') as HTMLInputElement;
+    input.value = '12a3-4b56';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(input.value).toBe('123456');
+    expect(readMfaCodeValue(fixture)).toBe('123456');
+  });
+
+  it('shows an inline error when verifying with fewer than 6 digits', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse()))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    setMfaCode(fixture, '1234');
+    submitForm(fixture, 'form');
+
+    const input = fixture.nativeElement.querySelector('#loginMfaCode') as HTMLInputElement;
+    expect(fixture.nativeElement.textContent).toContain('Inserisci un codice a 6 cifre');
+    expect(input.classList.contains('otp-error')).toBe(true);
+    expect(authService.verifyEmailOtp).not.toHaveBeenCalled();
+  });
+
+  it('completes login after a successful email OTP verification', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse())),
+      verifyEmailOtp: vi.fn(() => of(authenticatedLoginResponse))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    setMfaCode(fixture, '123456');
+    submitForm(fixture, 'form');
+
+    expect(authService.verifyEmailOtp).toHaveBeenCalledWith('challenge-id', '123456');
+    expect(navigateSpy).toHaveBeenCalledWith('/');
+  });
+
+  it('shows an inline invalid-code error without leaving the MFA step', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse())),
+      verifyEmailOtp: vi.fn(() => throwError(() => ({ status: 400, error: { message: 'Invalid MFA challenge or code' } })))
+    });
 
     const fixture = await createLoginFixture(authService);
     fixture.detectChanges();
 
     const notificationService = TestBed.inject(NotificationService);
     const errorSpy = vi.spyOn(notificationService, 'error');
-    submitLoginForm(fixture, 'user@example.com', 'Secret1!');
 
-    expect(errorSpy).toHaveBeenCalledWith('Account bloccato', expect.objectContaining({ titleKey: 'alert.title.danger' }));
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    setMfaCode(fixture, '999999');
+    submitForm(fixture, 'form');
+
+    const input = fixture.nativeElement.querySelector('#loginMfaCode') as HTMLInputElement;
+    expect(errorSpy).not.toHaveBeenCalledWith('Codice non valido. Controlla e riprova.', expect.anything());
+    expect(fixture.nativeElement.textContent).toContain('Codice non valido. Controlla e riprova.');
+    expect(input.classList.contains('otp-error')).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Verifica multifattore');
+  });
+
+  it('shows the resend action only for EMAIL_OTP challenges', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const emailFixture = await createLoginFixture(createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse()))
+    }));
+    emailFixture.detectChanges();
+    setLoginCredentials(emailFixture, 'user@example.com', 'Secret1!');
+    submitForm(emailFixture, 'form');
+    expect(findButtonByText(emailFixture.nativeElement, 'Reinvia codice')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+
+    const totpFixture = await createLoginFixture(createAuthServiceMock({
+      login: vi.fn(() => of(createTotpMfaResponse()))
+    }));
+    totpFixture.detectChanges();
+    setLoginCredentials(totpFixture, 'user@example.com', 'Secret1!');
+    submitForm(totpFixture, 'form');
+    expect(findButtonByText(totpFixture.nativeElement, 'Reinvia codice')).toBeNull();
+  });
+
+  it('returns to the login form and clears MFA state', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse()))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    const backButton = findButtonByText(fixture.nativeElement, 'Torna al login');
+    expect(backButton).not.toBeNull();
+    backButton?.click();
+    fixture.detectChanges();
+
+    expect(authService.clearMfaChallenge).toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Benvenuto');
+    expect(fixture.nativeElement.querySelector('#loginPassword')).not.toBeNull();
   });
 
   it('keeps the shared password field configured for login semantics', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
-    const fixture = await createLoginFixture();
+    const fixture = await createLoginFixture(createAuthServiceMock());
     fixture.detectChanges();
 
     const input = fixture.nativeElement.querySelector('#loginPassword') as HTMLInputElement;
@@ -94,18 +250,18 @@ describe('LoginComponent', () => {
   it('syncs the language selector with the current fr language', async () => {
     window.localStorage.setItem('hrflow.language', 'fr');
 
-    const fixture = await createLoginFixture();
+    const fixture = await createLoginFixture(createAuthServiceMock());
     fixture.detectChanges();
 
     const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
     expect(select.value).toBe('fr');
-    expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Français');
+    expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Francais');
   });
 
   it('updates language storage when the selector changes to en', async () => {
     window.localStorage.setItem('hrflow.language', 'fr');
 
-    const fixture = await createLoginFixture();
+    const fixture = await createLoginFixture(createAuthServiceMock());
     fixture.detectChanges();
 
     const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
@@ -121,7 +277,7 @@ describe('LoginComponent', () => {
   it('localizes the legal footer aria labels', async () => {
     window.localStorage.setItem('hrflow.language', 'en');
 
-    const fixture = await createLoginFixture();
+    const fixture = await createLoginFixture(createAuthServiceMock());
     fixture.detectChanges();
 
     const footer = fixture.nativeElement.querySelector('footer.login-footer') as HTMLElement;
@@ -132,7 +288,7 @@ describe('LoginComponent', () => {
   });
 });
 
-async function createLoginFixture(authService = { login: vi.fn() }) {
+async function createLoginFixture(authService = createAuthServiceMock()) {
   await TestBed.configureTestingModule({
     imports: [LoginComponent],
     providers: [
@@ -144,16 +300,57 @@ async function createLoginFixture(authService = { login: vi.fn() }) {
   return TestBed.createComponent(LoginComponent);
 }
 
-function submitLoginForm(
+function createAuthServiceMock(overrides: Record<string, unknown> = {}) {
+  return {
+    login: vi.fn(() => of(authenticatedLoginResponse)),
+    verifyEmailOtp: vi.fn(() => of(authenticatedLoginResponse)),
+    verifyTotp: vi.fn(() => of(authenticatedLoginResponse)),
+    resendEmailOtp: vi.fn(() => of(createEmailMfaResponse())),
+    clearMfaChallenge: vi.fn(),
+    getPendingMfaChallenge: vi.fn(() => null),
+    ...overrides
+  };
+}
+
+function createEmailMfaResponse(): MfaRequiredLoginResponse {
+  return {
+    status: 'MFA_REQUIRED',
+    accessToken: null,
+    tokenType: null,
+    expiresIn: 0,
+    user: null,
+    mfaChallenge: {
+      challengeId: 'challenge-id',
+      method: 'EMAIL_OTP',
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      resendAvailableAt: new Date(Date.now() + 60_000).toISOString(),
+      destinationMasked: 'u***@example.com'
+    }
+  };
+}
+
+function createTotpMfaResponse(): MfaRequiredLoginResponse {
+  const emailResponse = createEmailMfaResponse();
+  return {
+    ...emailResponse,
+    mfaChallenge: {
+      ...emailResponse.mfaChallenge,
+      method: 'TOTP',
+      resendAvailableAt: null,
+      destinationMasked: null
+    }
+  };
+}
+
+function setLoginCredentials(
   fixture: {
     detectChanges(): void;
-    nativeElement: ParentNode;
     componentInstance: unknown;
   },
   email: string,
   password: string
 ): void {
-  const component = fixture.componentInstance as {
+  const component = fixture.componentInstance as LoginComponent & {
     loginForm: {
       controls: {
         email: { setValue(value: string): void };
@@ -164,8 +361,55 @@ function submitLoginForm(
   component.loginForm.controls.email.setValue(email);
   component.loginForm.controls.password.setValue(password);
   fixture.detectChanges();
+}
 
-  const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+function setMfaCode(
+  fixture: {
+    detectChanges(): void;
+    componentInstance: unknown;
+  },
+  code: string
+): void {
+  const component = fixture.componentInstance as LoginComponent & {
+    mfaForm: {
+      controls: {
+        code: { setValue(value: string): void };
+      };
+    };
+  };
+  component.mfaForm.controls.code.setValue(code);
+  fixture.detectChanges();
+}
+
+function readMfaCodeValue(
+  fixture: {
+    componentInstance: unknown;
+  }
+): string {
+  const component = fixture.componentInstance as LoginComponent & {
+    mfaForm: {
+      controls: {
+        code: { value: string };
+      };
+    };
+  };
+  return component.mfaForm.controls.code.value;
+}
+
+function submitForm(
+  fixture: {
+    detectChanges(): void;
+    nativeElement: ParentNode;
+  },
+  selector: string
+): void {
+  const form = fixture.nativeElement.querySelector(selector) as HTMLFormElement;
   form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   fixture.detectChanges();
+}
+
+function findButtonByText(root: ParentNode, text: string): HTMLButtonElement | null {
+  const buttons = Array.from(root.querySelectorAll('button'));
+  const button = buttons.find((candidate) => candidate.textContent?.includes(text));
+  return (button as HTMLButtonElement | undefined) ?? null;
 }

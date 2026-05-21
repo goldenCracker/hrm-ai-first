@@ -47,4 +47,24 @@ describe('authInterceptor', () => {
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({});
   });
+
+  it('does not add bearer token to anonymous MFA verification requests', () => {
+    sessionStorage.setItem('hrm.accessToken', 'test-token');
+
+    httpClient.post('/api/auth/mfa/email/verify', {}).subscribe();
+    httpClient.post('/api/auth/mfa/email/resend', {}).subscribe();
+    httpClient.post('/api/auth/mfa/totp/verify', {}).subscribe();
+
+    const emailVerify = httpTestingController.expectOne('/api/auth/mfa/email/verify');
+    expect(emailVerify.request.headers.has('Authorization')).toBe(false);
+    emailVerify.flush({});
+
+    const emailResend = httpTestingController.expectOne('/api/auth/mfa/email/resend');
+    expect(emailResend.request.headers.has('Authorization')).toBe(false);
+    emailResend.flush({});
+
+    const totpVerify = httpTestingController.expectOne('/api/auth/mfa/totp/verify');
+    expect(totpVerify.request.headers.has('Authorization')).toBe(false);
+    totpVerify.flush({});
+  });
 });

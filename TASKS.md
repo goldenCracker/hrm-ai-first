@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.19
+Versione: 3.20
 Ultimo aggiornamento: 2026-05-20
 Stato: In avanzamento
 
@@ -7275,7 +7275,7 @@ Completato:
 
 #### TASK-070.5 - Frontend MFA login second step
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend
 
@@ -7283,14 +7283,21 @@ Obiettivo:
 
 Introdurre il secondo step di login MFA nel frontend.
 
-Scope indicativo:
+Output:
 
-- inserimento codice OTP;
-- scelta metodo se piu metodi disponibili;
-- reinvio codice email;
-- nessun salvataggio token prima del completamento MFA;
-- messaggi errore/scadenza;
-- i18n `it` / `fr` / `en`.
+- `AuthService` e modelli auth frontend riallineati al contratto backend `AUTHENTICATED` / `MFA_REQUIRED`, con challenge MFA in memoria runtime e nessun salvataggio token/sessione prima della verify finale;
+- login page aggiornata con secondo step MFA integrato nella card esistente, supporto `EMAIL_OTP` e `TOTP`, verify code, resend email OTP, ritorno al login e messaggi chiari via i18n `it` / `fr` / `en`;
+- interceptor auth aggiornato per non allegare `Authorization` alle chiamate anonime `login`, `mfa/email/verify`, `mfa/email/resend` e `mfa/totp/verify`;
+- test frontend aggiornati su `AuthService`, `authInterceptor` e `LoginComponent` per login normale, login `MFA_REQUIRED`, verify positiva/negativa, assenza token pre-MFA, resend email e reset stato MFA.
+
+Note implementative:
+
+- nessun token JWT viene scritto in `sessionStorage` quando `/api/auth/login` restituisce `MFA_REQUIRED`;
+- lo stato MFA resta solo in memoria frontend e viene pulito su `back to login`, `logout`, risposta autenticata finale o refresh pagina;
+- il backend corrente espone una sola challenge/method per volta e non fornisce ancora un contratto per scegliere tra piu metodi MFA disponibili; il frontend mostra quindi il metodo restituito dal backend senza simulare switch non supportati;
+- eseguiti test reali richiesti:
+  - `cd frontend && npm.cmd test` -> `69` test files, `568` test, tutti verdi;
+  - `cd frontend && npm.cmd run build` -> build Angular OK con warning preesistenti di budget bundle e dipendenza CommonJS `qrcode`.
 
 #### TASK-070.6 - Frontend and backend MFA self-service/admin setup
 
@@ -7309,6 +7316,18 @@ Scope indicativo:
 - configurazione app OTP;
 - reset MFA da admin autorizzato;
 - stato MFA su dettaglio utente.
+
+Modalità MFA utente:
+
+- MFA non attivo: accesso solo con username/password;
+- Email OTP attivo: secondo step con codice via email;
+- TOTP attivo: secondo step con app autenticatore;
+- Email OTP + TOTP attivi: scelta metodo, se supportata dal backend.
+
+MFA richiesto:
+- sempre al primo login da un nuovo browser/dispositivo;
+- poi non richiesto per 30 giorni se l’utente seleziona “Ricorda questo dispositivo”;
+- richiesto di nuovo se cambia password, fa logout completo, cambia dispositivo/browser, viene resettata la MFA o il trusted device viene revocato.
 
 #### TASK-070.7 - Token expiration and forced logout UX
 
@@ -7490,6 +7509,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.20 | 2026-05-20 | `TASK-070.5` completato lato frontend: login Angular aggiornato al flow challenge-based MFA senza token pre-verify, secondo step integrato nella card login con supporto `EMAIL_OTP` / `TOTP`, resend email OTP, pulizia stato MFA in memoria, i18n `it/fr/en` e test/build frontend reali verdi (`npm.cmd test` = `69` files / `568` test, `npm.cmd run build` OK con warning preesistenti di budget e `qrcode` CommonJS). |
 | 3.19 | 2026-05-20 | `TASK-070.4` completato lato backend: aggiunti setup e confirm TOTP compatibili Google Authenticator, provisioning URI `otpauth://totp/...`, verify challenge-based `TOTP` con anti-replay persistito, nessuna nuova migration o libreria QR, e test reali verdi (`AuthControllerTests=35`, `MfaFoundationServiceTests=6`, `HrmBackendApplicationTests=74`, suite completa Maven `477/0/0/0`). |
 | 3.18 | 2026-05-20 | `TASK-070.3` completato lato backend: login challenge-based `EMAIL_OTP` con risposta `MFA_REQUIRED` senza JWT finale, endpoint `POST /api/auth/mfa/email/verify` e `POST /api/auth/mfa/email/resend`, OTP monouso hashato con scadenza/tentativi/cooldown/max resend, riuso SMTP esistente `SmtpConfiguration` (password `passwordEncrypted`), test reali eseguiti (`AuthControllerTests,MfaFoundationServiceTests,HrmBackendApplicationTests` e suite completa Maven) tutti verdi. |
 | 3.17 | 2026-05-20 | `TASK-070.2` completato come foundation backend-only MFA state/challenge persistence: aggiornato `ARCHITECTURE.md`, introdotta config `hrm.security.mfa`, migration `V49` con `auth_mfa_challenges` e nuovi campi protetti su `user_accounts`, aggiunti entity/repository/service per stato MFA, lifecycle challenge e anti-replay TOTP, eseguiti test backend mirati e suite Maven completa senza cambiare il contratto di `/api/auth/login`. |

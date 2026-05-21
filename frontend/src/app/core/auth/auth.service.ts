@@ -2,7 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, of, tap } from 'rxjs';
 
-import { AuthenticatedUser, LoginResponse } from './auth.models';
+import {
+  AuthenticatedUser,
+  LoginResponse,
+  MfaChallenge,
+  isAuthenticatedLoginResponse,
+  isMfaRequiredLoginResponse
+} from './auth.models';
 
 const ACCESS_TOKEN_KEY = 'hrm.accessToken';
 
@@ -11,17 +17,16 @@ const ACCESS_TOKEN_KEY = 'hrm.accessToken';
 })
 export class AuthService {
   private readonly currentUserSubject = new BehaviorSubject<AuthenticatedUser | null>(null);
+  private readonly pendingMfaChallengeSubject = new BehaviorSubject<MfaChallenge | null>(null);
 
   readonly currentUser$ = this.currentUserSubject.asObservable();
+  readonly pendingMfaChallenge$ = this.pendingMfaChallengeSubject.asObservable();
 
   constructor(private readonly http: HttpClient) {}
 
   login(email: string, password: string): Observable<LoginResponse> {
     return this.http.post<LoginResponse>('/api/auth/login', { email, password }).pipe(
-      tap((response) => {
-        this.setAccessToken(response.accessToken);
-        this.currentUserSubject.next(response.user);
-      })
+      tap((response) => this.applyLoginResponse(response))
     );
   }
 
@@ -39,9 +44,27 @@ export class AuthService {
     return this.me();
   }
 
+  verifyEmailOtp(challengeId: string, code: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>('/api/auth/mfa/email/verify', { challengeId, code }).pipe(
+      tap((response) => this.applyLoginResponse(response))
+    );
+  }
+
+  verifyTotp(challengeId: string, code: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>('/api/auth/mfa/totp/verify', { challengeId, code }).pipe(
+      tap((response) => this.applyLoginResponse(response))
+    );
+  }
+
+  resendEmailOtp(challengeId: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>('/api/auth/mfa/email/resend', { challengeId }).pipe(
+      tap((response) => this.applyLoginResponse(response))
+    );
+  }
+
   logout(): void {
-    sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-    this.currentUserSubject.next(null);
+    this.clearAuthenticatedSession();
+    this.clearMfaChallenge();
   }
 
   getAccessToken(): string | null {
@@ -50,6 +73,33 @@ export class AuthService {
 
   hasToken(): boolean {
     return this.getAccessToken() !== null;
+  }
+
+  getPendingMfaChallenge(): MfaChallenge | null {
+    return this.pendingMfaChallengeSubject.value;
+  }
+
+  clearMfaChallenge(): void {
+    this.pendingMfaChallengeSubject.next(null);
+  }
+
+  private applyLoginResponse(response: LoginResponse): void {
+    if (isAuthenticatedLoginResponse(response)) {
+      this.pendingMfaChallengeSubject.next(null);
+      this.setAccessToken(response.accessToken);
+      this.currentUserSubject.next(response.user);
+      return;
+    }
+
+    if (isMfaRequiredLoginResponse(response)) {
+      this.clearAuthenticatedSession();
+      this.pendingMfaChallengeSubject.next(response.mfaChallenge);
+    }
+  }
+
+  private clearAuthenticatedSession(): void {
+    sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+    this.currentUserSubject.next(null);
   }
 
   private setAccessToken(token: string): void {

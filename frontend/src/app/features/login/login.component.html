@@ -22,41 +22,163 @@
       <div class="kt-card login-card">
         <div class="login-card-body">
           <div class="login-card-header">
-            <h1 id="loginTitle" class="kt-card-title text-xl">{{ i18n.t('login.title') }}</h1>
-            <p class="login-subtitle">{{ i18n.t('login.subtitle') }}</p>
+            <h1 id="loginTitle" class="kt-card-title text-xl">{{ currentTitle() }}</h1>
+            <p class="login-subtitle">{{ currentSubtitle() }}</p>
           </div>
 
-          <form class="kt-card-content login-form" [formGroup]="loginForm" (ngSubmit)="submit()">
-            <app-email-field
-              [control]="loginForm.controls.email"
-              [submitted]="submitted"
-              [label]="i18n.t('login.emailLabel')"
-              [placeholder]="i18n.t('login.emailPlaceholder')"
-            />
-
-            <div class="login-password-group">
-              <app-password-field
-                [control]="loginForm.controls.password"
+          @if (!mfaStepActive()) {
+            <form class="kt-card-content login-form" [formGroup]="loginForm" (ngSubmit)="submitLogin()">
+              <app-email-field
+                [control]="loginForm.controls.email"
                 [submitted]="submitted"
-                id="loginPassword"
-                [label]="i18n.t('login.passwordLabel')"
-                [placeholder]="i18n.t('login.passwordPlaceholder')"
-                autocomplete="current-password"
+                [label]="i18n.t('login.emailLabel')"
+                [placeholder]="i18n.t('login.emailPlaceholder')"
               />
 
-              <a class="login-forgot-password" href="#" aria-disabled="true" (click)="$event.preventDefault()">
-                {{ i18n.t('login.forgotPassword') }}
-              </a>
+              <div class="login-password-group">
+                <app-password-field
+                  [control]="loginForm.controls.password"
+                  [submitted]="submitted"
+                  id="loginPassword"
+                  [label]="i18n.t('login.passwordLabel')"
+                  [placeholder]="i18n.t('login.passwordPlaceholder')"
+                  autocomplete="current-password"
+                />
+
+                <a class="login-forgot-password" href="#" aria-disabled="true" (click)="$event.preventDefault()">
+                  {{ i18n.t('login.forgotPassword') }}
+                </a>
+              </div>
+
+              <button
+                class="kt-btn kt-btn-primary w-full login-submit-button"
+                type="submit"
+                [disabled]="loginLoading()"
+                [attr.aria-busy]="loginLoading()"
+              >
+                @if (loginLoading()) {
+                  <span>{{ i18n.t('login.submitting') }}</span>
+                } @else {
+                  <span>{{ i18n.t('login.submit') }}</span>
+                }
+              </button>
+            </form>
+          } @else {
+            <div class="login-mfa-summary">
+              <div class="login-mfa-badge-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                  <polyline points="22,6 12,13 2,6" />
+                </svg>
+              </div>
+
+              <div class="login-mfa-badge-text">
+                <div class="login-mfa-label">{{ i18n.t('auth.mfa.method') }}</div>
+                <strong class="login-mfa-value">{{ currentMfaMethodLabel() }}</strong>
+
+                @if (currentMfaDestinationMessage()) {
+                  <p class="login-mfa-hint">{{ currentMfaDestinationMessage() }}</p>
+                }
+              </div>
             </div>
 
-            <button class="kt-btn kt-btn-primary w-full login-submit-button" type="submit" [disabled]="loading()" [attr.aria-busy]="loading()">
-              @if (loading()) {
-                <span>{{ i18n.t('login.submitting') }}</span>
-              } @else {
-                <span>{{ i18n.t('login.submit') }}</span>
+            <form class="kt-card-content login-form" [formGroup]="mfaForm" (ngSubmit)="submitMfaCode()">
+              <div id="loginMfaExpiry" class="login-mfa-expiry">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>{{ i18n.t('auth.mfa.expiry') }} <strong>{{ codeExpiry() | mfaTimer }}</strong></span>
+              </div>
+
+              <label class="login-otp-label" for="loginMfaCode">{{ i18n.t('auth.mfa.code') }}</label>
+
+              <input
+                id="loginMfaCode"
+                class="login-otp-input"
+                [ngClass]="otpFieldClasses()"
+                formControlName="code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                [placeholder]="otpPlaceholder"
+                [disabled]="verifyLoading() || resendLoading()"
+                [attr.aria-invalid]="otpFieldState() === 'error'"
+                [attr.aria-describedby]="mfaInlineErrorKey() ? 'loginMfaCodeError' : 'loginMfaExpiry'"
+                (input)="handleOtpInput($event)"
+              />
+
+              @if (mfaInlineErrorKey()) {
+                <p id="loginMfaCodeError" class="login-otp-error" role="alert">
+                  {{ currentInlineMfaError() }}
+                </p>
               }
-            </button>
-          </form>
+
+              <button
+                class="kt-btn kt-btn-primary w-full login-submit-button"
+                type="submit"
+                [disabled]="verifyLoading() || resendLoading()"
+                [attr.aria-busy]="verifyLoading()"
+              >
+                @if (verifyLoading()) {
+                  <span>{{ i18n.t('auth.mfa.verifying') }}</span>
+                } @else {
+                  <span>{{ i18n.t('auth.mfa.verify') }}</span>
+                }
+              </button>
+
+              @if (showEmailResend()) {
+                <div class="login-resend-row">
+                  <p>
+                    {{ i18n.t('auth.mfa.resendPrompt') }}
+                    <button
+                      class="login-resend-button"
+                      type="button"
+                      [disabled]="verifyLoading() || resendLoading() || resendCountdown() > 0"
+                      [attr.aria-busy]="resendLoading()"
+                      (click)="resendEmailCode()"
+                    >
+                      {{ i18n.t('auth.mfa.resendEmail') }}
+                    </button>
+                  </p>
+
+                  @if (showResendCountdown()) {
+                    <div class="login-resend-countdown">
+                      <div class="login-countdown-circle" aria-hidden="true">
+                        <svg viewBox="0 0 28 28">
+                          <circle class="track" cx="14" cy="14" r="11" />
+                          <circle
+                            class="progress"
+                            cx="14"
+                            cy="14"
+                            r="11"
+                            [style.stroke-dasharray]="countdownCircumference"
+                            [style.stroke-dashoffset]="resendCountdownOffset()"
+                          />
+                        </svg>
+                        <span class="number">{{ resendCountdown() }}</span>
+                      </div>
+
+                      <span>{{ i18n.t('auth.mfa.resendAvailableIn', { seconds: resendCountdown() }) }}</span>
+                    </div>
+                  }
+                </div>
+              }
+
+              <button
+                class="login-back-button"
+                type="button"
+                [disabled]="verifyLoading() || resendLoading()"
+                (click)="backToLogin()"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>{{ i18n.t('auth.mfa.backToLogin') }}</span>
+              </button>
+            </form>
+          }
         </div>
       </div>
 
