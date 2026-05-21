@@ -43,6 +43,10 @@ export const permissionGuard: CanActivateFn = (route) => {
       return router.createUrlTree(['/']);
     }),
     catchError(() => {
+      if (!authService.hasToken()) {
+        return of(router.createUrlTree(['/login']));
+      }
+
       notificationService.warning(i18n.t('authorization.feedback.routeDenied'), {
         titleKey: 'alert.title.warning'
       });

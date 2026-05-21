@@ -7352,7 +7352,7 @@ Affinamento Email OTP MFA:
 
 #### TASK-070.7 - Token expiration and forced logout UX
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / Backend
 
@@ -7370,6 +7370,13 @@ Scope indicativo:
 - redirect login;
 - messaggio `Sessione scaduta, effettua nuovamente l accesso`;
 - coprire caso browser lasciato aperto.
+
+Validazione:
+
+- frontend auth layer aggiornato con reader centralizzato del claim `exp`, validazione token in `sessionStorage`, bootstrap timer su refresh, forced logout idempotente e redirect `/login` con messaggio i18n `auth.session.expired` (`it` / `fr` / `en`);
+- `authInterceptor`, `authGuard`, `loginRedirectGuard` e `permissionGuard` riallineati per bloccare token assenti/scaduti, gestire `401` solo sulle API protette ed evitare notifiche duplicate o messaggi impropri durante login/MFA/logout manuale;
+- backend invariato a runtime; aggiunto solo test focused su `/api/auth/me` con JWT expired che conferma `401 Unauthorized`;
+- test reali eseguiti: `cd frontend && npm.cmd test` verde (`71` file, `609` test), `cd frontend && npm.cmd run build` verde con warning preesistenti di budget/`qrcode`, `cd backend && .\\mvnw.cmd -Dtest=AuthControllerTests test` verde (`43` test).
 
 #### TASK-070.8 - Security hardening and audit
 
@@ -7532,6 +7539,7 @@ Stato: TODO
 |---|---|---|
 | 3.22 | 2026-05-21 | Affinamento Email OTP MFA: introdotto template HTML/plain text localizzato per subject/preheader/body via regola temporanea `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, senza placeholder demo/link fittizi/immagini remote; test backend reali verdi (`cd backend && .\\mvnw.cmd test` = `495` test, `0` failure, `0` error). |
 | 3.21 | 2026-05-21 | `TASK-070.6` completato cross-stack: self-service MFA `/my/security`, remember/trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, endpoint/admin UI `USER_MFA`, policy runtime che impone almeno un metodo MFA attivo con default/fallback `EMAIL_OTP` su create/reset, documentazione aggiornata e test reali backend/frontend verdi. |
+| 3.21 | 2026-05-21 | `TASK-070.7` completato cross-stack: frontend auth riallineato con reader locale del claim `exp`, bootstrap timer su refresh, forced logout idempotente su expiry e `401` delle API protette, guard/interceptor aggiornati, i18n `auth.session.expired` `it/fr/en`, backend invariato salvo test focused `/api/auth/me` con JWT expired -> `401`; test reali verdi (`npm.cmd test` = `71` file / `609` test, `npm.cmd run build` OK con warning preesistenti di budget/`qrcode`, `.\\mvnw.cmd -Dtest=AuthControllerTests test` OK `43` test). |
 | 3.20 | 2026-05-20 | `TASK-070.5` completato lato frontend: login Angular aggiornato al flow challenge-based MFA senza token pre-verify, secondo step integrato nella card login con supporto `EMAIL_OTP` / `TOTP`, resend email OTP, pulizia stato MFA in memoria, i18n `it/fr/en` e test/build frontend reali verdi (`npm.cmd test` = `69` files / `568` test, `npm.cmd run build` OK con warning preesistenti di budget e `qrcode` CommonJS). |
 | 3.19 | 2026-05-20 | `TASK-070.4` completato lato backend: aggiunti setup e confirm TOTP compatibili Google Authenticator, provisioning URI `otpauth://totp/...`, verify challenge-based `TOTP` con anti-replay persistito, nessuna nuova migration o libreria QR, e test reali verdi (`AuthControllerTests=35`, `MfaFoundationServiceTests=6`, `HrmBackendApplicationTests=74`, suite completa Maven `477/0/0/0`). |
 | 3.18 | 2026-05-20 | `TASK-070.3` completato lato backend: login challenge-based `EMAIL_OTP` con risposta `MFA_REQUIRED` senza JWT finale, endpoint `POST /api/auth/mfa/email/verify` e `POST /api/auth/mfa/email/resend`, OTP monouso hashato con scadenza/tentativi/cooldown/max resend, riuso SMTP esistente `SmtpConfiguration` (password `passwordEncrypted`), test reali eseguiti (`AuthControllerTests,MfaFoundationServiceTests,HrmBackendApplicationTests` e suite completa Maven) tutti verdi. |

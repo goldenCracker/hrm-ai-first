@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, UrlTree, provideRouter } from '@angular/router';
-import { firstValueFrom, Observable, of } from 'rxjs';
+import { firstValueFrom, Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 import { NotificationService } from '../../shared/feedback/notification.service';
@@ -81,22 +81,54 @@ describe('permissionGuard', () => {
 
     expect(result).toBe(true);
   });
+
+  it('redirects to login without warning when auth state is no longer valid', async () => {
+    await configureTestBed([], {
+      hasToken: false,
+      loadAuthenticatedUser: () => throwError(() => new Error('401'))
+    });
+    const notificationService = TestBed.inject(NotificationService);
+    const router = TestBed.inject(Router);
+    const warningSpy = vi.spyOn(notificationService, 'warning');
+
+    const result = await runGuard({
+      permissionModule: 'users',
+      requiredAction: 'view'
+    });
+
+    expect(result instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(result as UrlTree)).toBe('/login');
+    expect(warningSpy).not.toHaveBeenCalled();
+  });
 });
 
-async function configureTestBed(permissions: readonly string[]) {
+async function configureTestBed(
+  permissions: readonly string[],
+  options: {
+    hasToken?: boolean;
+    loadAuthenticatedUser?: () => Observable<{
+      id: string;
+      tenantId: string;
+      email: string;
+      userType: string;
+      permissions: readonly string[];
+    }>;
+  } = {}
+) {
   await TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       {
         provide: AuthService,
         useValue: {
-          loadAuthenticatedUser: () => of({
+          hasToken: () => options.hasToken ?? true,
+          loadAuthenticatedUser: options.loadAuthenticatedUser ?? (() => of({
             id: 'user-1',
             tenantId: 'tenant-1',
             email: 'qa@example.com',
             userType: 'TENANT_ADMIN',
             permissions
-          })
+          }))
         }
       }
     ]

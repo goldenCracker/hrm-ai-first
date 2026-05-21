@@ -23,6 +23,7 @@ import com.odsoftware.hrm.service.OtpCodeGenerator;
 import com.odsoftware.hrm.service.TotpService;
 import com.odsoftware.hrm.security.HrmUserDetails;
 import com.odsoftware.hrm.security.JwtService;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -37,6 +38,11 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -127,6 +133,9 @@ class AuthControllerTests {
 
 	@Autowired
 	private JwtService jwtService;
+
+	@Autowired
+	private JwtEncoder jwtEncoder;
 
 	@MockitoBean
 	private OtpCodeGenerator otpCodeGenerator;
@@ -876,6 +885,16 @@ class AuthControllerTests {
 	}
 
 	@Test
+	void meWithExpiredTokenReturnsUnauthorized() throws Exception {
+		UserAccount userAccount = saveUser("task0707.me.expired@example.com", VALID_PASSWORD, true, false, true);
+		String expiredToken = issueExpiredToken(userAccount);
+
+		mockMvc.perform(get("/api/auth/me")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void loginWithTenantAdminBootstrapIncludesEmployeeReadAuthority() throws Exception {
 		UserAccount userAccount = saveUser("task0684.employee.read@example.com", VALID_PASSWORD, true, false, true);
 		assignTenantAdminAccess(userAccount);
@@ -1281,6 +1300,20 @@ class AuthControllerTests {
 				userAccount.getUserType().getCode(),
 				Boolean.TRUE.equals(userAccount.getActive()),
 				!Boolean.TRUE.equals(userAccount.getLocked())));
+	}
+
+	private String issueExpiredToken(UserAccount userAccount) {
+		Instant now = Instant.now();
+		JwtClaimsSet claims = JwtClaimsSet.builder()
+				.issuedAt(now.minusSeconds(3600))
+				.expiresAt(now.minusSeconds(60))
+				.subject(userAccount.getEmail().toLowerCase())
+				.claim("userId", userAccount.getId().toString())
+				.claim("tenantId", userAccount.getTenant().getId().toString())
+				.claim("userType", userAccount.getUserType().getCode())
+				.build();
+		JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).type("JWT").build();
+		return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
 	}
 
 	private void provisionConfirmedTotp(UserAccount userAccount, String secret) {
