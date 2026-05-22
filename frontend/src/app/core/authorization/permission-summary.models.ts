@@ -11,7 +11,8 @@ export type PermissionModuleId =
   | 'user-mfa'
   | 'devices'
   | 'holiday-calendars'
-  | 'leave-requests';
+  | 'leave-requests'
+  | 'payroll-documents';
 
 export type PermissionScopeCode = 'PLATFORM' | 'TENANT';
 
@@ -26,7 +27,8 @@ export type PermissionResourceCode =
   | 'USER_MFA'
   | 'DEVICE'
   | 'HOLIDAY_CALENDAR'
-  | 'LEAVE_REQUEST';
+  | 'LEAVE_REQUEST'
+  | 'PAYROLL_DOCUMENT';
 
 export type PermissionCodeAction = 'READ' | 'VIEW' | 'CREATE' | 'UPDATE' | 'DELETE' | 'MANAGE';
 
@@ -56,7 +58,8 @@ export const MODULE_PERMISSION_RESOURCE_MAP: Record<PermissionModuleId, Permissi
   'user-mfa': 'USER_MFA',
   devices: 'DEVICE',
   'holiday-calendars': 'HOLIDAY_CALENDAR',
-  'leave-requests': 'LEAVE_REQUEST'
+  'leave-requests': 'LEAVE_REQUEST',
+  'payroll-documents': 'PAYROLL_DOCUMENT'
 };
 
 export const FROZEN_MODULE_PERMISSION_SUMMARY: ModulePermissionSummary = Object.freeze({
@@ -83,5 +86,6 @@ export function isPermissionModuleId(value: unknown): value is PermissionModuleI
     || value === 'user-mfa'
     || value === 'devices'
     || value === 'holiday-calendars'
-    || value === 'leave-requests';
+    || value === 'leave-requests'
+    || value === 'payroll-documents';
 }

@@ -163,7 +163,11 @@ class MasterDataGovernanceSecurityControllerTests {
 
 	@Test
 	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
-	void masterDataGovernanceSecurityPermissionsCatalogIncludesLeaveRequestPermissions() throws Exception {
+	void masterDataGovernanceSecurityPermissionsCatalogIncludesProtectedModulePermissions() throws Exception {
+		mockMvc.perform(get("/api/master-data/governance-security/permissions?search=TENANT.PAYROLL_DOCUMENT.READ"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[?(@.code=='TENANT.PAYROLL_DOCUMENT.READ')]").exists());
+
 		mockMvc.perform(get("/api/master-data/governance-security/permissions?search=TENANT.LEAVE_REQUEST.READ"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[?(@.code=='TENANT.LEAVE_REQUEST.READ')]").exists());

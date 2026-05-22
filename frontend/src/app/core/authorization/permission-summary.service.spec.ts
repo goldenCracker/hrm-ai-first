@@ -163,6 +163,23 @@ describe('PermissionSummaryService', () => {
     expect(summary.isFrozen).toBe(false);
   });
 
+  it('supports payroll document permissions for self-service document routes', () => {
+    const summary = service.summaryForModule({
+      id: 'user-1',
+      tenantId: 'tenant-1',
+      email: 'qa@example.com',
+      userType: 'TENANT_USER',
+      permissions: ['TENANT.PAYROLL_DOCUMENT.READ']
+    }, 'payroll-documents');
+
+    expect(summary.canView).toBe(true);
+    expect(summary.canCreate).toBe(false);
+    expect(summary.canUpdate).toBe(false);
+    expect(summary.canDelete).toBe(false);
+    expect(summary.hasAnyPermission).toBe(true);
+    expect(summary.isFrozen).toBe(false);
+  });
+
   it('supports user MFA administration permissions', () => {
     const summary = service.summaryForModule({
       id: 'user-1',

@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.29
+Versione: 3.31
 Ultimo aggiornamento: 2026-05-22
 Stato: In avanzamento
 
@@ -7572,7 +7572,7 @@ Fuori scope:
 
 #### TASK-071.3 - Employee My Documents UI foundation
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend
 
@@ -7744,6 +7744,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.31 | 2026-05-22 | `TASK-071.3 - Employee My Documents UI foundation` completato frontend-only: aggiunte route e sidebar `I miei documenti`, pagina read-only dipendente con filtri anno/mese/tipo (`documentType.code/name`), lista documenti, fallback PDF non disponibile con i18n `it/fr/en`, test/build frontend eseguiti con esito positivo e nessuna modifica backend/security. |
 | 3.30 | 2026-05-22 | `TASK-071.2 - Backend document model foundation` completato backend-only: introdotte migration `V54` con rename `payroll_documents -> documents`, dettaglio payroll 1:1, `payroll_document_types`, seed documentali foundation, refactor JPA/repository/service per `EmployeeDocument` e test backend Maven completi eseguiti con successo. |
 | 3.29 | 2026-05-22 | `TASK-071` riallineato dal precedente backlog payroll-only a `My Documents foundation`: aggiunti i subtask `TASK-071.1` analisi documentale, `TASK-071.2` backend model foundation, `TASK-071.3` UI dipendente read-only e `TASK-071.4` amministrazione documenti HR, senza modifiche applicative. |
 | 3.28 | 2026-05-22 | Aggiunto `TASK-081 - A4 QR Asset Label Printing Initial Solution` come task documentale `DONE`: registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione primaria per etichette durevoli e formalizzata la scelta iniziale di stampa A4 con fogli adesivi idonei, senza modifiche backend/frontend/API. |

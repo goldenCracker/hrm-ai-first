@@ -33,6 +33,7 @@ describe('RolePermissionMatrixComponent', () => {
       'MFA utenti',
       'Ruoli',
       'Dispositivi',
+      'Documenti paga',
       'Richieste permessi'
     ]);
   });
@@ -111,6 +112,7 @@ describe('RolePermissionMatrixComponent', () => {
       'MFA utenti',
       'Ruoli',
       'Dispositivi',
+      'Documenti paga',
       'Richieste permessi'
     ]);
   });
@@ -129,7 +131,7 @@ describe('RolePermissionMatrixComponent', () => {
     const inputs = fixture.nativeElement.querySelectorAll('input[type="checkbox"]') as NodeListOf<HTMLInputElement>;
     expect(component.canReset()).toBe(false);
     expect(component.canSave()).toBe(false);
-    expect(inputs.length).toBe(22);
+    expect(inputs.length).toBe(23);
     expect(Array.from(inputs).every((input) => input.disabled === false)).toBe(true);
 
     inputs[1].click();
@@ -203,6 +205,7 @@ describe('RolePermissionMatrixComponent', () => {
       'MFA utenti',
       'Ruoli',
       'Dispositivi',
+      'Documenti paga',
       'Richieste permessi'
     ]);
     expect(fixture.nativeElement.textContent).not.toContain('Permessi');
@@ -457,6 +460,14 @@ function createService(overrides: Partial<RolePermissionMatrixService> = {}): Ro
         tenantId: 'tenant-1',
         code: 'TENANT.DEVICE.DELETE',
         name: 'Device delete',
+        systemPermission: true,
+        active: true
+      },
+      {
+        id: 'permission-payroll-document-read',
+        tenantId: 'tenant-1',
+        code: 'TENANT.PAYROLL_DOCUMENT.READ',
+        name: 'Payroll document read',
         systemPermission: true,
         active: true
       },

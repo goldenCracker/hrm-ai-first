@@ -1,0 +1,171 @@
+<section class="kt-container-fixed py-4 my-documents-page" aria-labelledby="my-documents-title">
+  <div class="my-documents-layout">
+    <header class="my-documents-header">
+      <div class="my-documents-heading">
+        <span class="my-documents-eyebrow">{{ i18n.t('nav.personal') }}</span>
+        <h1 id="my-documents-title" class="my-documents-title">{{ i18n.t('myDocuments.title') }}</h1>
+        <p class="my-documents-subtitle">{{ i18n.t('myDocuments.subtitle') }}</p>
+      </div>
+    </header>
+
+    @if (loading()) {
+      <section class="kt-card my-documents-state" role="status" aria-live="polite">
+        <strong>{{ i18n.t('myDocuments.loading') }}</strong>
+      </section>
+    } @else if (loadError()) {
+      <section class="kt-card my-documents-state my-documents-state--error" role="alert">
+        <strong>{{ i18n.t('myDocuments.errors.load') }}</strong>
+        <app-button
+          variant="secondary"
+          size="sm"
+          icon="ki-filled ki-arrows-circle"
+          [label]="i18n.t('myDocuments.actions.retry')"
+          (pressed)="retry()" />
+      </section>
+    } @else {
+      <section class="kt-card my-documents-card" aria-labelledby="my-documents-list-title">
+        <div class="my-documents-list-toolbar">
+          <div class="my-documents-list-heading">
+            <h2 id="my-documents-list-title" class="my-documents-list-title">
+              {{ i18n.t('myDocuments.list.title') }}
+            </h2>
+            <div class="my-documents-list-meta-row">
+              <p class="my-documents-list-meta">{{ i18n.t('myDocuments.list.subtitle') }}</p>
+              <span class="my-documents-record-count">
+                {{ filteredDocuments().length }} {{ i18n.t('myDocuments.list.results') }}
+              </span>
+            </div>
+          </div>
+
+          <label class="my-documents-table-search">
+            <span class="my-documents-search-label">{{ i18n.t('myDocuments.searchLabel') }}</span>
+            <input
+              class="kt-input my-documents-search-input"
+              type="search"
+              [value]="textFilter()"
+              [placeholder]="i18n.t('myDocuments.searchPlaceholder')"
+              (input)="updateTextFilterFromEvent($event)" />
+          </label>
+        </div>
+
+        <app-filter-panel [activeFilterCount]="activeFilterCount()">
+          <div class="my-documents-filters-panel">
+            <div class="my-documents-filters">
+              <div class="my-documents-filter">
+                <label for="myDocumentsYear">{{ i18n.t('myDocuments.filters.year') }}</label>
+                <select
+                  id="myDocumentsYear"
+                  class="kt-input"
+                  [value]="selectedYear()"
+                  (change)="updateYear($event)">
+                  <option value="">{{ i18n.t('myDocuments.filters.allYears') }}</option>
+                  @for (year of yearOptions(); track year) {
+                    <option [value]="year">{{ year }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="my-documents-filter">
+                <label for="myDocumentsMonth">{{ i18n.t('myDocuments.filters.month') }}</label>
+                <select
+                  id="myDocumentsMonth"
+                  class="kt-input"
+                  [value]="selectedMonth()"
+                  (change)="updateMonth($event)">
+                  <option value="">{{ i18n.t('myDocuments.filters.allMonths') }}</option>
+                  @for (month of monthOptions(); track month) {
+                    <option [value]="month">{{ monthLabel(month) }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="my-documents-filter">
+                <label for="myDocumentsType">{{ i18n.t('myDocuments.filters.type') }}</label>
+                <select
+                  id="myDocumentsType"
+                  class="kt-input"
+                  [value]="selectedType()"
+                  (change)="updateType($event)">
+                  <option value="">{{ i18n.t('myDocuments.filters.allTypes') }}</option>
+                  @for (typeOption of typeOptions(); track typeOption.value) {
+                    <option [value]="typeOption.value">{{ typeOption.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            @if (hasActiveFilters()) {
+              <div class="my-documents-filters-actions">
+                <app-button
+                  variant="outline"
+                  size="sm"
+                  icon="ki-filled ki-cross"
+                  [label]="i18n.t('myDocuments.filters.reset')"
+                  (pressed)="resetFilters()" />
+              </div>
+            }
+          </div>
+        </app-filter-panel>
+
+        @if (documents().length === 0) {
+          <section class="my-documents-state my-documents-state--inline">
+            <strong>{{ i18n.t('myDocuments.empty.all') }}</strong>
+          </section>
+        } @else if (filteredDocuments().length === 0) {
+          <section class="my-documents-state my-documents-state--inline">
+            <strong>{{ i18n.t('myDocuments.empty.filtered') }}</strong>
+          </section>
+        } @else {
+          <div class="my-documents-table-section">
+            <div class="my-documents-table-wrap">
+              <table class="my-documents-table">
+                <thead>
+                  <tr>
+                    <th>{{ i18n.t('myDocuments.columns.documentType') }}</th>
+                    <th>{{ i18n.t('myDocuments.columns.period') }}</th>
+                    <th>{{ i18n.t('myDocuments.columns.filename') }}</th>
+                    <th>{{ i18n.t('myDocuments.columns.publishedAt') }}</th>
+                    <th>{{ i18n.t('myDocuments.columns.uploadedAt') }}</th>
+                    <th>{{ i18n.t('myDocuments.columns.status') }}</th>
+                    <th>{{ i18n.t('myDocuments.columns.actions') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (document of filteredDocuments(); track trackDocument($index, document)) {
+                    <tr>
+                      <td>{{ documentTypeLabel(document) }}</td>
+                      <td>{{ periodLabel(document) }}</td>
+                      <td>{{ originalFilename(document) }}</td>
+                      <td>{{ publishedLabel(document) }}</td>
+                      <td>{{ uploadedLabel(document) }}</td>
+                      <td>
+                        <span
+                          class="my-documents-status"
+                          [class.my-documents-status--published]="statusTone(document) === 'published'"
+                          [class.my-documents-status--draft]="statusTone(document) === 'draft'">
+                          {{ statusLabel(document) }}
+                        </span>
+                      </td>
+                      <td class="my-documents-actions">
+                        <app-button
+                          variant="outline"
+                          size="sm"
+                          icon="ki-filled ki-eye"
+                          [label]="i18n.t('myDocuments.actions.openPdf')"
+                          [disabled]="true" />
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <p class="my-documents-note">
+              {{ i18n.t('myDocuments.pdf.unavailable') }}
+            </p>
+          </div>
+        }
+      </section>
+    }
+  </div>
+</section>

@@ -154,7 +154,8 @@ export class PermissionSummaryService {
       || value === 'USER_MFA'
       || value === 'DEVICE'
       || value === 'HOLIDAY_CALENDAR'
-      || value === 'LEAVE_REQUEST';
+      || value === 'LEAVE_REQUEST'
+      || value === 'PAYROLL_DOCUMENT';
   }
 
   private isPermissionCodeAction(value: string): value is PermissionCodeAction {

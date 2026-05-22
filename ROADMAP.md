@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.32
+Versione: 3.34
 Ultimo aggiornamento: 2026-05-22
 Stato: In avanzamento
 
@@ -201,7 +201,8 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-070.9` completato cross-stack: aggiunto flag tenant `mfaRequired`, introdotto `MfaPolicyService` backend come punto unico di verita per MFA effettiva tenant/elevated user-role, completata la matrix frontend `USER_MFA`, mantenuti i matcher security admin MFA dedicati; fix QA successivo applicato al contract login per restituire `AUTH_MFA_SETUP_REQUIRED` quando la policy MFA blocca un account privo di metodi MFA attivi, con frontend login riallineato e test reali backend/frontend eseguiti.
 - `TASK-070.10` completato come QA cross-stack auth/security: eseguite regressioni reali backend/frontend su login senza MFA, `EMAIL_OTP`, `TOTP`, OTP errato/scaduto/riusato, token scaduto, route/API protette, build/test completi e registrato esito `PASS WITH NOTES` in `docs/qa/QA-REPORTS.md`.
 - `TASK-070.11` completato cross-stack: introdotto il picker metodo MFA login senza partial JWT, riusando `auth_mfa_challenges` con challenge `METHOD_SELECTION`, endpoint pubblico `POST /api/auth/mfa/select`, step UI Angular dedicato per utenti con piu metodi, i18n `it/fr/en` e test reali backend/frontend/build eseguiti.
-- Prossimo passo operativo: `TASK-071.3 - Employee My Documents UI foundation`.
+- `TASK-071.3` completato frontend-only: sezione dipendente `I miei documenti` read-only con route/menu dedicati, filtri anno/mese/tipo (`documentType.code/name`), lista documenti e fallback PDF non disponibile con i18n `it/fr/en`, senza modifiche backend/security.
+- Prossimo passo operativo: `TASK-071.4 - HR document administration foundation`.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
 - `TASK-071.2` completato backend-only: introdotta la foundation documentale generale con migration `V54`, rename `payroll_documents -> documents`, dettaglio payroll 1:1, `payroll_document_types`, seed default, refactor JPA/repository/service e compatibilita read preservata su `/api/core-hr/payroll-documents`.
@@ -522,6 +523,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.34 | 2026-05-22 | `TASK-071.3 - Employee My Documents UI foundation` completato frontend-only: aggiunte route/menu dipendente `I miei documenti`, filtri anno/mese/tipo (`documentType.code/name`), lista read-only con stati loading/empty/error e fallback PDF non disponibile, i18n `it/fr/en`, build/test frontend reali verdi e prossimo passo operativo spostato a `TASK-071.4`. |
 | 3.33 | 2026-05-22 | `TASK-071.2 - Backend document model foundation` completato backend-only: introdotta `V54` con rename `payroll_documents -> documents`, specializzazione payroll 1:1, seed `document_types`/`payroll_document_types`, refactor JPA/service per `EmployeeDocument`, compatibilita read preservata su `/api/core-hr/payroll-documents` e prossimo passo operativo spostato a `TASK-071.3`. |
 | 3.32 | 2026-05-22 | `TASK-071` riallineato a `My Documents foundation`: il primo subtask `TASK-071.1` consolida l analisi documentale del passaggio da `PayrollDocument` a modello generale `I miei documenti`, prima della foundation backend e delle UI. |
 | 3.31 | 2026-05-22 | Aggiunto `TASK-081` come task documentale completato: registrata la scelta iniziale di stampa QR asset su fogli A4 adesivi idonei e lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli. |

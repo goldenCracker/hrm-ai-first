@@ -30,6 +30,7 @@ describe('AppSidebarComponent', () => {
                 'TENANT.MASTER_DATA.READ',
                 'TENANT.DEVICE.READ',
                 'TENANT.LEAVE_REQUEST.READ',
+                'TENANT.PAYROLL_DOCUMENT.READ',
                 'TENANT.HOLIDAY_CALENDAR.READ',
                 'PLATFORM.TENANT.READ',
                 'TENANT.COMPANY_PROFILE.READ',
@@ -47,7 +48,8 @@ describe('AppSidebarComponent', () => {
             path: 'my',
             children: [
               { path: 'security', component: DummyRouteComponent },
-              { path: 'leave-requests', component: DummyRouteComponent }
+              { path: 'leave-requests', component: DummyRouteComponent },
+              { path: 'documents', component: DummyRouteComponent }
             ]
           },
           {
@@ -93,6 +95,7 @@ describe('AppSidebarComponent', () => {
     expect(compiled.textContent).toContain('Dati di base');
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/security"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/leave-requests"]')).toBeTruthy();
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/documents"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/devices"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/leave-requests/overview"]')).toBeTruthy();
@@ -199,7 +202,8 @@ describe('AppSidebarComponent', () => {
             path: 'my',
             children: [
               { path: 'security', component: DummyRouteComponent },
-              { path: 'leave-requests', component: DummyRouteComponent }
+              { path: 'leave-requests', component: DummyRouteComponent },
+              { path: 'documents', component: DummyRouteComponent }
             ]
           },
           {

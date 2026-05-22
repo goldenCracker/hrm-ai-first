@@ -99,6 +99,7 @@ describe('app routes', () => {
     const leaveRequestsRoute = findRoute(myChildren, 'leave-requests');
     const leaveRequestsCreateRoute = findRoute(myChildren, 'leave-requests/new');
     const leaveRequestsEditRoute = findRoute(myChildren, 'leave-requests/:id/edit');
+    const myDocumentsRoute = findRoute(myChildren, 'documents');
 
     expect(securityRoute?.data).toBeUndefined();
     expect(leaveRequestsRoute?.data).toEqual({
@@ -113,6 +114,10 @@ describe('app routes', () => {
       permissionModule: 'leave-requests',
       requiredAction: 'update',
       formMode: 'edit'
+    });
+    expect(myDocumentsRoute?.data).toEqual({
+      permissionModule: 'payroll-documents',
+      requiredAction: 'view'
     });
   });
 });
