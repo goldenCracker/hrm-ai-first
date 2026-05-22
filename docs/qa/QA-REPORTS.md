@@ -6,6 +6,51 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-070.10 - QA regression authentication/security
+
+- Data: 2026-05-22
+- Branch: `task-070-10-qa-regression-authentication-security`
+- Task collegato: TASK-070.10 - QA regression authentication/security
+- Modello consigliato nel prompt operativo: GPT-5.3 Codex
+- Area verificata:
+  - `backend/src/test/java/com/odsoftware/hrm/AuthControllerTests.java`
+  - `backend/src/test/java/com/odsoftware/hrm/MfaFoundationServiceTests.java`
+  - `frontend/src/app/core/auth/auth.service.ts`
+  - `frontend/src/app/core/auth/auth.service.spec.ts`
+  - `frontend/src/app/core/auth/auth.guard.spec.ts`
+  - `frontend/src/app/core/auth/auth.interceptor.spec.ts`
+  - `frontend/src/app/core/authorization/permission.guard.ts`
+  - `frontend/src/app/core/authorization/permission.guard.spec.ts`
+  - `frontend/src/app/features/login/login.component.spec.ts`
+  - `frontend/src/app/app.routes.ts`
+- Analisi eseguita:
+  - verificato il percorso di login diretto senza MFA quando non si applicano policy MFA, con emissione JWT immediata;
+  - verificato il percorso login con `EMAIL_OTP`, inclusi challenge creation, verifica positiva, codice errato, challenge scaduta, riuso challenge consumata, resend con rotazione OTP, cooldown resend, limite resend e trusted device con revoca su logout;
+  - verificato il percorso login con `TOTP`, inclusi challenge `TOTP`, verifica positiva e blocco replay nello stesso time-step su challenge successiva;
+  - verificato lato backend che `/api/auth/me` ritorna `401 Unauthorized` senza JWT o con JWT scaduto e che gli endpoint protetti mantengono `403 Forbidden` in assenza del permesso richiesto anche con token valido;
+  - verificato lato frontend che `AuthService` forza logout su scadenza `exp`, ripristina il timer da sessione esistente, invalida token malformati/without-exp e mostra feedback sessione scaduta una sola volta;
+  - verificato lato frontend che `authGuard`, `permissionGuard` e `authInterceptor` bloccano route/API protette quando il token non e piu valido e reindirizzano a `/login` senza warning spurio nei casi di sessione non piu valida;
+  - verificato che la UI login mantiene separati gli step `LOGIN` e `MFA_REQUIRED`, gestisce messaggio dedicato `AUTH_MFA_SETUP_REQUIRED`, mostra l errore inline per OTP non valido/scaduto e limita il resend ai soli challenge `EMAIL_OTP`.
+- Patch applicata:
+  - nessuna modifica funzionale backend/frontend;
+  - aggiornato solo il registro QA `docs/qa/QA-REPORTS.md`.
+- Comandi eseguiti:
+  - `git status --short --branch`
+  - `git log --oneline -5`
+  - `cd backend && .\mvnw.cmd test`
+  - `cd frontend && npm.cmd test -- --watch=false`
+  - `cd frontend && npm.cmd run build`
+- Esiti reali:
+  - backend test: `BUILD SUCCESS`, `514` test eseguiti, `0` failure, `0` error, `0` skipped;
+  - backend auth regression focus: `AuthControllerTests` verde, `57` test eseguiti, `0` failure, `0` error, `0` skipped;
+  - frontend test: OK, `71` file test passed, `612` test passed;
+  - frontend build: OK con warning noti su initial bundle budget (`3.02 MB`, +`1.02 MB` oltre budget), lieve superamento budget SCSS `my-leave-requests.component.scss` (`20.05 kB`) e dipendenza CommonJS `qrcode`.
+- Limiti/note:
+  - non e stata eseguita validazione browser manuale interattiva end-to-end con sessione reale lasciata aperta fino alla scadenza; il comportamento e stato verificato tramite test automatici frontend su timer `exp`, guard e interceptor;
+  - non e stata eseguita verifica manuale della consegna email OTP su infrastruttura SMTP reale; la regressione copre il flusso backend/frontend e la generazione challenge, non la deliverability esterna;
+  - nei log backend restano warning ambiente non bloccanti gia noti (`'D' n est pas reconnu...`, Mockito/ByteBuddy dynamic agent, warning Flyway su H2 piu recente della versione verificata).
+- Stato finale: PASS WITH NOTES
+
 ### TASK-068.20 - QA mirata HolidayCalendar non escluso nel calcolo durata LeaveRequest
 
 - Data: 2026-05-19
