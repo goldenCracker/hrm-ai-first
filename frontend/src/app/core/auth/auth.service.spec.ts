@@ -7,6 +7,7 @@ import {
   AuthenticatedLoginResponse,
   MfaRequiredLoginResponse,
   MfaStatusResponse,
+  MfaMethod,
   MfaTotpSetupResponse
 } from './auth.models';
 import { AuthService } from './auth.service';
@@ -236,6 +237,27 @@ describe('AuthService', () => {
     request.flush(resentChallengeResponse);
   });
 
+  it('stores the selected MFA challenge after method selection', () => {
+    const authService = TestBed.inject(AuthService);
+
+    authService.login('user@example.com', 'Secret1!').subscribe();
+    httpTestingController.expectOne('/api/auth/login').flush(mfaMethodSelectionResponse());
+
+    authService.selectMfaMethod('selection-challenge-id', 'TOTP').subscribe((response) => {
+      expect(response).toEqual(totpMfaChallengeResponse());
+      expect(authService.getAccessToken()).toBeNull();
+      expect(authService.getPendingMfaChallenge()).toEqual(totpMfaChallengeResponse().mfaChallenge);
+    });
+
+    const request = httpTestingController.expectOne('/api/auth/mfa/select');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      challengeId: 'selection-challenge-id',
+      method: 'TOTP'
+    });
+    request.flush(totpMfaChallengeResponse());
+  });
+
   it('loads authenticated user from me endpoint', () => {
     const authService = TestBed.inject(AuthService);
     sessionStorage.setItem('hrm.accessToken', validAccessToken);
@@ -388,10 +410,50 @@ function emailMfaChallengeResponse(): MfaRequiredLoginResponse {
     mfaChallenge: {
       challengeId: 'challenge-id',
       method: 'EMAIL_OTP',
+      availableMethods: [mfaMethodOption('EMAIL_OTP', 'u***@example.com')],
       expiresAt: '2026-05-20T09:30:00Z',
       resendAvailableAt: '2026-05-20T09:00:30Z',
       destinationMasked: 'u***@example.com'
     }
+  };
+}
+
+function totpMfaChallengeResponse(): MfaRequiredLoginResponse {
+  return {
+    ...emailMfaChallengeResponse(),
+    mfaChallenge: {
+      challengeId: 'totp-challenge-id',
+      method: 'TOTP',
+      availableMethods: [mfaMethodOption('TOTP')],
+      expiresAt: '2026-05-20T09:30:00Z',
+      resendAvailableAt: null,
+      destinationMasked: null
+    }
+  };
+}
+
+function mfaMethodSelectionResponse(): MfaRequiredLoginResponse {
+  return {
+    ...emailMfaChallengeResponse(),
+    mfaChallenge: {
+      challengeId: 'selection-challenge-id',
+      method: null,
+      availableMethods: [
+        mfaMethodOption('EMAIL_OTP', 'u***@example.com'),
+        mfaMethodOption('TOTP', null, true)
+      ],
+      expiresAt: '2026-05-20T09:30:00Z',
+      resendAvailableAt: null,
+      destinationMasked: null
+    }
+  };
+}
+
+function mfaMethodOption(method: MfaMethod, destinationMasked: string | null = null, recommended = false) {
+  return {
+    method,
+    destinationMasked,
+    recommended
   };
 }
 

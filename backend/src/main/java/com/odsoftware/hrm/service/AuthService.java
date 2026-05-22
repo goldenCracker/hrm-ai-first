@@ -9,6 +9,8 @@ import com.odsoftware.hrm.dto.auth.LoginResponse;
 import com.odsoftware.hrm.dto.auth.MfaChallengeResponse;
 import com.odsoftware.hrm.dto.auth.MfaEmailResendRequest;
 import com.odsoftware.hrm.dto.auth.MfaEmailVerifyRequest;
+import com.odsoftware.hrm.dto.auth.MfaMethodOptionResponse;
+import com.odsoftware.hrm.dto.auth.MfaMethodSelectRequest;
 import com.odsoftware.hrm.dto.auth.MfaTotpConfirmRequest;
 import com.odsoftware.hrm.dto.auth.MfaTotpConfirmResponse;
 import com.odsoftware.hrm.dto.auth.MfaTotpSetupResponse;
@@ -59,10 +61,12 @@ public class AuthService {
 	private static final String ACCOUNT_LOCKED_CODE = "AUTH_ACCOUNT_LOCKED";
 	private static final String MFA_SETUP_REQUIRED_CODE = "AUTH_MFA_SETUP_REQUIRED";
 	private static final String MFA_INVALID_CODE = "AUTH_MFA_INVALID";
+	private static final String MFA_NOT_AVAILABLE_CODE = "AUTH_MFA_NOT_AVAILABLE";
 	private static final String AUTHENTICATED_STATUS = "AUTHENTICATED";
 	private static final String MFA_REQUIRED_STATUS = "MFA_REQUIRED";
 	private static final String MFA_METHOD_EMAIL_OTP = "EMAIL_OTP";
 	private static final String MFA_METHOD_TOTP = "TOTP";
+	private static final String MFA_REASON_METHOD_SELECTION = "METHOD_SELECTION";
 	private static final String TOTP_ALGORITHM = "SHA1";
 	private static final String TOKEN_TYPE = "Bearer";
 	private static final String USER_TYPE_AUTHORITY_PREFIX = "USER_TYPE_";
@@ -82,6 +86,7 @@ public class AuthService {
 	private static final String MFA_REASON_REUSE_ATTEMPT = "REUSE_ATTEMPT";
 	private static final String MFA_REASON_ATTEMPTS_LIMIT_REACHED = "ATTEMPTS_LIMIT_REACHED";
 	private static final String MFA_REASON_RESEND_NOT_ALLOWED = "RESEND_NOT_ALLOWED";
+	private static final String MFA_METHOD_NOT_AVAILABLE_MESSAGE = "Requested MFA method is not available for this account";
 
 	private final AuthenticationManager authenticationManager;
 	private final JwtService jwtService;
@@ -181,12 +186,12 @@ public class AuthService {
 				finalizeSuccessfulLogin(userAccount, LOGIN_REASON_TRUSTED_DEVICE, clientIp, userAgent);
 				return authenticatedLoginResponse(userDetails);
 			}
-			if (mfaUserState.totpChallengeAllowed()) {
-				return createTotpChallengeResponse(userAccount, servletRequest, clientIp, userAgent);
+			List<MfaMethodOptionResponse> availableMethods = buildAvailableMfaMethods(userAccount, mfaUserState);
+			if (availableMethods.size() > 1) {
+				return createMethodSelectionChallengeResponse(userAccount, availableMethods, clientIp, userAgent);
 			}
-			if (mfaUserState.emailChallengeAllowed()) {
-				validateMfaEmailOtpConfiguration();
-				return createEmailOtpChallengeResponse(userAccount, servletRequest, clientIp, userAgent);
+			if (availableMethods.size() == 1) {
+				return createSelectedMethodChallengeResponse(userAccount, availableMethods.get(0).method(), clientIp, userAgent);
 			}
 			securityAuditService.logLoginFailure(userAccount, email, LOGIN_REASON_MFA_NOT_AVAILABLE, clientIp, userAgent);
 			throw mfaSetupRequired();
@@ -330,10 +335,42 @@ public class AuthService {
 			return mfaRequiredLoginResponse(
 					challenge,
 					MFA_METHOD_EMAIL_OTP,
+					List.of(emailMethodOption(challenge.getUserAccount())),
 					challenge.getUserAccount().getEmail(),
 					mfaEmailOtpProperties.resendCooldownSeconds());
 		} catch (InvalidRequestException | ResourceNotFoundException exception) {
 			handleMfaFailure(request.challengeId(), null, null, exception);
+			throw invalidMfaFailure();
+		}
+	}
+
+	@Transactional(noRollbackFor = {InvalidRequestException.class, AuthenticationFailedException.class})
+	public LoginResponse selectMfaMethod(MfaMethodSelectRequest request, HttpServletRequest servletRequest) {
+		if (request == null || request.challengeId() == null) {
+			throw invalidMfaFailure();
+		}
+
+		String clientIp = extractClientIp(servletRequest);
+		String userAgent = extractUserAgent(servletRequest);
+		OffsetDateTime now = OffsetDateTime.now();
+		try {
+			String selectedMethod = normalizeSelectedMfaMethod(request.method());
+			MfaChallenge selectionChallenge = mfaFoundationService.requirePendingMethodSelectionChallenge(request.challengeId(), now);
+			UserAccount userAccount = selectionChallenge.getUserAccount();
+			MfaUserState mfaUserState = mfaFoundationService.resolveUserState(userAccount);
+			List<MfaMethodOptionResponse> availableMethods = buildAvailableMfaMethods(userAccount, mfaUserState);
+			if (availableMethods.stream().noneMatch(method -> selectedMethod.equals(method.method()))) {
+				securityAuditService.logMfaFailure(selectionChallenge, LOGIN_REASON_MFA_NOT_AVAILABLE, clientIp, userAgent);
+				throw mfaMethodNotAvailable();
+			}
+
+			mfaFoundationService.consumeMethodSelectionChallenge(selectionChallenge.getId(), now);
+			mfaFoundationService.invalidateOpenChallenges(userAccount.getId(), now);
+			return createSelectedMethodChallengeResponse(userAccount, selectedMethod, clientIp, userAgent);
+		} catch (AuthenticationFailedException exception) {
+			throw exception;
+		} catch (InvalidRequestException | ResourceNotFoundException exception) {
+			handleMfaFailure(request.challengeId(), clientIp, userAgent, exception);
 			throw invalidMfaFailure();
 		}
 	}
@@ -361,7 +398,6 @@ public class AuthService {
 
 	private LoginResponse createEmailOtpChallengeResponse(
 			UserAccount userAccount,
-			HttpServletRequest servletRequest,
 			String clientIp,
 			String userAgent) {
 		OffsetDateTime now = OffsetDateTime.now();
@@ -378,12 +414,16 @@ public class AuthService {
 				userAgent);
 		mfaEmailSender.sendLoginEmailOtp(userAccount, otpCode, expiresAt);
 		securityAuditService.logMfaChallengeCreated(challenge, MFA_REASON_EMAIL_OTP, clientIp, userAgent);
-		return mfaRequiredLoginResponse(challenge, MFA_METHOD_EMAIL_OTP, userAccount.getEmail(), mfaEmailOtpProperties.resendCooldownSeconds());
+		return mfaRequiredLoginResponse(
+				challenge,
+				MFA_METHOD_EMAIL_OTP,
+				List.of(emailMethodOption(userAccount)),
+				userAccount.getEmail(),
+				mfaEmailOtpProperties.resendCooldownSeconds());
 	}
 
 	private LoginResponse createTotpChallengeResponse(
 			UserAccount userAccount,
-			HttpServletRequest servletRequest,
 			String clientIp,
 			String userAgent) {
 		validateTotpConfiguration();
@@ -398,7 +438,46 @@ public class AuthService {
 				clientIp,
 				userAgent);
 		securityAuditService.logMfaChallengeCreated(challenge, MFA_REASON_TOTP, clientIp, userAgent);
-		return mfaRequiredLoginResponse(challenge, MFA_METHOD_TOTP, null, 0);
+		return mfaRequiredLoginResponse(
+				challenge,
+				MFA_METHOD_TOTP,
+				List.of(totpMethodOption()),
+				null,
+				0);
+	}
+
+	private LoginResponse createMethodSelectionChallengeResponse(
+			UserAccount userAccount,
+			List<MfaMethodOptionResponse> availableMethods,
+			String clientIp,
+			String userAgent) {
+		OffsetDateTime now = OffsetDateTime.now();
+		mfaFoundationService.invalidateOpenChallenges(userAccount.getId(), now);
+		MfaChallenge challenge = mfaFoundationService.createLoginChallenge(
+				userAccount.getId(),
+				MfaChallengeType.METHOD_SELECTION,
+				null,
+				1,
+				now.plusSeconds(resolveMethodSelectionTtlSeconds()),
+				clientIp,
+				userAgent);
+		securityAuditService.logMfaChallengeCreated(challenge, MFA_REASON_METHOD_SELECTION, clientIp, userAgent);
+		return mfaRequiredLoginResponse(challenge, null, availableMethods, null, 0);
+	}
+
+	private LoginResponse createSelectedMethodChallengeResponse(
+			UserAccount userAccount,
+			String selectedMethod,
+			String clientIp,
+			String userAgent) {
+		if (MFA_METHOD_EMAIL_OTP.equals(selectedMethod)) {
+			validateMfaEmailOtpConfiguration();
+			return createEmailOtpChallengeResponse(userAccount, clientIp, userAgent);
+		}
+		if (MFA_METHOD_TOTP.equals(selectedMethod)) {
+			return createTotpChallengeResponse(userAccount, clientIp, userAgent);
+		}
+		throw mfaMethodNotAvailable();
 	}
 
 	private LoginResponse authenticatedLoginResponse(HrmUserDetails userDetails) {
@@ -414,6 +493,7 @@ public class AuthService {
 	private LoginResponse mfaRequiredLoginResponse(
 			MfaChallenge challenge,
 			String method,
+			List<MfaMethodOptionResponse> availableMethods,
 			String destinationEmail,
 			int resendCooldownSeconds) {
 		OffsetDateTime resendAvailableAt = challenge.getLastSentAt() == null
@@ -422,6 +502,7 @@ public class AuthService {
 		MfaChallengeResponse mfaChallengeResponse = new MfaChallengeResponse(
 				challenge.getId(),
 				method,
+				availableMethods,
 				challenge.getExpiresAt(),
 				resendAvailableAt,
 				destinationEmail == null ? null : maskEmail(destinationEmail));
@@ -432,6 +513,39 @@ public class AuthService {
 				0,
 				null,
 				mfaChallengeResponse);
+	}
+
+	private List<MfaMethodOptionResponse> buildAvailableMfaMethods(UserAccount userAccount, MfaUserState mfaUserState) {
+		if (!mfaUserState.mfaRequired()) {
+			return List.of();
+		}
+
+		List<MfaMethodOptionResponse> methods = new java.util.ArrayList<>();
+		if (mfaUserState.emailChallengeAllowed()) {
+			methods.add(emailMethodOption(userAccount));
+		}
+		if (mfaUserState.totpChallengeAllowed()) {
+			methods.add(totpMethodOption());
+		}
+		return List.copyOf(methods);
+	}
+
+	private MfaMethodOptionResponse emailMethodOption(UserAccount userAccount) {
+		return new MfaMethodOptionResponse(
+				MFA_METHOD_EMAIL_OTP,
+				maskEmail(userAccount.getEmail()),
+				false);
+	}
+
+	private MfaMethodOptionResponse totpMethodOption() {
+		return new MfaMethodOptionResponse(
+				MFA_METHOD_TOTP,
+				null,
+				true);
+	}
+
+	private long resolveMethodSelectionTtlSeconds() {
+		return Math.max(mfaEmailOtpProperties.ttlSeconds(), mfaTotpProperties.challengeTtlSeconds());
 	}
 
 	private HrmUserDetails authenticate(String email, String password, UserAccount userAccount, String clientIp, String userAgent) {
@@ -575,6 +689,17 @@ public class AuthService {
 		String normalized = totpCode.trim();
 		if (normalized.length() != mfaTotpProperties.digits() || !normalized.chars().allMatch(Character::isDigit)) {
 			throw invalidMfaFailure();
+		}
+		return normalized;
+	}
+
+	private String normalizeSelectedMfaMethod(String method) {
+		if (method == null) {
+			throw mfaMethodNotAvailable();
+		}
+		String normalized = method.trim().toUpperCase(Locale.ROOT);
+		if (!MFA_METHOD_EMAIL_OTP.equals(normalized) && !MFA_METHOD_TOTP.equals(normalized)) {
+			throw mfaMethodNotAvailable();
 		}
 		return normalized;
 	}
@@ -740,5 +865,9 @@ public class AuthService {
 
 	private AuthenticationFailedException mfaSetupRequired() {
 		return new AuthenticationFailedException(MFA_SETUP_REQUIRED_MESSAGE, MFA_SETUP_REQUIRED_CODE);
+	}
+
+	private AuthenticationFailedException mfaMethodNotAvailable() {
+		return new AuthenticationFailedException(MFA_METHOD_NOT_AVAILABLE_MESSAGE, MFA_NOT_AVAILABLE_CODE);
 	}
 }

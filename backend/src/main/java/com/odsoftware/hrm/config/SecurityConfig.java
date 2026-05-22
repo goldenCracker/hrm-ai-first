@@ -63,6 +63,7 @@ public class SecurityConfig {
 								"/api/auth/login",
 								"/api/auth/mfa/email/verify",
 								"/api/auth/mfa/email/resend",
+								"/api/auth/mfa/select",
 								"/api/auth/mfa/totp/verify",
 								"/v3/api-docs/**",
 								"/swagger-ui/**",

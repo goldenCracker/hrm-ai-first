@@ -8,6 +8,7 @@ import {
   LoginResponse,
   MfaChallenge,
   MfaMethod,
+  MfaMethodOption,
   isAuthenticatedLoginResponse,
   isMfaRequiredLoginResponse
 } from '../../core/auth/auth.models';
@@ -21,9 +22,10 @@ import { PasswordFieldComponent } from '../../shared/form-fields/password-field.
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { MfaTimerPipe } from './mfa-timer.pipe';
 
-type MfaErrorContext = 'verify' | 'resend';
+type MfaErrorContext = 'select' | 'verify' | 'resend';
 type NotificationKind = 'danger' | 'warning';
 type OtpFieldState = 'default' | 'error' | 'success';
+type LoginPhase = 'credentials' | 'picker' | 'code';
 
 @Component({
   selector: 'app-login',
@@ -78,16 +80,28 @@ export class LoginComponent implements OnInit, OnDestroy {
   protected submitted = false;
   protected mfaSubmitted = false;
   protected readonly loginLoading = signal(false);
+  protected readonly selectMethodLoading = signal(false);
   protected readonly verifyLoading = signal(false);
   protected readonly resendLoading = signal(false);
   protected readonly resendCountdown = signal(LoginComponent.resendDurationSeconds);
   protected readonly codeExpiry = signal(LoginComponent.codeExpiryDurationSeconds);
   protected readonly mfaChallenge = signal<MfaChallenge | null>(this.authService.getPendingMfaChallenge());
-  protected readonly mfaStepActive = computed(() => this.mfaChallenge() !== null);
+  protected readonly selectedMfaMethod = signal<MfaMethod | null>(null);
+  protected readonly availableMfaMethods = computed(() => this.mfaChallenge()?.availableMethods ?? []);
+  protected readonly currentPhase = computed<LoginPhase>(() => {
+    const challenge = this.mfaChallenge();
+    if (!challenge) {
+      return 'credentials';
+    }
+    return this.shouldShowMethodPicker(challenge) ? 'picker' : 'code';
+  });
+  protected readonly mfaStepActive = computed(() => this.currentPhase() !== 'credentials');
+  protected readonly methodPickerActive = computed(() => this.currentPhase() === 'picker');
+  protected readonly mfaCodeStepActive = computed(() => this.currentPhase() === 'code');
   protected readonly countdownCircumference = LoginComponent.countdownCircumferenceValue;
   protected readonly otpFieldState = signal<OtpFieldState>('default');
   protected readonly mfaInlineErrorKey = signal<I18nKey | null>(null);
-  protected readonly otpPlaceholder = '— — — — — —';
+  protected readonly otpPlaceholder = '- - - - - -';
   protected readonly languageOptions: ReadonlyArray<{ readonly code: LanguageCode; readonly label: string }> = [
     { code: 'it', label: 'Italiano' },
     { code: 'fr', label: 'Francais' },
@@ -95,9 +109,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   ];
 
   ngOnInit(): void {
-    if (this.mfaChallenge()) {
-      this.activateMfaTimers(this.mfaChallenge());
-    }
+    this.syncChallengeState(this.mfaChallenge());
   }
 
   ngOnDestroy(): void {
@@ -167,6 +179,30 @@ export class LoginComponent implements OnInit, OnDestroy {
       });
   }
 
+  protected selectMfaMethod(method: MfaMethod): void {
+    if (this.selectMethodLoading()) {
+      return;
+    }
+    this.selectedMfaMethod.set(method);
+  }
+
+  protected submitMfaMethodSelection(): void {
+    const challenge = this.mfaChallenge();
+    const method = this.selectedMfaMethod();
+    if (!challenge || !this.methodPickerActive() || method === null) {
+      return;
+    }
+
+    this.clearInlineMfaFeedback();
+    this.selectMethodLoading.set(true);
+    this.authService.selectMfaMethod(challenge.challengeId, method)
+      .pipe(finalize(() => this.selectMethodLoading.set(false)))
+      .subscribe({
+        next: (response) => this.handleLoginResponse(response),
+        error: (error) => this.handleMfaError(error, 'select')
+      });
+  }
+
   protected resendEmailCode(): void {
     const challenge = this.mfaChallenge();
     if (!challenge || challenge.method !== 'EMAIL_OTP' || this.resendCountdown() > 0) {
@@ -195,6 +231,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   protected backToLogin(): void {
     this.authService.clearMfaChallenge();
     this.mfaChallenge.set(null);
+    this.selectedMfaMethod.set(null);
     this.mfaSubmitted = false;
     this.mfaForm.reset();
     this.clearInlineMfaFeedback();
@@ -220,19 +257,31 @@ export class LoginComponent implements OnInit, OnDestroy {
   }
 
   protected currentTitle(): string {
-    return this.i18n.t(this.mfaStepActive() ? 'auth.mfa.title' : 'login.title');
+    return this.i18n.t(
+      this.currentPhase() === 'picker'
+        ? 'auth.mfa.picker.title'
+        : this.currentPhase() === 'code'
+          ? 'auth.mfa.title'
+          : 'login.title'
+    );
   }
 
   protected currentSubtitle(): string {
-    return this.i18n.t(this.mfaStepActive() ? 'auth.mfa.subtitle' : 'login.subtitle');
+    return this.i18n.t(
+      this.currentPhase() === 'picker'
+        ? 'auth.mfa.picker.subtitle'
+        : this.currentPhase() === 'code'
+          ? 'auth.mfa.subtitle'
+          : 'login.subtitle'
+    );
   }
 
   protected currentMfaMethodLabel(): string {
-    const challenge = this.mfaChallenge();
-    if (!challenge) {
+    const method = this.mfaChallenge()?.method;
+    if (!method) {
       return '';
     }
-    return this.i18n.t(this.resolveMethodMessageKey(challenge.method));
+    return this.i18n.t(this.resolveMethodMessageKey(method));
   }
 
   protected currentMfaDestinationMessage(): string {
@@ -244,7 +293,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   }
 
   protected showEmailResend(): boolean {
-    return this.mfaChallenge()?.method === 'EMAIL_OTP';
+    return this.mfaCodeStepActive() && this.mfaChallenge()?.method === 'EMAIL_OTP';
   }
 
   protected showResendCountdown(): boolean {
@@ -265,6 +314,19 @@ export class LoginComponent implements OnInit, OnDestroy {
       'otp-error': this.otpFieldState() === 'error',
       'otp-success': this.otpFieldState() === 'success'
     };
+  }
+
+  protected isMethodSelected(method: MfaMethod): boolean {
+    return this.selectedMfaMethod() === method;
+  }
+
+  protected currentPickerMethodDescription(option: MfaMethodOption): string {
+    if (option.method === 'EMAIL_OTP') {
+      return this.i18n.t('auth.mfa.picker.emailDescription', {
+        destination: option.destinationMasked ?? '***'
+      });
+    }
+    return this.i18n.t('auth.mfa.picker.totpDescription');
   }
 
   private activateMfaTimers(challenge: MfaChallenge | null): void {
@@ -344,6 +406,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     if (isAuthenticatedLoginResponse(response)) {
       this.authService.clearMfaChallenge();
       this.mfaChallenge.set(null);
+      this.selectedMfaMethod.set(null);
       this.mfaSubmitted = false;
       this.mfaForm.reset();
       this.clearMfaTimers();
@@ -356,12 +419,15 @@ export class LoginComponent implements OnInit, OnDestroy {
       this.mfaSubmitted = false;
       this.mfaForm.reset();
       this.clearInlineMfaFeedback();
-      this.activateMfaTimers(response.mfaChallenge);
+      this.syncChallengeState(response.mfaChallenge);
     }
   }
 
   private resolveVerifyRequest(challenge: MfaChallenge, code: string) {
     const rememberDevice = this.mfaForm.controls.rememberDevice.getRawValue();
+    if (!challenge.method) {
+      throw new Error('MFA method is not selected');
+    }
     return challenge.method === 'EMAIL_OTP'
       ? this.authService.verifyEmailOtp(challenge.challengeId, code, rememberDevice)
       : this.authService.verifyTotp(challenge.challengeId, code, rememberDevice);
@@ -392,6 +458,10 @@ export class LoginComponent implements OnInit, OnDestroy {
       return { key: 'auth.mfa.errors.methodUnavailable', kind: 'danger', blocking: true, inline: false };
     }
 
+    if (context === 'select') {
+      return { key: 'auth.mfa.errors.expired', kind: 'danger', blocking: true, inline: false };
+    }
+
     if (message === LoginComponent.resendNotAvailableMessage) {
       return { key: 'auth.mfa.errors.resendNotAvailable', kind: 'warning', blocking: false, inline: false };
     }
@@ -400,16 +470,16 @@ export class LoginComponent implements OnInit, OnDestroy {
       return { key: 'auth.mfa.errors.attemptsExceeded', kind: 'danger', blocking: false, inline: false };
     }
 
+    if (message === LoginComponent.challengeNoLongerValidMessage) {
+      return { key: 'auth.mfa.errors.expired', kind: 'danger', blocking: true, inline: false };
+    }
+
     if (
       code === LoginComponent.mfaInvalidCode
       || message === LoginComponent.invalidMfaMessage
       || message === LoginComponent.genericMfaFailureMessage
     ) {
       return { key: 'auth.mfa.errors.invalidCodeRetry', kind: 'danger', blocking: false, inline: true };
-    }
-
-    if (code === LoginComponent.mfaInvalidCode && message === LoginComponent.challengeNoLongerValidMessage) {
-      return { key: 'auth.mfa.errors.expired', kind: 'danger', blocking: true, inline: false };
     }
 
     if (message === LoginComponent.challengeNotPendingMessage) {
@@ -457,6 +527,31 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   private resolveMethodMessageKey(method: MfaMethod): I18nKey {
     return method === 'EMAIL_OTP' ? 'auth.mfa.methods.emailOtp' : 'auth.mfa.methods.totp';
+  }
+
+  private syncChallengeState(challenge: MfaChallenge | null): void {
+    this.clearMfaTimers();
+    this.selectedMfaMethod.set(this.resolveDefaultMfaMethod(challenge));
+
+    if (!challenge || this.shouldShowMethodPicker(challenge)) {
+      return;
+    }
+
+    this.activateMfaTimers(challenge);
+  }
+
+  private shouldShowMethodPicker(challenge: MfaChallenge): boolean {
+    return challenge.method === null && challenge.availableMethods.length > 1;
+  }
+
+  private resolveDefaultMfaMethod(challenge: MfaChallenge | null): MfaMethod | null {
+    if (!challenge) {
+      return null;
+    }
+    if (challenge.method) {
+      return challenge.method;
+    }
+    return challenge.availableMethods[0]?.method ?? null;
   }
 
   private resolveInitialResendCountdown(challenge: MfaChallenge | null): number {

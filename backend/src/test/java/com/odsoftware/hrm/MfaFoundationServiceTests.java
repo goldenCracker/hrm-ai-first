@@ -199,6 +199,37 @@ class MfaFoundationServiceTests {
 	}
 
 	@Test
+	void methodSelectionChallengeCanBeRequiredAndConsumed() {
+		UserAccount userAccount = saveUser("mfa.challenge.method-selection@example.com", PASSWORD_ONLY_AUTHENTICATION_METHOD_ID);
+		OffsetDateTime now = OffsetDateTime.parse("2026-05-20T14:00:00Z");
+		MfaChallenge challenge = mfaFoundationService.createLoginChallenge(
+				userAccount.getId(),
+				MfaChallengeType.METHOD_SELECTION,
+				null,
+				1,
+				now.plusMinutes(5),
+				null,
+				"JUnit");
+
+		MfaChallenge requiredChallenge = mfaFoundationService.requirePendingMethodSelectionChallenge(
+				challenge.getId(),
+				now.plusSeconds(10));
+		assertThat(requiredChallenge.getId()).isEqualTo(challenge.getId());
+
+		mfaFoundationService.consumeMethodSelectionChallenge(challenge.getId(), now.plusSeconds(20));
+		mfaChallengeRepository.flush();
+
+		MfaChallenge savedChallenge = mfaChallengeRepository.findById(challenge.getId()).orElseThrow();
+		assertThat(savedChallenge.getStatus()).isEqualTo(MfaChallengeStatus.CONSUMED);
+		assertThat(savedChallenge.getConsumedAt()).isEqualTo(now.plusSeconds(20));
+		assertThatThrownBy(() -> mfaFoundationService.requirePendingMethodSelectionChallenge(
+				challenge.getId(),
+				now.plusSeconds(30)))
+				.isInstanceOf(InvalidRequestException.class)
+				.hasMessage("MFA challenge is not pending");
+	}
+
+	@Test
 	void recordAcceptedTotpTimeStepRejectsReplayAndOlderSteps() {
 		UserAccount userAccount = saveUser("mfa.totp.replay@example.com", APP_OTP_AUTHENTICATION_METHOD_ID);
 

@@ -7435,7 +7435,7 @@ Validazione:
 
 #### TASK-070.10 - QA regression authentication/security
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend / QA
 
@@ -7457,7 +7457,7 @@ Scope indicativo:
 
 #### TASK-070.11 - MFA Method Picker Login Step
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend / Security / UX
 
@@ -7479,6 +7479,14 @@ Scope:
 - mantenere invariati i casi con un solo metodo MFA;
 - i18n `it/fr/en`;
 - test backend/frontend.
+
+Esito:
+
+- backend aggiornato con challenge `METHOD_SELECTION` nel boundary esistente `auth_mfa_challenges`;
+- aggiunto endpoint pubblico `POST /api/auth/mfa/select` senza partial JWT;
+- login frontend aggiornato con 3 fasi: credenziali, picker metodo MFA, inserimento codice;
+- picker mostrato solo quando `availableMethods.length > 1`, con salto diretto al codice quando esiste un solo metodo;
+- aggiornati DTO auth, interceptor anonimo MFA, i18n `it/fr/en`, test backend/frontend e documentazione di supporto.
 
 Fuori scope:
 
@@ -7586,6 +7594,7 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.27 | 2026-05-22 | `TASK-070.11 - MFA Method Picker Login Step` completato cross-stack: introdotta challenge `METHOD_SELECTION` in `auth_mfa_challenges`, endpoint pubblico `POST /api/auth/mfa/select`, login Angular a 3 fasi con picker metodo solo per utenti multi-metodo, i18n `it/fr/en`, test backend/frontend/build eseguiti e documentazione aggiornata. |
 | 3.26 | 2026-05-22 | Aggiunto `TASK-070.11 - MFA Method Picker Login Step` come backlog dedicato al picker metodo MFA quando l utente ha sia `EMAIL_OTP` sia `TOTP` disponibili, senza modificare lo scope degli altri task MFA gia presenti. |
 | 3.25 | 2026-05-22 | `TASK-070.9` rifinito con fix QA auth: quando la policy MFA effettiva blocca un account senza metodi MFA attivi, `POST /api/auth/login` restituisce `AUTH_MFA_SETUP_REQUIRED` invece di `AUTH_INVALID_CREDENTIALS`; login frontend aggiornato con messaggio dedicato `it/fr/en` e test backend/frontend/build rieseguiti. |
 | 3.24 | 2026-05-21 | `TASK-070.9` completato cross-stack: aggiunto `Tenant.mfaRequired` con migration `V52`, introdotto `MfaPolicyService` server-side per la MFA effettiva (flag utente, auth method strong auth, tenant policy, user type/role elevati), completata la visibilita `USER_MFA` nella role permission matrix e riusata la Tenant Admin UI esistente; test reali backend/frontend eseguiti. |

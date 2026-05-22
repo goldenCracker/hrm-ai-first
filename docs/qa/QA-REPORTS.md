@@ -4182,8 +4182,42 @@ Nota operativa:
   - `Restituzione`: mantiene periodo/data restituzione e stato alla restituzione
   - `Note`: separa note assegnazione e nota restituzione per ridurre altezza percepita delle altre colonne
   - ridotti padding/gap della card storico per densita piu compatta; su viewport mobile le colonne collassano a una per riga
-  - nessuna modifica backend/API/security/RBAC/logica dati
-  - i18n invariato (riuso chiavi esistenti)
+- nessuna modifica backend/API/security/RBAC/logica dati
+- i18n invariato (riuso chiavi esistenti)
 - Stato finale: PASS
+
+### TASK-070.11 - MFA Method Picker Login Step
+
+- Data: 2026-05-22
+- Branch: `task-070-11-mfa-method-picker-login-step`
+- Task: `TASK-070.11 - MFA Method Picker Login Step`
+- Agente/Modello usato:
+  - Analisi/planning: GPT-5.5 Thinking
+  - Sviluppo: Codex nel contesto corrente con skill locali `spring-backend-developer` e `angular-developer`
+  - QA/regressione: validazione reale backend/frontend
+- Aree/file verificati:
+  - backend auth/MFA: `AuthController`, `AuthService`, `MfaFoundationService`, `SecurityConfig`, DTO auth, migration `V53`
+  - frontend auth/login: `auth.models.ts`, `auth.service.ts`, `auth.interceptor.ts`, `login.component.*`, i18n `it/fr/en`
+  - test backend/frontend e documentazione task/roadmap
+- Comandi eseguiti:
+  - `cd backend && .\mvnw.cmd --% -Dtest=AuthControllerTests,MfaFoundationServiceTests test` -> OK, `BUILD SUCCESS`, `AuthControllerTests=59`, `MfaFoundationServiceTests=7`
+  - `cd backend && .\mvnw.cmd test` -> OK, `BUILD SUCCESS`, suite backend completa verde (`517` test, `0` failure, `0` error, `0` skipped)
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `71` file test passed, `616` test passed
+  - `cd frontend && npm.cmd run build` -> OK, build completata con warning noti su budget iniziale e dependency CommonJS `qrcode`
+- Verifiche funzionali:
+  - login con piu metodi MFA disponibili restituisce challenge `METHOD_SELECTION` e non invia subito `EMAIL_OTP`
+  - selezione metodo via `POST /api/auth/mfa/select` crea poi la challenge reale `EMAIL_OTP` o `TOTP`
+  - login Angular mostra picker metodo solo quando `availableMethods.length > 1`
+  - con un solo metodo disponibile il picker viene saltato e resta il flow MFA diretto
+  - UI picker localizzata `it/fr/en`, con badge `Consigliato` su `TOTP`, email mascherata e pulsante `Continua` blu standard
+  - resend email OTP, verify codice, back-to-login e forced logout restano coperti dalle regressioni eseguite
+- Regressioni trovate e fix richiesti:
+  - inizialmente i nuovi test backend multi-metodo non attivavano MFA per assenza di policy effettiva; fix applicato creando utente di test su tenant con `mfaRequired=true`
+  - nessun altro blocker residuo emerso nei run finali
+- Limiti/note:
+  - il warning Maven su Flyway/H2 (`H2 2.4.240` > versione verificata `2.3.232`) resta noto e non bloccante
+  - durante Maven compare ancora il rumore ambiente `'D' n’est pas reconnu...` e l avviso Mockito dynamic agent; i run terminano comunque con `BUILD SUCCESS`
+  - il build Angular mantiene warning preesistenti di bundle budget e `qrcode` CommonJS
+- Stato finale: PASS WITH NOTES
 
 

@@ -5,6 +5,7 @@ import com.odsoftware.hrm.dto.auth.LoginRequest;
 import com.odsoftware.hrm.dto.auth.LoginResponse;
 import com.odsoftware.hrm.dto.auth.MfaEmailResendRequest;
 import com.odsoftware.hrm.dto.auth.MfaEmailVerifyRequest;
+import com.odsoftware.hrm.dto.auth.MfaMethodSelectRequest;
 import com.odsoftware.hrm.dto.auth.MfaTotpConfirmRequest;
 import com.odsoftware.hrm.dto.auth.MfaTotpConfirmResponse;
 import com.odsoftware.hrm.dto.auth.MfaTotpSetupResponse;
@@ -48,6 +49,11 @@ public class AuthController {
 	@PostMapping("/mfa/email/resend")
 	public LoginResponse resendEmailOtp(@Valid @RequestBody MfaEmailResendRequest request) {
 		return authService.resendEmailOtp(request);
+	}
+
+	@PostMapping("/mfa/select")
+	public LoginResponse selectMfaMethod(@Valid @RequestBody MfaMethodSelectRequest request, HttpServletRequest servletRequest) {
+		return authService.selectMfaMethod(request, servletRequest);
 	}
 
 	@PostMapping("/mfa/totp/setup")

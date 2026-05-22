@@ -7,6 +7,7 @@ import {
   AuthenticatedUser,
   LoginResponse,
   MfaChallenge,
+  MfaMethod,
   MfaStatusResponse,
   MfaTotpConfirmResponse,
   MfaTotpSetupResponse,
@@ -80,6 +81,12 @@ export class AuthService {
 
   resendEmailOtp(challengeId: string): Observable<LoginResponse> {
     return this.http.post<LoginResponse>('/api/auth/mfa/email/resend', { challengeId }).pipe(
+      tap((response) => this.applyLoginResponse(response))
+    );
+  }
+
+  selectMfaMethod(challengeId: string, method: MfaMethod): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>('/api/auth/mfa/select', { challengeId, method }).pipe(
       tap((response) => this.applyLoginResponse(response))
     );
   }

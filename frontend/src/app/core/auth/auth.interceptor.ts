@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 
 const AUTHENTICATION_FLOW_ENDPOINTS = new Set([
   '/api/auth/login',
+  '/api/auth/mfa/select',
   '/api/auth/mfa/email/verify',
   '/api/auth/mfa/email/resend',
   '/api/auth/mfa/totp/verify'

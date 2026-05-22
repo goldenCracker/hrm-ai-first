@@ -2,7 +2,7 @@ import { Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
-import { AuthenticatedLoginResponse, MfaRequiredLoginResponse } from '../../core/auth/auth.models';
+import { AuthenticatedLoginResponse, MfaMethod, MfaRequiredLoginResponse } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LoginComponent } from './login.component';
@@ -112,6 +112,75 @@ describe('LoginComponent', () => {
     expect(navigateSpy).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Verifica multifattore');
     expect(fixture.nativeElement.querySelector('#loginMfaCode')).not.toBeNull();
+  });
+
+  it('shows the MFA method picker when multiple methods are available', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createMethodSelectionResponse()))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Scegli il metodo di verifica');
+    expect(fixture.nativeElement.querySelector('#loginMfaCode')).toBeNull();
+    expect(findButtonByText(fixture.nativeElement, 'Continua')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Consigliato');
+  });
+
+  it('submits the selected method and opens the TOTP code step', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createMethodSelectionResponse())),
+      selectMfaMethod: vi.fn(() => of(createTotpMfaResponse()))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    findButtonByText(fixture.nativeElement, 'Authenticator app')?.click();
+    fixture.detectChanges();
+
+    findButtonByText(fixture.nativeElement, 'Continua')?.click();
+    fixture.detectChanges();
+
+    expect(authService.selectMfaMethod).toHaveBeenCalledWith('selection-challenge-id', 'TOTP');
+    expect(fixture.nativeElement.querySelector('#loginMfaCode')).not.toBeNull();
+    expect(findButtonByText(fixture.nativeElement, 'Reinvia codice')).toBeNull();
+  });
+
+  it('submits EMAIL_OTP from the picker and opens the email code step', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createMethodSelectionResponse())),
+      selectMfaMethod: vi.fn(() => of(createEmailMfaResponse('email-challenge-id')))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    findButtonByText(fixture.nativeElement, 'Continua')?.click();
+    fixture.detectChanges();
+
+    expect(authService.selectMfaMethod).toHaveBeenCalledWith('selection-challenge-id', 'EMAIL_OTP');
+    expect(fixture.nativeElement.textContent).toContain('Abbiamo inviato un codice a u***@example.com.');
+    expect(findButtonByText(fixture.nativeElement, 'Reinvia codice')).not.toBeNull();
   });
 
   it('shows MFA expiry and resend countdown initial state on the second step', async () => {
@@ -399,6 +468,7 @@ async function createLoginFixture(authService = createAuthServiceMock()) {
 function createAuthServiceMock(overrides: Record<string, unknown> = {}) {
   return {
     login: vi.fn(() => of(authenticatedLoginResponse)),
+    selectMfaMethod: vi.fn(() => of(createTotpMfaResponse())),
     verifyEmailOtp: vi.fn(() => of(authenticatedLoginResponse)),
     verifyTotp: vi.fn(() => of(authenticatedLoginResponse)),
     resendEmailOtp: vi.fn(() => of(createEmailMfaResponse())),
@@ -408,7 +478,7 @@ function createAuthServiceMock(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function createEmailMfaResponse(): MfaRequiredLoginResponse {
+function createEmailMfaResponse(challengeId = 'challenge-id'): MfaRequiredLoginResponse {
   return {
     status: 'MFA_REQUIRED',
     accessToken: null,
@@ -416,8 +486,9 @@ function createEmailMfaResponse(): MfaRequiredLoginResponse {
     expiresIn: 0,
     user: null,
     mfaChallenge: {
-      challengeId: 'challenge-id',
+      challengeId,
       method: 'EMAIL_OTP',
+      availableMethods: [mfaMethodOption('EMAIL_OTP', 'u***@example.com')],
       expiresAt: new Date(Date.now() + 600_000).toISOString(),
       resendAvailableAt: new Date(Date.now() + 60_000).toISOString(),
       destinationMasked: 'u***@example.com'
@@ -426,15 +497,41 @@ function createEmailMfaResponse(): MfaRequiredLoginResponse {
 }
 
 function createTotpMfaResponse(): MfaRequiredLoginResponse {
-  const emailResponse = createEmailMfaResponse();
+  const emailResponse = createEmailMfaResponse('totp-challenge-id');
   return {
     ...emailResponse,
     mfaChallenge: {
       ...emailResponse.mfaChallenge,
       method: 'TOTP',
+      availableMethods: [mfaMethodOption('TOTP', null, true)],
       resendAvailableAt: null,
       destinationMasked: null
     }
+  };
+}
+
+function createMethodSelectionResponse(): MfaRequiredLoginResponse {
+  return {
+    ...createEmailMfaResponse('selection-challenge-id'),
+    mfaChallenge: {
+      challengeId: 'selection-challenge-id',
+      method: null,
+      availableMethods: [
+        mfaMethodOption('EMAIL_OTP', 'u***@example.com'),
+        mfaMethodOption('TOTP', null, true)
+      ],
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      resendAvailableAt: null,
+      destinationMasked: null
+    }
+  };
+}
+
+function mfaMethodOption(method: MfaMethod, destinationMasked: string | null = null, recommended = false) {
+  return {
+    method,
+    destinationMasked,
+    recommended
   };
 }
 

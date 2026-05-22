@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.64
+Versione: 1.65
 Ultimo aggiornamento: 2026-05-22
 Stato: Attivo
 
@@ -2433,10 +2433,52 @@ I futuri task auth/MFA devono preservare questo contract: se la policy MFA obbli
 
 ---
 
+### DEC-062 - MFA method picker reuses auth_mfa_challenges without partial JWT
+
+Data: 2026-05-22  
+Stato: Approvata
+
+Decisione:
+
+Quando il login MFA trova piu metodi realmente disponibili per lo stesso account, il backend non sceglie piu implicitamente un solo fattore. Invece:
+
+- `POST /api/auth/login` risponde `MFA_REQUIRED` con una challenge server-side `METHOD_SELECTION`;
+- la stessa response espone i metodi disponibili al frontend;
+- la scelta utente avviene tramite `POST /api/auth/mfa/select`;
+- solo dopo la scelta il backend crea la challenge reale `EMAIL_OTP` o `TOTP`;
+- il JWT finale continua a essere emesso solo dopo verify del secondo fattore selezionato.
+
+Regole durevoli minime:
+
+- nessun partial JWT, token temporaneo o architettura di sessione parallela;
+- il chooser MFA riusa la tabella `auth_mfa_challenges` e il lifecycle challenge esistente;
+- se il metodo scelto e `EMAIL_OTP`, l OTP viene generato/inviato solo dopo la scelta, non durante `POST /api/auth/login`;
+- se il metodo scelto e `TOTP`, non viene mai generato alcun invio email;
+- se esiste un solo metodo MFA disponibile, il flusso resta diretto e continua a comportarsi come prima;
+- trusted device, lockout, anti-replay TOTP, cooldown resend, tenant scoping, audit e contract `AUTH_MFA_SETUP_REQUIRED` restano invariati.
+
+Motivazione:
+
+Con `TASK-070.6` e `TASK-070.9` il sistema puo mantenere contemporaneamente `EMAIL_OTP` e `TOTP` attivi sullo stesso account. Continuare a scegliere implicitamente un solo metodo nasconde una capacita gia esistente e costringe l utente a un percorso rigido. Il picker introduce la scelta esplicita senza rompere il modello challenge-based gia approvato e senza reintrodurre token pre-MFA o una seconda architettura di autenticazione.
+
+Alternative escluse:
+
+- continuare a prioritizzare implicitamente `TOTP` o `EMAIL_OTP`;
+- inviare sempre `EMAIL_OTP` anche quando l utente vuole usare `TOTP`;
+- introdurre una tabella o un workflow MFA separato dal boundary `auth_mfa_challenges`;
+- emettere un JWT temporaneo prima del completamento MFA.
+
+Impatto:
+
+I futuri task auth/MFA devono trattare il chooser come una specializzazione del boundary challenge esistente. Eventuali nuovi metodi MFA o regole di scelta dovranno estendere lo stesso contratto `MFA_REQUIRED -> select -> verify`, senza introdurre architetture parallele.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.65 | 2026-05-22 | Aggiunta `DEC-062` per formalizzare il picker metodo MFA come challenge `METHOD_SELECTION` dentro `auth_mfa_challenges`, con endpoint pubblico `POST /api/auth/mfa/select`, nessun partial JWT e invio `EMAIL_OTP` solo dopo la scelta del metodo. |
 | 1.64 | 2026-05-22 | Aggiunta `DEC-061` per formalizzare il contract login dedicato `AUTH_MFA_SETUP_REQUIRED` quando la MFA effettiva e obbligatoria ma l account non ha alcun metodo MFA configurato/utilizzabile, senza consentire login diretto e senza mascherare il caso come password errata. |
 | 1.63 | 2026-05-21 | Aggiunta `DEC-060` per formalizzare che la policy MFA effettiva e risolta solo lato backend da un service dedicato, combinando flag utente, `AuthenticationMethod.strongAuthRequired`, `Tenant.mfaRequired`, `UserType.code` elevati (`PLATFORM_SUPER_ADMIN`, `PLATFORM_OPERATOR`, `TENANT_ADMIN`) e ruolo elevato `TENANT_ADMIN`. |
 | 1.62 | 2026-05-21 | Aggiunta `DEC-059` per formalizzare l hardening auth/MFA del MVP: lockout password configurabile riusando `UserAccount.failedLoginAttempts`/`locked`, reset solo dopo login completato, challenge MFA con tentativi/scadenza/consumo monouso, errori client generici, nessun audit per email sconosciute e security event minimi riusati su `AuditLog`/`AuditActionType`. |

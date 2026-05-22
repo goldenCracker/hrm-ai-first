@@ -26,7 +26,7 @@
             <p class="login-subtitle">{{ currentSubtitle() }}</p>
           </div>
 
-          @if (!mfaStepActive()) {
+          @if (currentPhase() === 'credentials') {
             <form class="kt-card-content login-form" [formGroup]="loginForm" (ngSubmit)="submitLogin()">
               <app-email-field
                 [control]="loginForm.controls.email"
@@ -63,6 +63,77 @@
                 }
               </button>
             </form>
+          } @else if (methodPickerActive()) {
+            <div class="login-mfa-picker" role="radiogroup" [attr.aria-label]="i18n.t('auth.mfa.picker.title')">
+              @for (method of availableMfaMethods(); track method.method) {
+                <button
+                  class="login-mfa-option"
+                  type="button"
+                  role="radio"
+                  [class.selected]="isMethodSelected(method.method)"
+                  [attr.aria-checked]="isMethodSelected(method.method)"
+                  [disabled]="selectMethodLoading()"
+                  (click)="selectMfaMethod(method.method)"
+                >
+                  @if (method.recommended) {
+                    <span class="login-mfa-recommended">{{ i18n.t('auth.mfa.picker.recommended') }}</span>
+                  }
+
+                  <div class="login-mfa-option-icon" aria-hidden="true">
+                    @if (method.method === 'EMAIL_OTP') {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                        <polyline points="22 6 12 13 2 6" />
+                      </svg>
+                    } @else {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="7" y="2" width="10" height="20" rx="2" ry="2" />
+                        <line x1="11" y1="18" x2="13" y2="18" />
+                      </svg>
+                    }
+                  </div>
+
+                  <div class="login-mfa-option-text">
+                    <p class="login-mfa-option-name">{{ i18n.t(method.method === 'EMAIL_OTP' ? 'auth.mfa.methods.emailOtp' : 'auth.mfa.methods.totp') }}</p>
+                    <p class="login-mfa-option-description">{{ currentPickerMethodDescription(method) }}</p>
+                  </div>
+
+                  <span class="login-mfa-option-radio" aria-hidden="true">
+                    <span class="login-mfa-option-dot"></span>
+                  </span>
+                </button>
+              }
+            </div>
+
+            <div class="login-mfa-picker-divider"></div>
+
+            <div class="login-form">
+              <button
+                class="kt-btn kt-btn-primary w-full login-submit-button"
+                type="button"
+                [disabled]="selectMethodLoading() || selectedMfaMethod() === null"
+                [attr.aria-busy]="selectMethodLoading()"
+                (click)="submitMfaMethodSelection()"
+              >
+                @if (selectMethodLoading()) {
+                  <span>{{ i18n.t('auth.mfa.picker.continuing') }}</span>
+                } @else {
+                  <span>{{ i18n.t('auth.mfa.picker.continue') }}</span>
+                }
+              </button>
+
+              <button
+                class="login-back-button"
+                type="button"
+                [disabled]="selectMethodLoading()"
+                (click)="backToLogin()"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>{{ i18n.t('auth.mfa.backToLogin') }}</span>
+              </button>
+            </div>
           } @else {
             <div class="login-mfa-summary">
               <div class="login-mfa-badge-icon" aria-hidden="true">

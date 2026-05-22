@@ -173,6 +173,145 @@
   box-shadow: none;
 }
 
+.login-mfa-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.login-mfa-option {
+  align-items: center;
+  background: #ffffff;
+  border: 1.5px solid #e4e8f0;
+  border-radius: 0.75rem;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  position: relative;
+  text-align: left;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+  width: 100%;
+}
+
+.login-mfa-option:hover:not(:disabled),
+.login-mfa-option:focus-visible:not(:disabled) {
+  background: #f7f9ff;
+  border-color: #2f54eb;
+}
+
+.login-mfa-option.selected {
+  background: #f0f4ff;
+  border-color: #2f54eb;
+}
+
+.login-mfa-option:disabled {
+  cursor: progress;
+  opacity: 0.78;
+}
+
+.login-mfa-option-icon {
+  align-items: center;
+  background: #f8f9fa;
+  border: 1px solid #e4e8f0;
+  border-radius: 0.625rem;
+  color: #5a6278;
+  display: flex;
+  flex: 0 0 2.5rem;
+  height: 2.5rem;
+  justify-content: center;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+  width: 2.5rem;
+
+  svg {
+    height: 1.125rem;
+    width: 1.125rem;
+  }
+}
+
+.login-mfa-option.selected .login-mfa-option-icon {
+  background: #eef2ff;
+  border-color: #c7d2fb;
+  color: #2f54eb;
+}
+
+.login-mfa-option-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.login-mfa-option-name {
+  color: #1a1f36;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  margin: 0 0 0.125rem;
+}
+
+.login-mfa-option-description {
+  color: #5a6278;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.login-mfa-option-radio {
+  align-items: center;
+  border: 1.5px solid #c7d0e0;
+  border-radius: 999px;
+  display: flex;
+  flex: 0 0 1.125rem;
+  height: 1.125rem;
+  justify-content: center;
+  transition: border-color 0.15s ease;
+  width: 1.125rem;
+}
+
+.login-mfa-option.selected .login-mfa-option-radio {
+  border-color: #2f54eb;
+}
+
+.login-mfa-option-dot {
+  background: #2f54eb;
+  border-radius: 999px;
+  height: 0.5625rem;
+  opacity: 0;
+  transform: scale(0.65);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+  width: 0.5625rem;
+}
+
+.login-mfa-option.selected .login-mfa-option-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.login-mfa-recommended {
+  background: #2f54eb;
+  border-radius: 0 0 0.375rem 0.375rem;
+  color: #ffffff;
+  font-size: 0.625rem;
+  font-weight: 600;
+  padding: 0.125rem 0.5rem;
+  position: absolute;
+  right: 0.75rem;
+  top: 0;
+}
+
+.login-mfa-picker-divider {
+  border-top: 1px solid #e9ecef;
+  margin: 1.25rem 0;
+}
+
 .login-mfa-summary {
   align-items: flex-start;
   background: #eef2ff;

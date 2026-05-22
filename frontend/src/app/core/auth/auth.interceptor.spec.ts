@@ -68,9 +68,14 @@ describe('authInterceptor', () => {
     authService.getAccessToken.mockReturnValue('stored-token');
     authService.getValidAccessToken.mockReturnValue('valid-token');
 
+    httpClient.post('/api/auth/mfa/select', {}).subscribe();
     httpClient.post('/api/auth/mfa/email/verify', {}).subscribe();
     httpClient.post('/api/auth/mfa/email/resend', {}).subscribe();
     httpClient.post('/api/auth/mfa/totp/verify', {}).subscribe();
+
+    const methodSelect = httpTestingController.expectOne('/api/auth/mfa/select');
+    expect(methodSelect.request.headers.has('Authorization')).toBe(false);
+    methodSelect.flush({});
 
     const emailVerify = httpTestingController.expectOne('/api/auth/mfa/email/verify');
     expect(emailVerify.request.headers.has('Authorization')).toBe(false);

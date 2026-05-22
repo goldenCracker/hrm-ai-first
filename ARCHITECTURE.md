@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.9
+Versione: 1.10
 Ultimo aggiornamento: 2026-05-22
 Stato: Bozza
 
@@ -227,7 +227,10 @@ Regole:
 - l anti-replay TOTP e obbligatorio nella verify della challenge di login e persiste l ultimo time-step accettato sullo stato utente; la conferma setup non deve bloccare un login immediato nello stesso time-step;
 - la validazione TOTP accetta una finestra temporale backend ragionevole e rifiuta il riuso dello stesso time-step o di step piu vecchi gia consumati;
 - la generazione QR non fa parte di questa foundation: se servira una libreria dedicata, restera un follow-up separato e approvato;
-- il backend continua a esporre un solo metodo challenge MFA alla volta; anche se `EMAIL_OTP` e `TOTP` risultano entrambi attivi sul profilo, non viene introdotto un method chooser ne un nuovo contratto API parallelo;
+- il backend continua a usare il boundary unico `auth_mfa_challenges` anche quando l utente ha piu metodi MFA disponibili; il chooser login MFA viene modellato come challenge `METHOD_SELECTION` nello stesso boundary, senza partial JWT e senza sessioni parallele;
+- se al login MFA risultano disponibili sia `EMAIL_OTP` sia `TOTP`, `POST /api/auth/login` risponde `MFA_REQUIRED` con una challenge `METHOD_SELECTION`, la lista dei metodi disponibili e nessun invio email OTP immediato;
+- la scelta esplicita del metodo MFA avviene tramite endpoint pubblico `POST /api/auth/mfa/select`, che consuma la challenge `METHOD_SELECTION` e crea poi la challenge reale `EMAIL_OTP` o `TOTP` nello stesso boundary;
+- se al login MFA e disponibile un solo metodo, il flusso resta diretto e continua a creare subito la challenge reale del metodo disponibile;
 - se la policy MFA effettiva richiede un secondo fattore ma l account non ha alcun metodo MFA realmente utilizzabile, `POST /api/auth/login` deve fallire con `401` e codice `AUTH_MFA_SETUP_REQUIRED`, non con `AUTH_INVALID_CREDENTIALS` e non con login diretto;
 - la policy runtime MFA corrente non consente di lasciare l utente senza metodi MFA attivi: tra `EMAIL_OTP` e `TOTP` deve restarne almeno uno;
 - nei flussi correnti di creazione utente e reset MFA amministrativo il fallback/default sicuro e `EMAIL_OTP`, cosi l utente puo accedere e configurare poi `TOTP` in self-service senza intervento admin sui secret;

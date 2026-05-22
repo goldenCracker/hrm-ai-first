@@ -210,6 +210,53 @@ class AuthControllerTests {
 	}
 
 	@Test
+	void loginReturnsMethodSelectionWhenEmailOtpAndTotpAreBothAvailable() throws Exception {
+		UserAccount userAccount = saveUserWithEmailOtpAndConfirmedTotp("task07011.method.selection@example.com");
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+				.andExpect(jsonPath("$.mfaChallenge.challengeId").isString())
+				.andExpect(jsonPath("$.mfaChallenge.method").isEmpty())
+				.andExpect(jsonPath("$.mfaChallenge.availableMethods.length()").value(2))
+				.andExpect(jsonPath("$.mfaChallenge.availableMethods[?(@.method == 'EMAIL_OTP')]").exists())
+				.andExpect(jsonPath("$.mfaChallenge.availableMethods[?(@.method == 'TOTP')]").exists())
+				.andExpect(jsonPath("$.mfaChallenge.resendAvailableAt").isEmpty())
+				.andExpect(jsonPath("$.mfaChallenge.destinationMasked").isEmpty());
+
+		MfaChallenge latestChallenge = latestChallengeForUser(userAccount.getId());
+		assertThat(latestChallenge.getChallengeType()).isEqualTo(com.odsoftware.hrm.entity.identity.MfaChallengeType.METHOD_SELECTION);
+		assertThat(latestChallenge.getStatus()).isEqualTo(MfaChallengeStatus.PENDING);
+		assertThat(latestChallenge.getLastSentAt()).isNull();
+	}
+
+	@Test
+	void selectMfaMethodCreatesRealMethodChallengeAfterSelection() throws Exception {
+		UserAccount userAccount = saveUserWithEmailOtpAndConfirmedTotp("task07011.select.method@example.com");
+		UUID selectionChallengeId = loginAndReadMethodSelectionChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+
+		mockMvc.perform(post("/api/auth/mfa/select")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(selectMethodRequest(selectionChallengeId, "TOTP"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+				.andExpect(jsonPath("$.mfaChallenge.method").value("TOTP"))
+				.andExpect(jsonPath("$.mfaChallenge.availableMethods.length()").value(1))
+				.andExpect(jsonPath("$.mfaChallenge.availableMethods[0].method").value("TOTP"))
+				.andExpect(jsonPath("$.mfaChallenge.resendAvailableAt").isEmpty())
+				.andExpect(jsonPath("$.mfaChallenge.destinationMasked").isEmpty());
+
+		assertThat(mfaChallengeRepository.findById(selectionChallengeId).orElseThrow().getStatus()).isEqualTo(MfaChallengeStatus.CONSUMED);
+
+		MfaChallenge latestChallenge = latestChallengeForUser(userAccount.getId());
+		assertThat(latestChallenge.getId()).isNotEqualTo(selectionChallengeId);
+		assertThat(latestChallenge.getChallengeType()).isEqualTo(com.odsoftware.hrm.entity.identity.MfaChallengeType.TOTP);
+		assertThat(latestChallenge.getStatus()).isEqualTo(MfaChallengeStatus.PENDING);
+	}
+
+	@Test
 	void loginReturnsDedicatedMfaSetupRequiredWhenTenantPolicyRequiresMfaButNoMethodIsConfigured() throws Exception {
 		Tenant tenant = saveTenant("TASK0709_NO_METHOD_TENANT", true);
 		UserAccount userAccount = saveUser(
@@ -1473,6 +1520,7 @@ class AuthControllerTests {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.paths['/api/auth/login']").exists())
+				.andExpect(jsonPath("$.paths['/api/auth/mfa/select']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/mfa/email/verify']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/mfa/email/resend']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/mfa/totp/setup']").exists())
@@ -1543,6 +1591,22 @@ class AuthControllerTests {
 					.path("method")
 					.asText()).isEqualTo(expectedMethod);
 		}
+		return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
+				.path("mfaChallenge")
+				.path("challengeId")
+				.asText());
+	}
+
+	private UUID loginAndReadMethodSelectionChallengeId(String email, String password) throws Exception {
+		MvcResult result = mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(email, password))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+				.andExpect(jsonPath("$.mfaChallenge.challengeId").isString())
+				.andExpect(jsonPath("$.mfaChallenge.method").isEmpty())
+				.andExpect(jsonPath("$.mfaChallenge.availableMethods.length()").value(2))
+				.andReturn();
 		return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
 				.path("mfaChallenge")
 				.path("challengeId")
@@ -1676,6 +1740,13 @@ class AuthControllerTests {
 		return request;
 	}
 
+	private Map<String, Object> selectMethodRequest(UUID challengeId, String method) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("challengeId", challengeId);
+		request.put("method", method);
+		return request;
+	}
+
 	private Map<String, Object> totpCodeRequest(String code) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("code", code);
@@ -1741,6 +1812,33 @@ class AuthControllerTests {
 		mfaFoundationService.protectAndStoreTotpSecret(userAccount.getId(), secret);
 		mfaFoundationService.confirmTotpSecret(userAccount.getId(), OffsetDateTime.now());
 		userAccountRepository.flush();
+	}
+
+	private UserAccount saveUserWithEmailOtpAndConfirmedTotp(String email) {
+		AuthenticationMethod authenticationMethod = saveAuthenticationMethod("PASSWORD_PLUS_EMAIL_OTP", false);
+		Tenant tenant = saveTenant("TASK07011_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(), true);
+		UserAccount userAccount = saveUser(
+				tenant,
+				email,
+				VALID_PASSWORD,
+				EMPLOYEE_USER_TYPE_ID,
+				true,
+				false,
+				true,
+				authenticationMethod,
+				true,
+				true,
+				false);
+		provisionConfirmedTotp(userAccount, totpService.generateSecret());
+		return userAccountRepository.findById(userAccount.getId()).orElseThrow();
+	}
+
+	private MfaChallenge latestChallengeForUser(UUID userId) {
+		return mfaChallengeRepository.findAll().stream()
+				.filter(challenge -> challenge.getUserAccount() != null)
+				.filter(challenge -> challenge.getUserAccount().getId().equals(userId))
+				.max(Comparator.comparing(MfaChallenge::getCreatedAt))
+				.orElseThrow();
 	}
 
 	private void assignPermissions(UserAccount userAccount, String... permissionCodes) {

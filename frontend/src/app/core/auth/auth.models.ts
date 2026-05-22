@@ -17,6 +17,12 @@ export type AuthenticationStatus = 'AUTHENTICATED' | 'MFA_REQUIRED';
 
 export type MfaMethod = 'EMAIL_OTP' | 'TOTP';
 
+export interface MfaMethodOption {
+  method: MfaMethod;
+  destinationMasked?: string | null;
+  recommended: boolean;
+}
+
 export interface MfaStatusResponse {
   authenticationMethodCode: string;
   authenticationMethodName: string;
@@ -57,7 +63,8 @@ export interface MfaTotpConfirmResponse {
 
 export interface MfaChallenge {
   challengeId: string;
-  method: MfaMethod;
+  method: MfaMethod | null;
+  availableMethods: readonly MfaMethodOption[];
   expiresAt: string;
   resendAvailableAt?: string | null;
   destinationMasked?: string | null;

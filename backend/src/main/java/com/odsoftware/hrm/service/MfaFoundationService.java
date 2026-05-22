@@ -61,8 +61,8 @@ public class MfaFoundationService {
 		boolean totpSecretProtected = hasProtectedTotpSecret(userAccount);
 		boolean totpConfirmed = totpSecretProtected && userAccount.getTotpConfirmedAt() != null;
 		boolean mfaRequired = policyDecision.mfaRequired();
-		boolean emailChallengeAllowed = emailOtpEnabled && methodSupportsEmail(authenticationMethodCode);
-		boolean totpChallengeAllowed = appOtpEnabled && totpConfirmed && methodSupportsTotp(authenticationMethodCode);
+		boolean emailChallengeAllowed = emailOtpEnabled;
+		boolean totpChallengeAllowed = appOtpEnabled && totpConfirmed;
 		boolean stateConsistent = !mfaRequired || emailChallengeAllowed || totpChallengeAllowed;
 
 		return new MfaUserState(
@@ -187,6 +187,26 @@ public class MfaFoundationService {
 			challenge.setStatus(MfaChallengeStatus.CANCELLED);
 			challenge.setInvalidatedAt(effectiveAttemptedAt);
 		}
+		return challenge;
+	}
+
+	@Transactional(readOnly = true)
+	public MfaChallenge requirePendingMethodSelectionChallenge(UUID challengeId, OffsetDateTime referenceTime) {
+		MfaChallenge challenge = findChallengeForUpdate(challengeId);
+		OffsetDateTime effectiveReferenceTime = referenceTime == null ? OffsetDateTime.now() : referenceTime;
+		ensurePendingAndNotExpired(challenge, effectiveReferenceTime);
+		if (challenge.getChallengeType() != MfaChallengeType.METHOD_SELECTION
+				|| challenge.getPurpose() != MfaChallengePurpose.LOGIN) {
+			throw new InvalidRequestException("MFA challenge is not pending");
+		}
+		return challenge;
+	}
+
+	public MfaChallenge consumeMethodSelectionChallenge(UUID challengeId, OffsetDateTime consumedAt) {
+		MfaChallenge challenge = requirePendingMethodSelectionChallenge(challengeId, consumedAt);
+		OffsetDateTime effectiveConsumedAt = consumedAt == null ? OffsetDateTime.now() : consumedAt;
+		challenge.setStatus(MfaChallengeStatus.CONSUMED);
+		challenge.setConsumedAt(effectiveConsumedAt);
 		return challenge;
 	}
 
@@ -423,16 +443,6 @@ public class MfaFoundationService {
 			return "";
 		}
 		return userAccount.getAuthenticationMethod().getCode().trim().toUpperCase(Locale.ROOT);
-	}
-
-	private boolean methodSupportsEmail(String authenticationMethodCode) {
-		return "EMAIL_OTP".equals(authenticationMethodCode)
-				|| "PASSWORD_PLUS_EMAIL_OTP".equals(authenticationMethodCode);
-	}
-
-	private boolean methodSupportsTotp(String authenticationMethodCode) {
-		return "APP_OTP".equals(authenticationMethodCode)
-				|| "PASSWORD_PLUS_APP_OTP".equals(authenticationMethodCode);
 	}
 
 	private String trimToNull(String value) {
