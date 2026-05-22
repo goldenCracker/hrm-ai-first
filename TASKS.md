@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.26
+Versione: 3.29
 Ultimo aggiornamento: 2026-05-22
 Stato: In avanzamento
 
@@ -7495,9 +7495,118 @@ Fuori scope:
 - redesign globale login;
 - modifica trusted devices.
 
-### TASK-071 - UI PayrollDocument foundation
+### TASK-071 - My Documents foundation
+
+Stato: IN_PROGRESS
+
+Tipo: Analysis / Backend / Frontend
+
+Obiettivo:
+
+Evolvere il dominio documentale da modello `PayrollDocument`-centric a modello generale `My Documents` / `I miei documenti`, mantenendo buste paga/payroll come prima specializzazione.
+
+Contesto:
+
+- esiste gia la foundation backend `PayrollDocument` con tabella `payroll_documents`, enum `PayrollDocumentStatus`, repository e relazioni verso `document_types`;
+- `DocumentType` esiste gia come master data tenant-scoped;
+- il prossimo incremento non deve partire da una UI payroll-only se il dominio target e piu ampio;
+- l analisi validata e integrata in `docs/analysis/TASK-071-my-documents-analysis.md`.
+
+Output atteso:
+
+- analisi documentale consolidata;
+- backlog `TASK-071.1`..`TASK-071.4` allineato;
+- decisioni minime registrate solo dove stabili;
+- nessuna modifica backend/frontend/migration nel subtask di analisi.
+
+#### TASK-071.1 - My Documents analysis and document model
+
+Stato: IN_PROGRESS
+
+Tipo: Analisi / Documentazione
+
+Obiettivo:
+
+Integrare l analisi del modello documentale generale `My Documents`, chiarendo il passaggio da `payroll_documents` a un modello `documents` con payroll come dettaglio opzionale.
+
+Scope:
+
+- integrare `docs/analysis/TASK-071-my-documents-analysis.md`;
+- documentare `documents`, `document_payroll_details`, `document_types` e `payroll_document_types`;
+- chiarire visibilita employee/HR, strategia migration e considerazioni RBAC;
+- riallineare `TASKS.md`, `ROADMAP.md` e, se stabile, `DECISIONS.md`.
+
+Fuori scope:
+
+- backend;
+- frontend;
+- migration;
+- entity/repository/service/controller;
+- test applicativi.
+
+#### TASK-071.2 - Backend document model foundation
 
 Stato: TODO
+
+Tipo: Backend foundation
+
+Obiettivo:
+
+Implementare la foundation backend del modello documentale generale, partendo dall analisi `TASK-071.1` e senza introdurre UI nello stesso task.
+
+Scope:
+
+- introdurre/evolvere `documents`;
+- introdurre `document_payroll_details`;
+- introdurre `payroll_document_types`;
+- aggiornare seed default;
+- aggiornare entity/repository/DTO/service;
+- test backend.
+
+Fuori scope:
+
+- UI;
+- upload massivo;
+- generazione documenti;
+- OCR/AI.
+
+#### TASK-071.3 - Employee My Documents UI foundation
+
+Stato: TODO
+
+Tipo: Frontend
+
+Obiettivo:
+
+Introdurre la UI dipendente read-only `I miei documenti`, dopo la stabilizzazione degli endpoint backend minimi.
+
+Scope:
+
+- sezione `I miei documenti`;
+- focus iniziale buste paga;
+- UI read-only;
+- filtri anno/mese/tipo busta paga;
+- visualizzazione/scaricamento PDF se API disponibile;
+- i18n `it/fr/en`.
+
+#### TASK-071.4 - HR document administration foundation
+
+Stato: TODO
+
+Tipo: Backend/Frontend, da rifinire
+
+Obiettivo:
+
+Definire e implementare progressivamente la foundation amministrativa HR per caricamento, pubblicazione e gestione visibilita/scaricabilita dei documenti.
+
+Scope:
+
+- lista documenti dipendenti;
+- upload PDF;
+- pubblicazione;
+- ritiro pubblicazione;
+- gestione `employee_visible` / `downloadable`;
+- filtri HR.
 
 ### TASK-072 - UI disciplinary governance
 
@@ -7588,12 +7697,55 @@ Stato: TODO
 
 Stato: TODO
 
+### TASK-081 - A4 QR Asset Label Printing Initial Solution
+
+Stato: DONE
+
+Tipo: Documentation / Hardware integration analysis
+
+Obiettivo:
+
+Documentare la scelta iniziale per la stampa etichette QR asset in modo vendor-neutral, chiarendo vincoli di durabilita e direzione operativa della fase 1.
+
+Contesto:
+
+- il modulo Device/Asset ha gia asset code, valore barcode/QR e flusso stampa frontend;
+- la Zebra `ZQ220 PLUS` e stata valutata ma non viene adottata come soluzione principale per etichette durevoli;
+- per la prima fase operativa si adotta stampa A4 con fogli adesivi idonei.
+
+Decisione registrata:
+
+- scartare `ZQ220 PLUS` come soluzione primaria per etichette durevoli, in quanto stampante mobile/direct thermal, piu adatta a ricevute/etichette temporanee;
+- adottare in fase iniziale una stampa A4 standard con fogli adesivi resistenti compatibili con uso asset;
+- mantenere aperta la valutazione futura di thermal transfer dedicata o servizio esterno, dopo validazione fisica.
+
+Vincoli minimi fase iniziale:
+
+- QR leggibile da smartphone;
+- adesione e leggibilita accettabili su plastica e metallo;
+- preferenza materiali sintetici (polyester/polypropylene/vinile o equivalenti);
+- validazione formati target `50x30 mm`, `58x40 mm`, `60x40 mm`.
+
+Fuori scope:
+
+- nessuna modifica backend/frontend/API;
+- nessuna integrazione runtime stampanti;
+- nessun acquisto hardware in questo task;
+- nessuna scelta definitiva del modello stampante enterprise.
+
+Output:
+
+- analisi tecnica documentata in `docs/analysis/durable-asset-qr-label-printing-solution-analysis.md`;
+- allineamento governance task/roadmap/decisioni sulla scelta iniziale A4.
+
 ---
 
 ## 6. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.29 | 2026-05-22 | `TASK-071` riallineato dal precedente backlog payroll-only a `My Documents foundation`: aggiunti i subtask `TASK-071.1` analisi documentale, `TASK-071.2` backend model foundation, `TASK-071.3` UI dipendente read-only e `TASK-071.4` amministrazione documenti HR, senza modifiche applicative. |
+| 3.28 | 2026-05-22 | Aggiunto `TASK-081 - A4 QR Asset Label Printing Initial Solution` come task documentale `DONE`: registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione primaria per etichette durevoli e formalizzata la scelta iniziale di stampa A4 con fogli adesivi idonei, senza modifiche backend/frontend/API. |
 | 3.27 | 2026-05-22 | `TASK-070.11 - MFA Method Picker Login Step` completato cross-stack: introdotta challenge `METHOD_SELECTION` in `auth_mfa_challenges`, endpoint pubblico `POST /api/auth/mfa/select`, login Angular a 3 fasi con picker metodo solo per utenti multi-metodo, i18n `it/fr/en`, test backend/frontend/build eseguiti e documentazione aggiornata. |
 | 3.26 | 2026-05-22 | Aggiunto `TASK-070.11 - MFA Method Picker Login Step` come backlog dedicato al picker metodo MFA quando l utente ha sia `EMAIL_OTP` sia `TOTP` disponibili, senza modificare lo scope degli altri task MFA gia presenti. |
 | 3.25 | 2026-05-22 | `TASK-070.9` rifinito con fix QA auth: quando la policy MFA effettiva blocca un account senza metodi MFA attivi, `POST /api/auth/login` restituisce `AUTH_MFA_SETUP_REQUIRED` invece di `AUTH_INVALID_CREDENTIALS`; login frontend aggiornato con messaggio dedicato `it/fr/en` e test backend/frontend/build rieseguiti. |

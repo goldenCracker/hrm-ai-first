@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.65
+Versione: 1.67
 Ultimo aggiornamento: 2026-05-22
 Stato: Attivo
 
@@ -2474,10 +2474,79 @@ I futuri task auth/MFA devono trattare il chooser come una specializzazione del 
 
 ---
 
+### DEC-063 - Initial durable asset label direction: A4 adhesive first, exclude Zebra ZQ220 PLUS as primary
+
+Data: 2026-05-22
+Stato: Approvata
+
+Decisione:
+
+Per la prima fase operativa di etichettatura QR asset viene adottata stampa A4 con fogli adesivi idonei, mentre la Zebra `ZQ220 PLUS` non viene scelta come soluzione principale per etichette durevoli.
+
+Regole durevoli minime:
+
+- la scelta iniziale resta vendor-neutral e non introduce lock-in applicativo;
+- `ZQ220 PLUS` resta non primaria per durabilita, essendo una stampante mobile/direct thermal piu adatta a scenari di ricevute o etichettatura temporanea;
+- la fase iniziale usa stampa A4 con materiali adesivi resistenti (preferibilmente sintetici) e validazione fisica obbligatoria;
+- la decisione non modifica backend/frontend/API e non introduce integrazioni runtime stampante in questa fase;
+- eventuale passaggio a thermal transfer dedicata o servizio esterno resta possibile solo dopo test fisici e confronto TCO/processo.
+
+Motivazione:
+
+Il progetto necessita una soluzione immediata e pragmatica per etichette QR asset, senza anticipare acquisti hardware o integrazioni tecniche non validate. La stampa A4 con supporti adesivi idonei riduce tempo di attivazione e costo iniziale, mantenendo aperta una futura evoluzione verso stack di stampa piu industriali se la durabilita reale lo richiede.
+
+Alternative escluse:
+
+- adottare subito `ZQ220 PLUS` come standard primario per etichette durevoli;
+- introdurre immediatamente una integrazione software specifica con stampanti o spool service;
+- vincolare ora il progetto a un unico vendor/modelo stampante senza validazione fisica comparativa.
+
+Impatto:
+
+I task futuri di label printing devono partire da questa baseline: fase 1 A4 adesiva, misure fisiche reali di tenuta/scansione e decisione hardware definitiva solo dopo evidenze. Ogni evoluzione verso thermal transfer o servizio esterno deve aggiornare `TASKS.md`/`ROADMAP.md` e, se strutturale, questa sezione decisionale.
+
+---
+
+### DEC-064 - My Documents uses a general document model with payroll specialization
+
+Data: 2026-05-22
+Stato: Approvata
+
+Decisione:
+
+Il dominio documentale evolve da `PayrollDocument` come centro del modello a una foundation generale `My Documents` / `I miei documenti`.
+
+Regole durevoli minime:
+
+- il modello target usa una tabella generale `documents` per i documenti PDF collegati al dipendente;
+- i documenti payroll/buste paga diventano una specializzazione tramite `document_payroll_details`;
+- `document_types` rappresenta la categoria generale del documento;
+- `payroll_document_types` rappresenta la classificazione specifica dei documenti payroll;
+- `PAYROLL_DOCUMENT` resta temporaneamente la resource RBAC di riferimento per evitare refactor security prematuro durante la transizione;
+- i dettagli implementativi, migration e naming Java definitivo restano demandati ai task `TASK-071.2+`.
+
+Motivazione:
+
+La piattaforma deve supportare una sezione dipendente piu ampia di payroll, includendo documenti HR, comunicazioni e possibili documenti collegati al contratto. Separare documento generale e dettaglio payroll evita di far crescere `payroll_documents` come dominio improprio e permette una UI `I miei documenti` coerente con il perimetro MVP.
+
+Alternative escluse:
+
+- costruire `TASK-071` come sola UI sopra `payroll_documents`;
+- duplicare modelli separati per payroll, contratti e comunicazioni HR;
+- rinominare subito anche la resource RBAC `PAYROLL_DOCUMENT` prima della stabilizzazione del modello dati.
+
+Impatto:
+
+`TASK-071.1` consolida l analisi documentale in `docs/analysis/TASK-071-my-documents-analysis.md`. I task successivi devono implementare il modello in modo incrementale, con migration e API dedicate, mantenendo tenant isolation, visibilita dipendente/HR e accesso file autorizzato come vincoli centrali.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.67 | 2026-05-22 | Aggiunta `DEC-064` per formalizzare il passaggio da `PayrollDocument` a modello generale `My Documents`: `documents` come tabella generale, `document_payroll_details` come specializzazione payroll, `document_types` categoria generale, `payroll_document_types` dettaglio payroll e resource RBAC `PAYROLL_DOCUMENT` mantenuta temporaneamente. |
+| 1.66 | 2026-05-22 | Aggiunta `DEC-063` per formalizzare la scelta iniziale di stampa QR asset su A4 adesivo e lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli, mantenendo approccio vendor-neutral e senza integrazioni runtime in questa fase. |
 | 1.65 | 2026-05-22 | Aggiunta `DEC-062` per formalizzare il picker metodo MFA come challenge `METHOD_SELECTION` dentro `auth_mfa_challenges`, con endpoint pubblico `POST /api/auth/mfa/select`, nessun partial JWT e invio `EMAIL_OTP` solo dopo la scelta del metodo. |
 | 1.64 | 2026-05-22 | Aggiunta `DEC-061` per formalizzare il contract login dedicato `AUTH_MFA_SETUP_REQUIRED` quando la MFA effettiva e obbligatoria ma l account non ha alcun metodo MFA configurato/utilizzabile, senza consentire login diretto e senza mascherare il caso come password errata. |
 | 1.63 | 2026-05-21 | Aggiunta `DEC-060` per formalizzare che la policy MFA effettiva e risolta solo lato backend da un service dedicato, combinando flag utente, `AuthenticationMethod.strongAuthRequired`, `Tenant.mfaRequired`, `UserType.code` elevati (`PLATFORM_SUPER_ADMIN`, `PLATFORM_OPERATOR`, `TENANT_ADMIN`) e ruolo elevato `TENANT_ADMIN`. |

@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.28
+Versione: 3.32
 Ultimo aggiornamento: 2026-05-22
 Stato: In avanzamento
 
@@ -155,6 +155,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 
 ### Prossimo passo
 
+- `TASK-081` completato come task documentale: formalizzata la scelta iniziale di stampa QR asset su formato A4 con fogli adesivi idonei e registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli.
 - TASK-066.7 completato: label print Device validata con build/test frontend e verifica manuale browser.
 - TASK-066.8 completato: `DetailActionBar` consolidato come pattern shared ufficiale delle action bar di dettaglio, applicato solo a Device, con follow-up migrazione completa demandato a `TASK-066.10`.
 - TASK-066.10 completato: `DetailActionBar` applicato a `User Detail` e `Company Profile Detail`, con fix regressivo sulle azioni `activate` / `deactivate` / `deletePhysical` di `User Detail` e adozione di `app-confirm-dialog` shared per `deactivate` e `deletePhysical`.
@@ -200,9 +201,10 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-070.9` completato cross-stack: aggiunto flag tenant `mfaRequired`, introdotto `MfaPolicyService` backend come punto unico di verita per MFA effettiva tenant/elevated user-role, completata la matrix frontend `USER_MFA`, mantenuti i matcher security admin MFA dedicati; fix QA successivo applicato al contract login per restituire `AUTH_MFA_SETUP_REQUIRED` quando la policy MFA blocca un account privo di metodi MFA attivi, con frontend login riallineato e test reali backend/frontend eseguiti.
 - `TASK-070.10` completato come QA cross-stack auth/security: eseguite regressioni reali backend/frontend su login senza MFA, `EMAIL_OTP`, `TOTP`, OTP errato/scaduto/riusato, token scaduto, route/API protette, build/test completi e registrato esito `PASS WITH NOTES` in `docs/qa/QA-REPORTS.md`.
 - `TASK-070.11` completato cross-stack: introdotto il picker metodo MFA login senza partial JWT, riusando `auth_mfa_challenges` con challenge `METHOD_SELECTION`, endpoint pubblico `POST /api/auth/mfa/select`, step UI Angular dedicato per utenti con piu metodi, i18n `it/fr/en` e test reali backend/frontend/build eseguiti.
-- Prossimo passo operativo: `TASK-071 - UI PayrollDocument foundation`.
+- Prossimo passo operativo: `TASK-071 - My Documents foundation`.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
-- Sequenza backlog successiva aggiornata: `TASK-071` UI PayrollDocument foundation, `TASK-072` UI disciplinary governance, `TASK-073` LeaveRequest duration units and hourly permissions, `TASK-074` Audit UI / compliance explorer, `TASK-075` Security Admin UI completion/hardening, `TASK-076` UI Employee management enterprise, `TASK-077` Platform Operator / Super Admin governance, `TASK-078` Cross-tenant admin UI, `TASK-079` logging/monitoring/observability, `TASK-080` test integrato MVP enterprise completo.
+- `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
+- Sequenza backlog successiva aggiornata: `TASK-071` My Documents foundation, `TASK-072` UI disciplinary governance, `TASK-073` LeaveRequest duration units and hourly permissions, `TASK-074` Audit UI / compliance explorer, `TASK-075` Security Admin UI completion/hardening, `TASK-076` UI Employee management enterprise, `TASK-077` Platform Operator / Super Admin governance, `TASK-078` Cross-tenant admin UI, `TASK-079` logging/monitoring/observability, `TASK-080` test integrato MVP enterprise completo, `TASK-081` documentazione scelta iniziale A4 per stampa QR asset (DONE).
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
@@ -519,6 +521,8 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.32 | 2026-05-22 | `TASK-071` riallineato a `My Documents foundation`: il primo subtask `TASK-071.1` consolida l analisi documentale del passaggio da `PayrollDocument` a modello generale `I miei documenti`, prima della foundation backend e delle UI. |
+| 3.31 | 2026-05-22 | Aggiunto `TASK-081` come task documentale completato: registrata la scelta iniziale di stampa QR asset su fogli A4 adesivi idonei e lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli. |
 | 3.30 | 2026-05-22 | `TASK-070.11` completato cross-stack: aggiunta challenge `METHOD_SELECTION` nel boundary `auth_mfa_challenges`, endpoint pubblico `POST /api/auth/mfa/select`, login frontend a 3 fasi con picker metodo MFA solo per account multi-metodo, i18n `it/fr/en`, test backend/frontend/build eseguiti e prossimo passo spostato a `TASK-071`. |
 | 3.29 | 2026-05-22 | `TASK-070.10` completato come QA regression authentication/security: eseguite regressioni reali backend/frontend su login no-MFA, `EMAIL_OTP`, `TOTP`, token expiration, route/API protette, build/test completi e prossimo passo spostato a `TASK-070.11 - MFA Method Picker Login Step`. |
 | 3.28 | 2026-05-22 | Aggiunto in roadmap `TASK-070.11 - MFA Method Picker Login Step` come backlog dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili, senza modificare gli altri task MFA gia definiti. |
