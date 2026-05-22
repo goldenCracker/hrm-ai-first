@@ -4,6 +4,8 @@ import com.odsoftware.hrm.entity.contract.Contract;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.device.Device;
+import com.odsoftware.hrm.entity.document.EmployeeDocument;
+import com.odsoftware.hrm.entity.document.EmployeeDocumentPayrollDetail;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.leave.LeaveRequest;
 import com.odsoftware.hrm.entity.master.DeviceBrand;
@@ -11,12 +13,13 @@ import com.odsoftware.hrm.entity.master.DeviceStatus;
 import com.odsoftware.hrm.entity.master.DeviceType;
 import com.odsoftware.hrm.entity.master.DocumentType;
 import com.odsoftware.hrm.entity.master.LeaveRequestType;
-import com.odsoftware.hrm.entity.payroll.PayrollDocument;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.OfficeLocationRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.contract.ContractRepository;
 import com.odsoftware.hrm.repository.device.DeviceRepository;
+import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
+import com.odsoftware.hrm.repository.document.PayrollDocumentTypeRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
@@ -32,7 +35,6 @@ import com.odsoftware.hrm.repository.master.EmploymentStatusRepository;
 import com.odsoftware.hrm.repository.master.JobTitleRepository;
 import com.odsoftware.hrm.repository.master.LeaveRequestTypeRepository;
 import com.odsoftware.hrm.repository.master.WorkModeRepository;
-import com.odsoftware.hrm.repository.payroll.PayrollDocumentRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Locale;
@@ -76,6 +78,7 @@ class MasterDataHrBusinessControllerTests {
 	private static final UUID SECONDARY_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000201");
 	private static final UUID SECONDARY_COMPANY_ID = UUID.fromString("80000000-0000-0000-0000-000000000201");
 	private static final UUID MISSING_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
+	private static final UUID MONTHLY_PAYROLL_DOCUMENT_TYPE_ID = UUID.fromString("61100000-0000-0000-0000-000000000001");
 
 	private static final String[] RESOURCE_PATHS = {
 			"/api/master-data/hr-business/departments",
@@ -133,7 +136,10 @@ class MasterDataHrBusinessControllerTests {
 	private LeaveRequestRepository leaveRequestRepository;
 
 	@Autowired
-	private PayrollDocumentRepository payrollDocumentRepository;
+	private EmployeeDocumentRepository employeeDocumentRepository;
+
+	@Autowired
+	private PayrollDocumentTypeRepository payrollDocumentTypeRepository;
 
 	@Autowired
 	private DeviceRepository deviceRepository;
@@ -600,7 +606,7 @@ class MasterDataHrBusinessControllerTests {
 				payrollEmployee,
 				contractTypeRepository.findById(task059ContractType.id()).orElseThrow()));
 		DocumentType documentType = documentTypeRepository.findById(documentTypeId).orElseThrow();
-		payrollDocumentRepository.saveAndFlush(newPayrollDocument(payrollEmployee, payrollContract, documentType));
+		employeeDocumentRepository.saveAndFlush(newPayrollDocument(payrollEmployee, payrollContract, documentType));
 
 		UUID deviceTypeId = createTenantMaster(
 				"/api/master-data/hr-business/device-types",
@@ -928,21 +934,27 @@ class MasterDataHrBusinessControllerTests {
 		return leaveRequest;
 	}
 
-	private PayrollDocument newPayrollDocument(Employee employee, Contract contract, DocumentType documentType) {
-		PayrollDocument payrollDocument = new PayrollDocument();
+	private EmployeeDocument newPayrollDocument(Employee employee, Contract contract, DocumentType documentType) {
+		EmployeeDocument payrollDocument = new EmployeeDocument();
 		payrollDocument.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
 		payrollDocument.setCompanyProfile(companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow());
 		payrollDocument.setEmployee(employee);
 		payrollDocument.setContract(contract);
 		payrollDocument.setDocumentType(documentType);
+		payrollDocument.setTitle("Task 059 payroll");
 		payrollDocument.setOriginalFilename("task059-payroll.pdf");
 		payrollDocument.setStoredFilename("task059-payroll.pdf");
 		payrollDocument.setContentType("application/pdf");
 		payrollDocument.setFileSizeBytes(128000L);
 		payrollDocument.setChecksum("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
 		payrollDocument.setStoragePath("payroll/2026/05/task059-payroll.pdf");
-		payrollDocument.setPeriodYear(2026);
-		payrollDocument.setPeriodMonth(5);
+		payrollDocument.setEmployeeVisible(true);
+		payrollDocument.setDownloadable(true);
+		EmployeeDocumentPayrollDetail payrollDetail = new EmployeeDocumentPayrollDetail();
+		payrollDetail.setPayrollDocumentType(payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow());
+		payrollDetail.setPeriodYear(2026);
+		payrollDetail.setPeriodMonth(5);
+		payrollDocument.setPayrollDetail(payrollDetail);
 		return payrollDocument;
 	}
 

@@ -1,11 +1,11 @@
 package com.odsoftware.hrm.entity.disciplinary;
 
 import com.odsoftware.hrm.entity.core.CompanyProfile;
+import com.odsoftware.hrm.entity.document.EmployeeDocument;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.master.DisciplinaryActionType;
-import com.odsoftware.hrm.entity.payroll.PayrollDocument;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -68,7 +68,7 @@ public class EmployeeDisciplinaryAction {
 
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "related_document_id")
-	private PayrollDocument relatedDocument;
+	private EmployeeDocument relatedDocument;
 
 	@NotNull
 	@Column(name = "active", nullable = false)
@@ -142,11 +142,11 @@ public class EmployeeDisciplinaryAction {
 		this.issuedBy = issuedBy;
 	}
 
-	public PayrollDocument getRelatedDocument() {
+	public EmployeeDocument getRelatedDocument() {
 		return relatedDocument;
 	}
 
-	public void setRelatedDocument(PayrollDocument relatedDocument) {
+	public void setRelatedDocument(EmployeeDocument relatedDocument) {
 		this.relatedDocument = relatedDocument;
 	}
 

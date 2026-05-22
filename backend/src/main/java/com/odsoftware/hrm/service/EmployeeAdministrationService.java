@@ -28,6 +28,7 @@ import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.OfficeLocationRepository;
 import com.odsoftware.hrm.repository.device.DeviceAssignmentRepository;
 import com.odsoftware.hrm.repository.device.DeviceRepository;
+import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
@@ -41,7 +42,6 @@ import com.odsoftware.hrm.repository.master.JobTitleRepository;
 import com.odsoftware.hrm.repository.master.MaritalStatusRepository;
 import com.odsoftware.hrm.repository.master.NationalIdentifierTypeRepository;
 import com.odsoftware.hrm.repository.master.WorkModeRepository;
-import com.odsoftware.hrm.repository.payroll.PayrollDocumentRepository;
 import com.odsoftware.hrm.security.CurrentCallerService;
 import java.util.Comparator;
 import java.util.List;
@@ -65,7 +65,7 @@ public class EmployeeAdministrationService {
 	private final OfficeLocationRepository officeLocationRepository;
 	private final ContractRepository contractRepository;
 	private final LeaveRequestRepository leaveRequestRepository;
-	private final PayrollDocumentRepository payrollDocumentRepository;
+	private final EmployeeDocumentRepository employeeDocumentRepository;
 	private final DeviceRepository deviceRepository;
 	private final DeviceAssignmentRepository deviceAssignmentRepository;
 	private final EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository;
@@ -87,7 +87,7 @@ public class EmployeeAdministrationService {
 			OfficeLocationRepository officeLocationRepository,
 			ContractRepository contractRepository,
 			LeaveRequestRepository leaveRequestRepository,
-			PayrollDocumentRepository payrollDocumentRepository,
+			EmployeeDocumentRepository employeeDocumentRepository,
 			DeviceRepository deviceRepository,
 			DeviceAssignmentRepository deviceAssignmentRepository,
 			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
@@ -107,7 +107,7 @@ public class EmployeeAdministrationService {
 		this.officeLocationRepository = officeLocationRepository;
 		this.contractRepository = contractRepository;
 		this.leaveRequestRepository = leaveRequestRepository;
-		this.payrollDocumentRepository = payrollDocumentRepository;
+		this.employeeDocumentRepository = employeeDocumentRepository;
 		this.deviceRepository = deviceRepository;
 		this.deviceAssignmentRepository = deviceAssignmentRepository;
 		this.employeeDisciplinaryActionRepository = employeeDisciplinaryActionRepository;
@@ -448,7 +448,7 @@ public class EmployeeAdministrationService {
 		return contractRepository.existsByTenant_IdAndEmployee_Id(tenantId, employeeId)
 				|| leaveRequestRepository.existsByTenant_IdAndEmployee_Id(tenantId, employeeId)
 				|| leaveRequestRepository.existsByTenant_IdAndApprover_Id(tenantId, employeeId)
-				|| payrollDocumentRepository.existsByTenant_IdAndEmployee_Id(tenantId, employeeId)
+				|| employeeDocumentRepository.existsByTenant_IdAndEmployee_Id(tenantId, employeeId)
 				|| deviceRepository.existsByTenant_IdAndAssignedTo_Id(tenantId, employeeId)
 				|| deviceAssignmentRepository.existsByTenant_IdAndEmployee_Id(tenantId, employeeId)
 				|| employeeDisciplinaryActionRepository.existsByTenant_IdAndEmployee_Id(tenantId, employeeId)

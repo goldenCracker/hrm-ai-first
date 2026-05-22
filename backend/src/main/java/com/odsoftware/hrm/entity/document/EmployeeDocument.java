@@ -1,4 +1,4 @@
-package com.odsoftware.hrm.entity.payroll;
+package com.odsoftware.hrm.entity.document;
 
 import com.odsoftware.hrm.entity.contract.Contract;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
@@ -6,6 +6,7 @@ import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.master.DocumentType;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,10 +16,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,8 +28,8 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "payroll_documents", uniqueConstraints = @UniqueConstraint(name = "uk_payroll_documents_tenant_employee_document_type_period", columnNames = {"tenant_id", "employee_id", "document_type_id", "period_year", "period_month"}))
-public class PayrollDocument {
+@Table(name = "documents")
+public class EmployeeDocument {
 
 	@Id
 	@GeneratedValue
@@ -50,9 +51,8 @@ public class PayrollDocument {
 	@JoinColumn(name = "employee_id", nullable = false)
 	private Employee employee;
 
-	@NotNull
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "contract_id", nullable = false)
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "contract_id")
 	private Contract contract;
 
 	@NotNull
@@ -63,6 +63,11 @@ public class PayrollDocument {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "uploaded_by")
 	private UserAccount uploadedBy;
+
+	@NotBlank
+	@Size(max = 255)
+	@Column(name = "title", nullable = false, length = 255)
+	private String title;
 
 	@NotBlank
 	@Size(max = 255)
@@ -95,24 +100,20 @@ public class PayrollDocument {
 	private String storagePath;
 
 	@NotNull
-	@Column(name = "period_year", nullable = false)
-	private Integer periodYear;
-
-	@NotNull
-	@Column(name = "period_month", nullable = false)
-	private Integer periodMonth;
-
-	@NotNull
 	@Enumerated(EnumType.STRING)
 	@Column(name = "status", nullable = false, length = 50)
-	private PayrollDocumentStatus status = PayrollDocumentStatus.DRAFT;
+	private EmployeeDocumentStatus status = EmployeeDocumentStatus.DRAFT;
+
+	@NotNull
+	@Column(name = "employee_visible", nullable = false)
+	private Boolean employeeVisible = true;
+
+	@NotNull
+	@Column(name = "downloadable", nullable = false)
+	private Boolean downloadable = true;
 
 	@Column(name = "published_at")
 	private OffsetDateTime publishedAt;
-
-	@Size(max = 150)
-	@Column(name = "issuer_name", length = 150)
-	private String issuerName;
 
 	@Column(name = "uploaded_at", nullable = false)
 	private OffsetDateTime uploadedAt;
@@ -123,6 +124,9 @@ public class PayrollDocument {
 	@Column(name = "updated_at", nullable = false)
 	private OffsetDateTime updatedAt;
 
+	@OneToOne(mappedBy = "document", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+	private EmployeeDocumentPayrollDetail payrollDetail;
+
 	@PrePersist
 	void prePersist() {
 		OffsetDateTime now = OffsetDateTime.now();
@@ -132,7 +136,13 @@ public class PayrollDocument {
 			this.uploadedAt = now;
 		}
 		if (this.status == null) {
-			this.status = PayrollDocumentStatus.DRAFT;
+			this.status = EmployeeDocumentStatus.DRAFT;
+		}
+		if (this.employeeVisible == null) {
+			this.employeeVisible = true;
+		}
+		if (this.downloadable == null) {
+			this.downloadable = true;
 		}
 	}
 
@@ -193,6 +203,14 @@ public class PayrollDocument {
 		this.uploadedBy = uploadedBy;
 	}
 
+	public String getTitle() {
+		return title;
+	}
+
+	public void setTitle(String title) {
+		this.title = title;
+	}
+
 	public String getOriginalFilename() {
 		return originalFilename;
 	}
@@ -241,28 +259,28 @@ public class PayrollDocument {
 		this.storagePath = storagePath;
 	}
 
-	public Integer getPeriodYear() {
-		return periodYear;
-	}
-
-	public void setPeriodYear(Integer periodYear) {
-		this.periodYear = periodYear;
-	}
-
-	public Integer getPeriodMonth() {
-		return periodMonth;
-	}
-
-	public void setPeriodMonth(Integer periodMonth) {
-		this.periodMonth = periodMonth;
-	}
-
-	public PayrollDocumentStatus getStatus() {
+	public EmployeeDocumentStatus getStatus() {
 		return status;
 	}
 
-	public void setStatus(PayrollDocumentStatus status) {
+	public void setStatus(EmployeeDocumentStatus status) {
 		this.status = status;
+	}
+
+	public Boolean getEmployeeVisible() {
+		return employeeVisible;
+	}
+
+	public void setEmployeeVisible(Boolean employeeVisible) {
+		this.employeeVisible = employeeVisible;
+	}
+
+	public Boolean getDownloadable() {
+		return downloadable;
+	}
+
+	public void setDownloadable(Boolean downloadable) {
+		this.downloadable = downloadable;
 	}
 
 	public OffsetDateTime getPublishedAt() {
@@ -271,14 +289,6 @@ public class PayrollDocument {
 
 	public void setPublishedAt(OffsetDateTime publishedAt) {
 		this.publishedAt = publishedAt;
-	}
-
-	public String getIssuerName() {
-		return issuerName;
-	}
-
-	public void setIssuerName(String issuerName) {
-		this.issuerName = issuerName;
 	}
 
 	public OffsetDateTime getUploadedAt() {
@@ -295,5 +305,16 @@ public class PayrollDocument {
 
 	public OffsetDateTime getUpdatedAt() {
 		return updatedAt;
+	}
+
+	public EmployeeDocumentPayrollDetail getPayrollDetail() {
+		return payrollDetail;
+	}
+
+	public void setPayrollDetail(EmployeeDocumentPayrollDetail payrollDetail) {
+		this.payrollDetail = payrollDetail;
+		if (payrollDetail != null && payrollDetail.getDocument() != this) {
+			payrollDetail.setDocument(this);
+		}
 	}
 }

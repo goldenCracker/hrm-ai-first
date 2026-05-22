@@ -18,6 +18,8 @@ import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.OfficeLocation;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.device.Device;
+import com.odsoftware.hrm.entity.document.EmployeeDocument;
+import com.odsoftware.hrm.entity.document.EmployeeDocumentPayrollDetail;
 import com.odsoftware.hrm.entity.disciplinary.EmployeeDisciplinaryAction;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
@@ -34,16 +36,15 @@ import com.odsoftware.hrm.entity.master.DisciplinaryActionType;
 import com.odsoftware.hrm.entity.master.DocumentType;
 import com.odsoftware.hrm.entity.master.LeaveRequestType;
 import com.odsoftware.hrm.entity.master.Region;
-import com.odsoftware.hrm.entity.payroll.PayrollDocument;
 import com.odsoftware.hrm.exception.ResourceNotFoundException;
 import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
 import com.odsoftware.hrm.repository.contract.ContractRepository;
 import com.odsoftware.hrm.repository.device.DeviceRepository;
+import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
-import com.odsoftware.hrm.repository.payroll.PayrollDocumentRepository;
 import com.odsoftware.hrm.security.CurrentCallerService;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -59,7 +60,7 @@ public class CoreHrReadService {
 	private final EmployeeRepository employeeRepository;
 	private final ContractRepository contractRepository;
 	private final DeviceRepository deviceRepository;
-	private final PayrollDocumentRepository payrollDocumentRepository;
+	private final EmployeeDocumentRepository employeeDocumentRepository;
 	private final LeaveRequestRepository leaveRequestRepository;
 	private final HolidayCalendarRepository holidayCalendarRepository;
 	private final AuditLogRepository auditLogRepository;
@@ -71,7 +72,7 @@ public class CoreHrReadService {
 			EmployeeRepository employeeRepository,
 			ContractRepository contractRepository,
 			DeviceRepository deviceRepository,
-			PayrollDocumentRepository payrollDocumentRepository,
+			EmployeeDocumentRepository employeeDocumentRepository,
 			LeaveRequestRepository leaveRequestRepository,
 			HolidayCalendarRepository holidayCalendarRepository,
 			AuditLogRepository auditLogRepository,
@@ -81,7 +82,7 @@ public class CoreHrReadService {
 		this.employeeRepository = employeeRepository;
 		this.contractRepository = contractRepository;
 		this.deviceRepository = deviceRepository;
-		this.payrollDocumentRepository = payrollDocumentRepository;
+		this.employeeDocumentRepository = employeeDocumentRepository;
 		this.leaveRequestRepository = leaveRequestRepository;
 		this.holidayCalendarRepository = holidayCalendarRepository;
 		this.auditLogRepository = auditLogRepository;
@@ -124,14 +125,15 @@ public class CoreHrReadService {
 	}
 
 	public List<PayrollDocumentResponse> findPayrollDocuments() {
-		return payrollDocumentRepository.findAll().stream()
-				.sorted(Comparator.comparing(payrollDocument -> payrollDocument.getId().toString()))
+		UUID tenantId = currentCallerService.requireCurrentCaller().tenantId();
+		return employeeDocumentRepository.findPayrollDocumentsByTenantId(tenantId).stream()
 				.map(this::toPayrollDocumentResponse)
 				.toList();
 	}
 
 	public PayrollDocumentResponse findPayrollDocumentById(UUID id) {
-		return payrollDocumentRepository.findById(id)
+		UUID tenantId = currentCallerService.requireCurrentCaller().tenantId();
+		return employeeDocumentRepository.findPayrollDocumentByIdAndTenantId(id, tenantId)
 				.map(this::toPayrollDocumentResponse)
 				.orElseThrow(() -> new ResourceNotFoundException("Payroll document not found: " + id));
 	}
@@ -305,7 +307,8 @@ public class CoreHrReadService {
 				device.getActive());
 	}
 
-	private PayrollDocumentResponse toPayrollDocumentResponse(PayrollDocument payrollDocument) {
+	private PayrollDocumentResponse toPayrollDocumentResponse(EmployeeDocument payrollDocument) {
+		EmployeeDocumentPayrollDetail payrollDetail = payrollDocument.getPayrollDetail();
 		return new PayrollDocumentResponse(
 				payrollDocument.getId(),
 				toReference(payrollDocument.getTenant()),
@@ -317,11 +320,11 @@ public class CoreHrReadService {
 				payrollDocument.getOriginalFilename(),
 				payrollDocument.getContentType(),
 				payrollDocument.getFileSizeBytes(),
-				payrollDocument.getPeriodYear(),
-				payrollDocument.getPeriodMonth(),
+				payrollDetail == null ? null : payrollDetail.getPeriodYear(),
+				payrollDetail == null ? null : payrollDetail.getPeriodMonth(),
 				payrollDocument.getStatus(),
 				payrollDocument.getPublishedAt(),
-				payrollDocument.getIssuerName(),
+				payrollDetail == null ? null : payrollDetail.getIssuerName(),
 				payrollDocument.getUploadedAt());
 	}
 
@@ -416,7 +419,7 @@ public class CoreHrReadService {
 		return contract == null ? null : new CoreHrReferenceResponse(contract.getId(), contract.getId().toString(), "Contract " + contract.getStartDate());
 	}
 
-	private CoreHrReferenceResponse toReference(PayrollDocument payrollDocument) {
+	private CoreHrReferenceResponse toReference(EmployeeDocument payrollDocument) {
 		return payrollDocument == null ? null : new CoreHrReferenceResponse(payrollDocument.getId(), payrollDocument.getOriginalFilename(), payrollDocument.getOriginalFilename());
 	}
 

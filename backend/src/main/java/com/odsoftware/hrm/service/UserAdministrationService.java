@@ -32,12 +32,12 @@ import com.odsoftware.hrm.exception.ResourceNotFoundException;
 import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
-import com.odsoftware.hrm.repository.payroll.PayrollDocumentRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
 import jakarta.persistence.criteria.Predicate;
@@ -78,7 +78,7 @@ public class UserAdministrationService {
 	private final UserRoleRepository userRoleRepository;
 	private final UserTenantAccessRepository userTenantAccessRepository;
 	private final AuditLogRepository auditLogRepository;
-	private final PayrollDocumentRepository payrollDocumentRepository;
+	private final EmployeeDocumentRepository employeeDocumentRepository;
 	private final EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository;
 	private final PasswordPolicy passwordPolicy;
 	private final PasswordEncoder passwordEncoder;
@@ -97,7 +97,7 @@ public class UserAdministrationService {
 			UserRoleRepository userRoleRepository,
 			UserTenantAccessRepository userTenantAccessRepository,
 			AuditLogRepository auditLogRepository,
-			PayrollDocumentRepository payrollDocumentRepository,
+			EmployeeDocumentRepository employeeDocumentRepository,
 			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
 			PasswordPolicy passwordPolicy,
 			PasswordEncoder passwordEncoder,
@@ -114,7 +114,7 @@ public class UserAdministrationService {
 		this.userRoleRepository = userRoleRepository;
 		this.userTenantAccessRepository = userTenantAccessRepository;
 		this.auditLogRepository = auditLogRepository;
-		this.payrollDocumentRepository = payrollDocumentRepository;
+		this.employeeDocumentRepository = employeeDocumentRepository;
 		this.employeeDisciplinaryActionRepository = employeeDisciplinaryActionRepository;
 		this.passwordPolicy = passwordPolicy;
 		this.passwordEncoder = passwordEncoder;
@@ -600,7 +600,7 @@ public class UserAdministrationService {
 				|| userRoleRepository.existsByUserAccount_Id(userId)
 				|| userTenantAccessRepository.existsByUserAccount_Id(userId)
 				|| auditLogRepository.existsByUserAccount_Id(userId)
-				|| payrollDocumentRepository.existsByUploadedBy_Id(userId)
+				|| employeeDocumentRepository.existsByUploadedBy_Id(userId)
 				|| employeeDisciplinaryActionRepository.existsByIssuedBy_Id(userId)
 				|| userAccountRepository.existsByCreatedBy_IdOrUpdatedBy_Id(userId, userId);
 	}

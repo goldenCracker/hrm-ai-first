@@ -1,6 +1,6 @@
 package com.odsoftware.hrm.dto.corehr;
 
-import com.odsoftware.hrm.entity.payroll.PayrollDocumentStatus;
+import com.odsoftware.hrm.entity.document.EmployeeDocumentStatus;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -17,7 +17,7 @@ public record PayrollDocumentResponse(
 		Long fileSizeBytes,
 		Integer periodYear,
 		Integer periodMonth,
-		PayrollDocumentStatus status,
+		EmployeeDocumentStatus status,
 		OffsetDateTime publishedAt,
 		String issuerName,
 		OffsetDateTime uploadedAt) {

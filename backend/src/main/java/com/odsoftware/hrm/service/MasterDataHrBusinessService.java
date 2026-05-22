@@ -24,6 +24,8 @@ import com.odsoftware.hrm.exception.ResourceNotFoundException;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.device.DeviceRepository;
 import com.odsoftware.hrm.repository.contract.ContractRepository;
+import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
+import com.odsoftware.hrm.repository.document.PayrollDocumentTypeRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
 import com.odsoftware.hrm.repository.master.ContractTypeRepository;
@@ -36,7 +38,6 @@ import com.odsoftware.hrm.repository.master.EmploymentStatusRepository;
 import com.odsoftware.hrm.repository.master.JobTitleRepository;
 import com.odsoftware.hrm.repository.master.LeaveRequestTypeRepository;
 import com.odsoftware.hrm.repository.master.WorkModeRepository;
-import com.odsoftware.hrm.repository.payroll.PayrollDocumentRepository;
 import java.util.Locale;
 import java.util.List;
 import java.util.UUID;
@@ -57,7 +58,8 @@ public class MasterDataHrBusinessService {
 	private final EmployeeRepository employeeRepository;
 	private final ContractRepository contractRepository;
 	private final LeaveRequestRepository leaveRequestRepository;
-	private final PayrollDocumentRepository payrollDocumentRepository;
+	private final EmployeeDocumentRepository employeeDocumentRepository;
+	private final PayrollDocumentTypeRepository payrollDocumentTypeRepository;
 	private final DeviceRepository deviceRepository;
 	private final DepartmentRepository departmentRepository;
 	private final JobTitleRepository jobTitleRepository;
@@ -75,7 +77,8 @@ public class MasterDataHrBusinessService {
 			EmployeeRepository employeeRepository,
 			ContractRepository contractRepository,
 			LeaveRequestRepository leaveRequestRepository,
-			PayrollDocumentRepository payrollDocumentRepository,
+			EmployeeDocumentRepository employeeDocumentRepository,
+			PayrollDocumentTypeRepository payrollDocumentTypeRepository,
 			DeviceRepository deviceRepository,
 			DepartmentRepository departmentRepository,
 			JobTitleRepository jobTitleRepository,
@@ -91,7 +94,8 @@ public class MasterDataHrBusinessService {
 		this.employeeRepository = employeeRepository;
 		this.contractRepository = contractRepository;
 		this.leaveRequestRepository = leaveRequestRepository;
-		this.payrollDocumentRepository = payrollDocumentRepository;
+		this.employeeDocumentRepository = employeeDocumentRepository;
+		this.payrollDocumentTypeRepository = payrollDocumentTypeRepository;
 		this.deviceRepository = deviceRepository;
 		this.departmentRepository = departmentRepository;
 		this.jobTitleRepository = jobTitleRepository;
@@ -785,7 +789,8 @@ public class MasterDataHrBusinessService {
 	}
 
 	private boolean isDocumentTypeReferenced(DocumentType documentType) {
-		return payrollDocumentRepository.existsByDocumentType_Id(documentType.getId());
+		return employeeDocumentRepository.existsByDocumentType_Id(documentType.getId())
+				|| payrollDocumentTypeRepository.existsByDocumentType_Id(documentType.getId());
 	}
 
 	private boolean isDeviceTypeReferenced(DeviceType deviceType) {

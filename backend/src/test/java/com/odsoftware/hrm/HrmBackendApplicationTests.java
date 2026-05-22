@@ -12,6 +12,11 @@ import com.odsoftware.hrm.entity.contract.Contract;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.device.Device;
+import com.odsoftware.hrm.entity.document.DocumentArea;
+import com.odsoftware.hrm.entity.document.EmployeeDocument;
+import com.odsoftware.hrm.entity.document.EmployeeDocumentPayrollDetail;
+import com.odsoftware.hrm.entity.document.EmployeeDocumentStatus;
+import com.odsoftware.hrm.entity.document.PayrollDocumentType;
 import com.odsoftware.hrm.entity.disciplinary.EmployeeDisciplinaryAction;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.MfaChallenge;
@@ -27,13 +32,12 @@ import com.odsoftware.hrm.entity.master.AuditActionType;
 import com.odsoftware.hrm.entity.master.ContractType;
 import com.odsoftware.hrm.entity.master.Country;
 import com.odsoftware.hrm.entity.master.Department;
+import com.odsoftware.hrm.entity.master.DocumentType;
 import com.odsoftware.hrm.entity.master.EmploymentStatus;
 import com.odsoftware.hrm.entity.master.LeaveRequestType;
 import com.odsoftware.hrm.entity.master.JobTitle;
 import com.odsoftware.hrm.entity.master.NationalIdentifierType;
 import com.odsoftware.hrm.entity.master.Permission;
-import com.odsoftware.hrm.entity.payroll.PayrollDocument;
-import com.odsoftware.hrm.entity.payroll.PayrollDocumentStatus;
 import com.odsoftware.hrm.entity.master.Region;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
 import com.odsoftware.hrm.entity.rbac.UserRole;
@@ -44,6 +48,9 @@ import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
 import com.odsoftware.hrm.repository.calendar.HolidayRepository;
 import com.odsoftware.hrm.repository.contract.ContractRepository;
 import com.odsoftware.hrm.repository.device.DeviceRepository;
+import com.odsoftware.hrm.repository.document.EmployeeDocumentPayrollDetailRepository;
+import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
+import com.odsoftware.hrm.repository.document.PayrollDocumentTypeRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
@@ -52,7 +59,6 @@ import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
 import com.odsoftware.hrm.repository.rbac.RolePermissionRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
-import com.odsoftware.hrm.repository.payroll.PayrollDocumentRepository;
 import com.odsoftware.hrm.repository.master.ApprovalStatusRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.AuditActionTypeRepository;
@@ -250,7 +256,13 @@ class HrmBackendApplicationTests {
 	private DeviceRepository deviceRepository;
 
 	@Autowired
-	private PayrollDocumentRepository payrollDocumentRepository;
+	private EmployeeDocumentRepository employeeDocumentRepository;
+
+	@Autowired
+	private EmployeeDocumentPayrollDetailRepository employeeDocumentPayrollDetailRepository;
+
+	@Autowired
+	private PayrollDocumentTypeRepository payrollDocumentTypeRepository;
 
 	@Autowired
 	private LeaveRequestRepository leaveRequestRepository;
@@ -304,6 +316,7 @@ class HrmBackendApplicationTests {
 	private static final UUID AVAILABLE_DEVICE_STATUS_ID = UUID.fromString("64000000-0000-0000-0000-000000000001");
 	private static final UUID ASSIGNED_DEVICE_STATUS_ID = UUID.fromString("64000000-0000-0000-0000-000000000002");
 	private static final UUID PAYSLIP_DOCUMENT_TYPE_ID = UUID.fromString("61000000-0000-0000-0000-000000000001");
+	private static final UUID MONTHLY_PAYROLL_DOCUMENT_TYPE_ID = UUID.fromString("61100000-0000-0000-0000-000000000001");
 
 	@Test
 	void contextLoads() {
@@ -321,10 +334,19 @@ class HrmBackendApplicationTests {
 	@Test
 	void flywayMigrationSeedsTenantHrBusinessMasterTables() {
 		assertThat(workModeRepository.count()).isEqualTo(3);
-		assertThat(documentTypeRepository.count()).isEqualTo(5);
+		assertThat(documentTypeRepository.count()).isEqualTo(6);
+		assertThat(payrollDocumentTypeRepository.count()).isEqualTo(5);
 		assertThat(deviceTypeRepository.count()).isEqualTo(4);
 		assertThat(deviceBrandRepository.count()).isEqualTo(5);
 		assertThat(deviceStatusRepository.count()).isEqualTo(4);
+		assertThat(documentTypeRepository.findById(PAYSLIP_DOCUMENT_TYPE_ID))
+				.get()
+				.extracting(DocumentType::getName, DocumentType::getDocumentArea, DocumentType::getEmployeeVisibleDefault, DocumentType::getDownloadableDefault)
+				.containsExactly("Payroll", DocumentArea.PAYROLL, true, true);
+		assertThat(payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID))
+				.get()
+				.extracting(PayrollDocumentType::getName)
+				.isEqualTo("Monthly");
 	}
 
 	@Test
@@ -620,7 +642,9 @@ class HrmBackendApplicationTests {
 
 	@Test
 	void flywayMigrationCreatesPayrollDocumentBackendFoundation() {
-		assertThatCode(() -> payrollDocumentRepository.count()).doesNotThrowAnyException();
+		assertThatCode(() -> employeeDocumentRepository.count()).doesNotThrowAnyException();
+		assertThatCode(() -> employeeDocumentPayrollDetailRepository.count()).doesNotThrowAnyException();
+		assertThatCode(() -> payrollDocumentTypeRepository.count()).doesNotThrowAnyException();
 	}
 
 	@Test
@@ -868,9 +892,9 @@ class HrmBackendApplicationTests {
 		Employee employee = employeeRepository.saveAndFlush(newEmployee("EMP-PAYROLL-DRAFT"));
 		Contract contract = contractRepository.saveAndFlush(newContract(employee, "TASK_023_DRAFT_CONTRACT"));
 
-		PayrollDocument payrollDocument = newPayrollDocument(employee, contract, 2026, 4);
+		EmployeeDocument payrollDocument = newPayrollDocument(employee, contract, 2026, 4);
 
-		PayrollDocument saved = payrollDocumentRepository.saveAndFlush(payrollDocument);
+		EmployeeDocument saved = employeeDocumentRepository.saveAndFlush(payrollDocument);
 
 		assertThat(saved.getId()).isNotNull();
 		assertThat(saved.getCreatedAt()).isNotNull();
@@ -879,15 +903,21 @@ class HrmBackendApplicationTests {
 		assertThat(saved.getEmployee().getId()).isEqualTo(employee.getId());
 		assertThat(saved.getContract().getId()).isEqualTo(contract.getId());
 		assertThat(saved.getDocumentType().getId()).isEqualTo(PAYSLIP_DOCUMENT_TYPE_ID);
-		assertThat(saved.getStatus()).isEqualTo(PayrollDocumentStatus.DRAFT);
+		assertThat(saved.getStatus()).isEqualTo(EmployeeDocumentStatus.DRAFT);
 		assertThat(saved.getPublishedAt()).isNull();
+		assertThat(saved.getTitle()).isEqualTo("Payroll 2026-04");
+		assertThat(saved.getEmployeeVisible()).isTrue();
+		assertThat(saved.getDownloadable()).isTrue();
 		assertThat(saved.getOriginalFilename()).isEqualTo("payslip-april-2026.pdf");
 		assertThat(saved.getStoredFilename()).isEqualTo("payroll-2026-04-anonymized.pdf");
 		assertThat(saved.getFileSizeBytes()).isEqualTo(128000L);
 		assertThat(saved.getChecksum()).isEqualTo("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
-		assertThat(payrollDocumentRepository.findByTenant_IdAndEmployee_Id(FOUNDATION_TENANT_ID, employee.getId())).hasSize(1);
-		assertThat(payrollDocumentRepository.findByTenant_IdAndEmployee_IdAndPeriodYearAndPeriodMonth(FOUNDATION_TENANT_ID, employee.getId(), 2026, 4)).hasSize(1);
-		assertThat(payrollDocumentRepository.findByTenant_IdAndEmployee_IdAndDocumentType_IdAndPeriodYearAndPeriodMonth(FOUNDATION_TENANT_ID, employee.getId(), PAYSLIP_DOCUMENT_TYPE_ID, 2026, 4)).isPresent();
+		assertThat(saved.getPayrollDetail()).isNotNull();
+		assertThat(saved.getPayrollDetail().getPayrollDocumentType().getId()).isEqualTo(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID);
+		assertThat(saved.getPayrollDetail().getPeriodYear()).isEqualTo(2026);
+		assertThat(saved.getPayrollDetail().getPeriodMonth()).isEqualTo(4);
+		assertThat(employeeDocumentRepository.findByTenant_IdAndEmployee_Id(FOUNDATION_TENANT_ID, employee.getId())).hasSize(1);
+		assertThat(employeeDocumentPayrollDetailRepository.findByDocument_Id(saved.getId())).isPresent();
 	}
 
 	@Test
@@ -895,23 +925,22 @@ class HrmBackendApplicationTests {
 		Employee employee = employeeRepository.saveAndFlush(newEmployee("EMP-PAYROLL-PUBLISHED"));
 		Contract contract = contractRepository.saveAndFlush(newContract(employee, "TASK_023_PUBLISHED_CONTRACT"));
 
-		PayrollDocument payrollDocument = newPayrollDocument(employee, contract, 2026, 5);
+		EmployeeDocument payrollDocument = newPayrollDocument(employee, contract, 2026, 5);
 		OffsetDateTime publishedAt = OffsetDateTime.now();
-		payrollDocument.setStatus(PayrollDocumentStatus.PUBLISHED);
+		payrollDocument.setStatus(EmployeeDocumentStatus.PUBLISHED);
 		payrollDocument.setPublishedAt(publishedAt);
-		payrollDocument.setIssuerName("HR Payroll Office");
+		payrollDocument.getPayrollDetail().setIssuerName("HR Payroll Office");
 		payrollDocument.setUploadedBy(userAccountRepository.saveAndFlush(newUserAccount("payroll.publisher@example.com")));
 
-		PayrollDocument saved = payrollDocumentRepository.saveAndFlush(payrollDocument);
+		EmployeeDocument saved = employeeDocumentRepository.saveAndFlush(payrollDocument);
 
 		assertThat(saved.getId()).isNotNull();
-		assertThat(saved.getStatus()).isEqualTo(PayrollDocumentStatus.PUBLISHED);
+		assertThat(saved.getStatus()).isEqualTo(EmployeeDocumentStatus.PUBLISHED);
 		assertThat(saved.getPublishedAt()).isEqualTo(publishedAt);
-		assertThat(saved.getIssuerName()).isEqualTo("HR Payroll Office");
+		assertThat(saved.getPayrollDetail().getIssuerName()).isEqualTo("HR Payroll Office");
 		assertThat(saved.getUploadedBy().getEmail()).isEqualTo("payroll.publisher@example.com");
-		assertThat(payrollDocumentRepository.findByTenant_IdAndEmployee_Id(FOUNDATION_TENANT_ID, employee.getId())).hasSize(1);
-		assertThat(payrollDocumentRepository.findByTenant_IdAndEmployee_IdAndPeriodYearAndPeriodMonth(FOUNDATION_TENANT_ID, employee.getId(), 2026, 5)).hasSize(1);
-		assertThat(payrollDocumentRepository.findByTenant_IdAndEmployee_IdAndDocumentType_IdAndPeriodYearAndPeriodMonth(FOUNDATION_TENANT_ID, employee.getId(), PAYSLIP_DOCUMENT_TYPE_ID, 2026, 5)).isPresent();
+		assertThat(employeeDocumentRepository.findByTenant_IdAndEmployee_Id(FOUNDATION_TENANT_ID, employee.getId())).hasSize(1);
+		assertThat(employeeDocumentPayrollDetailRepository.findByDocument_Id(saved.getId())).isPresent();
 	}
 
 	@Test
@@ -1212,7 +1241,7 @@ class HrmBackendApplicationTests {
 	void employeeDisciplinaryActionRepositoryPersistsActionWithRelatedDocument() {
 		Employee employee = employeeRepository.saveAndFlush(newEmployee("EMP-DISCIPLINARY-DOCUMENT"));
 		Contract contract = contractRepository.saveAndFlush(newContract(employee, "TASK_027_DISCIPLINARY_CONTRACT"));
-		PayrollDocument relatedDocument = payrollDocumentRepository.saveAndFlush(newPayrollDocument(employee, contract, 2026, 7));
+		EmployeeDocument relatedDocument = employeeDocumentRepository.saveAndFlush(newPayrollDocument(employee, contract, 2026, 7));
 		UserAccount issuer = userAccountRepository.saveAndFlush(newUserAccount("disciplinary.document.issuer@example.com"));
 		EmployeeDisciplinaryAction action = newEmployeeDisciplinaryAction(employee, issuer, SUSPENSION_DISCIPLINARY_ACTION_TYPE_ID);
 		action.setDescription("Disciplinary action linked to a payroll document record.");
@@ -1317,7 +1346,7 @@ class HrmBackendApplicationTests {
 		device.setAssignedTo(employee);
 		device.setAssignedAt(OffsetDateTime.now());
 		device = deviceRepository.saveAndFlush(device);
-		PayrollDocument payrollDocument = payrollDocumentRepository.saveAndFlush(newPayrollDocument(employee, contract, 2026, 8));
+		EmployeeDocument payrollDocument = employeeDocumentRepository.saveAndFlush(newPayrollDocument(employee, contract, 2026, 8));
 		LeaveRequestType leaveRequestType = leaveRequestTypeRepository.saveAndFlush(newLeaveRequestType("TASK_028_LEAVE"));
 		LeaveRequest leaveRequest = leaveRequestRepository.saveAndFlush(newLeaveRequest(employee, leaveRequestType));
 		Country country = countryRepository.findById(ITALY_COUNTRY_ID).orElseThrow();
@@ -1373,10 +1402,12 @@ class HrmBackendApplicationTests {
 				.andExpect(jsonPath("$.name").value("Task 028 API Device"))
 				.andExpect(jsonPath("$.assignedTo.code").value("EMP-CORE-HR-API"));
 
-		mockMvc.perform(get("/api/core-hr/payroll-documents"))
+		mockMvc.perform(get("/api/core-hr/payroll-documents")
+						.with(coreHrTenantCaller("TENANT.PAYROLL_DOCUMENT.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$").isArray());
-		mockMvc.perform(get("/api/core-hr/payroll-documents/{id}", payrollDocument.getId()))
+		mockMvc.perform(get("/api/core-hr/payroll-documents/{id}", payrollDocument.getId())
+						.with(coreHrTenantCaller("TENANT.PAYROLL_DOCUMENT.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.originalFilename").value("payslip-april-2026.pdf"))
 				.andExpect(jsonPath("$.storedFilename").doesNotExist())
@@ -1919,21 +1950,27 @@ class HrmBackendApplicationTests {
 		return "DEV" + String.format(Locale.ROOT, "%06d", deviceSequence);
 	}
 
-	private PayrollDocument newPayrollDocument(Employee employee, Contract contract, Integer periodYear, Integer periodMonth) {
-		PayrollDocument payrollDocument = new PayrollDocument();
+	private EmployeeDocument newPayrollDocument(Employee employee, Contract contract, Integer periodYear, Integer periodMonth) {
+		EmployeeDocument payrollDocument = new EmployeeDocument();
 		payrollDocument.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
 		payrollDocument.setCompanyProfile(companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow());
 		payrollDocument.setEmployee(employee);
 		payrollDocument.setContract(contract);
 		payrollDocument.setDocumentType(documentTypeRepository.findById(PAYSLIP_DOCUMENT_TYPE_ID).orElseThrow());
+		payrollDocument.setTitle("Payroll " + periodYear + "-" + String.format(Locale.ROOT, "%02d", periodMonth));
 		payrollDocument.setOriginalFilename("payslip-april-2026.pdf");
 		payrollDocument.setStoredFilename("payroll-2026-04-anonymized.pdf");
 		payrollDocument.setContentType("application/pdf");
 		payrollDocument.setFileSizeBytes(128000L);
 		payrollDocument.setChecksum("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
 		payrollDocument.setStoragePath("payroll/2026/04/payroll-2026-04-anonymized.pdf");
-		payrollDocument.setPeriodYear(periodYear);
-		payrollDocument.setPeriodMonth(periodMonth);
+		payrollDocument.setEmployeeVisible(true);
+		payrollDocument.setDownloadable(true);
+		EmployeeDocumentPayrollDetail payrollDetail = new EmployeeDocumentPayrollDetail();
+		payrollDetail.setPayrollDocumentType(payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow());
+		payrollDetail.setPeriodYear(periodYear);
+		payrollDetail.setPeriodMonth(periodMonth);
+		payrollDocument.setPayrollDetail(payrollDetail);
 		return payrollDocument;
 	}
 

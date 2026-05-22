@@ -511,7 +511,7 @@ public class CompanyProfileAdministrationService {
 				|| existsByCompanyProfileColumn("employees", "company_id", companyProfileId)
 				|| existsByCompanyProfileColumn("contracts", "company_profile_id", companyProfileId)
 				|| existsByCompanyProfileColumn("devices", "company_profile_id", companyProfileId)
-				|| existsByCompanyProfileColumn("payroll_documents", "company_profile_id", companyProfileId)
+				|| existsByCompanyProfileColumn("documents", "company_profile_id", companyProfileId)
 				|| existsByCompanyProfileColumn("leave_requests", "company_profile_id", companyProfileId)
 				|| existsByCompanyProfileColumn("audit_logs", "company_profile_id", companyProfileId)
 				|| existsByCompanyProfileColumn("employee_disciplinary_actions", "company_profile_id", companyProfileId);
