@@ -20,6 +20,7 @@ export interface TenantAdministrationTenantListItem extends DataTableRow {
   readonly legalName: string;
   readonly defaultCountry: TenantAdministrationReference;
   readonly defaultCurrency: TenantAdministrationReference;
+  readonly mfaRequired: boolean;
   readonly active: boolean;
   readonly updatedAt: string;
 }
@@ -39,6 +40,7 @@ export interface TenantAdministrationCreateRequest {
   readonly legalName: string;
   readonly defaultCountryId: string;
   readonly defaultCurrencyId: string;
+  readonly mfaRequired: boolean;
   readonly active?: boolean;
 }
 
@@ -47,6 +49,7 @@ export interface TenantAdministrationUpdateRequest {
   readonly legalName: string;
   readonly defaultCountryId: string;
   readonly defaultCurrencyId: string;
+  readonly mfaRequired: boolean;
 }
 
 export interface TenantAdministrationFormOptions {

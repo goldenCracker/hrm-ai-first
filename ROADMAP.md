@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.25
-Ultimo aggiornamento: 2026-05-21
+Versione: 3.28
+Ultimo aggiornamento: 2026-05-22
 Stato: In avanzamento
 
 ---
@@ -197,7 +197,9 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-070.6` affinato lato backend: template Email OTP MFA HTML/plain text localizzato tramite regola temporanea `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, SMTP esistente invariato, nessun placeholder demo/link fittizio/immagine remota e suite backend Maven verde (`495` test).
 - `TASK-070.7` completato cross-stack: layer auth Angular aggiornato con parse locale del claim `exp`, timer bootstrap su refresh, forced logout idempotente su expiry/`401` delle API protette, cleanup sessione + redirect `/login`, messaggio i18n `auth.session.expired` `it/fr/en` e backend lasciato invariato salvo test focused `/api/auth/me` con JWT expired -> `401`.
 - `TASK-070.8` completato backend-only: lockout password configurabile riusando `failedLoginAttempts`, reset contatore solo dopo login completato anche con MFA, challenge `EMAIL_OTP`/`TOTP` rafforzati con limiti tentativi/scadenza/consumo monouso, errori client auth/MFA uniformati e audit security minimo riusando `AuditLog`/`AuditActionType`; nessuna modifica frontend necessaria e suite backend Maven completa verde.
-- Prossimo passo operativo: `TASK-070.9 - Tenant/user MFA policy and RBAC`.
+- `TASK-070.9` completato cross-stack: aggiunto flag tenant `mfaRequired`, introdotto `MfaPolicyService` backend come punto unico di verita per MFA effettiva tenant/elevated user-role, completata la matrix frontend `USER_MFA`, mantenuti i matcher security admin MFA dedicati; fix QA successivo applicato al contract login per restituire `AUTH_MFA_SETUP_REQUIRED` quando la policy MFA blocca un account privo di metodi MFA attivi, con frontend login riallineato e test reali backend/frontend eseguiti.
+- Prossimo passo operativo: `TASK-070.10 - QA regression authentication/security`.
+- Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - Sequenza backlog successiva aggiornata: `TASK-070` Accesso sicuro con MFA e gestione scadenza sessione, `TASK-071` UI PayrollDocument foundation, `TASK-072` UI disciplinary governance, `TASK-073` LeaveRequest duration units and hourly permissions, `TASK-074` Audit UI / compliance explorer, `TASK-075` Security Admin UI completion/hardening, `TASK-076` UI Employee management enterprise, `TASK-077` Platform Operator / Super Admin governance, `TASK-078` Cross-tenant admin UI, `TASK-079` logging/monitoring/observability, `TASK-080` test integrato MVP enterprise completo.
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
@@ -515,6 +517,9 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.28 | 2026-05-22 | Aggiunto in roadmap `TASK-070.11 - MFA Method Picker Login Step` come backlog dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili, senza modificare gli altri task MFA gia definiti. |
+| 3.27 | 2026-05-22 | `TASK-070.9` rifinito dopo QA: il login ora restituisce `AUTH_MFA_SETUP_REQUIRED` quando la MFA e obbligatoria ma l account non ha metodi MFA configurati, evitando il falso `AUTH_INVALID_CREDENTIALS`; login frontend aggiornato con copy dedicata `it/fr/en` e test/build rieseguiti. |
+| 3.26 | 2026-05-21 | `TASK-070.9` completato: policy MFA tenant/user elevati centralizzata lato backend con `MfaPolicyService`, nuovo flag `Tenant.mfaRequired` via `V52`, aggiornamento Tenant Admin UI esistente e completamento `USER_MFA` nella role permission matrix; prossimo passo spostato a `TASK-070.10`. |
 | 3.25 | 2026-05-21 | TASK-070.8 completato con hardening security login/MFA e audit minimo riusando `failedLoginAttempts`, `auth_mfa_challenges` e `AuditLog`; roadmap aggiornata con task tra i completati e prossimo passo spostato a `TASK-070.9 Tenant/user MFA policy and RBAC`. |
 | 3.24 | 2026-05-21 | Affinato `TASK-070.6` lato backend con template Email OTP MFA professionale HTML/plain text, subject/preheader/body localizzati via `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, durata da config `hrm.security.mfa.email-otp.ttl-seconds`, nessun placeholder demo/link fittizio/immagine remota e test backend reali verdi (`.\\mvnw.cmd test` = `495` test). |
 | 3.23 | 2026-05-21 | Completato `TASK-070.6` cross-stack: self-service MFA `/my/security`, endpoint admin MFA con permessi `USER_MFA`, trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, reset MFA con revoca challenge/device, documentazione aggiornata e test reali verdi (`.\\mvnw.cmd test`, `npm.cmd run build`, `npm.cmd test` = `70` files / `588` test). |

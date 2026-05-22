@@ -82,6 +82,7 @@ class TenantAdministrationControllerTests {
 				.andExpect(jsonPath("$.content.length()").value(1))
 				.andExpect(jsonPath("$.content[0].id").value(tenant.getId().toString()))
 				.andExpect(jsonPath("$.content[0].code").value("TASK064_LIST"))
+				.andExpect(jsonPath("$.content[0].mfaRequired").value(false))
 				.andExpect(jsonPath("$.content[0].defaultCountry.code").value("IT"))
 				.andExpect(jsonPath("$.content[0].defaultCurrency.code").value("EUR"));
 	}
@@ -104,6 +105,7 @@ class TenantAdministrationControllerTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(tenant.getId().toString()))
 				.andExpect(jsonPath("$.code").value("TASK064_DETAIL"))
+				.andExpect(jsonPath("$.mfaRequired").value(false))
 				.andExpect(jsonPath("$.defaultCountry.code").value("IT"))
 				.andExpect(jsonPath("$.defaultCurrency.code").value("EUR"));
 	}
@@ -117,6 +119,7 @@ class TenantAdministrationControllerTests {
 		request.put("legalName", " Task 064 Create Legal ");
 		request.put("defaultCountryId", FOUNDATION_COUNTRY_ID);
 		request.put("defaultCurrencyId", FOUNDATION_CURRENCY_ID);
+		request.put("mfaRequired", true);
 		request.put("active", true);
 
 		mockMvc.perform(postJson("/api/admin/tenants", request).with(platformTenantAdminCaller()))
@@ -124,6 +127,7 @@ class TenantAdministrationControllerTests {
 				.andExpect(jsonPath("$.code").value(expectedCode))
 				.andExpect(jsonPath("$.name").value("Task 064 Create"))
 				.andExpect(jsonPath("$.legalName").value("Task 064 Create Legal"))
+				.andExpect(jsonPath("$.mfaRequired").value(true))
 				.andExpect(jsonPath("$.active").value(true));
 
 		assertThat(tenantRepository.existsByCode(expectedCode)).isTrue();
@@ -150,6 +154,7 @@ class TenantAdministrationControllerTests {
 		request.put("legalName", "Task 064 Manual Code Ignored Legal");
 		request.put("defaultCountryId", FOUNDATION_COUNTRY_ID);
 		request.put("defaultCurrencyId", FOUNDATION_CURRENCY_ID);
+		request.put("mfaRequired", false);
 		request.put("active", true);
 
 		mockMvc.perform(postJson("/api/admin/tenants", request).with(platformTenantAdminCaller()))
@@ -167,12 +172,14 @@ class TenantAdministrationControllerTests {
 		request.put("legalName", " Task 064 Updated Legal ");
 		request.put("defaultCountryId", FOUNDATION_COUNTRY_ID);
 		request.put("defaultCurrencyId", FOUNDATION_CURRENCY_ID);
+		request.put("mfaRequired", true);
 
 		mockMvc.perform(putJson("/api/admin/tenants/" + tenant.getId(), request).with(platformTenantAdminCaller()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.code").value("TASK064_UPDATE"))
 				.andExpect(jsonPath("$.name").value("Task 064 Updated"))
-				.andExpect(jsonPath("$.legalName").value("Task 064 Updated Legal"));
+				.andExpect(jsonPath("$.legalName").value("Task 064 Updated Legal"))
+				.andExpect(jsonPath("$.mfaRequired").value(true));
 	}
 
 	@Test
@@ -186,11 +193,13 @@ class TenantAdministrationControllerTests {
 		request.put("legalName", "Task 064 Updated Without Code Change Legal");
 		request.put("defaultCountryId", FOUNDATION_COUNTRY_ID);
 		request.put("defaultCurrencyId", FOUNDATION_CURRENCY_ID);
+		request.put("mfaRequired", false);
 
 		mockMvc.perform(putJson("/api/admin/tenants/" + tenant.getId(), request).with(platformTenantAdminCaller()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.code").value("TASK064_UPDATE_IGNORE"))
-				.andExpect(jsonPath("$.name").value("Task 064 Updated Without Code Change"));
+				.andExpect(jsonPath("$.name").value("Task 064 Updated Without Code Change"))
+				.andExpect(jsonPath("$.mfaRequired").value(false));
 	}
 
 	@Test
@@ -313,6 +322,7 @@ class TenantAdministrationControllerTests {
 		request.put("legalName", name + " Legal");
 		request.put("defaultCountryId", FOUNDATION_COUNTRY_ID);
 		request.put("defaultCurrencyId", FOUNDATION_CURRENCY_ID);
+		request.put("mfaRequired", false);
 		request.put("active", true);
 		return request;
 	}

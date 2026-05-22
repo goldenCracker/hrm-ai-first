@@ -27,6 +27,8 @@ import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import com.odsoftware.hrm.repository.rbac.RolePermissionRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
+import com.odsoftware.hrm.security.HrmUserDetails;
+import com.odsoftware.hrm.security.JwtService;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -102,6 +104,9 @@ class HolidayCalendarAdministrationControllerTests {
 
 	@Autowired
 	private AuthenticationMethodRepository authenticationMethodRepository;
+
+	@Autowired
+	private JwtService jwtService;
 
 	@Autowired
 	private PermissionRepository permissionRepository;
@@ -430,7 +435,7 @@ class HolidayCalendarAdministrationControllerTests {
 				"task0672.holiday.create@example.com",
 				VALID_PASSWORD,
 				"TENANT.HOLIDAY_CALENDAR.CREATE");
-		String accessToken = loginAndReadToken(userAccount.getEmail(), VALID_PASSWORD);
+		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(get("/api/auth/me")
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
@@ -451,7 +456,7 @@ class HolidayCalendarAdministrationControllerTests {
 				"task0672.holiday.readonly@example.com",
 				VALID_PASSWORD,
 				"TENANT.HOLIDAY_CALENDAR.READ");
-		String accessToken = loginAndReadToken(userAccount.getEmail(), VALID_PASSWORD);
+		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(postJson("/api/admin/holiday-calendars", calendarRequest(ITALY_COUNTRY_ID, 2029, "Austria 2029"))
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
@@ -466,7 +471,7 @@ class HolidayCalendarAdministrationControllerTests {
 				"task0672.holiday.read@example.com",
 				VALID_PASSWORD,
 				"TENANT.HOLIDAY_CALENDAR.READ");
-		String accessToken = loginAndReadToken(userAccount.getEmail(), VALID_PASSWORD);
+		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(get("/api/admin/holiday-calendars")
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
@@ -551,6 +556,21 @@ class HolidayCalendarAdministrationControllerTests {
 				.andExpect(status().isOk())
 				.andReturn();
 		return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+	}
+
+	private String issueToken(UserAccount userAccount) {
+		UserAccount reloadedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		String userTypeCode = userTypeRepository.findById(reloadedUser.getUserType().getId())
+				.orElseThrow()
+				.getCode();
+		return jwtService.generateAccessToken(new HrmUserDetails(
+				reloadedUser.getId(),
+				reloadedUser.getTenant().getId(),
+				reloadedUser.getEmail().toLowerCase(Locale.ROOT),
+				reloadedUser.getPasswordHash(),
+				userTypeCode,
+				Boolean.TRUE.equals(reloadedUser.getActive()),
+				!Boolean.TRUE.equals(reloadedUser.getLocked())));
 	}
 
 	private Map<String, String> loginRequest(String email, String password) {

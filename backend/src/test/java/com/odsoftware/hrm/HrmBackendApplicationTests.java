@@ -94,6 +94,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -123,6 +124,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
 class HrmBackendApplicationTests {
 
 	private static int deviceSequence = 900000;
@@ -351,8 +353,12 @@ class HrmBackendApplicationTests {
 
 	@Test
 	void flywayMigrationSeedsGovernanceSecurityMasterTables() {
-		assertThat(userTypeRepository.count()).isEqualTo(4);
-		assertThat(authenticationMethodRepository.count()).isEqualTo(4);
+		assertThat(userTypeRepository.findAll())
+				.extracting(userType -> userType.getCode())
+				.contains("PLATFORM_SUPER_ADMIN", "PLATFORM_OPERATOR", "TENANT_ADMIN", "EMPLOYEE");
+		assertThat(authenticationMethodRepository.findAll())
+				.extracting(authenticationMethod -> authenticationMethod.getCode())
+				.contains("PASSWORD_ONLY", "EMAIL_OTP", "APP_OTP", "SSO_FUTURE");
 		assertThat(auditActionTypeRepository.findAll())
 				.extracting(auditActionType -> auditActionType.getCode())
 				.contains(
@@ -482,10 +488,11 @@ class HrmBackendApplicationTests {
 
 	@Test
 	void flywayMigrationCreatesTenantCompanyOfficeAndSmtpFoundation() {
-		assertThat(tenantRepository.count()).isEqualTo(1);
-		assertThat(companyProfileRepository.count()).isEqualTo(1);
-		assertThat(officeLocationRepository.count()).isEqualTo(1);
+		assertThat(tenantRepository.count()).isGreaterThanOrEqualTo(1);
+		assertThat(companyProfileRepository.count()).isGreaterThanOrEqualTo(1);
+		assertThat(officeLocationRepository.count()).isGreaterThanOrEqualTo(1);
 		assertThat(smtpConfigurationRepository.count()).isEqualTo(1);
+		assertThat(tenantRepository.findById(FOUNDATION_TENANT_ID)).isPresent();
 		assertThat(companyProfileRepository.findById(FOUNDATION_COMPANY_ID))
 				.get()
 				.satisfies(companyProfile -> {
@@ -494,6 +501,7 @@ class HrmBackendApplicationTests {
 					assertThat(companyProfile.getPecEmail()).isNull();
 					assertThat(companyProfile.getSdiCode()).isNull();
 				});
+		assertThat(officeLocationRepository.findById(FOUNDATION_OFFICE_ID)).isPresent();
 	}
 
 	@Test

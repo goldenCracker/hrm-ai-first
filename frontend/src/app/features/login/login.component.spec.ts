@@ -71,6 +71,28 @@ describe('LoginComponent', () => {
     );
   });
 
+  it('shows the dedicated MFA setup message when the backend returns AUTH_MFA_SETUP_REQUIRED', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => throwError(() => ({ status: 401, error: { code: 'AUTH_MFA_SETUP_REQUIRED' } })))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    const notificationService = TestBed.inject(NotificationService);
+    const errorSpy = vi.spyOn(notificationService, 'error');
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      'MFA obbligatoria, ma nessun metodo MFA e configurato per questo account. Contatta un amministratore.',
+      expect.objectContaining({ titleKey: 'alert.title.danger' })
+    );
+  });
+
   it('switches to the MFA step without navigating when the backend requires MFA', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 

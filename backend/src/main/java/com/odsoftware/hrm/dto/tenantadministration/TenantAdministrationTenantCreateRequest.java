@@ -16,5 +16,6 @@ public record TenantAdministrationTenantCreateRequest(
 		UUID defaultCountryId,
 		@NotNull(message = "Default currency is required")
 		UUID defaultCurrencyId,
+		Boolean mfaRequired,
 		Boolean active) {
 }

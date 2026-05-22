@@ -35,6 +35,8 @@ import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import com.odsoftware.hrm.repository.rbac.RolePermissionRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
+import com.odsoftware.hrm.security.HrmUserDetails;
+import com.odsoftware.hrm.security.JwtService;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -138,6 +140,9 @@ class DeviceAdministrationControllerTests {
 
 	@Autowired
 	private AuthenticationMethodRepository authenticationMethodRepository;
+
+	@Autowired
+	private JwtService jwtService;
 
 	@Autowired
 	private PermissionRepository permissionRepository;
@@ -840,7 +845,7 @@ class DeviceAdministrationControllerTests {
 				"task0666.jwt.return@example.com",
 				"Secret1!",
 				"TENANT.DEVICE.UPDATE");
-		String accessToken = loginAndReadToken(userAccount.getEmail(), "Secret1!");
+		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(postJson(
 						"/api/admin/devices/" + device.getId() + "/assignments/return",
@@ -1044,6 +1049,21 @@ class DeviceAdministrationControllerTests {
 				.andExpect(status().isOk())
 				.andReturn();
 		return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+	}
+
+	private String issueToken(UserAccount userAccount) {
+		UserAccount reloadedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		String userTypeCode = userTypeRepository.findById(reloadedUser.getUserType().getId())
+				.orElseThrow()
+				.getCode();
+		return jwtService.generateAccessToken(new HrmUserDetails(
+				reloadedUser.getId(),
+				reloadedUser.getTenant().getId(),
+				reloadedUser.getEmail().toLowerCase(Locale.ROOT),
+				reloadedUser.getPasswordHash(),
+				userTypeCode,
+				Boolean.TRUE.equals(reloadedUser.getActive()),
+				!Boolean.TRUE.equals(reloadedUser.getLocked())));
 	}
 
 	private Map<String, String> loginRequest(String email, String password) {

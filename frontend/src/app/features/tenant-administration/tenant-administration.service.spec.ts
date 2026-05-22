@@ -67,13 +67,15 @@ describe('TenantAdministrationService', () => {
       legalName: 'Tenant A Legal',
       defaultCountryId: 'country-1',
       defaultCurrencyId: 'currency-1',
+      mfaRequired: true,
       active: true
     }).subscribe();
     service.updateTenant('tenant-1', {
       name: 'Tenant B',
       legalName: 'Tenant B Legal',
       defaultCountryId: 'country-2',
-      defaultCurrencyId: 'currency-2'
+      defaultCurrencyId: 'currency-2',
+      mfaRequired: false
     }).subscribe();
     service.activateTenant('tenant-1').subscribe();
     service.deactivateTenant('tenant-1').subscribe();
@@ -98,7 +100,9 @@ describe('TenantAdministrationService', () => {
     );
 
     expect(createRequest.request.method).toBe('POST');
+    expect(createRequest.request.body.mfaRequired).toBe(true);
     expect(updateRequest.request.method).toBe('PUT');
+    expect(updateRequest.request.body.mfaRequired).toBe(false);
     expect(activateRequest.request.method).toBe('PUT');
     expect(deactivateRequest.request.method).toBe('PUT');
     expect(deleteRequest.request.method).toBe('DELETE');

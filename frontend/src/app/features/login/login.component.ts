@@ -44,6 +44,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   private static readonly countdownCircumferenceValue = 69.1;
   private static readonly accountInactiveCode = 'AUTH_ACCOUNT_INACTIVE';
   private static readonly accountLockedCode = 'AUTH_ACCOUNT_LOCKED';
+  private static readonly mfaSetupRequiredCode = 'AUTH_MFA_SETUP_REQUIRED';
   private static readonly mfaInvalidCode = 'AUTH_MFA_INVALID';
   private static readonly mfaNotAvailableCode = 'AUTH_MFA_NOT_AVAILABLE';
   private static readonly genericMfaFailureMessage = 'Unable to complete MFA verification';
@@ -447,6 +448,9 @@ export class LoginComponent implements OnInit, OnDestroy {
     }
     if (code === LoginComponent.accountLockedCode) {
       return 'login.errorAccountLocked';
+    }
+    if (code === LoginComponent.mfaSetupRequiredCode) {
+      return 'login.errorMfaSetupRequired';
     }
     return 'login.errorInvalidCredentials';
   }

@@ -30,6 +30,7 @@ describe('RolePermissionMatrixComponent', () => {
       'Profili aziendali',
       'Dipendenti',
       'Utenti',
+      'MFA utenti',
       'Ruoli',
       'Dispositivi',
       'Richieste permessi'
@@ -107,6 +108,7 @@ describe('RolePermissionMatrixComponent', () => {
       'Profili aziendali',
       'Dipendenti',
       'Utenti',
+      'MFA utenti',
       'Ruoli',
       'Dispositivi',
       'Richieste permessi'
@@ -127,7 +129,7 @@ describe('RolePermissionMatrixComponent', () => {
     const inputs = fixture.nativeElement.querySelectorAll('input[type="checkbox"]') as NodeListOf<HTMLInputElement>;
     expect(component.canReset()).toBe(false);
     expect(component.canSave()).toBe(false);
-    expect(inputs.length).toBe(20);
+    expect(inputs.length).toBe(22);
     expect(Array.from(inputs).every((input) => input.disabled === false)).toBe(true);
 
     inputs[1].click();
@@ -198,6 +200,7 @@ describe('RolePermissionMatrixComponent', () => {
       'Profili aziendali',
       'Dipendenti',
       'Utenti',
+      'MFA utenti',
       'Ruoli',
       'Dispositivi',
       'Richieste permessi'
@@ -398,6 +401,30 @@ function createService(overrides: Partial<RolePermissionMatrixService> = {}): Ro
         tenantId: 'tenant-1',
         code: 'TENANT.USER.DELETE',
         name: 'User delete',
+        systemPermission: true,
+        active: true
+      },
+      {
+        id: 'permission-user-mfa-read',
+        tenantId: 'tenant-1',
+        code: 'TENANT.USER_MFA.READ',
+        name: 'User MFA read',
+        systemPermission: true,
+        active: true
+      },
+      {
+        id: 'permission-user-mfa-update',
+        tenantId: 'tenant-1',
+        code: 'TENANT.USER_MFA.UPDATE',
+        name: 'User MFA update',
+        systemPermission: true,
+        active: true
+      },
+      {
+        id: 'permission-user-mfa-manage',
+        tenantId: 'tenant-1',
+        code: 'TENANT.USER_MFA.MANAGE',
+        name: 'User MFA manage',
         systemPermission: true,
         active: true
       },

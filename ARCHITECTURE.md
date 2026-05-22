@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.7
-Ultimo aggiornamento: 2026-05-21
+Versione: 1.9
+Ultimo aggiornamento: 2026-05-22
 Stato: Bozza
 
 ---
@@ -228,9 +228,13 @@ Regole:
 - la validazione TOTP accetta una finestra temporale backend ragionevole e rifiuta il riuso dello stesso time-step o di step piu vecchi gia consumati;
 - la generazione QR non fa parte di questa foundation: se servira una libreria dedicata, restera un follow-up separato e approvato;
 - il backend continua a esporre un solo metodo challenge MFA alla volta; anche se `EMAIL_OTP` e `TOTP` risultano entrambi attivi sul profilo, non viene introdotto un method chooser ne un nuovo contratto API parallelo;
+- se la policy MFA effettiva richiede un secondo fattore ma l account non ha alcun metodo MFA realmente utilizzabile, `POST /api/auth/login` deve fallire con `401` e codice `AUTH_MFA_SETUP_REQUIRED`, non con `AUTH_INVALID_CREDENTIALS` e non con login diretto;
 - la policy runtime MFA corrente non consente di lasciare l utente senza metodi MFA attivi: tra `EMAIL_OTP` e `TOTP` deve restarne almeno uno;
 - nei flussi correnti di creazione utente e reset MFA amministrativo il fallback/default sicuro e `EMAIL_OTP`, cosi l utente puo accedere e configurare poi `TOTP` in self-service senza intervento admin sui secret;
 - `strongAuthenticationRequired` continua a segnalare gli account che richiedono MFA, ma il vincolo "mai zero metodi attivi" viene applicato dal boundary di gestione MFA e non da un architettura parallela di policy;
+- la policy MFA effettiva viene risolta server-side da un service dedicato e riusabile, senza duplicare condizioni in controller, `AuthService`, mapper o frontend;
+- il service MFA policy combina almeno `UserAccount.strongAuthenticationRequired`, `AuthenticationMethod.strongAuthRequired`, `Tenant.mfaRequired`, il catalogo dei `UserType.code` elevati e i ruoli elevati assegnati all utente nel tenant corrente;
+- il catalogo minimo corrente dei profili elevati e centralizzato nel backend: `PLATFORM_SUPER_ADMIN`, `PLATFORM_OPERATOR`, `TENANT_ADMIN` come `UserType.code` elevati e `TENANT_ADMIN` come `Role.code` elevato;
 - il self-service MFA autenticato usa il boundary `/api/my/mfa` per stato, enable/disable `EMAIL_OTP`, setup/confirm/disable `TOTP` e revoca dei trusted device, riusando shell e i18n esistenti lato frontend tramite la pagina `/my/security`;
 - l utente puo disattivare `EMAIL_OTP` solo quando `TOTP` e gia confermato e attivo; puo disattivare `TOTP` solo quando `EMAIL_OTP` resta attivo;
 - l amministrazione MFA utente usa endpoint dedicati `/api/admin/users/{userId}/mfa` e `/api/admin/users/{userId}/mfa/reset`, protetti da matcher security specifici e permessi dedicati `USER_MFA` prima dei matcher generici `/api/admin/users/**`;

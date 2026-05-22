@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.23
-Ultimo aggiornamento: 2026-05-21
+Versione: 3.26
+Ultimo aggiornamento: 2026-05-22
 Stato: In avanzamento
 
 ---
@@ -7408,7 +7408,7 @@ Validazione:
 
 #### TASK-070.9 - Tenant/user MFA policy and RBAC
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend / Security
 
@@ -7423,6 +7423,15 @@ Scope indicativo:
 - resource permission dedicata `USER_MFA`;
 - permessi per reset/configurazione MFA admin;
 - aggiornamento matrice ruolo/permessi se necessario.
+
+Validazione:
+
+- aggiunto flag persistente `Tenant.mfaRequired` con migration Flyway dedicata, esposizione API Tenant Admin esistente e UI riusata senza nuove schermate;
+- introdotto `MfaPolicyService` backend come punto unico di verita per la MFA effettiva, combinando flag utente, `AuthenticationMethod.strongAuthRequired`, tenant policy, `UserType` elevati e ruolo assegnato `TENANT_ADMIN`;
+- quando la MFA e obbligatoria ma l account non ha alcun metodo utilizzabile (`EMAIL_OTP` / `TOTP`), il login deve fallire con codice dedicato `AUTH_MFA_SETUP_REQUIRED` invece di mascherare il caso come `AUTH_INVALID_CREDENTIALS`;
+- mantenuti i matcher `USER_MFA` dedicati prima dei matcher generici `/api/admin/users/**`, con test positivi/negativi di accesso admin MFA confermati;
+- completata la visibilita frontend `USER_MFA` nella role permission matrix con i18n `it/fr/en`, mantenendo `MANAGE` nascosto come da regola corrente;
+- test reali richiesti eseguiti su backend e frontend.
 
 #### TASK-070.10 - QA regression authentication/security
 
@@ -7445,6 +7454,38 @@ Scope indicativo:
 - route protette;
 - API con JWT scaduto;
 - build/test backend/frontend.
+
+#### TASK-070.11 - MFA Method Picker Login Step
+
+Stato: TODO
+
+Tipo: Backend / Frontend / Security / UX
+
+Obiettivo:
+
+Quando un utente deve completare MFA e ha piu metodi disponibili, mostrare una schermata intermedia per scegliere il metodo di verifica.
+
+Scope:
+
+- dopo login username/password, se MFA obbligatoria e sono attivi sia `EMAIL_OTP` sia `TOTP`, mostrare scelta metodo;
+- opzioni disponibili:
+  - `Codice OTP via email`;
+  - `Authenticator app / TOTP`;
+- `TOTP` indicato come metodo consigliato;
+- email mascherata nella descrizione;
+- dopo scelta:
+  - `EMAIL_OTP` genera/invia challenge email;
+  - `TOTP` apre lo step codice authenticator;
+- mantenere invariati i casi con un solo metodo MFA;
+- i18n `it/fr/en`;
+- test backend/frontend.
+
+Fuori scope:
+
+- nuova configurazione MFA;
+- nuovo metodo MFA;
+- redesign globale login;
+- modifica trusted devices.
 
 ### TASK-071 - UI PayrollDocument foundation
 
@@ -7545,6 +7586,9 @@ Stato: TODO
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.26 | 2026-05-22 | Aggiunto `TASK-070.11 - MFA Method Picker Login Step` come backlog dedicato al picker metodo MFA quando l utente ha sia `EMAIL_OTP` sia `TOTP` disponibili, senza modificare lo scope degli altri task MFA gia presenti. |
+| 3.25 | 2026-05-22 | `TASK-070.9` rifinito con fix QA auth: quando la policy MFA effettiva blocca un account senza metodi MFA attivi, `POST /api/auth/login` restituisce `AUTH_MFA_SETUP_REQUIRED` invece di `AUTH_INVALID_CREDENTIALS`; login frontend aggiornato con messaggio dedicato `it/fr/en` e test backend/frontend/build rieseguiti. |
+| 3.24 | 2026-05-21 | `TASK-070.9` completato cross-stack: aggiunto `Tenant.mfaRequired` con migration `V52`, introdotto `MfaPolicyService` server-side per la MFA effettiva (flag utente, auth method strong auth, tenant policy, user type/role elevati), completata la visibilita `USER_MFA` nella role permission matrix e riusata la Tenant Admin UI esistente; test reali backend/frontend eseguiti. |
 | 3.23 | 2026-05-21 | TASK-070.8 completato con hardening security login/MFA: lockout password configurabile riusando `failedLoginAttempts`, reset solo dopo login completo, challenge MFA con limiti/expiry/consumo monouso, errori client generici, audit security minimo su `AuditLog`/`AuditActionType`, nessun audit per email sconosciute e test backend focused + suite Maven completa verdi. |
 | 3.22 | 2026-05-21 | Affinamento Email OTP MFA: introdotto template HTML/plain text localizzato per subject/preheader/body via regola temporanea `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, senza placeholder demo/link fittizi/immagini remote; test backend reali verdi (`cd backend && .\\mvnw.cmd test` = `495` test, `0` failure, `0` error). |
 | 3.21 | 2026-05-21 | `TASK-070.6` completato cross-stack: self-service MFA `/my/security`, remember/trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, endpoint/admin UI `USER_MFA`, policy runtime che impone almeno un metodo MFA attivo con default/fallback `EMAIL_OTP` su create/reset, documentazione aggiornata e test reali backend/frontend verdi. |

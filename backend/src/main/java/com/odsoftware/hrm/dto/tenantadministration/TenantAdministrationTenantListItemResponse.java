@@ -11,6 +11,7 @@ public record TenantAdministrationTenantListItemResponse(
 		String legalName,
 		FoundationReferenceResponse defaultCountry,
 		FoundationReferenceResponse defaultCurrency,
+		Boolean mfaRequired,
 		Boolean active,
 		OffsetDateTime updatedAt) {
 }

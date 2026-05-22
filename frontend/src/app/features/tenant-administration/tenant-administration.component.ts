@@ -66,6 +66,7 @@ export class TenantAdministrationComponent implements OnDestroy {
     { key: 'legalName', labelKey: 'tenantAdministration.columns.legalName', minWidth: '16rem' },
     { key: 'defaultCountry.name', labelKey: 'tenantAdministration.columns.defaultCountry', minWidth: '11rem' },
     { key: 'defaultCurrency.code', labelKey: 'tenantAdministration.columns.defaultCurrency', minWidth: '9rem' },
+    { key: 'mfaRequired', labelKey: 'tenantAdministration.columns.mfaRequired', type: 'boolean', minWidth: '8rem' },
     { key: 'active', labelKey: 'masterData.columns.active', type: 'boolean', minWidth: '7rem' },
     { key: 'updatedAt', labelKey: 'masterData.columns.updatedAt', type: 'datetime', minWidth: '9rem' }
   ]);
@@ -147,6 +148,7 @@ export class TenantAdministrationComponent implements OnDestroy {
     legalName: ['', [Validators.required, Validators.maxLength(150)]],
     defaultCountryId: ['', [Validators.required]],
     defaultCurrencyId: ['', [Validators.required]],
+    mfaRequired: [false],
     active: [true]
   });
   protected readonly countryLookup = (query: LookupQuery) => this.lookupService.findCountryLookups(query);
@@ -404,6 +406,7 @@ export class TenantAdministrationComponent implements OnDestroy {
       legalName: tenant?.legalName ?? '',
       defaultCountryId: tenant?.defaultCountry.id ?? '',
       defaultCurrencyId: tenant?.defaultCurrency.id ?? '',
+      mfaRequired: tenant?.mfaRequired ?? false,
       active: tenant?.active ?? true
     });
 
@@ -426,6 +429,7 @@ export class TenantAdministrationComponent implements OnDestroy {
       legalName: value.legalName.trim(),
       defaultCountryId: value.defaultCountryId,
       defaultCurrencyId: value.defaultCurrencyId,
+      mfaRequired: value.mfaRequired,
       ...(this.modalMode() === 'create' ? { active: true } : {})
     };
   }

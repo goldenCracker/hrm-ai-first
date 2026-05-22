@@ -70,6 +70,7 @@ describe('TenantAdministrationComponent', () => {
       legalName: 'Tenant A Legal',
       defaultCountryId: 'country-1',
       defaultCurrencyId: 'currency-1',
+      mfaRequired: true,
       active: true
     });
     component.submitModal();
@@ -79,6 +80,7 @@ describe('TenantAdministrationComponent', () => {
       legalName: 'Tenant A Legal',
       defaultCountryId: 'country-1',
       defaultCurrencyId: 'currency-1',
+      mfaRequired: true,
       active: true
     });
   });
@@ -215,6 +217,7 @@ function createService(overrides: Partial<TenantAdministrationService> = {}): Te
     legalName: 'Foundation Tenant Legal',
     defaultCountry: { id: 'country-1', code: 'IT', name: 'Italia' },
     defaultCurrency: { id: 'currency-1', code: 'EUR', name: 'Euro' },
+    mfaRequired: false,
     active: true,
     createdAt: '2026-05-13T08:00:00Z',
     updatedAt: '2026-05-13T09:00:00Z'

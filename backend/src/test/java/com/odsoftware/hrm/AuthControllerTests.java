@@ -1,9 +1,11 @@
 package com.odsoftware.hrm;
 
 import com.odsoftware.hrm.entity.audit.AuditLog;
+import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.master.Permission;
 import com.odsoftware.hrm.entity.identity.MfaChallenge;
 import com.odsoftware.hrm.entity.identity.MfaChallengeStatus;
+import com.odsoftware.hrm.entity.master.AuthenticationMethod;
 import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
@@ -74,6 +76,7 @@ class AuthControllerTests {
 	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_COMPANY_PROFILE_ID = UUID.fromString("80000000-0000-0000-0000-000000000001");
 	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
+	private static final UUID EMPLOYEE_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000004");
 	private static final UUID TENANT_ADMIN_ROLE_ID = UUID.fromString("75000000-0000-0000-0000-000000000001");
 	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
 	private static final UUID EMAIL_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000002");
@@ -82,6 +85,7 @@ class AuthControllerTests {
 	private static final String TENANT_USER_UPDATE = "TENANT.USER.UPDATE";
 	private static final String TENANT_MASTER_DATA_READ = "TENANT.MASTER_DATA.READ";
 	private static final String TENANT_EMPLOYEE_READ = "TENANT.EMPLOYEE.READ";
+	private static final String MFA_SETUP_REQUIRED_CODE = "AUTH_MFA_SETUP_REQUIRED";
 	private static final String VALID_PASSWORD = "Secret1!";
 
 	@Autowired
@@ -172,12 +176,152 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.user.id").value(userAccount.getId().toString()))
 				.andExpect(jsonPath("$.user.tenantId").value(FOUNDATION_TENANT_ID.toString()))
 				.andExpect(jsonPath("$.user.email").value("task034.valid@example.com"))
-				.andExpect(jsonPath("$.user.userType").value("TENANT_ADMIN"))
-				.andExpect(jsonPath("$.user.authorities[0]").value("USER_TYPE_TENANT_ADMIN"))
+				.andExpect(jsonPath("$.user.userType").value("EMPLOYEE"))
+				.andExpect(jsonPath("$.user.authorities[0]").value("USER_TYPE_EMPLOYEE"))
 				.andExpect(jsonPath("$.user.authorities[?(@ == '" + TENANT_USER_READ + "')]").exists())
 				.andExpect(jsonPath("$.user.authorities[?(@ == '" + TENANT_USER_UPDATE + "')]").exists())
 				.andExpect(jsonPath("$.user.permissions[?(@ == 'TENANT.USER.VIEW')]").exists())
 				.andExpect(jsonPath("$.user.permissions[?(@ == 'TENANT.USER.UPDATE')]").exists());
+	}
+
+	@Test
+	void loginReturnsMfaRequiredWhenTenantPolicyRequiresMfaAndEmailOtpIsAvailable() throws Exception {
+		Tenant tenant = saveTenant("TASK0709_LOGIN_TENANT", true);
+		AuthenticationMethod authenticationMethod = saveAuthenticationMethod("PASSWORD_PLUS_EMAIL_OTP", false);
+		UserAccount userAccount = saveUser(
+				tenant,
+				"task0709.tenant.policy@example.com",
+				VALID_PASSWORD,
+				EMPLOYEE_USER_TYPE_ID,
+				true,
+				false,
+				true,
+				authenticationMethod,
+				true,
+				false,
+				false);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+				.andExpect(jsonPath("$.mfaChallenge.method").value("EMAIL_OTP"));
+	}
+
+	@Test
+	void loginReturnsDedicatedMfaSetupRequiredWhenTenantPolicyRequiresMfaButNoMethodIsConfigured() throws Exception {
+		Tenant tenant = saveTenant("TASK0709_NO_METHOD_TENANT", true);
+		UserAccount userAccount = saveUser(
+				tenant,
+				"task0709.no.method.tenant@example.com",
+				VALID_PASSWORD,
+				EMPLOYEE_USER_TYPE_ID,
+				true,
+				false,
+				true,
+				authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(),
+				false,
+				false,
+				false);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.message").value("Multi-factor authentication is required but no MFA method is configured"))
+				.andExpect(jsonPath("$.code").value(MFA_SETUP_REQUIRED_CODE));
+	}
+
+	@Test
+	void loginReturnsMfaRequiredWhenElevatedAssignedRoleRequiresMfa() throws Exception {
+		AuthenticationMethod authenticationMethod = saveAuthenticationMethod("PASSWORD_PLUS_EMAIL_OTP", false);
+		UserAccount userAccount = saveUser(
+				"task0709.elevated.role@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMPLOYEE_USER_TYPE_ID,
+				authenticationMethod,
+				true,
+				false,
+				false);
+		assignTenantAdminRoleOnly(userAccount);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"))
+				.andExpect(jsonPath("$.mfaChallenge.method").value("EMAIL_OTP"));
+	}
+
+	@Test
+	void loginReturnsDedicatedMfaSetupRequiredWhenElevatedAssignedRoleHasNoMethodConfigured() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0709.no.method.role@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMPLOYEE_USER_TYPE_ID,
+				authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(),
+				false,
+				false,
+				false);
+		assignTenantAdminRoleOnly(userAccount);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.message").value("Multi-factor authentication is required but no MFA method is configured"))
+				.andExpect(jsonPath("$.code").value(MFA_SETUP_REQUIRED_CODE));
+	}
+
+	@Test
+	void loginReturnsDedicatedMfaSetupRequiredWhenStrongAuthenticationIsRequiredButNoMethodIsConfigured() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0709.no.method.strong-auth@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMPLOYEE_USER_TYPE_ID,
+				authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(),
+				false,
+				false,
+				true);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.message").value("Multi-factor authentication is required but no MFA method is configured"))
+				.andExpect(jsonPath("$.code").value(MFA_SETUP_REQUIRED_CODE));
+	}
+
+	@Test
+	void loginAuthenticatesDirectlyWhenNoMfaPolicyApplies() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0709.no.policy@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMPLOYEE_USER_TYPE_ID,
+				authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(),
+				false,
+				false,
+				false);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("AUTHENTICATED"))
+				.andExpect(jsonPath("$.mfaChallenge").isEmpty());
 	}
 
 	@Test
@@ -924,7 +1068,8 @@ class AuthControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
 				.andExpect(status().isUnauthorized())
-				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+				.andExpect(jsonPath("$.message").value("Multi-factor authentication is required but no MFA method is configured"))
+				.andExpect(jsonPath("$.code").value(MFA_SETUP_REQUIRED_CODE));
 	}
 
 	@Test
@@ -1080,8 +1225,8 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.id").value(userAccount.getId().toString()))
 				.andExpect(jsonPath("$.tenantId").value(FOUNDATION_TENANT_ID.toString()))
 				.andExpect(jsonPath("$.email").value("task034.me@example.com"))
-				.andExpect(jsonPath("$.userType").value("TENANT_ADMIN"))
-				.andExpect(jsonPath("$.authorities[0]").value("USER_TYPE_TENANT_ADMIN"))
+				.andExpect(jsonPath("$.userType").value("EMPLOYEE"))
+				.andExpect(jsonPath("$.authorities[0]").value("USER_TYPE_EMPLOYEE"))
 				.andExpect(jsonPath("$.authorities[?(@ == '" + TENANT_MASTER_DATA_READ + "')]").exists())
 				.andExpect(jsonPath("$.authorities[?(@ == '" + TENANT_USER_READ + "')]").exists())
 				.andExpect(jsonPath("$.permissions[?(@ == 'TENANT.MASTER_DATA.VIEW')]").exists())
@@ -1102,7 +1247,7 @@ class AuthControllerTests {
 	void loginWithTenantAdminBootstrapIncludesEmployeeReadAuthority() throws Exception {
 		UserAccount userAccount = saveUser("task0684.employee.read@example.com", VALID_PASSWORD, true, false, true);
 		assignTenantAdminAccess(userAccount);
-		String token = loginAndReadToken("task0684.employee.read@example.com", VALID_PASSWORD);
+		String token = issueToken(userAccount);
 
 		mockMvc.perform(get("/api/auth/me")
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
@@ -1155,7 +1300,7 @@ class AuthControllerTests {
 		saveUser("task0684.corehr.employee.allowed@example.com", VALID_PASSWORD, true, false, true);
 		UserAccount userAccount = userAccountRepository.findByEmailIgnoreCase("task0684.corehr.employee.allowed@example.com").orElseThrow();
 		assignTenantAdminAccess(userAccount);
-		String token = loginAndReadToken("task0684.corehr.employee.allowed@example.com", VALID_PASSWORD);
+		String token = issueToken(userAccount);
 
 		mockMvc.perform(get("/api/core-hr/employees")
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
@@ -1412,7 +1557,7 @@ class AuthControllerTests {
 	}
 
 	private UserAccount saveUser(String email, String password, boolean active, boolean locked, boolean withPasswordHash) {
-		return saveUser(email, password, active, locked, withPasswordHash, PASSWORD_ONLY_AUTHENTICATION_METHOD_ID, false);
+		return saveUser(email, password, active, locked, withPasswordHash, EMPLOYEE_USER_TYPE_ID, authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(), false, false, false);
 	}
 
 	private UserAccount saveUser(
@@ -1423,7 +1568,17 @@ class AuthControllerTests {
 			boolean withPasswordHash,
 			UUID authenticationMethodId,
 			boolean emailOtpEnabled) {
-		return saveUser(email, password, active, locked, withPasswordHash, authenticationMethodId, emailOtpEnabled, false, false);
+		return saveUser(
+				email,
+				password,
+				active,
+				locked,
+				withPasswordHash,
+				EMPLOYEE_USER_TYPE_ID,
+				authenticationMethodRepository.findById(authenticationMethodId).orElseThrow(),
+				emailOtpEnabled,
+				false,
+				false);
 	}
 
 	private UserAccount saveUser(
@@ -1436,10 +1591,61 @@ class AuthControllerTests {
 			boolean emailOtpEnabled,
 			boolean appOtpEnabled,
 			boolean strongAuthenticationRequired) {
+		return saveUser(
+				email,
+				password,
+				active,
+				locked,
+				withPasswordHash,
+				EMPLOYEE_USER_TYPE_ID,
+				authenticationMethodRepository.findById(authenticationMethodId).orElseThrow(),
+				emailOtpEnabled,
+				appOtpEnabled,
+				strongAuthenticationRequired);
+	}
+
+	private UserAccount saveUser(
+			String email,
+			String password,
+			boolean active,
+			boolean locked,
+			boolean withPasswordHash,
+			UUID userTypeId,
+			AuthenticationMethod authenticationMethod,
+			boolean emailOtpEnabled,
+			boolean appOtpEnabled,
+			boolean strongAuthenticationRequired) {
+		return saveUser(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				email,
+				password,
+				userTypeId,
+				active,
+				locked,
+				withPasswordHash,
+				authenticationMethod,
+				emailOtpEnabled,
+				appOtpEnabled,
+				strongAuthenticationRequired);
+	}
+
+	private UserAccount saveUser(
+			Tenant tenant,
+			String email,
+			String password,
+			UUID userTypeId,
+			boolean active,
+			boolean locked,
+			boolean withPasswordHash,
+			AuthenticationMethod authenticationMethod,
+			boolean emailOtpEnabled,
+			boolean appOtpEnabled,
+			boolean strongAuthenticationRequired) {
 		UserAccount userAccount = new UserAccount();
-		userAccount.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
-		userAccount.setUserType(userTypeRepository.findById(TENANT_ADMIN_USER_TYPE_ID).orElseThrow());
-		userAccount.setAuthenticationMethod(authenticationMethodRepository.findById(authenticationMethodId).orElseThrow());
+		userAccount.setTenant(tenant);
+		userAccount.setPrimaryTenant(tenant);
+		userAccount.setUserType(userTypeRepository.findById(userTypeId).orElseThrow());
+		userAccount.setAuthenticationMethod(authenticationMethod);
 		userAccount.setEmail(email);
 		userAccount.setPasswordHash(withPasswordHash ? passwordEncoder.encode(password) : null);
 		userAccount.setEmailOtpEnabled(emailOtpEnabled);
@@ -1503,14 +1709,18 @@ class AuthControllerTests {
 	}
 
 	private String issueToken(UserAccount userAccount) {
+		UserAccount reloadedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		String userTypeCode = userTypeRepository.findById(reloadedUser.getUserType().getId())
+				.orElseThrow()
+				.getCode();
 		return jwtService.generateAccessToken(new HrmUserDetails(
-				userAccount.getId(),
-				userAccount.getTenant().getId(),
-				userAccount.getEmail().toLowerCase(),
-				userAccount.getPasswordHash(),
-				userAccount.getUserType().getCode(),
-				Boolean.TRUE.equals(userAccount.getActive()),
-				!Boolean.TRUE.equals(userAccount.getLocked())));
+				reloadedUser.getId(),
+				reloadedUser.getTenant().getId(),
+				reloadedUser.getEmail().toLowerCase(),
+				reloadedUser.getPasswordHash(),
+				userTypeCode,
+				Boolean.TRUE.equals(reloadedUser.getActive()),
+				!Boolean.TRUE.equals(reloadedUser.getLocked())));
 	}
 
 	private String issueExpiredToken(UserAccount userAccount) {
@@ -1534,7 +1744,7 @@ class AuthControllerTests {
 	}
 
 	private void assignPermissions(UserAccount userAccount, String... permissionCodes) {
-		assignTenantAdminAccess(userAccount);
+		assignTenantAccess(userAccount, "TENANT_USER");
 
 		Role role = new Role();
 		role.setTenantId(FOUNDATION_TENANT_ID);
@@ -1565,16 +1775,52 @@ class AuthControllerTests {
 	}
 
 	private void assignTenantAdminAccess(UserAccount userAccount) {
-		UserTenantAccess tenantAccess = new UserTenantAccess();
-		tenantAccess.setUserAccount(userAccount);
-		tenantAccess.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
-		tenantAccess.setAccessRole("TENANT_ADMIN");
-		userTenantAccessRepository.saveAndFlush(tenantAccess);
+		assignTenantAccess(userAccount, "TENANT_ADMIN");
+		assignTenantAdminRoleOnly(userAccount);
+	}
 
+	private void assignTenantAdminRoleOnly(UserAccount userAccount) {
 		UserRole userRole = new UserRole();
-		userRole.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		userRole.setTenant(userAccount.getTenant());
 		userRole.setUserAccount(userAccount);
 		userRole.setRole(roleRepository.findById(TENANT_ADMIN_ROLE_ID).orElseThrow());
 		userRoleRepository.saveAndFlush(userRole);
+	}
+
+	private void assignTenantAccess(UserAccount userAccount, String accessRole) {
+		UserTenantAccess tenantAccess = new UserTenantAccess();
+		tenantAccess.setUserAccount(userAccount);
+		tenantAccess.setTenant(userAccount.getTenant());
+		tenantAccess.setAccessRole(accessRole);
+		userTenantAccessRepository.saveAndFlush(tenantAccess);
+	}
+
+	private AuthenticationMethod saveAuthenticationMethod(String code, boolean strongAuthRequired) {
+		AuthenticationMethod existing = authenticationMethodRepository.findAll().stream()
+				.filter(candidate -> code.equals(candidate.getCode()))
+				.findFirst()
+				.orElse(null);
+		if (existing != null) {
+			return existing;
+		}
+		AuthenticationMethod authenticationMethod = new AuthenticationMethod();
+		authenticationMethod.setCode(code);
+		authenticationMethod.setName(code);
+		authenticationMethod.setStrongAuthRequired(strongAuthRequired);
+		authenticationMethod.setActive(true);
+		return authenticationMethodRepository.saveAndFlush(authenticationMethod);
+	}
+
+	private Tenant saveTenant(String code, boolean mfaRequired) {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		Tenant tenant = new Tenant();
+		tenant.setCode(code);
+		tenant.setName(code);
+		tenant.setLegalName(code + " Legal");
+		tenant.setDefaultCountry(foundationTenant.getDefaultCountry());
+		tenant.setDefaultCurrency(foundationTenant.getDefaultCurrency());
+		tenant.setMfaRequired(mfaRequired);
+		tenant.setActive(true);
+		return tenantRepository.saveAndFlush(tenant);
 	}
 }

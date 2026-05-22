@@ -30,18 +30,21 @@ public class MfaFoundationService {
 	private final MfaSecretProtector mfaSecretProtector;
 	private final PasswordEncoder passwordEncoder;
 	private final TotpService totpService;
+	private final MfaPolicyService mfaPolicyService;
 
 	public MfaFoundationService(
 			UserAccountRepository userAccountRepository,
 			MfaChallengeRepository mfaChallengeRepository,
 			MfaSecretProtector mfaSecretProtector,
 			PasswordEncoder passwordEncoder,
-			TotpService totpService) {
+			TotpService totpService,
+			MfaPolicyService mfaPolicyService) {
 		this.userAccountRepository = userAccountRepository;
 		this.mfaChallengeRepository = mfaChallengeRepository;
 		this.mfaSecretProtector = mfaSecretProtector;
 		this.passwordEncoder = passwordEncoder;
 		this.totpService = totpService;
+		this.mfaPolicyService = mfaPolicyService;
 	}
 
 	@Transactional(readOnly = true)
@@ -52,22 +55,19 @@ public class MfaFoundationService {
 	@Transactional(readOnly = true)
 	public MfaUserState resolveUserState(UserAccount userAccount) {
 		String authenticationMethodCode = normalizeAuthenticationMethodCode(userAccount);
-		boolean strongAuthenticationRequired = Boolean.TRUE.equals(userAccount.getStrongAuthenticationRequired());
+		MfaPolicyDecision policyDecision = mfaPolicyService.evaluate(userAccount);
 		boolean emailOtpEnabled = Boolean.TRUE.equals(userAccount.getEmailOtpEnabled());
 		boolean appOtpEnabled = Boolean.TRUE.equals(userAccount.getAppOtpEnabled());
 		boolean totpSecretProtected = hasProtectedTotpSecret(userAccount);
 		boolean totpConfirmed = totpSecretProtected && userAccount.getTotpConfirmedAt() != null;
-		boolean mfaRequired = strongAuthenticationRequired
-				|| authenticationMethodRequiresStrongAuthentication(userAccount)
-				|| methodSupportsEmail(authenticationMethodCode)
-				|| methodSupportsTotp(authenticationMethodCode);
+		boolean mfaRequired = policyDecision.mfaRequired();
 		boolean emailChallengeAllowed = emailOtpEnabled && methodSupportsEmail(authenticationMethodCode);
 		boolean totpChallengeAllowed = appOtpEnabled && totpConfirmed && methodSupportsTotp(authenticationMethodCode);
 		boolean stateConsistent = !mfaRequired || emailChallengeAllowed || totpChallengeAllowed;
 
 		return new MfaUserState(
 				authenticationMethodCode,
-				strongAuthenticationRequired,
+				policyDecision.userStrongAuthenticationRequired(),
 				emailOtpEnabled,
 				appOtpEnabled,
 				totpSecretProtected,
@@ -410,11 +410,6 @@ public class MfaFoundationService {
 			challenge.setStatus(MfaChallengeStatus.CANCELLED);
 			challenge.setInvalidatedAt(attemptedAt);
 		}
-	}
-
-	private boolean authenticationMethodRequiresStrongAuthentication(UserAccount userAccount) {
-		return userAccount.getAuthenticationMethod() != null
-				&& Boolean.TRUE.equals(userAccount.getAuthenticationMethod().getStrongAuthRequired());
 	}
 
 	private boolean hasProtectedTotpSecret(UserAccount userAccount) {

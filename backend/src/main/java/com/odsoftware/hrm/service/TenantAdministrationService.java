@@ -94,6 +94,7 @@ public class TenantAdministrationService {
 		tenant.setLegalName(clean(request.legalName()));
 		tenant.setDefaultCountry(findCountry(request.defaultCountryId()));
 		tenant.setDefaultCurrency(findCurrency(request.defaultCurrencyId()));
+		tenant.setMfaRequired(booleanOrDefault(request.mfaRequired()));
 		tenant.setActive(activeOrDefault(request.active()));
 		try {
 			return toTenantDetailResponse(tenantRepository.saveAndFlush(tenant));
@@ -111,6 +112,7 @@ public class TenantAdministrationService {
 		tenant.setLegalName(clean(request.legalName()));
 		tenant.setDefaultCountry(findCountry(request.defaultCountryId()));
 		tenant.setDefaultCurrency(findCurrency(request.defaultCurrencyId()));
+		tenant.setMfaRequired(booleanOrDefault(request.mfaRequired()));
 		return toTenantDetailResponse(tenantRepository.saveAndFlush(tenant));
 	}
 
@@ -187,6 +189,7 @@ public class TenantAdministrationService {
 				tenant.getLegalName(),
 				toCountryReference(tenant.getDefaultCountry()),
 				toCurrencyReference(tenant.getDefaultCurrency()),
+				tenant.getMfaRequired(),
 				tenant.getActive(),
 				tenant.getUpdatedAt());
 	}
@@ -199,6 +202,7 @@ public class TenantAdministrationService {
 				tenant.getLegalName(),
 				toCountryReference(tenant.getDefaultCountry()),
 				toCurrencyReference(tenant.getDefaultCurrency()),
+				tenant.getMfaRequired(),
 				tenant.getActive(),
 				tenant.getCreatedAt(),
 				tenant.getUpdatedAt());
@@ -268,6 +272,10 @@ public class TenantAdministrationService {
 
 	private Boolean activeOrDefault(Boolean active) {
 		return active == null ? Boolean.TRUE : active;
+	}
+
+	private Boolean booleanOrDefault(Boolean value) {
+		return value == null ? Boolean.FALSE : value;
 	}
 
 	private String generateNextTenantCode() {

@@ -58,6 +58,7 @@ export type RolePermissionResourceCode =
   | 'TENANT'
   | 'COMPANY_PROFILE'
   | 'USER'
+  | 'USER_MFA'
   | 'ROLE'
   | 'PERMISSION'
   | 'MASTER_DATA'

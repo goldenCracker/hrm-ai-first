@@ -38,6 +38,8 @@ import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import com.odsoftware.hrm.repository.rbac.RolePermissionRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
+import com.odsoftware.hrm.security.HrmUserDetails;
+import com.odsoftware.hrm.security.JwtService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -132,6 +134,9 @@ class LeaveRequestAdministrationControllerTests {
 
 	@Autowired
 	private UserTypeRepository userTypeRepository;
+
+	@Autowired
+	private JwtService jwtService;
 
 	@Autowired
 	private AuthenticationMethodRepository authenticationMethodRepository;
@@ -1397,7 +1402,7 @@ class LeaveRequestAdministrationControllerTests {
 				"task0683.leave.create@example.com",
 				VALID_PASSWORD,
 				"TENANT.LEAVE_REQUEST.CREATE");
-		String accessToken = loginAndReadToken(userAccount.getEmail(), VALID_PASSWORD);
+		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(get("/api/auth/me")
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
@@ -1432,7 +1437,7 @@ class LeaveRequestAdministrationControllerTests {
 				"task0683.leave.read@example.com",
 				VALID_PASSWORD,
 				"TENANT.LEAVE_REQUEST.READ");
-		String accessToken = loginAndReadToken(userAccount.getEmail(), VALID_PASSWORD);
+		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
 						FOUNDATION_TENANT_ID,
@@ -1463,7 +1468,7 @@ class LeaveRequestAdministrationControllerTests {
 				"task0688.leave.update@example.com",
 				VALID_PASSWORD,
 				"TENANT.LEAVE_REQUEST.UPDATE");
-		String accessToken = loginAndReadToken(userAccount.getEmail(), VALID_PASSWORD);
+		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/approve", leaveRequest.getId())
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
@@ -1490,7 +1495,7 @@ class LeaveRequestAdministrationControllerTests {
 				"task0688.leave.create-only@example.com",
 				VALID_PASSWORD,
 				"TENANT.LEAVE_REQUEST.CREATE");
-		String accessToken = loginAndReadToken(userAccount.getEmail(), VALID_PASSWORD);
+		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/approve", leaveRequest.getId())
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
@@ -1521,6 +1526,21 @@ class LeaveRequestAdministrationControllerTests {
 				.andExpect(status().isOk())
 				.andReturn();
 		return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+	}
+
+	private String issueToken(UserAccount userAccount) {
+		UserAccount reloadedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		String userTypeCode = userTypeRepository.findById(reloadedUser.getUserType().getId())
+				.orElseThrow()
+				.getCode();
+		return jwtService.generateAccessToken(new HrmUserDetails(
+				reloadedUser.getId(),
+				reloadedUser.getTenant().getId(),
+				reloadedUser.getEmail().toLowerCase(Locale.ROOT),
+				reloadedUser.getPasswordHash(),
+				userTypeCode,
+				Boolean.TRUE.equals(reloadedUser.getActive()),
+				!Boolean.TRUE.equals(reloadedUser.getLocked())));
 	}
 
 	private Map<String, String> loginRequest(String email, String password) {

@@ -118,6 +118,13 @@
                     }
                   </select>
                 </label>
+
+                <app-checkbox
+                  class="tenant-admin-field tenant-admin-field-wide"
+                  formControlName="mfaRequired"
+                  [label]="i18n.t('tenantAdministration.columns.mfaRequired')"
+                  [helpText]="i18n.t('tenantAdministration.form.mfaRequiredHelp')"
+                  [disabled]="modalReadOnly()" />
               </div>
 
               <div class="tenant-admin-form-summary">

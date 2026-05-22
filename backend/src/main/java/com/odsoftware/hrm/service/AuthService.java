@@ -53,9 +53,11 @@ public class AuthService {
 	private static final String ACCOUNT_INACTIVE_MESSAGE = "Account inactive";
 	private static final String ACCOUNT_LOCKED_MESSAGE = "Account locked";
 	private static final String LOGIN_ACCOUNT_LOCKED_MESSAGE = "Account locked due to too many login attempts";
+	private static final String MFA_SETUP_REQUIRED_MESSAGE = "Multi-factor authentication is required but no MFA method is configured";
 	private static final String AUTHENTICATION_FAILED_CODE = "AUTH_INVALID_CREDENTIALS";
 	private static final String ACCOUNT_INACTIVE_CODE = "AUTH_ACCOUNT_INACTIVE";
 	private static final String ACCOUNT_LOCKED_CODE = "AUTH_ACCOUNT_LOCKED";
+	private static final String MFA_SETUP_REQUIRED_CODE = "AUTH_MFA_SETUP_REQUIRED";
 	private static final String MFA_INVALID_CODE = "AUTH_MFA_INVALID";
 	private static final String AUTHENTICATED_STATUS = "AUTHENTICATED";
 	private static final String MFA_REQUIRED_STATUS = "MFA_REQUIRED";
@@ -187,7 +189,7 @@ public class AuthService {
 				return createEmailOtpChallengeResponse(userAccount, servletRequest, clientIp, userAgent);
 			}
 			securityAuditService.logLoginFailure(userAccount, email, LOGIN_REASON_MFA_NOT_AVAILABLE, clientIp, userAgent);
-			throw invalidCredentials();
+			throw mfaSetupRequired();
 		}
 
 		finalizeSuccessfulLogin(userAccount, LOGIN_REASON_DIRECT_AUTHENTICATED, clientIp, userAgent);
@@ -734,5 +736,9 @@ public class AuthService {
 
 	private AuthenticationFailedException invalidCredentials() {
 		return new AuthenticationFailedException(AUTHENTICATION_FAILED_MESSAGE, AUTHENTICATION_FAILED_CODE);
+	}
+
+	private AuthenticationFailedException mfaSetupRequired() {
+		return new AuthenticationFailedException(MFA_SETUP_REQUIRED_MESSAGE, MFA_SETUP_REQUIRED_CODE);
 	}
 }

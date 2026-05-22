@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.62
-Ultimo aggiornamento: 2026-05-21
+Versione: 1.64
+Ultimo aggiornamento: 2026-05-22
 Stato: Attivo
 
 ---
@@ -2365,10 +2365,80 @@ I futuri task auth/security devono riusare `UserAccount.failedLoginAttempts`, il
 
 ---
 
+### DEC-060 - Effective MFA policy is resolved server-side from tenant, user and elevated RBAC signals
+
+Data: 2026-05-21  
+Stato: Approvata
+
+Decisione:
+
+La MFA effettiva viene determinata esclusivamente lato backend da un service dedicato e riusabile, senza duplicare regole in controller, `AuthService`, mapper o frontend.
+
+Regole durevoli minime:
+
+- la policy considera almeno `UserAccount.strongAuthenticationRequired`, `AuthenticationMethod.strongAuthRequired`, `Tenant.mfaRequired`, `UserType.code` elevato e ruoli elevati assegnati all utente nel tenant corrente;
+- il catalogo iniziale dei `UserType.code` elevati e `PLATFORM_SUPER_ADMIN`, `PLATFORM_OPERATOR`, `TENANT_ADMIN`;
+- il catalogo iniziale dei `Role.code` elevati e `TENANT_ADMIN`;
+- il login continua a riusare il flusso MFA gia esistente (`AUTHENTICATED` / `MFA_REQUIRED`) e deve applicare la policy senza introdurre contratti o architetture parallele;
+- il flag di tenant policy vive su `Tenant` come `mfaRequired`, perche il boundary richiesto e tenant SaaS e non `CompanyProfile`;
+- la visibilita frontend della policy tenant e ammessa solo riusando una schermata Tenant Admin gia esistente e coerente.
+
+Motivazione:
+
+Le regole MFA erano gia distribuite tra flag utente, metodo di autenticazione e flussi login/self-service. `TASK-070.9` richiede una policy piu forte per tenant e account elevati, ma senza una seconda architettura di policy. Centralizzare il calcolo in un service backend mantiene un solo punto autorevole, riduce regressioni sui flussi `EMAIL_OTP` / `TOTP` / trusted device gia introdotti e preserva il tenant scoping esistente.
+
+Alternative escluse:
+
+- hardcodare controlli MFA elevati in piu punti del codice;
+- introdurre una tabella policy separata per ruoli elevati in questo task;
+- appendere la policy tenant a `CompanyProfile` o ad altre entita non coincidenti con il boundary SaaS;
+- demandare al frontend la decisione effettiva sulla obbligatorieta MFA.
+
+Impatto:
+
+I futuri task security devono riusare il service backend di MFA policy come punto unico di verita. Eventuali ampliamenti del catalogo elevated roles/user types o policy piu granulari dovranno estendere questo catalogo centralizzato e la stessa pipeline server-side, non introdurre logiche parallele.
+
+---
+
+### DEC-061 - Login returns a dedicated auth error when MFA is required but no MFA method is configured
+
+Data: 2026-05-22  
+Stato: Approvata
+
+Decisione:
+
+Quando il backend ha gia verificato credenziali corrette e determina che la MFA effettiva e obbligatoria, ma l account non ha alcun metodo MFA utilizzabile (`EMAIL_OTP` o `TOTP` confermato/attivo secondo il flusso esistente), `POST /api/auth/login` deve fallire con `401` e codice `AUTH_MFA_SETUP_REQUIRED`.
+
+Regole durevoli minime:
+
+- `AUTH_INVALID_CREDENTIALS` resta riservato a email inesistente, password errata o credenziali realmente invalide;
+- il caso "MFA obbligatoria ma nessun metodo configurato" non deve essere mascherato come password errata;
+- il backend continua a non concedere login diretto e non emette challenge `MFA_REQUIRED` se non esiste un metodo realmente utilizzabile;
+- il frontend login deve mostrare un messaggio dedicato e localizzato, senza alterare il secondo step MFA quando un metodo e disponibile;
+- audit e policy MFA restano quelli esistenti: cambia il contract di errore, non il livello di sicurezza.
+
+Motivazione:
+
+Con `TASK-070.9` la MFA puo diventare obbligatoria anche per tenant o account elevati che in passato potevano accedere con sola password. In questo scenario le credenziali possono essere corrette, ma il login va comunque bloccato. Restituire `AUTH_INVALID_CREDENTIALS` rendeva il comportamento fuorviante, complicava QA e supporto operativo e nascondeva un problema di compliance MFA gia determinato lato backend.
+
+Alternative escluse:
+
+- continuare a mascherare il caso come password errata;
+- consentire login diretto quando la policy MFA e obbligatoria ma il profilo non e conforme;
+- introdurre un wizard o nuove schermate obbligatorie fuori scope per questo fix.
+
+Impatto:
+
+I futuri task auth/MFA devono preservare questo contract: se la policy MFA obbliga l account ma non esiste alcun metodo MFA utilizzabile, il backend deve rispondere con errore auth dedicato e il frontend deve distinguerlo dalla password errata.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.64 | 2026-05-22 | Aggiunta `DEC-061` per formalizzare il contract login dedicato `AUTH_MFA_SETUP_REQUIRED` quando la MFA effettiva e obbligatoria ma l account non ha alcun metodo MFA configurato/utilizzabile, senza consentire login diretto e senza mascherare il caso come password errata. |
+| 1.63 | 2026-05-21 | Aggiunta `DEC-060` per formalizzare che la policy MFA effettiva e risolta solo lato backend da un service dedicato, combinando flag utente, `AuthenticationMethod.strongAuthRequired`, `Tenant.mfaRequired`, `UserType.code` elevati (`PLATFORM_SUPER_ADMIN`, `PLATFORM_OPERATOR`, `TENANT_ADMIN`) e ruolo elevato `TENANT_ADMIN`. |
 | 1.62 | 2026-05-21 | Aggiunta `DEC-059` per formalizzare l hardening auth/MFA del MVP: lockout password configurabile riusando `UserAccount.failedLoginAttempts`/`locked`, reset solo dopo login completato, challenge MFA con tentativi/scadenza/consumo monouso, errori client generici, nessun audit per email sconosciute e security event minimi riusati su `AuditLog`/`AuditActionType`. |
 | 1.61 | 2026-05-21 | Aggiunta `DEC-058` per formalizzare il template Email OTP MFA localizzato via `CompanyProfile.country`: Tunisia/TN -> francese, Italia/Italy/IT -> italiano, altri/fallback -> inglese; regola temporanea country-based senza nuovo `preferredLanguage`, SMTP esistente invariato, logo applicativo inline e template HTML/plain text senza placeholder demo. |
 | 1.60 | 2026-05-21 | Aggiunta `DEC-057` per formalizzare il modello trusted device MFA minimale sicuro: cookie `HttpOnly`/`SameSite`, token random opaco con solo hash `SHA-256` persistito server-side, durata `30` giorni, revoca su logout/reset/revoca password-aware, resource `USER_MFA` end-to-end, default/fallback `EMAIL_OTP` su create/reset e vincolo runtime che impedisce di lasciare l utente senza metodi MFA attivi. |

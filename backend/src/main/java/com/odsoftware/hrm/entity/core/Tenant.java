@@ -43,6 +43,10 @@ public class Tenant extends BaseMasterEntity {
 	@JoinColumn(name = "default_currency_id", nullable = false)
 	private Currency defaultCurrency;
 
+	@NotNull
+	@Column(name = "mfa_required", nullable = false)
+	private Boolean mfaRequired = false;
+
 	public String getCode() {
 		return code;
 	}
@@ -81,5 +85,13 @@ public class Tenant extends BaseMasterEntity {
 
 	public void setDefaultCurrency(Currency defaultCurrency) {
 		this.defaultCurrency = defaultCurrency;
+	}
+
+	public Boolean getMfaRequired() {
+		return mfaRequired;
+	}
+
+	public void setMfaRequired(Boolean mfaRequired) {
+		this.mfaRequired = mfaRequired;
 	}
 }
