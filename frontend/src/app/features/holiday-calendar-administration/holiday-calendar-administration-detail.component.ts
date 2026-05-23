@@ -12,6 +12,7 @@ import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/c
 import { ConfirmDialogConfig } from '../../shared/components/confirm-dialog/confirm-dialog.models';
 import { DataTableComponent } from '../../shared/components/data-table/data-table.component';
 import { DataTableAction, DataTableRow, DataTableRowActionEvent } from '../../shared/components/data-table/data-table.models';
+import { AppDetailContentComponent } from '../../shared/components/detail-content/detail-content.component';
 import {
   DETAIL_ACTION_BAR_STANDARD_ACTION_IDS,
   DetailActionBarAction,
@@ -49,6 +50,7 @@ interface PendingHolidayCalendarConfirmation {
   selector: 'app-holiday-calendar-administration-detail',
   imports: [
     AppButtonComponent,
+    AppDetailContentComponent,
     ConfirmDialogComponent,
     DataTableComponent,
     DetailActionBarComponent,

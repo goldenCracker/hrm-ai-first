@@ -34,343 +34,344 @@
       (backPressed)="goBack()"
       (actionPressed)="handleDetailAction($event)" />
 
-    @if (loading()) {
-      <section class="kt-card user-detail-state" role="status" aria-live="polite">
-        {{ i18n.t('userAdministration.detail.loading') }}
-      </section>
-    } @else if (hasError()) {
-      <section class="kt-card user-detail-state user-detail-state-error" role="alert">
-        {{ i18n.t('userAdministration.errors.detailLoad') }}
-      </section>
-    } @else if (user(); as currentUser) {
-      <div class="user-detail-grid">
-        <div class="user-detail-primary-column">
-          <section class="kt-card user-detail-card" aria-labelledby="user-detail-identity">
-            <h2 id="user-detail-identity" class="user-detail-card-title">{{ i18n.t('userAdministration.detail.identity') }}</h2>
-            <dl class="user-detail-fields">
-              @for (field of identityFields(currentUser); track field.labelKey) {
-                <div class="user-detail-field">
-                  <dt>{{ i18n.t(field.labelKey) }}</dt>
-                  <dd>{{ field.value }}</dd>
-                </div>
-              }
-            </dl>
-            @if (canOpenLinkedEmployee(currentUser)) {
-              <div class="user-detail-link-actions">
-                <app-button
-                  variant="ghost"
-                  size="sm"
-                  icon="ki-filled ki-right"
-                  [label]="i18n.t('employeeAdministration.actions.openProfile')"
-                  (pressed)="openLinkedEmployeeProfile(currentUser)" />
-              </div>
-            }
-          </section>
-
-          <section class="kt-card user-detail-card" aria-labelledby="user-detail-tenant">
-            <h2 id="user-detail-tenant" class="user-detail-card-title">{{ i18n.t('userAdministration.detail.tenant') }}</h2>
-            <dl class="user-detail-fields">
-              @for (field of tenantFields(currentUser); track field.labelKey) {
-                <div class="user-detail-field">
-                  <dt>{{ i18n.t(field.labelKey) }}</dt>
-                  <dd>{{ field.value }}</dd>
-                </div>
-              }
-            </dl>
-          </section>
-        </div>
-
-        <div class="user-detail-primary-column">
-          <section class="kt-card user-detail-card" aria-labelledby="user-detail-security">
-            <h2 id="user-detail-security" class="user-detail-card-title">{{ i18n.t('userAdministration.detail.security') }}</h2>
-            <div class="security-card-body">
-              @let authenticationMethod = authenticationMethodField(currentUser);
-              <dl class="security-authentication">
-                <div class="user-detail-field user-detail-field-primary">
-                  <dt>{{ i18n.t(authenticationMethod.labelKey) }}</dt>
-                  <dd>{{ authenticationMethod.value }}</dd>
-                </div>
-              </dl>
-
-              <dl class="security-grid">
-                @for (field of securityStatusFields(currentUser); track field.labelKey) {
-                  <div
-                    class="security-status"
-                    [class.security-status--success]="field.variant === 'success'"
-                    [class.security-status--warning]="field.variant === 'warning'">
+    <app-detail-content>
+      @if (loading()) {
+        <section class="kt-card user-detail-state" role="status" aria-live="polite">
+          {{ i18n.t('userAdministration.detail.loading') }}
+        </section>
+      } @else if (hasError()) {
+        <section class="kt-card user-detail-state user-detail-state-error" role="alert">
+          {{ i18n.t('userAdministration.errors.detailLoad') }}
+        </section>
+      } @else if (user(); as currentUser) {
+        <div class="user-detail-grid">
+          <div class="user-detail-primary-column">
+            <section class="kt-card user-detail-card" aria-labelledby="user-detail-identity">
+              <h2 id="user-detail-identity" class="user-detail-card-title">{{ i18n.t('userAdministration.detail.identity') }}</h2>
+              <dl class="user-detail-fields">
+                @for (field of identityFields(currentUser); track field.labelKey) {
+                  <div class="user-detail-field">
                     <dt>{{ i18n.t(field.labelKey) }}</dt>
                     <dd>{{ field.value }}</dd>
                   </div>
                 }
               </dl>
-
-              <dl class="security-secondary-grid">
-                @for (field of securitySecondaryFields(currentUser); track field.labelKey) {
-                  <div class="user-detail-field security-secondary-field">
-                    <dt>{{ i18n.t(field.labelKey) }}</dt>
-                    <dd>{{ field.value }}</dd>
-                  </div>
-                }
-              </dl>
-            </div>
-
-            @if (canShowMfaSection()) {
-              <div class="mfa-management-section">
-                <div class="password-reset-section-heading">
-                  <h3 id="user-detail-mfa-management" class="user-detail-section-title">
-                    {{ i18n.t('userAdministration.mfa.title') }}
-                  </h3>
-                  <p class="user-detail-role-management-subtitle">{{ i18n.t('userAdministration.mfa.subtitle') }}</p>
-                </div>
-
-                @if (canViewMfaSection() && mfaLoading()) {
-                  <div class="user-detail-role-state" role="status" aria-live="polite">
-                    {{ i18n.t('userAdministration.mfa.loading') }}
-                  </div>
-                } @else if (canViewMfaSection() && mfaLoadError()) {
-                  <div class="user-detail-role-state user-detail-role-state-error" role="alert">
-                    {{ i18n.t('userAdministration.mfa.errors.load') }}
-                  </div>
-                } @else if (canViewMfaSection() && mfaStatus(); as currentMfaStatus) {
-                  <dl class="security-secondary-grid">
-                    <div class="user-detail-field security-secondary-field">
-                      <dt>{{ i18n.t('userAdministration.mfa.fields.state') }}</dt>
-                      <dd>{{ mfaStateLabel(currentMfaStatus) }}</dd>
-                    </div>
-                    <div class="user-detail-field security-secondary-field">
-                      <dt>{{ i18n.t('userAdministration.mfa.fields.methods') }}</dt>
-                      <dd>{{ activeMfaMethods(currentMfaStatus) }}</dd>
-                    </div>
-                    <div class="user-detail-field security-secondary-field">
-                      <dt>{{ i18n.t('userAdministration.mfa.fields.trustedDevices') }}</dt>
-                      <dd>{{ currentMfaStatus.trustedDeviceCount }}</dd>
-                    </div>
-                    <div class="user-detail-field security-secondary-field">
-                      <dt>{{ i18n.t('userAdministration.mfa.fields.lastReset') }}</dt>
-                      <dd>{{ dateValue(currentMfaStatus.mfaResetAt, 'userAdministration.values.never') }}</dd>
-                    </div>
-                  </dl>
-                } @else {
-                  <div class="user-detail-role-state" role="status" aria-live="polite">
-                    {{ mfaPermissionMessage() }}
-                  </div>
-                }
-
-                @if (canShowMfaResetAction()) {
-                  <div class="user-detail-password-actions">
-                    <app-button
-                      variant="outline"
-                      size="sm"
-                      icon="ki-filled ki-shield-cross"
-                      [label]="i18n.t('userAdministration.mfa.reset.action')"
-                      [loadingLabel]="i18n.t('userAdministration.mfa.reset.processing')"
-                      [loading]="mfaSaving()"
-                      [disabled]="!canResetMfa()"
-                      (pressed)="triggerMfaReset()" />
-                  </div>
-                }
-
-                @if (mfaPermissionMessage() && canViewMfaSection()) {
-                  <p class="user-detail-inline-hint">{{ mfaPermissionMessage() }}</p>
-                }
-              </div>
-            } @else {
-              <div class="user-detail-role-state" role="status" aria-live="polite">
-                {{ mfaPermissionMessage() }}
-              </div>
-            }
-
-            <div class="password-reset-section">
-              <div class="password-reset-section-heading">
-                <h3 id="user-detail-password-management" class="user-detail-section-title">
-                  {{ i18n.t('userAdministration.password.title') }}
-                </h3>
-                <p class="user-detail-role-management-subtitle">{{ i18n.t('userAdministration.password.subtitle') }}</p>
-              </div>
-
-              <form class="user-detail-password-form" [formGroup]="passwordForm" (ngSubmit)="resetPassword()">
-                <app-password-field
-                  id="user-reset-new-password"
-                  [control]="passwordForm.controls.newPassword"
-                  [label]="i18n.t('userAdministration.password.newPassword')"
-                  autocomplete="new-password" />
-
-                <app-password-field
-                  id="user-reset-confirm-password"
-                  [control]="passwordForm.controls.confirmPassword"
-                  [label]="i18n.t('userAdministration.password.confirmPassword')"
-                  [errorText]="confirmPasswordErrorText()"
-                  autocomplete="new-password" />
-
-                <div class="user-detail-password-actions">
+              @if (canOpenLinkedEmployee(currentUser)) {
+                <div class="user-detail-link-actions">
                   <app-button
-                    type="submit"
-                    variant="primary"
+                    variant="ghost"
                     size="sm"
-                    icon="ki-filled ki-key"
-                    [label]="i18n.t('userAdministration.password.actions.reset')"
-                    [loadingLabel]="i18n.t('userAdministration.password.actions.resetting')"
-                    [loading]="passwordSaving()"
-                  [disabled]="!canResetPassword()" />
-                </div>
-              </form>
-            </div>
-
-            <div class="user-lifecycle-section">
-              <div class="password-reset-section-heading">
-                <h3 id="user-detail-lifecycle-management" class="user-detail-section-title">
-                  {{ i18n.t('userAdministration.lifecycle.title') }}
-                </h3>
-                <p class="user-detail-role-management-subtitle">{{ i18n.t('userAdministration.lifecycle.subtitle') }}</p>
-              </div>
-
-              <div class="user-lifecycle-actions">
-                <app-button
-                  [variant]="activeActionVariant(currentUser)"
-                  size="sm"
-                  [icon]="activeActionIcon(currentUser)"
-                  [label]="activeActionLabel(currentUser)"
-                  [loadingLabel]="activeActionLoadingLabel(currentUser)"
-                  [loading]="lifecycleSaving()"
-                  [disabled]="lifecycleSaving()"
-                  (pressed)="triggerActiveAction()" />
-
-                <app-button
-                  [variant]="lockActionVariant(currentUser)"
-                  size="sm"
-                  [icon]="lockActionIcon(currentUser)"
-                  [label]="lockActionLabel(currentUser)"
-                  [loadingLabel]="lockActionLoadingLabel(currentUser)"
-                  [loading]="lifecycleSaving()"
-                  [disabled]="lifecycleSaving()"
-                  (pressed)="triggerLockAction()" />
-              </div>
-
-              @if (hasPendingLifecycleAction()) {
-                <div class="user-lifecycle-confirm" role="alertdialog" aria-modal="false" aria-labelledby="user-lifecycle-confirm-title">
-                  <div class="user-lifecycle-confirm-content">
-                    <h4 id="user-lifecycle-confirm-title" class="user-detail-section-title">
-                      {{ lifecycleConfirmTitle() }}
-                    </h4>
-                    <p class="user-detail-role-management-subtitle">{{ lifecycleConfirmMessage() }}</p>
-                  </div>
-
-                  <div class="user-lifecycle-confirm-actions">
-                    <app-button
-                      variant="secondary"
-                      size="sm"
-                      [label]="i18n.t('masterData.form.cancel')"
-                      [disabled]="lifecycleSaving()"
-                      (pressed)="cancelLifecycleAction()" />
-                    <app-button
-                      variant="destructive"
-                      size="sm"
-                      icon="ki-filled ki-check-circle"
-                      [label]="lifecycleConfirmActionLabel()"
-                      [loadingLabel]="lifecycleConfirmLoadingLabel()"
-                      [loading]="lifecycleSaving()"
-                      [disabled]="lifecycleSaving()"
-                      (pressed)="confirmLifecycleAction()" />
-                  </div>
+                    icon="ki-filled ki-right"
+                    [label]="i18n.t('employeeAdministration.actions.openProfile')"
+                    (pressed)="openLinkedEmployeeProfile(currentUser)" />
                 </div>
               }
-            </div>
-          </section>
-        </div>
+            </section>
 
-        <section class="kt-card user-detail-card user-detail-card-wide" aria-labelledby="user-detail-role-management">
-          <div class="user-detail-role-management-header">
-            <div>
-              <h2 id="user-detail-role-management" class="user-detail-card-title">{{ i18n.t('userAdministration.roles.title') }}</h2>
-              <p class="user-detail-role-management-subtitle">{{ i18n.t('userAdministration.roles.subtitle') }}</p>
-            </div>
-
-            @if (roleTenantOptions().length > 1) {
-              <app-lookup-select
-                class="user-detail-role-tenant-select"
-                [label]="i18n.t('userAdministration.roles.tenantLabel')"
-                [disabled]="roleLoading() || roleSaving()"
-                [options]="roleTenantLookupOptions()"
-                [value]="selectedTenantId() ?? ''"
-                [closedLabelBuilder]="tenantLookupClosedLabelBuilder"
-                [optionLabelBuilder]="tenantLookupOptionLabelBuilder"
-                (valueChange)="selectRoleTenant($event)" />
-            } @else {
-              <div class="user-detail-role-tenant-static">
-                <span>{{ i18n.t('userAdministration.roles.tenantLabel') }}</span>
-                <p>{{ selectedRoleTenantLabel() }}</p>
-              </div>
-            }
+            <section class="kt-card user-detail-card" aria-labelledby="user-detail-tenant">
+              <h2 id="user-detail-tenant" class="user-detail-card-title">{{ i18n.t('userAdministration.detail.tenant') }}</h2>
+              <dl class="user-detail-fields">
+                @for (field of tenantFields(currentUser); track field.labelKey) {
+                  <div class="user-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
           </div>
 
-          @if (roleLoading()) {
-            <div class="user-detail-role-state" role="status" aria-live="polite">
-              {{ i18n.t('userAdministration.roles.loading') }}
-            </div>
-          } @else if (roleError()) {
-            <div class="user-detail-role-state user-detail-role-state-error" role="alert">
-              {{ i18n.t('userAdministration.roles.errors.load') }}
-            </div>
-          } @else {
-            <div class="user-detail-role-grid">
-              <div class="user-detail-role-panel">
-                <h3 class="user-detail-role-panel-title">{{ i18n.t('userAdministration.roles.assignedTitle') }}</h3>
-                @if (assignedRoles().length > 0) {
-                  <ul class="user-detail-role-list">
-                    @for (role of assignedRoles(); track role.id) {
-                      <li class="user-detail-role-item">
-                        <span>{{ role.code }} - {{ role.name }}</span>
-                        <app-button
-                          variant="ghost"
-                          size="sm"
-                          icon="ki-filled ki-cross-circle"
-                          [label]="i18n.t('userAdministration.roles.actions.remove')"
-                          [disabled]="roleSaving()"
-                          (pressed)="removeRole(role)" />
-                      </li>
-                    }
-                  </ul>
-                } @else {
-                  <p class="user-detail-empty">{{ i18n.t('userAdministration.roles.emptyAssigned') }}</p>
-                }
+          <div class="user-detail-primary-column">
+            <section class="kt-card user-detail-card" aria-labelledby="user-detail-security">
+              <h2 id="user-detail-security" class="user-detail-card-title">{{ i18n.t('userAdministration.detail.security') }}</h2>
+              <div class="security-card-body">
+                @let authenticationMethod = authenticationMethodField(currentUser);
+                <dl class="security-authentication">
+                  <div class="user-detail-field user-detail-field-primary">
+                    <dt>{{ i18n.t(authenticationMethod.labelKey) }}</dt>
+                    <dd>{{ authenticationMethod.value }}</dd>
+                  </div>
+                </dl>
+
+                <dl class="security-grid">
+                  @for (field of securityStatusFields(currentUser); track field.labelKey) {
+                    <div
+                      class="security-status"
+                      [class.security-status--success]="field.variant === 'success'"
+                      [class.security-status--warning]="field.variant === 'warning'">
+                      <dt>{{ i18n.t(field.labelKey) }}</dt>
+                      <dd>{{ field.value }}</dd>
+                    </div>
+                  }
+                </dl>
+
+                <dl class="security-secondary-grid">
+                  @for (field of securitySecondaryFields(currentUser); track field.labelKey) {
+                    <div class="user-detail-field security-secondary-field">
+                      <dt>{{ i18n.t(field.labelKey) }}</dt>
+                      <dd>{{ field.value }}</dd>
+                    </div>
+                  }
+                </dl>
               </div>
 
-              <div class="user-detail-role-panel">
-                <h3 class="user-detail-role-panel-title">{{ i18n.t('userAdministration.roles.availableTitle') }}</h3>
-                <div class="user-detail-role-assignment">
-                  <app-lookup-select
-                    class="user-detail-role-select"
-                    [label]="i18n.t('userAdministration.roles.roleLabel')"
-                    [placeholder]="i18n.t('userAdministration.roles.selectPlaceholder')"
-                    [disabled]="roleSaving() || availableRoles().length === 0"
-                    [options]="availableRoleLookupOptions()"
-                    [value]="selectedRoleId()"
-                    [clearable]="true"
-                    [closedLabelBuilder]="roleLookupClosedLabelBuilder"
-                    [optionLabelBuilder]="roleLookupOptionLabelBuilder"
-                    (valueChange)="selectRoleForAssignment($event)" />
+              @if (canShowMfaSection()) {
+                <div class="mfa-management-section">
+                  <div class="password-reset-section-heading">
+                    <h3 id="user-detail-mfa-management" class="user-detail-section-title">
+                      {{ i18n.t('userAdministration.mfa.title') }}
+                    </h3>
+                    <p class="user-detail-role-management-subtitle">{{ i18n.t('userAdministration.mfa.subtitle') }}</p>
+                  </div>
 
-                  <app-button
-                    variant="primary"
-                    size="sm"
-                    icon="ki-filled ki-plus"
-                    [label]="i18n.t('userAdministration.roles.actions.assign')"
-                    [loadingLabel]="i18n.t('userAdministration.roles.actions.assigning')"
-                    [loading]="roleSaving()"
-                    [disabled]="!canAssignRole()"
-                    (pressed)="assignSelectedRole()" />
+                  @if (canViewMfaSection() && mfaLoading()) {
+                    <div class="user-detail-role-state" role="status" aria-live="polite">
+                      {{ i18n.t('userAdministration.mfa.loading') }}
+                    </div>
+                  } @else if (canViewMfaSection() && mfaLoadError()) {
+                    <div class="user-detail-role-state user-detail-role-state-error" role="alert">
+                      {{ i18n.t('userAdministration.mfa.errors.load') }}
+                    </div>
+                  } @else if (canViewMfaSection() && mfaStatus(); as currentMfaStatus) {
+                    <dl class="security-secondary-grid">
+                      <div class="user-detail-field security-secondary-field">
+                        <dt>{{ i18n.t('userAdministration.mfa.fields.state') }}</dt>
+                        <dd>{{ mfaStateLabel(currentMfaStatus) }}</dd>
+                      </div>
+                      <div class="user-detail-field security-secondary-field">
+                        <dt>{{ i18n.t('userAdministration.mfa.fields.methods') }}</dt>
+                        <dd>{{ activeMfaMethods(currentMfaStatus) }}</dd>
+                      </div>
+                      <div class="user-detail-field security-secondary-field">
+                        <dt>{{ i18n.t('userAdministration.mfa.fields.trustedDevices') }}</dt>
+                        <dd>{{ currentMfaStatus.trustedDeviceCount }}</dd>
+                      </div>
+                      <div class="user-detail-field security-secondary-field">
+                        <dt>{{ i18n.t('userAdministration.mfa.fields.lastReset') }}</dt>
+                        <dd>{{ dateValue(currentMfaStatus.mfaResetAt, 'userAdministration.values.never') }}</dd>
+                      </div>
+                    </dl>
+                  } @else {
+                    <div class="user-detail-role-state" role="status" aria-live="polite">
+                      {{ mfaPermissionMessage() }}
+                    </div>
+                  }
+
+                  @if (canShowMfaResetAction()) {
+                    <div class="user-detail-password-actions">
+                      <app-button
+                        variant="outline"
+                        size="sm"
+                        icon="ki-filled ki-shield-cross"
+                        [label]="i18n.t('userAdministration.mfa.reset.action')"
+                        [loadingLabel]="i18n.t('userAdministration.mfa.reset.processing')"
+                        [loading]="mfaSaving()"
+                        [disabled]="!canResetMfa()"
+                        (pressed)="triggerMfaReset()" />
+                    </div>
+                  }
+
+                  @if (mfaPermissionMessage() && canViewMfaSection()) {
+                    <p class="user-detail-inline-hint">{{ mfaPermissionMessage() }}</p>
+                  }
+                </div>
+              } @else {
+                <div class="user-detail-role-state" role="status" aria-live="polite">
+                  {{ mfaPermissionMessage() }}
+                </div>
+              }
+
+              <div class="password-reset-section">
+                <div class="password-reset-section-heading">
+                  <h3 id="user-detail-password-management" class="user-detail-section-title">
+                    {{ i18n.t('userAdministration.password.title') }}
+                  </h3>
+                  <p class="user-detail-role-management-subtitle">{{ i18n.t('userAdministration.password.subtitle') }}</p>
                 </div>
 
-                @if (availableRoles().length === 0) {
-                  <p class="user-detail-empty">{{ i18n.t('userAdministration.roles.emptyAvailable') }}</p>
+                <form class="user-detail-password-form" [formGroup]="passwordForm" (ngSubmit)="resetPassword()">
+                  <app-password-field
+                    id="user-reset-new-password"
+                    [control]="passwordForm.controls.newPassword"
+                    [label]="i18n.t('userAdministration.password.newPassword')"
+                    autocomplete="new-password" />
+
+                  <app-password-field
+                    id="user-reset-confirm-password"
+                    [control]="passwordForm.controls.confirmPassword"
+                    [label]="i18n.t('userAdministration.password.confirmPassword')"
+                    [errorText]="confirmPasswordErrorText()"
+                    autocomplete="new-password" />
+
+                  <div class="user-detail-password-actions">
+                    <app-button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      icon="ki-filled ki-key"
+                      [label]="i18n.t('userAdministration.password.actions.reset')"
+                      [loadingLabel]="i18n.t('userAdministration.password.actions.resetting')"
+                      [loading]="passwordSaving()"
+                      [disabled]="!canResetPassword()" />
+                  </div>
+                </form>
+              </div>
+
+              <div class="user-lifecycle-section">
+                <div class="password-reset-section-heading">
+                  <h3 id="user-detail-lifecycle-management" class="user-detail-section-title">
+                    {{ i18n.t('userAdministration.lifecycle.title') }}
+                  </h3>
+                  <p class="user-detail-role-management-subtitle">{{ i18n.t('userAdministration.lifecycle.subtitle') }}</p>
+                </div>
+
+                <div class="user-lifecycle-actions">
+                  <app-button
+                    [variant]="activeActionVariant(currentUser)"
+                    size="sm"
+                    [icon]="activeActionIcon(currentUser)"
+                    [label]="activeActionLabel(currentUser)"
+                    [loadingLabel]="activeActionLoadingLabel(currentUser)"
+                    [loading]="lifecycleSaving()"
+                    [disabled]="lifecycleSaving()"
+                    (pressed)="triggerActiveAction()" />
+
+                  <app-button
+                    [variant]="lockActionVariant(currentUser)"
+                    size="sm"
+                    [icon]="lockActionIcon(currentUser)"
+                    [label]="lockActionLabel(currentUser)"
+                    [loadingLabel]="lockActionLoadingLabel(currentUser)"
+                    [loading]="lifecycleSaving()"
+                    [disabled]="lifecycleSaving()"
+                    (pressed)="triggerLockAction()" />
+                </div>
+
+                @if (hasPendingLifecycleAction()) {
+                  <div class="user-lifecycle-confirm" role="alertdialog" aria-modal="false" aria-labelledby="user-lifecycle-confirm-title">
+                    <div class="user-lifecycle-confirm-content">
+                      <h4 id="user-lifecycle-confirm-title" class="user-detail-section-title">
+                        {{ lifecycleConfirmTitle() }}
+                      </h4>
+                      <p class="user-detail-role-management-subtitle">{{ lifecycleConfirmMessage() }}</p>
+                    </div>
+
+                    <div class="user-lifecycle-confirm-actions">
+                      <app-button
+                        variant="secondary"
+                        size="sm"
+                        [label]="i18n.t('masterData.form.cancel')"
+                        [disabled]="lifecycleSaving()"
+                        (pressed)="cancelLifecycleAction()" />
+                      <app-button
+                        variant="destructive"
+                        size="sm"
+                        icon="ki-filled ki-check-circle"
+                        [label]="lifecycleConfirmActionLabel()"
+                        [loadingLabel]="lifecycleConfirmLoadingLabel()"
+                        [loading]="lifecycleSaving()"
+                        [disabled]="lifecycleSaving()"
+                        (pressed)="confirmLifecycleAction()" />
+                    </div>
+                  </div>
                 }
               </div>
-            </div>
-          }
-        </section>
+            </section>
+          </div>
 
-      </div>
-    }
+          <section class="kt-card user-detail-card user-detail-card-wide" aria-labelledby="user-detail-role-management">
+            <div class="user-detail-role-management-header">
+              <div>
+                <h2 id="user-detail-role-management" class="user-detail-card-title">{{ i18n.t('userAdministration.roles.title') }}</h2>
+                <p class="user-detail-role-management-subtitle">{{ i18n.t('userAdministration.roles.subtitle') }}</p>
+              </div>
+
+              @if (roleTenantOptions().length > 1) {
+                <app-lookup-select
+                  class="user-detail-role-tenant-select"
+                  [label]="i18n.t('userAdministration.roles.tenantLabel')"
+                  [disabled]="roleLoading() || roleSaving()"
+                  [options]="roleTenantLookupOptions()"
+                  [value]="selectedTenantId() ?? ''"
+                  [closedLabelBuilder]="tenantLookupClosedLabelBuilder"
+                  [optionLabelBuilder]="tenantLookupOptionLabelBuilder"
+                  (valueChange)="selectRoleTenant($event)" />
+              } @else {
+                <div class="user-detail-role-tenant-static">
+                  <span>{{ i18n.t('userAdministration.roles.tenantLabel') }}</span>
+                  <p>{{ selectedRoleTenantLabel() }}</p>
+                </div>
+              }
+            </div>
+
+            @if (roleLoading()) {
+              <div class="user-detail-role-state" role="status" aria-live="polite">
+                {{ i18n.t('userAdministration.roles.loading') }}
+              </div>
+            } @else if (roleError()) {
+              <div class="user-detail-role-state user-detail-role-state-error" role="alert">
+                {{ i18n.t('userAdministration.roles.errors.load') }}
+              </div>
+            } @else {
+              <div class="user-detail-role-grid">
+                <div class="user-detail-role-panel">
+                  <h3 class="user-detail-role-panel-title">{{ i18n.t('userAdministration.roles.assignedTitle') }}</h3>
+                  @if (assignedRoles().length > 0) {
+                    <ul class="user-detail-role-list">
+                      @for (role of assignedRoles(); track role.id) {
+                        <li class="user-detail-role-item">
+                          <span>{{ role.code }} - {{ role.name }}</span>
+                          <app-button
+                            variant="ghost"
+                            size="sm"
+                            icon="ki-filled ki-cross-circle"
+                            [label]="i18n.t('userAdministration.roles.actions.remove')"
+                            [disabled]="roleSaving()"
+                            (pressed)="removeRole(role)" />
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="user-detail-empty">{{ i18n.t('userAdministration.roles.emptyAssigned') }}</p>
+                  }
+                </div>
+
+                <div class="user-detail-role-panel">
+                  <h3 class="user-detail-role-panel-title">{{ i18n.t('userAdministration.roles.availableTitle') }}</h3>
+                  <div class="user-detail-role-assignment">
+                    <app-lookup-select
+                      class="user-detail-role-select"
+                      [label]="i18n.t('userAdministration.roles.roleLabel')"
+                      [placeholder]="i18n.t('userAdministration.roles.selectPlaceholder')"
+                      [disabled]="roleSaving() || availableRoles().length === 0"
+                      [options]="availableRoleLookupOptions()"
+                      [value]="selectedRoleId()"
+                      [clearable]="true"
+                      [closedLabelBuilder]="roleLookupClosedLabelBuilder"
+                      [optionLabelBuilder]="roleLookupOptionLabelBuilder"
+                      (valueChange)="selectRoleForAssignment($event)" />
+
+                    <app-button
+                      variant="primary"
+                      size="sm"
+                      icon="ki-filled ki-plus"
+                      [label]="i18n.t('userAdministration.roles.actions.assign')"
+                      [loadingLabel]="i18n.t('userAdministration.roles.actions.assigning')"
+                      [loading]="roleSaving()"
+                      [disabled]="!canAssignRole()"
+                      (pressed)="assignSelectedRole()" />
+                  </div>
+
+                  @if (availableRoles().length === 0) {
+                    <p class="user-detail-empty">{{ i18n.t('userAdministration.roles.emptyAvailable') }}</p>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        </div>
+      }
+    </app-detail-content>
 
     @if (pendingConfirmation(); as confirmation) {
       <app-confirm-dialog

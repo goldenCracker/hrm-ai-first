@@ -6,12 +6,13 @@
 
 .employee-detail-layout {
   display: grid;
-  gap: 1.25rem;
+  gap: 0;
 }
 
 .employee-detail-page-header {
   display: grid;
   gap: 0.5rem;
+  margin-bottom: 1.25rem;
 }
 
 .employee-detail-heading {

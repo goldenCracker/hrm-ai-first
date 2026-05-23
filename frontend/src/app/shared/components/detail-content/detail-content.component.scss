@@ -1,0 +1,25 @@
+:host {
+  align-self: stretch;
+  box-sizing: border-box;
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+
+.detail-content {
+  background: #f5f7fb;
+  border-radius: 1rem;
+  box-sizing: border-box;
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: 1.25rem;
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .detail-content {
+    border-radius: 0.75rem;
+    padding: 1rem;
+  }
+}

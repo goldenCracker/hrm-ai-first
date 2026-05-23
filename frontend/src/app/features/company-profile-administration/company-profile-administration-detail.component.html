@@ -17,16 +17,17 @@
       (backPressed)="goBack()"
       (actionPressed)="handleDetailAction($event)" />
 
-    @if (loading()) {
-      <section class="kt-card company-profile-detail-state" role="status" aria-live="polite">
-        {{ i18n.t('companyProfileAdministration.detail.loading') }}
-      </section>
-    } @else if (hasError()) {
-      <section class="kt-card company-profile-detail-state company-profile-detail-state-error" role="alert">
-        {{ i18n.t('companyProfileAdministration.errors.detailLoad') }}
-      </section>
-    } @else if (companyProfile(); as detail) {
-      <div class="company-profile-detail-grid">
+    <app-detail-content>
+      @if (loading()) {
+        <section class="kt-card company-profile-detail-state" role="status" aria-live="polite">
+          {{ i18n.t('companyProfileAdministration.detail.loading') }}
+        </section>
+      } @else if (hasError()) {
+        <section class="kt-card company-profile-detail-state company-profile-detail-state-error" role="alert">
+          {{ i18n.t('companyProfileAdministration.errors.detailLoad') }}
+        </section>
+      } @else if (companyProfile(); as detail) {
+        <div class="company-profile-detail-grid">
         <section class="kt-card company-profile-detail-card" aria-labelledby="company-profile-detail-main" data-testid="company-profile-detail-card-main">
           <header class="company-profile-detail-card-header">
             <div class="company-profile-detail-card-heading">
@@ -190,8 +191,9 @@
             </div>
           </div>
         </section>
-      </div>
-    }
+        </div>
+      }
+    </app-detail-content>
 
     @if (pendingConfirmation(); as confirmation) {
       <app-confirm-dialog

@@ -5,17 +5,20 @@
 }
 
 .leave-request-detail-page {
+  background: #f5f7fb;
+  border-radius: 1rem;
   display: block;
 }
 
 .leave-request-detail-layout {
   display: grid;
-  gap: 1.5rem;
+  gap: 0;
 }
 
 .leave-request-detail-page-header {
   display: grid;
   gap: 0.5rem;
+  margin-bottom: 1.5rem;
 }
 
 .leave-request-detail-heading {
@@ -210,6 +213,10 @@
 }
 
 @media (max-width: 640px) {
+  .leave-request-detail-page {
+    border-radius: 0.75rem;
+  }
+
   .leave-request-detail-card-title {
     white-space: normal;
   }

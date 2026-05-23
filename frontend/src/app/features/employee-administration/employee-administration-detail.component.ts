@@ -15,6 +15,7 @@ import {
   DetailActionBarAction,
   DetailActionBarComponent
 } from '../../shared/components/detail-action-bar/detail-action-bar.component';
+import { AppDetailContentComponent } from '../../shared/components/detail-content/detail-content.component';
 import { DetailTabItem } from '../../shared/components/detail-tabs/detail-tabs.models';
 import { DetailTabsComponent } from '../../shared/components/detail-tabs/detail-tabs.component';
 import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
@@ -58,7 +59,7 @@ interface PendingEmployeeConfirmation {
 
 @Component({
   selector: 'app-employee-administration-detail',
-  imports: [AppStatusBadgeComponent, ConfirmDialogComponent, DetailActionBarComponent, DetailTabsComponent],
+  imports: [AppDetailContentComponent, AppStatusBadgeComponent, ConfirmDialogComponent, DetailActionBarComponent, DetailTabsComponent],
   templateUrl: './employee-administration-detail.component.html',
   styleUrl: './employee-administration-detail.component.scss'
 })

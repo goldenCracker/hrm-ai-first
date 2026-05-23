@@ -16,6 +16,7 @@ import {
   DetailActionBarAction,
   DetailActionBarComponent
 } from '../../shared/components/detail-action-bar/detail-action-bar.component';
+import { AppDetailContentComponent } from '../../shared/components/detail-content/detail-content.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import {
   CompanyProfileAdministrationAreaOption,
@@ -44,7 +45,7 @@ interface PendingCompanyProfileConfirmation {
 
 @Component({
   selector: 'app-company-profile-administration-detail',
-  imports: [ConfirmDialogComponent, DetailActionBarComponent],
+  imports: [AppDetailContentComponent, ConfirmDialogComponent, DetailActionBarComponent],
   templateUrl: './company-profile-administration-detail.component.html',
   styleUrl: './company-profile-administration-detail.component.scss'
 })

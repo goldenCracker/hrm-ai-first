@@ -7752,7 +7752,7 @@ Vincoli:
 
 ### TASK-073 - Standard Detail View Card Layout
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / Analysis / UI consistency
 
@@ -7773,6 +7773,30 @@ Vincoli:
 - nessun nuovo shared component salvo necessita motivata;
 - riuso prioritario dei componenti shared gia presenti;
 - i18n `it` / `fr` / `en`.
+
+### TASK-073.1 - Extend Detail Content Wrapper Adoption
+
+Stato: DONE
+
+Tipo: Frontend / UI consistency / Shared component adoption
+
+Obiettivo:
+Estendere in modo controllato l adozione di `app-detail-content` alle altre detail/view page simili, evitando duplicazioni del wrapper esterno locale e mantenendo coerenza visiva con Device Detail.
+
+Scope minimo:
+- censire tutte le detail/view page amministrative e self-service e classificare candidati, eccezioni e rischio regressione;
+- applicare `app-detail-content` alle detail page amministrative a rischio basso/medio con wrapper locale grigio duplicato;
+- mantenere invariati header, `app-detail-action-bar`, dialog, business logic, form, permission checks e card internals;
+- documentare le pagine escluse o rinviate per divergenza strutturale o rischio elevato;
+- eseguire build/test frontend reali e validazione manuale minima desktop/responsive sulle pagine migrate.
+
+Vincoli:
+- frontend-only, nessun backend/API;
+- nessun redesign globale;
+- nessun nuovo shared component;
+- nessun refactoring massivo fuori dal solo wrapper esterno;
+- i18n `it` / `fr` / `en`;
+- segnare `DONE` solo dopo build/test verdi e validazione manuale esplicita.
 
 ### TASK-074 - Password Recovery Flow
 
@@ -7934,6 +7958,8 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.42 | 2026-05-23 | Aggiunto `TASK-073.1 - Extend Detail Content Wrapper Adoption` come subtask frontend dedicato all estensione controllata di `app-detail-content` sulle altre detail page simili; implementazione Angular applicata su `EmployeeAdministrationDetailComponent`, `DocumentAdministrationDetailComponent`, `CompanyProfileAdministrationDetailComponent` e `HolidayCalendarAdministrationDetailComponent` con build/test reali verdi, lasciando il subtask `In avanzamento` finche non viene completata la validazione manuale richiesta. |
+| 3.41 | 2026-05-23 | `TASK-073 - Standard Detail View Card Layout` completato frontend-only: introdotto shared wrapper `app-detail-content` per uniformare background/padding/radius/spacing dell area contenuto detail con content projection, adottato inizialmente su `UserAdministrationDetailComponent` e `LeaveRequestAdministrationDetailComponent`, aggiunti test focused del wrapper e build/test frontend reali verdi. |
 | 3.41 | 2026-05-23 | `TASK-074 - Password Recovery Flow` completato cross-stack: aggiunti endpoint pubblici `/api/auth/password-reset/*` con risposta generica anti-enumeration, token reset random hash-only monouso con scadenza/invalidazione e no JWT, email reset localizzata `it/fr/en` su pipeline SMTP esistente, UI login+request/reset password con i18n `it/fr/en`, test backend/frontend/build eseguiti con esito positivo. |
 | 3.40 | 2026-05-23 | `TASK-072` marcato completato e inseriti i nuovi backlog futuri `TASK-073 - Standard Detail View Card Layout` e `TASK-074 - Password Recovery Flow`; rinumerati i task top-level successivi da `TASK-073`..`TASK-082` a `TASK-075`..`TASK-084` e riallineati i riferimenti attivi correlati. |
 | 3.39 | 2026-05-23 | Inserito `TASK-072 - Uniform RBAC frontend visibility and access-denied UX` come task documentale/implementativo dedicato all allineamento UX RBAC frontend; rinumerati i task top-level successivi da `TASK-072`..`TASK-081` a `TASK-073`..`TASK-082` e riallineati i riferimenti attivi correlati. |

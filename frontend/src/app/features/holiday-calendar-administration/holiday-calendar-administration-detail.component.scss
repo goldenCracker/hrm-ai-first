@@ -6,12 +6,13 @@
 
 .holiday-calendar-detail-layout {
   display: grid;
-  gap: 1.25rem;
+  gap: 0;
 }
 
 .holiday-calendar-detail-page-header {
   display: grid;
   gap: 0.5rem;
+  margin-bottom: 1.25rem;
 }
 
 .holiday-calendar-detail-heading {

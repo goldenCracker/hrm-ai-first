@@ -10,6 +10,7 @@ import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ConfirmDialogConfig } from '../../shared/components/confirm-dialog/confirm-dialog.models';
+import { AppDetailContentComponent } from '../../shared/components/detail-content/detail-content.component';
 import {
   DETAIL_ACTION_BAR_STANDARD_ACTION_IDS,
   DetailActionBarAction,
@@ -48,7 +49,13 @@ type PendingLeaveRequestAction = 'approveRequest' | 'cancelRequest';
 
 @Component({
   selector: 'app-leave-request-administration-detail',
-  imports: [AppStatusBadgeComponent, ConfirmDialogComponent, DetailActionBarComponent, RejectLeaveRequestDialogComponent],
+  imports: [
+    AppDetailContentComponent,
+    AppStatusBadgeComponent,
+    ConfirmDialogComponent,
+    DetailActionBarComponent,
+    RejectLeaveRequestDialogComponent
+  ],
   templateUrl: './leave-request-administration-detail.component.html',
   styleUrl: './leave-request-administration-detail.component.scss'
 })

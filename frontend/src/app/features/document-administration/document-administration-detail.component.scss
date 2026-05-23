@@ -6,12 +6,13 @@
 
 .document-administration-detail-layout {
   display: grid;
-  gap: 1.25rem;
+  gap: 0;
 }
 
 .document-administration-detail-page-header {
   display: grid;
   gap: 0.5rem;
+  margin-bottom: 1.25rem;
 }
 
 .document-administration-detail-heading {

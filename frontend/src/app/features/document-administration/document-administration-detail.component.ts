@@ -11,6 +11,7 @@ import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ConfirmDialogConfig } from '../../shared/components/confirm-dialog/confirm-dialog.models';
+import { AppDetailContentComponent } from '../../shared/components/detail-content/detail-content.component';
 import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import {
   DETAIL_ACTION_BAR_STANDARD_ACTION_IDS,
@@ -44,7 +45,7 @@ interface PendingDocumentConfirmation {
 
 @Component({
   selector: 'app-document-administration-detail',
-  imports: [AppStatusBadgeComponent, ConfirmDialogComponent, DetailActionBarComponent],
+  imports: [AppDetailContentComponent, AppStatusBadgeComponent, ConfirmDialogComponent, DetailActionBarComponent],
   templateUrl: './document-administration-detail.component.html',
   styleUrl: './document-administration-detail.component.scss'
 })

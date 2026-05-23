@@ -18,15 +18,20 @@
       (actionPressed)="handleDetailAction($event)" />
 
     @if (loading()) {
-      <section class="kt-card holiday-calendar-detail-state" role="status" aria-live="polite">
-        {{ i18n.t('holidayCalendar.detail.loading') }}
-      </section>
+      <app-detail-content>
+        <section class="kt-card holiday-calendar-detail-state" role="status" aria-live="polite">
+          {{ i18n.t('holidayCalendar.detail.loading') }}
+        </section>
+      </app-detail-content>
     } @else if (hasError()) {
-      <section class="kt-card holiday-calendar-detail-state holiday-calendar-detail-state-error" role="alert">
-        {{ i18n.t('holidayCalendar.errors.detailLoad') }}
-      </section>
+      <app-detail-content>
+        <section class="kt-card holiday-calendar-detail-state holiday-calendar-detail-state-error" role="alert">
+          {{ i18n.t('holidayCalendar.errors.detailLoad') }}
+        </section>
+      </app-detail-content>
     } @else if (calendar(); as detail) {
-      <div class="holiday-calendar-detail-grid">
+      <app-detail-content>
+        <div class="holiday-calendar-detail-grid">
         <section
           class="kt-card holiday-calendar-detail-card"
           aria-labelledby="holiday-calendar-detail-identity"
@@ -160,7 +165,8 @@
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      </app-detail-content>
 
       @if (pendingConfirmation(); as confirmation) {
         <app-confirm-dialog
