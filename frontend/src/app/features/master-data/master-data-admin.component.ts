@@ -566,14 +566,20 @@ export class MasterDataAdminComponent implements OnDestroy {
 
   private decorateRowAction(action: MasterDataRowActionEvent['action']) {
     const baseDisabled = action.disabled;
+    const baseVisible = action.visible;
 
     return {
       ...action,
-      disabled: (row: MasterDataRow) => {
+      visible: (row: MasterDataRow) => {
         if (!this.isActionAllowed(action.id)) {
-          return true;
+          return false;
         }
 
+        return typeof baseVisible === 'function'
+          ? baseVisible(row)
+          : baseVisible !== false;
+      },
+      disabled: (row: MasterDataRow) => {
         const disabledByAction = typeof baseDisabled === 'function'
           ? baseDisabled(row)
           : baseDisabled === true;

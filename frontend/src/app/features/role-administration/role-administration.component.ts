@@ -113,22 +113,23 @@ export class RoleAdministrationComponent implements OnDestroy {
     {
       id: 'view',
       labelKey: 'masterData.actions.view',
-      disabled: (row) => !this.modulePermissions().canView || this.isBusy(this.toRoleRow(row))
+      visible: () => this.modulePermissions().canView,
+      disabled: (row) => this.isBusy(this.toRoleRow(row))
     },
     {
       id: 'edit',
       labelKey: 'masterData.actions.edit',
-      visible: (row) => this.toRoleRow(row).systemRole !== true,
-      disabled: (row) => !this.modulePermissions().canUpdate || this.isBusy(this.toRoleRow(row))
+      visible: (row) => this.modulePermissions().canUpdate && this.toRoleRow(row).systemRole !== true,
+      disabled: (row) => this.isBusy(this.toRoleRow(row))
     },
     {
       id: 'activate',
       labelKey: 'roleAdministration.actions.activate',
       visible: (row) => {
         const role = this.toRoleRow(row);
-        return role.systemRole !== true && role.active !== true;
+        return this.modulePermissions().canUpdate && role.systemRole !== true && role.active !== true;
       },
-      disabled: (row) => !this.modulePermissions().canUpdate || this.isBusy(this.toRoleRow(row))
+      disabled: (row) => this.isBusy(this.toRoleRow(row))
     },
     {
       id: 'deactivate',
@@ -145,9 +146,9 @@ export class RoleAdministrationComponent implements OnDestroy {
       },
       visible: (row) => {
         const role = this.toRoleRow(row);
-        return role.systemRole !== true && role.active === true;
+        return this.modulePermissions().canUpdate && role.systemRole !== true && role.active === true;
       },
-      disabled: (row) => !this.modulePermissions().canUpdate || this.isBusy(this.toRoleRow(row))
+      disabled: (row) => this.isBusy(this.toRoleRow(row))
     },
     {
       id: 'deletePhysical',
@@ -162,8 +163,8 @@ export class RoleAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.toRoleRow(row).name
       },
-      visible: (row) => this.toRoleRow(row).systemRole !== true,
-      disabled: (row) => !this.modulePermissions().canDelete || this.isBusy(this.toRoleRow(row))
+      visible: (row) => this.modulePermissions().canDelete && this.toRoleRow(row).systemRole !== true,
+      disabled: (row) => this.isBusy(this.toRoleRow(row))
     }
   ]);
 

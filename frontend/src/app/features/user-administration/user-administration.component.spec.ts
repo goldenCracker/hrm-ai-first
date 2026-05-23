@@ -44,7 +44,7 @@ describe('UserAdministrationComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Vista platform');
   });
 
-  it('keeps the create action visible but disabled without create permission', async () => {
+  it('hides the create action without create permission', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService(), 'TENANT_ADMIN', ['TENANT.USER.READ']);
@@ -53,8 +53,7 @@ describe('UserAdministrationComponent', () => {
     const createButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
       .find((button) => (button as HTMLButtonElement).textContent?.includes('Nuovo utente')) as HTMLButtonElement;
 
-    expect(createButton).toBeTruthy();
-    expect(createButton.disabled).toBe(true);
+    expect(createButton).toBeUndefined();
   });
 
   it('navigates to user detail from the row action', async () => {
@@ -83,24 +82,24 @@ describe('UserAdministrationComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/admin/users', 'user-1', 'edit']);
   });
 
-  it('exposes deactivate and delete row actions with coherent permission gates', async () => {
+  it('hides mutate row actions when the related permission is missing', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService(), 'TENANT_ADMIN', ['TENANT.USER.READ']);
     fixture.detectChanges();
 
     const component = fixture.componentInstance as unknown as {
-      rowActions: () => readonly { id: string; disabled?: boolean | ((row: Record<string, unknown>) => boolean) }[];
+      rowActions: () => readonly { id: string; visible?: boolean | ((row: Record<string, unknown>) => boolean) }[];
     };
     const deactivateAction = component.rowActions().find((action) => action.id === 'deactivate');
     const deletePhysicalAction = component.rowActions().find((action) => action.id === 'deletePhysical');
 
     expect(deactivateAction).toBeTruthy();
     expect(deletePhysicalAction).toBeTruthy();
-    expect(typeof deactivateAction?.disabled).toBe('function');
-    expect(typeof deletePhysicalAction?.disabled).toBe('function');
-    expect((deactivateAction?.disabled as (row: Record<string, unknown>) => boolean)({ id: 'user-1' })).toBe(true);
-    expect((deletePhysicalAction?.disabled as (row: Record<string, unknown>) => boolean)({ id: 'user-1' })).toBe(true);
+    expect(typeof deactivateAction?.visible).toBe('function');
+    expect(typeof deletePhysicalAction?.visible).toBe('function');
+    expect((deactivateAction?.visible as () => boolean)()).toBe(false);
+    expect((deletePhysicalAction?.visible as () => boolean)()).toBe(false);
   });
 
   it('confirms deactivation, calls API and refreshes the list', async () => {

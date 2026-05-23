@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { authGuard, loginRedirectGuard } from './core/auth/auth.guard';
 import { permissionGuard } from './core/authorization/permission.guard';
+import { AccessDeniedComponent } from './features/access-denied/access-denied.component';
 import { HomeComponent } from './features/home/home.component';
 import { LoginComponent } from './features/login/login.component';
 import { CompanyProfileAdministrationComponent } from './features/company-profile-administration/company-profile-administration.component';
@@ -47,6 +48,10 @@ export const routes: Routes = [
     component: AppShellComponent,
     canActivate: [authGuard],
     children: [
+      {
+        path: 'access-denied',
+        component: AccessDeniedComponent
+      },
       {
         path: '',
         component: HomeComponent

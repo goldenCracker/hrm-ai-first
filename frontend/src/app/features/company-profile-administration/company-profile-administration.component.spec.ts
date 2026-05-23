@@ -72,7 +72,7 @@ describe('CompanyProfileAdministrationComponent', () => {
     expect(textContent).not.toContain('TAX-2');
   });
 
-  it('keeps the create action visible but disabled without create permission', async () => {
+  it('hides the create action without create permission', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService(), 'TENANT_ADMIN', ['TENANT.COMPANY_PROFILE.READ']);
@@ -81,8 +81,7 @@ describe('CompanyProfileAdministrationComponent', () => {
     const createButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
       .find((button) => (button as HTMLButtonElement).textContent?.includes('Nuovo profilo aziendale')) as HTMLButtonElement;
 
-    expect(createButton).toBeTruthy();
-    expect(createButton.disabled).toBe(true);
+    expect(createButton).toBeUndefined();
   });
 
   it('navigates to detail and edit from row actions', async () => {

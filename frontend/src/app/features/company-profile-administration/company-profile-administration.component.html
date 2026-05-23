@@ -10,13 +10,15 @@
       </div>
 
       <div class="company-profile-admin-page-actions" role="group" [attr.aria-label]="i18n.t('companyProfileAdministration.actions.toolbar')">
-        <app-button
-          variant="primary"
-          size="sm"
-          icon="ki-filled ki-plus"
-          [label]="i18n.t('companyProfileAdministration.actions.create')"
-          [disabled]="loading() || !modulePermissions().canCreate"
-          (pressed)="createCompanyProfile()" />
+        @if (modulePermissions().canCreate) {
+          <app-button
+            variant="primary"
+            size="sm"
+            icon="ki-filled ki-plus"
+            [label]="i18n.t('companyProfileAdministration.actions.create')"
+            [disabled]="loading()"
+            (pressed)="createCompanyProfile()" />
+        }
       </div>
     </header>
 

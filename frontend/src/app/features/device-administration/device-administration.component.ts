@@ -64,18 +64,20 @@ export class DeviceAdministrationComponent implements OnDestroy {
     {
       id: 'view',
       labelKey: 'masterData.actions.view',
-      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id) || !this.modulePermissions().canView
+      visible: () => this.modulePermissions().canView,
+      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id)
     },
     {
       id: 'edit',
       labelKey: 'masterData.actions.edit',
-      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id) || !this.modulePermissions().canUpdate
+      visible: () => this.modulePermissions().canUpdate,
+      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id)
     },
     {
       id: 'activate',
       labelKey: 'deviceAdministration.actions.activate',
-      visible: (row) => !(row as DeviceAdministrationDeviceListItem).active,
-      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id) || !this.modulePermissions().canUpdate
+      visible: (row) => this.modulePermissions().canUpdate && !(row as DeviceAdministrationDeviceListItem).active,
+      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id)
     },
     {
       id: 'deactivate',
@@ -90,8 +92,8 @@ export class DeviceAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.confirmationTarget(row as DeviceAdministrationDeviceListItem)
       },
-      visible: (row) => (row as DeviceAdministrationDeviceListItem).active,
-      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id) || !this.modulePermissions().canUpdate
+      visible: (row) => this.modulePermissions().canUpdate && (row as DeviceAdministrationDeviceListItem).active,
+      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id)
     },
     {
       id: 'deletePhysical',
@@ -106,7 +108,8 @@ export class DeviceAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.confirmationTarget(row as DeviceAdministrationDeviceListItem)
       },
-      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id) || !this.modulePermissions().canDelete
+      visible: () => this.modulePermissions().canDelete,
+      disabled: (row) => this.loading() || this.isBusy((row as DeviceAdministrationDeviceListItem).id)
     }
   ]);
   protected readonly pageSizeOptions = [10, 20, 50] as const;

@@ -91,7 +91,6 @@ describe('AppSidebarComponent', () => {
 
     expect(compiled.querySelector('input[type="search"]')).toBeTruthy();
     expect(compiled.textContent).toContain('Home');
-    expect(compiled.textContent).toContain('Persone');
     expect(compiled.textContent).toContain('Personale');
     expect(compiled.textContent).toContain('Sicurezza account');
     expect(compiled.textContent).toContain('Dati di base');
@@ -156,13 +155,13 @@ describe('AppSidebarComponent', () => {
     expect(textContent).not.toContain('Persone');
 
     const homeLink = compiled.querySelector<HTMLAnchorElement>('a[title="Home"]');
-    const peopleButton = compiled.querySelector<HTMLButtonElement>('button[title="Persone"]');
+    const personalButton = compiled.querySelector<HTMLButtonElement>('button[title="Personale"]');
 
     expect(homeLink).toBeTruthy();
     expect(homeLink?.getAttribute('href')).toBe('/');
     expect(homeLink?.textContent?.trim()).toBe('H');
-    expect(peopleButton?.disabled).toBe(true);
-    expect(peopleButton?.textContent?.trim()).toBe('P');
+    expect(personalButton?.disabled).toBe(true);
+    expect(personalButton?.textContent?.trim()).toBe('P');
   });
 
   it('keeps the active route visually highlighted', async () => {
@@ -179,7 +178,7 @@ describe('AppSidebarComponent', () => {
     expect(masterDataLink?.classList.contains('app-sidebar-link--active')).toBe(true);
   });
 
-  it('keeps protected menu entries visible but frozen when no CRUD permissions are available', async () => {
+  it('hides unauthorized menu entries and keeps only self-service navigation when permissions are missing', async () => {
     TestBed.resetTestingModule();
     window.localStorage.setItem('hrflow.language', 'it');
 
@@ -193,7 +192,7 @@ describe('AppSidebarComponent', () => {
               id: 'user-1',
               tenantId: 'tenant-1',
               email: 'qa@example.com',
-              userType: 'TENANT_ADMIN',
+              userType: 'EMPLOYEE',
               permissions: []
             })
           }
@@ -232,11 +231,73 @@ describe('AppSidebarComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Dati di base');
+    const textContent = compiled.textContent ?? '';
+
+    expect(compiled.querySelector('a[href="/my/security"]')).toBeTruthy();
     expect(compiled.querySelector('a[href="/master-data"]')).toBeNull();
-    const frozenButtons = Array.from(compiled.querySelectorAll('button[disabled]')) as HTMLButtonElement[];
-    expect(frozenButtons.some((button) => button.textContent?.includes('Dati di base'))).toBe(true);
-    expect(frozenButtons.some((button) => button.title.includes('Accesso non disponibile'))).toBe(true);
+    expect(compiled.querySelector('a[href="/admin/users"]')).toBeNull();
+    expect(compiled.querySelector('a[href="/admin/devices"]')).toBeNull();
+    expect(textContent).toContain('Home');
+    expect(textContent).toContain('Personale');
+    expect(textContent).toContain('Sicurezza account');
+    expect(textContent).not.toContain('Dati di base');
+    expect(textContent).not.toContain('Asset aziendali');
+    expect(compiled.querySelector('.app-sidebar-link--frozen')).toBeNull();
+  });
+
+  it('shows only menu entries allowed by employee permissions', async () => {
+    TestBed.resetTestingModule();
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    await TestBed.configureTestingModule({
+      imports: [AppSidebarComponent],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            loadAuthenticatedUser: () => of({
+              id: 'user-1',
+              tenantId: 'tenant-1',
+              email: 'qa@example.com',
+              userType: 'EMPLOYEE',
+              permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.MY_DOCUMENT.READ']
+            })
+          }
+        },
+        provideRouter([
+          { path: '', component: DummyRouteComponent },
+          {
+            path: 'my',
+            children: [
+              { path: 'security', component: DummyRouteComponent },
+              { path: 'leave-requests', component: DummyRouteComponent },
+              { path: 'documents', component: DummyRouteComponent }
+            ]
+          },
+          {
+            path: 'admin',
+            children: [
+              { path: 'devices', component: DummyRouteComponent },
+              { path: 'users', component: DummyRouteComponent }
+            ]
+          }
+        ])
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppSidebarComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const textContent = compiled.textContent ?? '';
+
+    expect(compiled.querySelector('a[href="/my/security"]')).toBeTruthy();
+    expect(compiled.querySelector('a[href="/my/leave-requests"]')).toBeTruthy();
+    expect(compiled.querySelector('a[href="/my/documents"]')).toBeTruthy();
+    expect(compiled.querySelector('a[href="/admin/devices"]')).toBeNull();
+    expect(compiled.querySelector('a[href="/admin/users"]')).toBeNull();
+    expect(textContent).not.toContain('Governance');
+    expect(textContent).not.toContain('Asset aziendali');
   });
 
   it('keeps roles users and permissions as sibling links when roles is active', async () => {

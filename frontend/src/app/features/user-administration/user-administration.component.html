@@ -8,13 +8,15 @@
       </div>
 
       <div class="user-admin-page-actions" role="group" [attr.aria-label]="i18n.t('userAdministration.actions.toolbar')">
-        <app-button
-          variant="primary"
-          size="sm"
-          icon="ki-filled ki-plus"
-          [label]="i18n.t('userAdministration.actions.create')"
-          [disabled]="loading() || !modulePermissions().canCreate"
-          (pressed)="createUser()" />
+        @if (modulePermissions().canCreate) {
+          <app-button
+            variant="primary"
+            size="sm"
+            icon="ki-filled ki-plus"
+            [label]="i18n.t('userAdministration.actions.create')"
+            [disabled]="loading()"
+            (pressed)="createUser()" />
+        }
       </div>
     </header>
 

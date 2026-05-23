@@ -506,19 +506,22 @@ export class AppSidebarComponent {
   protected readonly searchTerm = signal('');
   protected readonly sidebarCollapsed = signal(false);
   protected readonly expandedNodeIds = signal<ReadonlySet<string>>(new Set(['people', 'personal', 'hr-operations', 'governance', 'governance-security']));
+  protected readonly authorizedNavigationTree = computed(() =>
+    SIDEBAR_NAVIGATION
+      .map((node) => this.filterUnauthorizedNode(node))
+      .filter((node): node is SidebarNavNode => node !== null)
+  );
   protected readonly visibleNavigationTree = computed(() => {
     const query = this.normalize(this.searchTerm());
     if (!query) {
-      return SIDEBAR_NAVIGATION;
+      return this.authorizedNavigationTree();
     }
 
-    return SIDEBAR_NAVIGATION
+    return this.authorizedNavigationTree()
       .map((node) => this.filterNode(node, query))
       .filter((node): node is SidebarNavNode => node !== null);
   });
-  protected readonly displayedNavigationTree = computed(() =>
-    this.sidebarCollapsed() ? SIDEBAR_NAVIGATION : this.visibleNavigationTree()
-  );
+  protected readonly displayedNavigationTree = computed(() => this.visibleNavigationTree());
 
   constructor() {
     this.authService.loadAuthenticatedUser()
@@ -541,7 +544,7 @@ export class AppSidebarComponent {
                 'my-documents',
                 'payroll-documents'
               ] as const)
-                .filter((moduleId) => this.permissionSummaryService.hasAnyPermission(user, moduleId))
+                .filter((moduleId) => this.permissionSummaryService.canAccess(user, moduleId, 'view'))
             )
           });
         },
@@ -610,20 +613,35 @@ export class AppSidebarComponent {
     return this.userPermissionState().modules.has(node.permissionModule);
   }
 
-  protected isFrozen(node: SidebarNavNode): boolean {
-    return Boolean(node.route && node.permissionModule) && !this.canNavigate(node);
-  }
-
-  protected frozenTitle(node: SidebarNavNode): string {
-    return `${this.nodeTitle(node)} - ${this.i18n.t('authorization.sidebar.frozenTitle')}`;
-  }
-
   protected navigationInitial(node: SidebarNavNode): string {
     return node.initial ?? this.nodeTitle(node).slice(0, 1).toLocaleUpperCase();
   }
 
   protected nodeTitle(node: SidebarNavNode): string {
     return this.i18n.t(node.titleKey);
+  }
+
+  private filterUnauthorizedNode(node: SidebarNavNode): SidebarNavNode | null {
+    if (node.route && !this.canNavigate(node)) {
+      return null;
+    }
+
+    const authorizedChildren = node.children
+      ?.map((childNode) => this.filterUnauthorizedNode(childNode))
+      .filter((childNode): childNode is SidebarNavNode => childNode !== null);
+
+    if (authorizedChildren) {
+      if (authorizedChildren.length === 0) {
+        return node.route ? node : null;
+      }
+
+      return {
+        ...node,
+        children: authorizedChildren
+      };
+    }
+
+    return node;
   }
 
   private filterNode(node: SidebarNavNode, query: string): SidebarNavNode | null {

@@ -1,0 +1,19 @@
+<section class="kt-container-fixed py-4 access-denied-page" aria-labelledby="access-denied-title">
+  <div class="kt-card access-denied-card" role="alert" aria-live="polite">
+    <span class="access-denied-code">403</span>
+    <h1 id="access-denied-title" class="access-denied-title">
+      {{ i18n.t('authorization.accessDenied.title') }}
+    </h1>
+    <p class="access-denied-subtitle">{{ i18n.t('authorization.accessDenied.subtitle') }}</p>
+    <p class="access-denied-description">{{ i18n.t('authorization.accessDenied.description') }}</p>
+
+    <div class="access-denied-actions">
+      <app-button
+        variant="primary"
+        size="sm"
+        icon="ki-filled ki-home"
+        [label]="i18n.t('authorization.accessDenied.goHome')"
+        (pressed)="goHome()" />
+    </div>
+  </div>
+</section>

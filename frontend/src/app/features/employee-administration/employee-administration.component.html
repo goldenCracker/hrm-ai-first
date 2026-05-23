@@ -10,13 +10,15 @@
       </div>
 
       <div class="employee-admin-page-actions" role="group" [attr.aria-label]="i18n.t('employeeAdministration.actions.toolbar')">
-        <app-button
-          variant="primary"
-          size="sm"
-          icon="ki-filled ki-plus"
-          [label]="i18n.t('employeeAdministration.actions.create')"
-          [disabled]="loading() || !modulePermissions().canCreate"
-          (pressed)="createEmployee()" />
+        @if (modulePermissions().canCreate) {
+          <app-button
+            variant="primary"
+            size="sm"
+            icon="ki-filled ki-plus"
+            [label]="i18n.t('employeeAdministration.actions.create')"
+            [disabled]="loading()"
+            (pressed)="createEmployee()" />
+        }
       </div>
     </header>
 

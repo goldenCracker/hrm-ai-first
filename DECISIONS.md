@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.69
+Versione: 1.70
 Ultimo aggiornamento: 2026-05-23
 Stato: Attivo
 
@@ -1518,7 +1518,7 @@ TASK-062 resta il task documentale/decisionale dedicato a questa scelta.
 
 TASK-063 dovra implementare la foundation backend con migration DB, aggiornamento entity/repository/service/API, tenant scope per `Region` e `Area`, eventuale `tenant_id` nullable sui CAP se viene confermata la tabella ibrida, test backend e verifica impatti su Employee, OfficeLocation, HolidayCalendar e Master Data globali.
 
-TASK-073 Employee UI potra partire solo dopo TASK-062, TASK-063 e TASK-064, in modo da usare select, readonly/freeze fields e riuso dati geografici su un contratto backend stabilizzato.
+TASK-077 Employee UI potra partire solo dopo TASK-062, TASK-063 e TASK-064, in modo da usare select, readonly/freeze fields e riuso dati geografici su un contratto backend stabilizzato.
 
 La decisione non introduce codice, migration o test in questa fase.
 
@@ -2613,8 +2613,41 @@ Impatto:
 
 ## 4. Cronologia versioni
 
+### DEC-067 - Frontend RBAC UX uses hidden unauthorized menus/actions and explicit access-denied routing
+
+Data: 2026-05-23
+Stato: Approvata
+
+Decisione:
+
+Il frontend deve uniformare la UX RBAC con questa regola unica:
+
+- le voci di menu principali senza permesso minimo `view` non vengono mostrate;
+- l accesso diretto a una route protetta senza permesso porta a `/access-denied`;
+- le azioni create/update/delete/manage senza permesso non vengono mostrate;
+- lo stato `disabled` non rappresenta l assenza di permesso e resta riservato a loading, validazione, stato del record o read-only funzionale;
+- il backend resta la fonte autorevole dell autorizzazione e nessun controllo server-side viene allentato.
+
+Motivazione:
+
+Evitare UX incoerente tra sidebar, route e toolbar interne, rimuovere i casi in cui utenti `Employee` o utenti con summary parziale vedono sezioni bloccate/frozen non realmente accessibili e distinguere chiaramente il diniego autorizzativo da stati come empty/no data.
+
+Alternative escluse:
+
+- mantenere voci sidebar visibili ma frozen;
+- usare `disabled` per comunicare assenza di permesso nelle azioni CRUD;
+- lasciare route raggiungibili con redirect generico alla home o messaggi non autorizzativi;
+- duplicare logiche permessi per singolo componente invece di riusare summary e guard esistenti.
+
+Impatto:
+
+Questa decisione supersede la parte UX/sidebar frozen di `DEC-036`, mantenendo valido il principio di centralizzazione del summary CRUD e la separazione tra UX frontend e sicurezza backend. Il frontend deve riusare `PermissionSummaryService`, `permissionGuard`, route metadata e pattern shared gia esistenti per applicare la regola in modo consistente e testabile.
+
+---
+
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.70 | 2026-05-23 | Aggiunta `DEC-067` per formalizzare la policy UX RBAC frontend: menu non autorizzati nascosti, route non autorizzate indirizzate a `/access-denied`, azioni senza permesso nascoste e superamento della UX frozen di `DEC-036` senza modificare l autoritativita backend. |
 | 1.69 | 2026-05-23 | Aggiunta `DEC-066` per formalizzare le colonne localizzate nullable `name_it` / `name_fr` / `name_en` sui master data tenant-scoped e tipi documento selezionati, con `name` come base autorevole e fallback UI `lingua corrente -> name -> code` senza motore generico di traduzione runtime. |
 | 1.68 | 2026-05-22 | Aggiunta `DEC-065` per separare definitivamente il permesso self-service `MY_DOCUMENT.READ` dai permessi HR/admin `PAYROLL_DOCUMENT.*`, mantenendo `/my/documents` e il download employee su resource dedicata e lasciando `/admin/documents` sull area HR/admin esistente. |
 | 1.67 | 2026-05-22 | Aggiunta `DEC-064` per formalizzare il passaggio da `PayrollDocument` a modello generale `My Documents`: `documents` come tabella generale, `document_payroll_details` come specializzazione payroll, `document_types` categoria generale, `payroll_document_types` dettaglio payroll e resource RBAC `PAYROLL_DOCUMENT` mantenuta temporaneamente. |

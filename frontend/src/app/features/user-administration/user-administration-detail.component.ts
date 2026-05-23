@@ -224,7 +224,7 @@ export class UserAdministrationDetailComponent implements OnDestroy {
       label: this.activeActionLabel(user),
       loadingLabel: this.activeActionLoadingLabel(user),
       loading: this.lifecycleSaving(),
-      disabled: this.lifecycleSaving() || !this.modulePermissions().canUpdate,
+      disabled: this.lifecycleSaving(),
       icon: this.activeActionIcon(user),
       variant: user.active ? 'outline' : 'secondary'
     }];
@@ -235,10 +235,14 @@ export class UserAdministrationDetailComponent implements OnDestroy {
       return null;
     }
 
+    if (!this.modulePermissions().canUpdate) {
+      return null;
+    }
+
     return {
       id: DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.edit,
       label: this.i18n.t('userAdministration.actions.edit'),
-      disabled: !this.modulePermissions().canUpdate,
+      disabled: false,
       icon: 'ki-filled ki-pencil'
     };
   }
@@ -248,11 +252,15 @@ export class UserAdministrationDetailComponent implements OnDestroy {
       return [];
     }
 
+    if (!this.modulePermissions().canDelete) {
+      return [];
+    }
+
     return [{
       id: DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.deletePhysical,
       label: this.i18n.t('userAdministration.actions.deletePhysical'),
       loading: this.lifecycleSaving(),
-      disabled: this.lifecycleSaving() || !this.modulePermissions().canDelete,
+      disabled: this.lifecycleSaving(),
       icon: 'ki-filled ki-trash'
     }];
   }

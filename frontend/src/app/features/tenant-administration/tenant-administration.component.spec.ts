@@ -141,7 +141,7 @@ describe('TenantAdministrationComponent', () => {
     expect(service.deleteTenant).toHaveBeenCalledWith('tenant-foundation');
   });
 
-  it('keeps the create action visible but disabled without create permission', async () => {
+  it('hides the create action without create permission', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService(), ['PLATFORM.TENANT.READ']);
@@ -150,8 +150,7 @@ describe('TenantAdministrationComponent', () => {
     const newButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
       .find((button) => (button as HTMLButtonElement).textContent?.includes('Nuovo tenant')) as HTMLButtonElement;
 
-    expect(newButton).toBeTruthy();
-    expect(newButton.disabled).toBe(true);
+    expect(newButton).toBeUndefined();
   });
 
   it('reports load errors through the shared table error state', async () => {

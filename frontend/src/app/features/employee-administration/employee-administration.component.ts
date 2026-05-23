@@ -93,12 +93,14 @@ export class EmployeeAdministrationComponent {
     {
       id: 'view',
       labelKey: 'masterData.actions.view',
-      disabled: () => this.loading() || !this.modulePermissions().canView
+      visible: () => this.modulePermissions().canView,
+      disabled: () => this.loading()
     },
     {
       id: 'edit',
       labelKey: 'masterData.actions.edit',
-      disabled: () => this.loading() || !this.modulePermissions().canUpdate
+      visible: () => this.modulePermissions().canUpdate,
+      disabled: () => this.loading()
     }
   ]);
   protected readonly filteredRows = computed<readonly EmployeeAdministrationListItem[]>(() => {

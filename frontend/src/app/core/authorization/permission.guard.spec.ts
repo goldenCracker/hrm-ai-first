@@ -3,7 +3,6 @@ import { ActivatedRouteSnapshot, Router, UrlTree, provideRouter } from '@angular
 import { firstValueFrom, Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
-import { NotificationService } from '../../shared/feedback/notification.service';
 import { permissionGuard } from './permission.guard';
 
 describe('permissionGuard', () => {
@@ -18,8 +17,6 @@ describe('permissionGuard', () => {
 
   it('allows navigation when the required permission is available', async () => {
     await configureTestBed(['TENANT.USER.READ']);
-    const notificationService = TestBed.inject(NotificationService);
-    const warningSpy = vi.spyOn(notificationService, 'warning');
 
     const result = await runGuard({
       permissionModule: 'users',
@@ -27,14 +24,11 @@ describe('permissionGuard', () => {
     });
 
     expect(result).toBe(true);
-    expect(warningSpy).not.toHaveBeenCalled();
   });
 
-  it('redirects to home and shows a warning when view is missing', async () => {
+  it('redirects to access denied when view is missing', async () => {
     await configureTestBed(['TENANT.USER.CREATE']);
-    const notificationService = TestBed.inject(NotificationService);
     const router = TestBed.inject(Router);
-    const warningSpy = vi.spyOn(notificationService, 'warning');
 
     const result = await runGuard({
       permissionModule: 'users',
@@ -42,11 +36,7 @@ describe('permissionGuard', () => {
     });
 
     expect(result instanceof UrlTree).toBe(true);
-    expect(router.serializeUrl(result as UrlTree)).toBe('/');
-    expect(warningSpy).toHaveBeenCalledWith(
-      'Non hai il permesso per accedere a questa sezione.',
-      expect.objectContaining({ titleKey: 'alert.title.warning' })
-    );
+    expect(router.serializeUrl(result as UrlTree)).toBe('/access-denied');
   });
 
   it('allows navigation for device routes when device view permission is available', async () => {
@@ -87,9 +77,7 @@ describe('permissionGuard', () => {
       hasToken: false,
       loadAuthenticatedUser: () => throwError(() => new Error('401'))
     });
-    const notificationService = TestBed.inject(NotificationService);
     const router = TestBed.inject(Router);
-    const warningSpy = vi.spyOn(notificationService, 'warning');
 
     const result = await runGuard({
       permissionModule: 'users',
@@ -98,7 +86,6 @@ describe('permissionGuard', () => {
 
     expect(result instanceof UrlTree).toBe(true);
     expect(router.serializeUrl(result as UrlTree)).toBe('/login');
-    expect(warningSpy).not.toHaveBeenCalled();
   });
 });
 

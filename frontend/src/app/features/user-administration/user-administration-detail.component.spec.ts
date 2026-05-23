@@ -43,7 +43,6 @@ describe('UserAdministrationDetailComponent', () => {
     expect(title.textContent?.trim()).toBe('Ada Lovelace');
     expect(detailActionBar).toBeTruthy();
     expect(detailActionBar.textContent).toContain('Disattiva');
-    expect(detailActionBar.textContent).toContain('Cancella definitivamente');
     expect(headerSubtitle.textContent?.trim()).toBe('ada@example.com');
     expect(headerDescription.textContent).toContain('sicurezza');
     expect(headerDescription.textContent).not.toContain('accessi tenant');
@@ -156,7 +155,7 @@ describe('UserAdministrationDetailComponent', () => {
     expect(identitySection.textContent).not.toContain('EMP-001');
   });
 
-  it('disables the edit action without update permission', async () => {
+  it('hides the edit action without update permission', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService(), ['TENANT.USER.READ']);
@@ -165,8 +164,7 @@ describe('UserAdministrationDetailComponent', () => {
     const editButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
       .find((button) => (button as HTMLButtonElement).textContent?.includes('Modifica')) as HTMLButtonElement;
 
-    expect(editButton).toBeTruthy();
-    expect(editButton.disabled).toBe(true);
+    expect(editButton).toBeUndefined();
   });
 
   it('shows an explicit MFA permission message without USER_MFA permissions', async () => {
@@ -231,18 +229,17 @@ describe('UserAdministrationDetailComponent', () => {
     ).disabled).toBe(false);
   });
 
-  it('disables deletePhysical without delete permission', async () => {
+  it('hides deletePhysical without delete permission', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService(), ['TENANT.USER.READ', 'TENANT.USER.UPDATE']);
     fixture.detectChanges();
 
-    const deleteButton = findButtonByExactText(
-      fixture.nativeElement.querySelector('app-detail-action-bar') as HTMLElement,
-      'Cancella definitivamente'
-    );
-
-    expect(deleteButton.disabled).toBe(true);
+    expect(
+      Array.from(
+        (fixture.nativeElement.querySelector('app-detail-action-bar') as HTMLElement).querySelectorAll('button')
+      ).some((button) => button.textContent?.trim() === 'Cancella definitivamente')
+    ).toBe(false);
   });
 
   it('shows the tenant selector when multiple tenant options are available', async () => {

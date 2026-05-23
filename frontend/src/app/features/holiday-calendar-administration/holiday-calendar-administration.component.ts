@@ -71,27 +71,26 @@ export class HolidayCalendarAdministrationComponent implements OnDestroy {
     {
       id: 'view',
       labelKey: 'masterData.actions.view',
+      visible: () => this.modulePermissions().canView,
       disabled: (row) =>
         this.loading()
         || this.isBusy((row as HolidayCalendarAdministrationCalendarListItem).id)
-        || !this.modulePermissions().canView
     },
     {
       id: 'edit',
       labelKey: 'holidayCalendar.actions.edit',
+      visible: () => this.modulePermissions().canUpdate,
       disabled: (row) =>
         this.loading()
         || this.isBusy((row as HolidayCalendarAdministrationCalendarListItem).id)
-        || !this.modulePermissions().canUpdate
     },
     {
       id: 'activate',
       labelKey: 'holidayCalendar.actions.activate',
-      visible: (row) => !(row as HolidayCalendarAdministrationCalendarListItem).active,
+      visible: (row) => this.modulePermissions().canUpdate && !(row as HolidayCalendarAdministrationCalendarListItem).active,
       disabled: (row) =>
         this.loading()
         || this.isBusy((row as HolidayCalendarAdministrationCalendarListItem).id)
-        || !this.modulePermissions().canUpdate
     },
     {
       id: 'deactivate',
@@ -106,11 +105,10 @@ export class HolidayCalendarAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.confirmationTarget(row as HolidayCalendarAdministrationCalendarListItem)
       },
-      visible: (row) => (row as HolidayCalendarAdministrationCalendarListItem).active,
+      visible: (row) => this.modulePermissions().canUpdate && (row as HolidayCalendarAdministrationCalendarListItem).active,
       disabled: (row) =>
         this.loading()
         || this.isBusy((row as HolidayCalendarAdministrationCalendarListItem).id)
-        || !this.modulePermissions().canUpdate
     },
     {
       id: 'deletePhysical',
@@ -129,7 +127,6 @@ export class HolidayCalendarAdministrationComponent implements OnDestroy {
       disabled: (row) =>
         this.loading()
         || this.isBusy((row as HolidayCalendarAdministrationCalendarListItem).id)
-        || !this.modulePermissions().canDelete
     }
   ]);
 

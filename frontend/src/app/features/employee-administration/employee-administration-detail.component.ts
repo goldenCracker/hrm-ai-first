@@ -118,10 +118,14 @@ export class EmployeeAdministrationDetailComponent implements OnDestroy {
       return null;
     }
 
+    if (!this.modulePermissions().canUpdate) {
+      return null;
+    }
+
     return {
       id: DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.edit,
       label: this.i18n.t('employeeAdministration.actions.edit'),
-      disabled: !this.modulePermissions().canUpdate || this.actionSaving(),
+      disabled: this.actionSaving(),
       icon: 'ki-filled ki-pencil'
     };
   }
@@ -131,12 +135,16 @@ export class EmployeeAdministrationDetailComponent implements OnDestroy {
       return [];
     }
 
+    if (!this.modulePermissions().canDelete) {
+      return [];
+    }
+
     return [{
       id: DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.deletePhysical,
       label: this.i18n.t('employeeAdministration.actions.deletePhysical'),
       loadingLabel: this.i18n.t('employeeAdministration.deletePhysical.processing'),
       loading: this.actionSaving(),
-      disabled: !this.modulePermissions().canDelete || this.actionSaving(),
+      disabled: this.actionSaving(),
       icon: 'ki-filled ki-trash'
     }];
   }

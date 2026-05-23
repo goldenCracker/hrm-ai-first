@@ -44,7 +44,7 @@ describe('RoleAdministrationComponent', () => {
     expect(customRoleButtons.length).toBeGreaterThan(1);
   });
 
-  it('keeps the create action visible but disabled without create permission', async () => {
+  it('hides the create action without create permission', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService(), ['TENANT.ROLE.READ']);
@@ -53,8 +53,7 @@ describe('RoleAdministrationComponent', () => {
     const newButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
       .find((button) => (button as HTMLButtonElement).textContent?.includes('Nuovo ruolo')) as HTMLButtonElement;
 
-    expect(newButton).toBeTruthy();
-    expect(newButton.disabled).toBe(true);
+    expect(newButton).toBeUndefined();
   });
 
   it('creates a custom role using the authenticated tenant id', async () => {

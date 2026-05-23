@@ -1,6 +1,7 @@
 import { Route } from '@angular/router';
 
 import { routes } from './app.routes';
+import { AccessDeniedComponent } from './features/access-denied/access-denied.component';
 import { LeaveRequestAbsenceOverviewComponent } from './features/leave-request-administration/leave-request-absence-overview.component';
 import { LeaveRequestAdministrationDetailComponent } from './features/leave-request-administration/leave-request-administration-detail.component';
 
@@ -114,6 +115,7 @@ describe('app routes', () => {
 
   it('registers self-service leave request routes with leave request permissions', () => {
     const rootChildren = findChildren(routes, '');
+    const accessDeniedRoute = findRoute(rootChildren, 'access-denied');
     const myChildren = findChildren(rootChildren, 'my');
     const securityRoute = findRoute(myChildren, 'security');
     const leaveRequestsRoute = findRoute(myChildren, 'leave-requests');
@@ -121,6 +123,7 @@ describe('app routes', () => {
     const leaveRequestsEditRoute = findRoute(myChildren, 'leave-requests/:id/edit');
     const myDocumentsRoute = findRoute(myChildren, 'documents');
 
+    expect(accessDeniedRoute?.component).toBe(AccessDeniedComponent);
     expect(securityRoute?.data).toBeUndefined();
     expect(leaveRequestsRoute?.data).toEqual({
       permissionModule: 'leave-requests',

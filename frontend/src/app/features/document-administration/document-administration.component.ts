@@ -134,29 +134,32 @@ export class DocumentAdministrationComponent implements OnDestroy {
     {
       id: 'view',
       labelKey: 'documentAdministration.actions.view',
-      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem) || !this.modulePermissions().canView
+      visible: () => this.modulePermissions().canView,
+      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem)
     },
     {
       id: 'edit',
       labelKey: 'documentAdministration.actions.edit',
-      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem) || !this.modulePermissions().canUpdate
+      visible: () => this.modulePermissions().canUpdate,
+      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem)
     },
     {
       id: 'publish',
       labelKey: 'documentAdministration.actions.publish',
-      visible: (row) => (row as DocumentAdministrationDocumentListItem).status !== 'PUBLISHED',
-      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem) || !this.modulePermissions().canUpdate
+      visible: (row) => this.modulePermissions().canUpdate && (row as DocumentAdministrationDocumentListItem).status !== 'PUBLISHED',
+      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem)
     },
     {
       id: 'unpublish',
       labelKey: 'documentAdministration.actions.unpublish',
-      visible: (row) => (row as DocumentAdministrationDocumentListItem).status === 'PUBLISHED',
-      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem) || !this.modulePermissions().canUpdate
+      visible: (row) => this.modulePermissions().canUpdate && (row as DocumentAdministrationDocumentListItem).status === 'PUBLISHED',
+      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem)
     },
     {
       id: 'download',
       labelKey: 'documentAdministration.actions.download',
-      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem) || !this.modulePermissions().canView
+      visible: () => this.modulePermissions().canView,
+      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem)
     },
     {
       id: 'deletePhysical',
@@ -172,7 +175,7 @@ export class DocumentAdministrationComponent implements OnDestroy {
         targetValue: (row) => this.confirmationTarget(row as DocumentAdministrationDocumentListItem)
       },
       visible: () => this.modulePermissions().canDelete,
-      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem) || !this.modulePermissions().canDelete
+      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem)
     }
   ]);
   protected readonly activeFilterCount = computed(() => {

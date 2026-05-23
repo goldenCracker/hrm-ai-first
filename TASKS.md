@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.38
+Versione: 3.40
 Ultimo aggiornamento: 2026-05-23
 Stato: In avanzamento
 
@@ -7727,11 +7727,82 @@ Fuori scope:
 - non introdurre gestione archivio/cestino;
 - non cambiare logiche di pubblicazione o visibilità documenti.
 
-### TASK-072 - UI disciplinary governance
+### TASK-072 - Uniform RBAC frontend visibility and access-denied UX
+
+Stato: DONE
+
+Tipo: Frontend / UX / Security alignment
+
+Obiettivo:
+Uniformare la UX frontend dei permessi RBAC senza modificare il modello autorizzativo backend, nascondendo i menu non accessibili, mostrando `/access-denied` sulle route non autorizzate e rendendo coerente la visibilita delle azioni CRUD interne alle pagine.
+
+Scope minimo:
+- menu principali nascosti quando manca il permesso minimo `view` della sezione;
+- route protette che reindirizzano a `/access-denied` invece di mostrare home, pagine vuote o messaggi fuorvianti;
+- azioni create/update/delete/manage nascoste quando il permesso manca;
+- stato `disabled` riservato a loading, validazione, lifecycle record o read-only funzionale;
+- riuso dei servizi e guard esistenti (`PermissionSummaryService`, `permissionGuard`, `authGuard`);
+- aggiornamento test frontend e documentazione durevole.
+
+Vincoli:
+- backend e security restano autoritativi e invariati;
+- niente redesign globale;
+- niente duplicazione di logiche permessi;
+- nessun refactoring massivo oltre i punti reali gia centralizzati.
+
+### TASK-073 - Standard Detail View Card Layout
 
 Stato: TODO
 
-### TASK-073 - LeaveRequest duration units and hourly permissions
+Tipo: Frontend / Analysis / UI consistency
+
+Obiettivo:
+Standardizzare le pagine frontend detail/view dell app HRM usando un layout coerente basato su titolo pagina, descrizione, action header condiviso, area contenuto con background grigio e card interne uniformi.
+
+Scope minimo:
+- censire le detail/view page amministrative e self-service che non seguono ancora il layout detail standard;
+- definire la struttura comune minima: page title, page description, action header condiviso, content area coerente e card interne con icone/titoli allineati;
+- riusare componenti shared e pattern gia esistenti dove disponibili;
+- applicare la standardizzazione in modo incrementale senza redesign globale;
+- aggiornare i18n `it` / `fr` / `en` dove servono label o description nuove;
+- documentare eventuali eccezioni o limiti tecnici emersi dall analisi.
+
+Vincoli:
+- frontend-only, nessun backend/API;
+- nessun redesign globale;
+- nessun nuovo shared component salvo necessita motivata;
+- riuso prioritario dei componenti shared gia presenti;
+- i18n `it` / `fr` / `en`.
+
+### TASK-074 - Password Recovery Flow
+
+Stato: TODO
+
+Tipo: Cross-stack / Security / UX
+
+Obiettivo:
+Implementare il flusso di recupero password con richiesta reset, token temporaneo sicuro, invio email, pagina di impostazione nuova password, validazione scadenza token e copertura test backend/frontend.
+
+Scope minimo:
+- richiesta reset password dalla login o da entry point coerente gia esistente;
+- generazione e persistenza di token temporaneo sicuro con scadenza;
+- email di reset localizzata con link sicuro e copy coerente;
+- pagina frontend per impostazione nuova password con validazioni e feedback utente;
+- validazione backend di token, scadenza, riuso e invalidazione dopo consumo;
+- test backend e frontend del flusso base end-to-end.
+
+Vincoli:
+- task cross-stack backend/frontend;
+- sicurezza prioritaria su token, scadenza, invalidazione e messaging;
+- audit da riusare se gia previsto nel perimetro esistente;
+- i18n email/UI;
+- fuori scope MFA recovery avanzato, SMS recovery e redesign globale della login.
+
+### TASK-075 - UI disciplinary governance
+
+Stato: TODO
+
+### TASK-076 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -7773,17 +7844,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come “Permesso” o “Ferie”.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-073` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-076` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-074 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-075 - Security Admin UI completion/hardening
+### TASK-077 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-076 - UI Employee management enterprise
+### TASK-078 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-079 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -7798,25 +7869,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-077 - Implementare Platform Operator / Super Admin governance
+### TASK-080 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-078 - Implementare Cross-tenant admin UI
+### TASK-081 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-079 - Configurare logging, monitoring e observability enterprise
+### TASK-082 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-080 - Test integrato MVP enterprise completo
+### TASK-083 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-081 - A4 QR Asset Label Printing Initial Solution
+### TASK-084 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -7863,6 +7934,8 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.40 | 2026-05-23 | `TASK-072` marcato completato e inseriti i nuovi backlog futuri `TASK-073 - Standard Detail View Card Layout` e `TASK-074 - Password Recovery Flow`; rinumerati i task top-level successivi da `TASK-073`..`TASK-082` a `TASK-075`..`TASK-084` e riallineati i riferimenti attivi correlati. |
+| 3.39 | 2026-05-23 | Inserito `TASK-072 - Uniform RBAC frontend visibility and access-denied UX` come task documentale/implementativo dedicato all allineamento UX RBAC frontend; rinumerati i task top-level successivi da `TASK-072`..`TASK-081` a `TASK-073`..`TASK-082` e riallineati i riferimenti attivi correlati. |
 | 3.38 | 2026-05-23 | `TASK-071.6 - HR documents physical deletion` completato cross-stack: aggiunti endpoint/backend storage cleanup con blocco applicativo `409` su documenti referenziati, azione admin `Elimina definitivamente` in lista/dettaglio, i18n `it/fr/en` e test reali backend/frontend/build eseguiti con esito positivo. |
 | 3.37 | 2026-05-23 | Allineati i task documentali del filone `TASK-071`: confermato in backlog `TASK-071.5` anche nel perimetro `TASK-071`, aggiunto `TASK-071.6 - HR documents physical deletion` come prossimo follow-up documenti HR e mantenuti invariati gli stati dei task già completati. |
 | 3.36 | 2026-05-23 | `TASK-071.5` completato cross-stack: aggiunte label localizzate nullable `name_it` / `name_fr` / `name_en` a `document_types`, `payroll_document_types` e master data tenant-scoped selezionate con migration `V57`, estesi DTO/API e lookup UI con fallback `lingua corrente -> name -> code`, raffinata la form admin documenti con marker required `*`, blocco submit/upload e messaggi field-level chiari per campi payroll e file; test reali backend/frontend/build eseguiti con esito positivo. |

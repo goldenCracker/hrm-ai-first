@@ -191,7 +191,7 @@ export class DeviceAdministrationDetailComponent implements OnDestroy {
       label: this.i18n.t(this.activeActionLabelKey(detail)),
       loadingLabel: this.i18n.t(this.activeActionLoadingLabelKey(detail)),
       loading: this.actionSaving(),
-      disabled: this.actionSaving() || !this.modulePermissions().canUpdate,
+      disabled: this.actionSaving(),
       icon: detail.active ? 'ki-filled ki-cross-circle' : 'ki-filled ki-check-circle',
       variant: detail.active ? 'outline' : 'secondary'
     });
@@ -205,10 +205,14 @@ export class DeviceAdministrationDetailComponent implements OnDestroy {
       return null;
     }
 
+    if (!this.modulePermissions().canUpdate) {
+      return null;
+    }
+
     return {
       id: 'edit',
       label: this.i18n.t('deviceAdministration.actions.edit'),
-      disabled: !this.modulePermissions().canUpdate || this.actionSaving(),
+      disabled: this.actionSaving(),
       icon: 'ki-filled ki-pencil'
     };
   }
@@ -219,12 +223,16 @@ export class DeviceAdministrationDetailComponent implements OnDestroy {
       return [];
     }
 
+    if (!this.canDelete()) {
+      return [];
+    }
+
     return [{
       id: 'deletePhysical',
       label: this.i18n.t('deviceAdministration.actions.deletePhysical'),
       loadingLabel: this.i18n.t('deviceAdministration.deletePhysical.processing'),
       loading: this.actionSaving(),
-      disabled: this.actionSaving() || !this.canDelete(),
+      disabled: this.actionSaving(),
       icon: 'ki-filled ki-trash'
     }];
   }

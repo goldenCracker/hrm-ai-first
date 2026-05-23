@@ -76,18 +76,20 @@ export class CompanyProfileAdministrationComponent implements OnDestroy {
     {
       id: 'view',
       labelKey: 'masterData.actions.view',
-      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id) || !this.modulePermissions().canView
+      visible: () => this.modulePermissions().canView,
+      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id)
     },
     {
       id: 'edit',
       labelKey: 'masterData.actions.edit',
-      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id) || !this.modulePermissions().canUpdate
+      visible: () => this.modulePermissions().canUpdate,
+      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id)
     },
     {
       id: 'activate',
       labelKey: 'companyProfileAdministration.actions.activate',
-      visible: (row) => !(row as CompanyProfileAdministrationCompanyProfileListItem).active,
-      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id) || !this.modulePermissions().canUpdate
+      visible: (row) => this.modulePermissions().canUpdate && !(row as CompanyProfileAdministrationCompanyProfileListItem).active,
+      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id)
     },
     {
       id: 'deactivate',
@@ -102,8 +104,8 @@ export class CompanyProfileAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.confirmationTarget(row as CompanyProfileAdministrationCompanyProfileListItem)
       },
-      visible: (row) => (row as CompanyProfileAdministrationCompanyProfileListItem).active,
-      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id) || !this.modulePermissions().canUpdate
+      visible: (row) => this.modulePermissions().canUpdate && (row as CompanyProfileAdministrationCompanyProfileListItem).active,
+      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id)
     },
     {
       id: 'deletePhysical',
@@ -118,7 +120,8 @@ export class CompanyProfileAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.confirmationTarget(row as CompanyProfileAdministrationCompanyProfileListItem)
       },
-      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id) || !this.modulePermissions().canDelete
+      visible: () => this.modulePermissions().canDelete,
+      disabled: (row) => this.loading() || this.isBusy((row as CompanyProfileAdministrationCompanyProfileListItem).id)
     }
   ]);
   protected readonly pageSizeOptions = [10, 20, 50] as const;

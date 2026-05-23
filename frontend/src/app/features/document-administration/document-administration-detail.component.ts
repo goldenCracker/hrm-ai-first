@@ -188,11 +188,15 @@ export class DocumentAdministrationDetailComponent implements OnDestroy {
       return null;
     }
 
+    if (!this.modulePermissions().canUpdate) {
+      return null;
+    }
+
     return {
       id: DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.edit,
       label: this.i18n.t('documentAdministration.actions.edit'),
       icon: 'ki-filled ki-pencil',
-      disabled: !this.modulePermissions().canUpdate || this.actionLoading()
+      disabled: this.actionLoading()
     };
   }
 
@@ -206,7 +210,7 @@ export class DocumentAdministrationDetailComponent implements OnDestroy {
       label: this.i18n.t('documentAdministration.actions.deletePhysical'),
       icon: 'ki-filled ki-trash',
       loading: this.actionLoading(),
-      disabled: this.actionLoading() || !this.modulePermissions().canDelete,
+      disabled: this.actionLoading(),
       visible: this.modulePermissions().canDelete
     }];
   }

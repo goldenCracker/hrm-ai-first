@@ -356,7 +356,7 @@ describe('MasterDataAdminComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Francia');
   });
 
-  it('keeps the new action visible but disabled without create permission', async () => {
+  it('hides the new action without create permission', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createMasterDataService({}), ['TENANT.MASTER_DATA.READ']);
@@ -370,8 +370,7 @@ describe('MasterDataAdminComponent', () => {
     const newButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
       .find((button) => (button as HTMLButtonElement).textContent?.includes('Nuovo')) as HTMLButtonElement;
 
-    expect(newButton).toBeTruthy();
-    expect(newButton.disabled).toBe(true);
+    expect(newButton).toBeUndefined();
   });
 
   it('reloads from the first page when page size changes', async () => {
@@ -782,7 +781,7 @@ describe('MasterDataAdminComponent', () => {
     );
   });
 
-  it('disables both TASK-059 destructive row actions when the user lacks master data delete permission', async () => {
+  it('hides destructive row actions when the user lacks master data delete permission', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const masterDataService = createMasterDataService({
@@ -823,11 +822,9 @@ describe('MasterDataAdminComponent', () => {
 
     const actionButtons = fixture.nativeElement.querySelectorAll('.data-table-action') as NodeListOf<HTMLButtonElement>;
 
-    expect(actionButtons).toHaveLength(4);
+    expect(actionButtons).toHaveLength(2);
     expect(actionButtons[0].disabled).toBe(false);
     expect(actionButtons[1].disabled).toBe(false);
-    expect(actionButtons[2].disabled).toBe(true);
-    expect(actionButtons[3].disabled).toBe(true);
   });
 
   it('keeps the shared data table non-sticky by default for master data resources', async () => {

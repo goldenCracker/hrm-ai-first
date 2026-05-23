@@ -122,7 +122,7 @@ export class CompanyProfileAdministrationDetailComponent implements OnDestroy {
       label: this.i18n.t(this.activeActionLabelKey(detail)),
       loadingLabel: this.i18n.t(this.activeActionLoadingLabelKey(detail)),
       loading: this.actionSaving(),
-      disabled: this.actionSaving() || !this.modulePermissions().canUpdate,
+      disabled: this.actionSaving(),
       icon: detail.active ? 'ki-filled ki-cross-circle' : 'ki-filled ki-check-circle',
       variant: detail.active ? 'outline' : 'secondary'
     }];
@@ -133,10 +133,14 @@ export class CompanyProfileAdministrationDetailComponent implements OnDestroy {
       return null;
     }
 
+    if (!this.modulePermissions().canUpdate) {
+      return null;
+    }
+
     return {
       id: DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.edit,
       label: this.i18n.t('companyProfileAdministration.actions.edit'),
-      disabled: !this.modulePermissions().canUpdate,
+      disabled: false,
       icon: 'ki-filled ki-pencil'
     };
   }
@@ -146,12 +150,16 @@ export class CompanyProfileAdministrationDetailComponent implements OnDestroy {
       return [];
     }
 
+    if (!this.canDelete()) {
+      return [];
+    }
+
     return [{
       id: DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.deletePhysical,
       label: this.i18n.t('companyProfileAdministration.actions.deletePhysical'),
       loadingLabel: this.i18n.t('companyProfileAdministration.deletePhysical.processing'),
       loading: this.actionSaving(),
-      disabled: this.actionSaving() || !this.canDelete(),
+      disabled: this.actionSaving(),
       icon: 'ki-filled ki-trash'
     }];
   }

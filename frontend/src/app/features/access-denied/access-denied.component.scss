@@ -1,0 +1,39 @@
+.access-denied-page {
+  display: flex;
+  justify-content: center;
+}
+
+.access-denied-card {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  max-width: 42rem;
+  padding: 3rem 2rem;
+  text-align: center;
+}
+
+.access-denied-code {
+  color: var(--color-primary, #203070);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.access-denied-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.access-denied-subtitle,
+.access-denied-description {
+  color: var(--color-text-secondary, #5e6278);
+  margin: 0;
+  max-width: 32rem;
+}
+
+.access-denied-actions {
+  margin-top: 0.5rem;
+}

@@ -10,13 +10,15 @@
       </div>
 
       <div class="device-admin-page-actions" role="group" [attr.aria-label]="i18n.t('deviceAdministration.actions.toolbar')">
-        <app-button
-          variant="primary"
-          size="sm"
-          icon="ki-filled ki-plus"
-          [label]="i18n.t('deviceAdministration.actions.create')"
-          [disabled]="loading() || !modulePermissions().canCreate"
-          (pressed)="createDevice()" />
+        @if (modulePermissions().canCreate) {
+          <app-button
+            variant="primary"
+            size="sm"
+            icon="ki-filled ki-plus"
+            [label]="i18n.t('deviceAdministration.actions.create')"
+            [disabled]="loading()"
+            (pressed)="createDevice()" />
+        }
       </div>
     </header>
 

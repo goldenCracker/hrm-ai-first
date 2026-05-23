@@ -74,18 +74,20 @@ export class TenantAdministrationComponent implements OnDestroy {
     {
       id: 'view',
       labelKey: 'masterData.actions.view',
-      disabled: () => this.loading() || !this.modulePermissions().canView
+      visible: () => this.modulePermissions().canView,
+      disabled: () => this.loading()
     },
     {
       id: 'edit',
       labelKey: 'masterData.actions.edit',
-      disabled: (row) => this.loading() || this.isBusy((row as TenantAdministrationTenantListItem).id) || !this.modulePermissions().canUpdate
+      visible: () => this.modulePermissions().canUpdate,
+      disabled: (row) => this.loading() || this.isBusy((row as TenantAdministrationTenantListItem).id)
     },
     {
       id: 'activate',
       labelKey: 'tenantAdministration.actions.activate',
-      visible: (row) => !(row as TenantAdministrationTenantListItem).active,
-      disabled: (row) => this.loading() || this.isBusy((row as TenantAdministrationTenantListItem).id) || !this.modulePermissions().canUpdate
+      visible: (row) => this.modulePermissions().canUpdate && !(row as TenantAdministrationTenantListItem).active,
+      disabled: (row) => this.loading() || this.isBusy((row as TenantAdministrationTenantListItem).id)
     },
     {
       id: 'deactivate',
@@ -100,8 +102,8 @@ export class TenantAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.confirmationTarget(row as TenantAdministrationTenantListItem)
       },
-      visible: (row) => (row as TenantAdministrationTenantListItem).active,
-      disabled: (row) => this.loading() || this.isBusy((row as TenantAdministrationTenantListItem).id) || !this.modulePermissions().canUpdate
+      visible: (row) => this.modulePermissions().canUpdate && (row as TenantAdministrationTenantListItem).active,
+      disabled: (row) => this.loading() || this.isBusy((row as TenantAdministrationTenantListItem).id)
     },
     {
       id: 'deletePhysical',
@@ -116,7 +118,8 @@ export class TenantAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.confirmationTarget(row as TenantAdministrationTenantListItem)
       },
-      disabled: (row) => this.loading() || this.isBusy((row as TenantAdministrationTenantListItem).id) || !this.modulePermissions().canDelete
+      visible: () => this.modulePermissions().canDelete,
+      disabled: (row) => this.loading() || this.isBusy((row as TenantAdministrationTenantListItem).id)
     }
   ]);
   protected readonly pageSizeOptions = [10, 20, 50] as const;

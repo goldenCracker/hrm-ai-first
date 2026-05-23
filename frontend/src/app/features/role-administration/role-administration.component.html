@@ -8,13 +8,15 @@
       </div>
 
       <div class="role-admin-page-actions" role="group" [attr.aria-label]="i18n.t('roleAdministration.actions.toolbar')">
-        <app-button
-          variant="primary"
-          size="sm"
-          icon="ki-filled ki-plus"
-          [label]="i18n.t('roleAdministration.actions.new')"
-          [disabled]="loading() || deleting() || !modulePermissions().canCreate"
-          (pressed)="openCreateForm()" />
+        @if (modulePermissions().canCreate) {
+          <app-button
+            variant="primary"
+            size="sm"
+            icon="ki-filled ki-plus"
+            [label]="i18n.t('roleAdministration.actions.new')"
+            [disabled]="loading() || deleting()"
+            (pressed)="openCreateForm()" />
+        }
       </div>
     </header>
 

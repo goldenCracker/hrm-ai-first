@@ -110,12 +110,14 @@ export class UserAdministrationComponent implements OnDestroy {
     {
       id: 'view',
       labelKey: 'masterData.actions.view',
-      disabled: () => this.loading() || !this.modulePermissions().canView
+      visible: () => this.modulePermissions().canView,
+      disabled: () => this.loading()
     },
     {
       id: 'edit',
       labelKey: 'masterData.actions.edit',
-      disabled: () => this.loading() || this.deleting() || !this.modulePermissions().canUpdate
+      visible: () => this.modulePermissions().canUpdate,
+      disabled: () => this.loading() || this.deleting()
     },
     {
       id: 'deactivate',
@@ -130,7 +132,8 @@ export class UserAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.confirmationTarget(row as UserAdministrationUserListItem)
       },
-      disabled: () => this.loading() || this.deleting() || !this.modulePermissions().canUpdate
+      visible: () => this.modulePermissions().canUpdate,
+      disabled: () => this.loading() || this.deleting()
     },
     {
       id: 'deletePhysical',
@@ -145,7 +148,8 @@ export class UserAdministrationComponent implements OnDestroy {
         targetLabelKey: 'confirmDialog.target.selectedEntity',
         targetValue: (row) => this.confirmationTarget(row as UserAdministrationUserListItem)
       },
-      disabled: () => this.loading() || this.deleting() || !this.modulePermissions().canDelete
+      visible: () => this.modulePermissions().canDelete,
+      disabled: () => this.loading() || this.deleting()
     }
   ]);
   protected readonly pageSizeOptions = [10, 20, 50] as const;
