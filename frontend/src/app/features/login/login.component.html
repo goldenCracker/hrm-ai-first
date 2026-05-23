@@ -45,7 +45,7 @@
                   autocomplete="current-password"
                 />
 
-                <a class="login-forgot-password" href="#" aria-disabled="true" (click)="$event.preventDefault()">
+                <a class="login-forgot-password" [routerLink]="['/password-recovery']">
                   {{ i18n.t('login.forgotPassword') }}
                 </a>
               </div>

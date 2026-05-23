@@ -264,6 +264,22 @@ Regole:
 - se `CompanyProfile` o paese non sono disponibili, la lingua fallback e inglese;
 - questa regola country-based e temporanea e potra essere sostituita in futuro da una preferenza lingua utente o tenant, senza introdurre ora un nuovo campo `preferredLanguage`.
 
+### 4.7.3 Password recovery token and email security
+
+Il recupero password self-service usa endpoint pubblici dedicati sotto `/api/auth/password-reset/*`, separati dal runtime login/MFA e senza emissione JWT nel flow di reset.
+
+Regole:
+
+- `POST /api/auth/password-reset/request` deve rispondere sempre in modo generico, indipendentemente da email inesistente, account non idoneo o errori di delivery, per evitare user enumeration;
+- il token reset deve essere random crittograficamente sicuro, opaco lato client e salvato solo come hash `SHA-256` server-side nella tabella `auth_password_reset_tokens`;
+- il token reset deve essere monouso, con scadenza configurabile (`hrm.security.password-recovery.ttl-seconds`) e invalidazione server-side su nuovo request, consumo o expiry;
+- il token in chiaro non deve mai essere persistito o loggato;
+- la conferma reset aggiorna solo `passwordHash`, `passwordChangedAt` e `failedLoginAttempts` dell account target, senza sbloccare account `locked` o riattivare account `inactive`;
+- dopo reset riuscito, il backend deve revocare trusted device e challenge MFA aperte dell utente per allineamento security;
+- il delivery email reset riusa la pipeline SMTP esistente (tenant `SmtpConfiguration`, template HTML + plain text, logo inline CID, risoluzione lingua `it/fr/en` coerente con la logica MFA attuale);
+- il reset link frontend e configurabile tramite `hrm.security.password-recovery.reset-url`; il backend aggiunge solo il query param `token` senza esporre dettagli utente;
+- il tracking audit riusa `AuditLog` e `AuditActionType` con action code dedicato `PASSWORD_RESET`, senza includere token o password nei dettagli.
+
 ### 4.8 Impatto frontend visibility
 
 La visibilita frontend e supporto UX, non sicurezza.

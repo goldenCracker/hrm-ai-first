@@ -156,6 +156,22 @@ public class SecurityAuditService {
 				userAgent);
 	}
 
+	public void logPasswordReset(UserAccount userAccount, String reason, boolean success, String ipAddress, String userAgent) {
+		if (userAccount == null) {
+			return;
+		}
+		save(
+				userAccount,
+				requireActionType("PASSWORD_RESET"),
+				ENTITY_TYPE_AUTH,
+				userAccount.getId(),
+				normalizeEmail(userAccount.getEmail()),
+				reason,
+				success,
+				ipAddress,
+				userAgent);
+	}
+
 	private void save(
 			UserAccount userAccount,
 			AuditActionType actionType,

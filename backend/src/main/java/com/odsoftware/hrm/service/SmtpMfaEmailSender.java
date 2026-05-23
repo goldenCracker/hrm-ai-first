@@ -23,29 +23,61 @@ public class SmtpMfaEmailSender implements MfaEmailSender {
 	private final SmtpConfigurationRepository smtpConfigurationRepository;
 	private final MfaEmailOtpLanguageResolver languageResolver;
 	private final MfaEmailOtpTemplateService templateService;
+	private final PasswordResetEmailTemplateService passwordResetTemplateService;
 
 	public SmtpMfaEmailSender(
 			SmtpConfigurationRepository smtpConfigurationRepository,
 			MfaEmailOtpLanguageResolver languageResolver,
-			MfaEmailOtpTemplateService templateService) {
+			MfaEmailOtpTemplateService templateService,
+			PasswordResetEmailTemplateService passwordResetTemplateService) {
 		this.smtpConfigurationRepository = smtpConfigurationRepository;
 		this.languageResolver = languageResolver;
 		this.templateService = templateService;
+		this.passwordResetTemplateService = passwordResetTemplateService;
 	}
 
 	@Override
 	public void sendLoginEmailOtp(UserAccount userAccount, String otpCode, OffsetDateTime expiresAt) {
+		MfaEmailOtpLanguage language = languageResolver.resolve(userAccount);
+		MfaEmailOtpMessage message = templateService.build(language, otpCode, expiresAt);
+		sendMail(
+				userAccount,
+				message.subject(),
+				message.plainText(),
+				message.htmlBody(),
+				"Unable to prepare MFA email challenge",
+				"Unable to deliver MFA email challenge");
+	}
+
+	@Override
+	public void sendPasswordResetEmail(UserAccount userAccount, String resetUrl, OffsetDateTime expiresAt) {
+		MfaEmailOtpLanguage language = languageResolver.resolve(userAccount);
+		PasswordResetEmailMessage message = passwordResetTemplateService.build(language, resetUrl, expiresAt);
+		sendMail(
+				userAccount,
+				message.subject(),
+				message.plainText(),
+				message.htmlBody(),
+				"Unable to prepare password reset email",
+				"Unable to deliver password reset email");
+	}
+
+	private void sendMail(
+			UserAccount userAccount,
+			String subject,
+			String plainText,
+			String htmlBody,
+			String prepareErrorMessage,
+			String deliveryErrorMessage) {
 		SmtpConfiguration smtpConfiguration = smtpConfigurationRepository
 				.findFirstByTenant_IdAndActiveTrueOrderByUpdatedAtDesc(userAccount.getTenant().getId())
 				.orElseThrow(() -> new InvalidRequestException("Email delivery configuration is unavailable"));
-
 		JavaMailSenderImpl mailSender = buildMailSender(smtpConfiguration);
-		MfaEmailOtpLanguage language = languageResolver.resolve(userAccount);
-		MfaEmailOtpMessage message = templateService.build(language, otpCode, expiresAt);
 		try {
-			mailSender.send(buildMessage(mailSender, smtpConfiguration, userAccount, message));
+			MimeMessage mimeMessage = buildMessage(mailSender, smtpConfiguration, userAccount, subject, plainText, htmlBody, prepareErrorMessage);
+			mailSender.send(mimeMessage);
 		} catch (RuntimeException exception) {
-			throw new InvalidRequestException("Unable to deliver MFA email challenge");
+			throw new InvalidRequestException(deliveryErrorMessage);
 		}
 	}
 
@@ -53,18 +85,21 @@ public class SmtpMfaEmailSender implements MfaEmailSender {
 			JavaMailSenderImpl mailSender,
 			SmtpConfiguration smtpConfiguration,
 			UserAccount userAccount,
-			MfaEmailOtpMessage message) {
+			String subject,
+			String plainText,
+			String htmlBody,
+			String prepareErrorMessage) {
 		try {
 			MimeMessage mimeMessage = mailSender.createMimeMessage();
 			MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
 			helper.setTo(userAccount.getEmail());
 			helper.setFrom(smtpConfiguration.getSenderEmail());
-			helper.setSubject(message.subject());
-			helper.setText(message.plainText(), message.htmlBody());
+			helper.setSubject(subject);
+			helper.setText(plainText, htmlBody);
 			helper.addInline(MfaEmailOtpTemplateService.LOGO_CONTENT_ID, new ClassPathResource(LOGO_RESOURCE_PATH), "image/png");
 			return mimeMessage;
 		} catch (MessagingException exception) {
-			throw new InvalidRequestException("Unable to prepare MFA email challenge");
+			throw new InvalidRequestException(prepareErrorMessage);
 		}
 	}
 

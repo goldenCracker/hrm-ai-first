@@ -1,7 +1,7 @@
 import { NgClass } from '@angular/common';
 import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
@@ -32,6 +32,7 @@ type LoginPhase = 'credentials' | 'picker' | 'code';
   imports: [
     NgClass,
     ReactiveFormsModule,
+    RouterLink,
     AppCheckboxComponent,
     EmailFieldComponent,
     PasswordFieldComponent,

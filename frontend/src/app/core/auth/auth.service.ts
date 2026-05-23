@@ -8,6 +8,9 @@ import {
   LoginResponse,
   MfaChallenge,
   MfaMethod,
+  PasswordResetConfirmResponse,
+  PasswordResetRequestResponse,
+  PasswordResetTokenValidationResponse,
   MfaStatusResponse,
   MfaTotpConfirmResponse,
   MfaTotpSetupResponse,
@@ -89,6 +92,18 @@ export class AuthService {
     return this.http.post<LoginResponse>('/api/auth/mfa/select', { challengeId, method }).pipe(
       tap((response) => this.applyLoginResponse(response))
     );
+  }
+
+  requestPasswordReset(email: string): Observable<PasswordResetRequestResponse> {
+    return this.http.post<PasswordResetRequestResponse>('/api/auth/password-reset/request', { email });
+  }
+
+  validatePasswordResetToken(token: string): Observable<PasswordResetTokenValidationResponse> {
+    return this.http.post<PasswordResetTokenValidationResponse>('/api/auth/password-reset/validate', { token });
+  }
+
+  confirmPasswordReset(token: string, newPassword: string): Observable<PasswordResetConfirmResponse> {
+    return this.http.post<PasswordResetConfirmResponse>('/api/auth/password-reset/confirm', { token, newPassword });
   }
 
   logoutRequest(): Observable<void> {

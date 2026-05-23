@@ -6,4 +6,6 @@ import java.time.OffsetDateTime;
 public interface MfaEmailSender {
 
 	void sendLoginEmailOtp(UserAccount userAccount, String otpCode, OffsetDateTime expiresAt);
+
+	void sendPasswordResetEmail(UserAccount userAccount, String resetUrl, OffsetDateTime expiresAt);
 }

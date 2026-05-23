@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.40
+Versione: 3.41
 Ultimo aggiornamento: 2026-05-23
 Stato: In avanzamento
 
@@ -7776,7 +7776,7 @@ Vincoli:
 
 ### TASK-074 - Password Recovery Flow
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Cross-stack / Security / UX
 
@@ -7934,6 +7934,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.41 | 2026-05-23 | `TASK-074 - Password Recovery Flow` completato cross-stack: aggiunti endpoint pubblici `/api/auth/password-reset/*` con risposta generica anti-enumeration, token reset random hash-only monouso con scadenza/invalidazione e no JWT, email reset localizzata `it/fr/en` su pipeline SMTP esistente, UI login+request/reset password con i18n `it/fr/en`, test backend/frontend/build eseguiti con esito positivo. |
 | 3.40 | 2026-05-23 | `TASK-072` marcato completato e inseriti i nuovi backlog futuri `TASK-073 - Standard Detail View Card Layout` e `TASK-074 - Password Recovery Flow`; rinumerati i task top-level successivi da `TASK-073`..`TASK-082` a `TASK-075`..`TASK-084` e riallineati i riferimenti attivi correlati. |
 | 3.39 | 2026-05-23 | Inserito `TASK-072 - Uniform RBAC frontend visibility and access-denied UX` come task documentale/implementativo dedicato all allineamento UX RBAC frontend; rinumerati i task top-level successivi da `TASK-072`..`TASK-081` a `TASK-073`..`TASK-082` e riallineati i riferimenti attivi correlati. |
 | 3.38 | 2026-05-23 | `TASK-071.6 - HR documents physical deletion` completato cross-stack: aggiunti endpoint/backend storage cleanup con blocco applicativo `409` su documenti referenziati, azione admin `Elimina definitivamente` in lista/dettaglio, i18n `it/fr/en` e test reali backend/frontend/build eseguiti con esito positivo. |

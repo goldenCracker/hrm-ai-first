@@ -5,6 +5,7 @@ import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.master.Permission;
 import com.odsoftware.hrm.entity.identity.MfaChallenge;
 import com.odsoftware.hrm.entity.identity.MfaChallengeStatus;
+import com.odsoftware.hrm.entity.identity.PasswordResetToken;
 import com.odsoftware.hrm.entity.master.AuthenticationMethod;
 import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.entity.identity.UserAccount;
@@ -15,6 +16,7 @@ import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
+import com.odsoftware.hrm.repository.identity.PasswordResetTokenRepository;
 import com.odsoftware.hrm.repository.identity.TrustedDeviceRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
@@ -34,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,7 +62,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -134,6 +139,9 @@ class AuthControllerTests {
 	private MfaChallengeRepository mfaChallengeRepository;
 
 	@Autowired
+	private PasswordResetTokenRepository passwordResetTokenRepository;
+
+	@Autowired
 	private TrustedDeviceRepository trustedDeviceRepository;
 
 	@Autowired
@@ -158,6 +166,7 @@ class AuthControllerTests {
 	void setupMocks() {
 		when(otpCodeGenerator.generateNumericCode(anyInt())).thenReturn("123456");
 		doNothing().when(mfaEmailSender).sendLoginEmailOtp(any(UserAccount.class), any(String.class), any());
+		doNothing().when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
 	}
 
 	@Test
@@ -576,6 +585,234 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
 
 		assertThat(auditLogRepository.count()).isEqualTo(auditCountBefore);
+	}
+
+	@Test
+	void passwordResetRequestReturnsGenericResponseForUnknownAndKnownEmails() throws Exception {
+		UserAccount userAccount = saveUser("task074.request.known@example.com", VALID_PASSWORD, true, false, true);
+		long tokenCountBefore = passwordResetTokenRepository.count();
+
+		mockMvc.perform(post("/api/auth/password-reset/request")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetRequest("task074.request.unknown@example.com"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.accepted").value(true));
+
+		mockMvc.perform(post("/api/auth/password-reset/request")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetRequest(userAccount.getEmail()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.accepted").value(true));
+
+		assertThat(passwordResetTokenRepository.count()).isEqualTo(tokenCountBefore + 1);
+	}
+
+	@Test
+	void passwordResetRequestStoresOnlyHashAndAuditEntry() throws Exception {
+		UserAccount userAccount = saveUser("task074.request.hash@example.com", VALID_PASSWORD, true, false, true);
+		AtomicReference<String> resetTokenRef = new AtomicReference<>();
+		doAnswer(invocation -> {
+			String resetUrl = invocation.getArgument(1, String.class);
+			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
+			return null;
+		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+
+		mockMvc.perform(post("/api/auth/password-reset/request")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetRequest(userAccount.getEmail()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.accepted").value(true));
+
+		assertThat(resetTokenRef.get()).isNotBlank();
+		assertThat(resetTokenRef.get()).doesNotContain("http://");
+		assertThat(resetTokenRef.get()).doesNotContain("https://");
+		String rawToken = resetTokenRef.get();
+		assertThat(rawToken).isNotBlank();
+		String resetUrl = capturedResetUrl();
+		assertThat(resetUrl).contains("/reset-password?token=");
+		assertThat(resetUrl).doesNotContain("/?token=");
+		PasswordResetToken storedToken = passwordResetTokenRepository.findAll().stream()
+				.filter(token -> token.getUserAccount() != null && userAccount.getId().equals(token.getUserAccount().getId()))
+				.max(Comparator.comparing(PasswordResetToken::getCreatedAt))
+				.orElseThrow();
+		assertThat(storedToken.getTokenHash()).hasSize(64);
+		assertThat(storedToken.getTokenHash()).doesNotContain(rawToken);
+		assertThat(auditActionCodesForUser(userAccount.getId())).contains("PASSWORD_RESET");
+	}
+
+	@Test
+	void passwordResetTokenValidationReturnsTrueForValidTokenAndFalseForInvalidOrExpired() throws Exception {
+		UserAccount userAccount = saveUser("task074.validate@example.com", VALID_PASSWORD, true, false, true);
+		AtomicReference<String> resetTokenRef = new AtomicReference<>();
+		doAnswer(invocation -> {
+			String resetUrl = invocation.getArgument(1, String.class);
+			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
+			return null;
+		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+
+		mockMvc.perform(post("/api/auth/password-reset/request")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetRequest(userAccount.getEmail()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.accepted").value(true));
+
+		String resetToken = resetTokenRef.get();
+		mockMvc.perform(post("/api/auth/password-reset/validate")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetValidateRequest(resetToken))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.valid").value(true))
+				.andExpect(jsonPath("$.expiresAt").isNotEmpty());
+
+		mockMvc.perform(post("/api/auth/password-reset/validate")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetValidateRequest("invalid-token-value"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.valid").value(false))
+				.andExpect(jsonPath("$.expiresAt").isEmpty());
+
+		PasswordResetToken storedToken = passwordResetTokenRepository.findAll().stream()
+				.filter(token -> token.getUserAccount() != null && userAccount.getId().equals(token.getUserAccount().getId()))
+				.max(Comparator.comparing(PasswordResetToken::getCreatedAt))
+				.orElseThrow();
+		storedToken.setExpiresAt(OffsetDateTime.now().minusMinutes(1));
+		passwordResetTokenRepository.saveAndFlush(storedToken);
+
+		mockMvc.perform(post("/api/auth/password-reset/validate")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetValidateRequest(resetToken))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.valid").value(false))
+				.andExpect(jsonPath("$.expiresAt").isEmpty());
+	}
+
+	@Test
+	void passwordResetConfirmUpdatesPasswordConsumesTokenAndRevokesTrustedDevices() throws Exception {
+		UserAccount userAccount = saveUser("task074.confirm.success@example.com", VALID_PASSWORD, true, false, true);
+		AuthenticationMethod emailOtpMethod = authenticationMethodRepository.findById(EMAIL_OTP_AUTHENTICATION_METHOD_ID).orElseThrow();
+		userAccount.setAuthenticationMethod(emailOtpMethod);
+		userAccount.setEmailOtpEnabled(true);
+		userAccountRepository.saveAndFlush(userAccount);
+
+		UUID challengeId = loginAndReadMfaChallengeId(userAccount.getEmail(), VALID_PASSWORD);
+		MvcResult verifyResult = mockMvc.perform(post("/api/auth/mfa/email/verify")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(verifyRequest(challengeId, "123456", true))))
+				.andExpect(status().isOk())
+				.andReturn();
+		assertThat(verifyResult.getResponse().getHeader(HttpHeaders.SET_COOKIE)).contains("hrm.trustedDevice=");
+		assertThat(trustedDeviceRepository.findByUserAccount_IdAndRevokedAtIsNull(userAccount.getId())).hasSize(1);
+
+		AtomicReference<String> resetTokenRef = new AtomicReference<>();
+		doAnswer(invocation -> {
+			String resetUrl = invocation.getArgument(1, String.class);
+			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
+			return null;
+		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+
+		mockMvc.perform(post("/api/auth/password-reset/request")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetRequest(userAccount.getEmail()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.accepted").value(true));
+
+		String newPassword = "ResetPass1!";
+		mockMvc.perform(post("/api/auth/password-reset/confirm")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetConfirmRequest(resetTokenRef.get(), newPassword))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.completed").value(true));
+
+		UserAccount reloadedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		assertThat(passwordEncoder.matches(newPassword, reloadedUser.getPasswordHash())).isTrue();
+		assertThat(reloadedUser.getPasswordChangedAt()).isNotNull();
+		assertThat(reloadedUser.getFailedLoginAttempts()).isZero();
+		assertThat(reloadedUser.getLocked()).isFalse();
+		assertThat(trustedDeviceRepository.findByUserAccount_IdAndRevokedAtIsNull(userAccount.getId())).isEmpty();
+
+		PasswordResetToken storedToken = passwordResetTokenRepository.findAll().stream()
+				.filter(token -> token.getUserAccount() != null && userAccount.getId().equals(token.getUserAccount().getId()))
+				.max(Comparator.comparing(PasswordResetToken::getCreatedAt))
+				.orElseThrow();
+		assertThat(storedToken.getConsumedAt()).isNotNull();
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), newPassword))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("MFA_REQUIRED"));
+	}
+
+	@Test
+	void passwordResetConfirmRejectsInvalidOrReusedTokenWithGenericMessage() throws Exception {
+		UserAccount userAccount = saveUser("task074.confirm.reuse@example.com", VALID_PASSWORD, true, false, true);
+		AtomicReference<String> resetTokenRef = new AtomicReference<>();
+		doAnswer(invocation -> {
+			String resetUrl = invocation.getArgument(1, String.class);
+			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
+			return null;
+		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+
+		mockMvc.perform(post("/api/auth/password-reset/request")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetRequest(userAccount.getEmail()))))
+				.andExpect(status().isOk());
+
+		String resetToken = resetTokenRef.get();
+		mockMvc.perform(post("/api/auth/password-reset/confirm")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetConfirmRequest(resetToken, "ResetPass1!"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.completed").value(true));
+
+		mockMvc.perform(post("/api/auth/password-reset/confirm")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetConfirmRequest(resetToken, "ResetPass2!"))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Password reset token is invalid or expired"));
+
+		mockMvc.perform(post("/api/auth/password-reset/confirm")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetConfirmRequest("invalid-token-value", "ResetPass3!"))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Password reset token is invalid or expired"));
+	}
+
+	@Test
+	void passwordResetConfirmDoesNotUnlockOrActivateAccount() throws Exception {
+		UserAccount userAccount = saveUser("task074.confirm.locked@example.com", VALID_PASSWORD, true, false, true);
+		AtomicReference<String> resetTokenRef = new AtomicReference<>();
+		doAnswer(invocation -> {
+			String resetUrl = invocation.getArgument(1, String.class);
+			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
+			return null;
+		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+
+		mockMvc.perform(post("/api/auth/password-reset/request")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetRequest(userAccount.getEmail()))))
+				.andExpect(status().isOk());
+
+		UserAccount lockedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		lockedUser.setLocked(true);
+		lockedUser.setActive(false);
+		userAccountRepository.saveAndFlush(lockedUser);
+
+		mockMvc.perform(post("/api/auth/password-reset/confirm")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(passwordResetConfirmRequest(resetTokenRef.get(), "ResetPass1!"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.completed").value(true));
+
+		UserAccount reloadedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		assertThat(reloadedUser.getLocked()).isTrue();
+		assertThat(reloadedUser.getActive()).isFalse();
 	}
 
 	@Test
@@ -1620,6 +1857,25 @@ class AuthControllerTests {
 		return request;
 	}
 
+	private Map<String, String> passwordResetRequest(String email) {
+		Map<String, String> request = new LinkedHashMap<>();
+		request.put("email", email);
+		return request;
+	}
+
+	private Map<String, String> passwordResetValidateRequest(String token) {
+		Map<String, String> request = new LinkedHashMap<>();
+		request.put("token", token);
+		return request;
+	}
+
+	private Map<String, String> passwordResetConfirmRequest(String token, String newPassword) {
+		Map<String, String> request = new LinkedHashMap<>();
+		request.put("token", token);
+		request.put("newPassword", newPassword);
+		return request;
+	}
+
 	private UserAccount saveUser(String email, String password, boolean active, boolean locked, boolean withPasswordHash) {
 		return saveUser(email, password, active, locked, withPasswordHash, EMPLOYEE_USER_TYPE_ID, authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(), false, false, false);
 	}
@@ -1777,6 +2033,23 @@ class AuthControllerTests {
 		int lastIndex = characters.length - 1;
 		characters[lastIndex] = characters[lastIndex] == '9' ? '0' : (char) (characters[lastIndex] + 1);
 		return new String(characters);
+	}
+
+	private String extractTokenFromResetUrl(String resetUrl) {
+		String marker = "token=";
+		int tokenIndex = resetUrl.indexOf(marker);
+		if (tokenIndex < 0) {
+			return "";
+		}
+		return resetUrl.substring(tokenIndex + marker.length());
+	}
+
+	private String capturedResetUrl() {
+		return mockingDetails(mfaEmailSender).getInvocations().stream()
+				.filter(invocation -> "sendPasswordResetEmail".equals(invocation.getMethod().getName()))
+				.map(invocation -> invocation.getArgument(1, String.class))
+				.reduce((first, second) -> second)
+				.orElse("");
 	}
 
 	private String issueToken(UserAccount userAccount) {

@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.43
+Versione: 3.44
 Ultimo aggiornamento: 2026-05-23
 Stato: In avanzamento
 
@@ -208,6 +208,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-071.5` completato cross-stack: localizzate le label di `document_types`, `payroll_document_types` e delle master data tenant-scoped selezionate con fallback UI `lingua corrente -> name -> code`, aggiornate API/DTO e lookup, e raffinata la form admin documenti su campi obbligatori, blocco submit e messaggi di validazione payroll/file.
 - `TASK-071.6` completato cross-stack: delete fisica admin documenti con endpoint `DELETE /api/admin/documents/{documentId}`, cleanup storage post-flush, blocco applicativo `409` su riferimenti disciplinari, azione `Elimina definitivamente` in lista/dettaglio, i18n `it/fr/en` e test reali backend/frontend/build verdi.
 - `TASK-072 - Uniform RBAC frontend visibility and access-denied UX` completato.
+- `TASK-074 - Password Recovery Flow` completato cross-stack con token reset hash-only monouso a scadenza, endpoint pubblici `/api/auth/password-reset/*`, email localizzata `it/fr/en`, UI login/request/reset password e test backend/frontend/build verdi.
 - Prossimo passo operativo: `TASK-073 - Standard Detail View Card Layout`.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
@@ -529,6 +530,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.44 | 2026-05-23 | `TASK-074 - Password Recovery Flow` completato cross-stack: endpoint pubblici `/api/auth/password-reset/*` con risposta generica anti-enumeration, token reset random hash-only monouso a scadenza con invalidazione post-consumo, email reset localizzata `it/fr/en` riusando la pipeline SMTP esistente, UI login/request/reset password e test backend/frontend/build eseguiti con esito positivo. |
 | 3.43 | 2026-05-23 | `TASK-072` segnato completato nel flusso roadmap, aggiunti i nuovi backlog futuri `TASK-073 - Standard Detail View Card Layout` e `TASK-074 - Password Recovery Flow`, rinumerati i task top-level successivi da `TASK-073`..`TASK-082` a `TASK-075`..`TASK-084` e riallineati i riferimenti attivi di fasi e sequenze future. |
 | 3.42 | 2026-05-23 | Inserito come prossimo passo operativo `TASK-072 - Uniform RBAC frontend visibility and access-denied UX`, rinumerati i task top-level successivi da `TASK-072`..`TASK-081` a `TASK-073`..`TASK-082` e riallineati i riferimenti attivi di backlog, fasi e sequenze future. |
 | 3.41 | 2026-05-23 | `TASK-071.6 - HR documents physical deletion` completato cross-stack: aggiunti endpoint/backend storage cleanup con blocco applicativo `409` sui documenti referenziati, azione admin `Elimina definitivamente` in lista/dettaglio, i18n `it/fr/en`, test reali backend/frontend/build eseguiti e prossimo passo operativo spostato a `TASK-072`. |

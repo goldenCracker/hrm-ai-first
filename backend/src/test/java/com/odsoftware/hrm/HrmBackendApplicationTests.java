@@ -397,7 +397,8 @@ class HrmBackendApplicationTests {
 						"MFA_FAILURE",
 						"MFA_CHALLENGE_EXPIRED",
 						"MFA_CHALLENGE_CONSUMED_REUSE_ATTEMPT",
-						"LOGIN_ATTEMPTS_LIMIT_REACHED");
+						"LOGIN_ATTEMPTS_LIMIT_REACHED",
+						"PASSWORD_RESET");
 		assertThat(disciplinaryActionTypeRepository.count()).isEqualTo(3);
 		assertThat(smtpEncryptionTypeRepository.count()).isEqualTo(3);
 		assertThat(roleRepository.findAll())

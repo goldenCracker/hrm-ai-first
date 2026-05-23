@@ -13,6 +13,32 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface PasswordResetRequestPayload {
+  email: string;
+}
+
+export interface PasswordResetRequestResponse {
+  accepted: boolean;
+}
+
+export interface PasswordResetTokenValidationPayload {
+  token: string;
+}
+
+export interface PasswordResetTokenValidationResponse {
+  valid: boolean;
+  expiresAt: string | null;
+}
+
+export interface PasswordResetConfirmPayload {
+  token: string;
+  newPassword: string;
+}
+
+export interface PasswordResetConfirmResponse {
+  completed: boolean;
+}
+
 export type AuthenticationStatus = 'AUTHENTICATED' | 'MFA_REQUIRED';
 
 export type MfaMethod = 'EMAIL_OTP' | 'TOTP';

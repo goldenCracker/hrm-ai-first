@@ -40,6 +40,7 @@ import java.util.UUID;
 @EnableConfigurationProperties({
 		JwtProperties.class,
 		LoginSecurityProperties.class,
+		PasswordRecoveryProperties.class,
 		MfaProperties.class,
 		MfaEmailOtpProperties.class,
 		MfaTotpProperties.class,
@@ -68,6 +69,9 @@ public class SecurityConfig {
 				.authorizeHttpRequests(authorize -> authorize
 						.requestMatchers(
 								"/api/auth/login",
+								"/api/auth/password-reset/request",
+								"/api/auth/password-reset/validate",
+								"/api/auth/password-reset/confirm",
 								"/api/auth/mfa/email/verify",
 								"/api/auth/mfa/email/resend",
 								"/api/auth/mfa/select",

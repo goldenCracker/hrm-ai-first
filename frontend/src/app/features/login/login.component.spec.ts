@@ -451,6 +451,15 @@ describe('LoginComponent', () => {
     expect(footer.getAttribute('aria-label')).toBe('Login legal links navigation');
     expect(nav.getAttribute('aria-label')).toBe('Legal links');
   });
+
+  it('renders forgot-password link to password recovery route', async () => {
+    const fixture = await createLoginFixture(createAuthServiceMock());
+    fixture.detectChanges();
+
+    const link = fixture.nativeElement.querySelector('.login-forgot-password') as HTMLAnchorElement;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toContain('/password-recovery');
+  });
 });
 
 async function createLoginFixture(authService = createAuthServiceMock()) {

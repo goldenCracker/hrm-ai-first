@@ -372,6 +372,40 @@ describe('AuthService', () => {
     request.flush({ ...mfaStatusResponse, trustedDeviceCount: 0 });
   });
 
+  it('requests password reset with generic payload', () => {
+    const authService = TestBed.inject(AuthService);
+
+    authService.requestPasswordReset('user@example.com').subscribe((response) => {
+      expect(response.accepted).toBe(true);
+    });
+
+    const request = httpTestingController.expectOne('/api/auth/password-reset/request');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ email: 'user@example.com' });
+    request.flush({ accepted: true });
+  });
+
+  it('validates and confirms password reset token', () => {
+    const authService = TestBed.inject(AuthService);
+
+    authService.validatePasswordResetToken('token-123').subscribe((response) => {
+      expect(response.valid).toBe(true);
+    });
+    authService.confirmPasswordReset('token-123', 'ResetPass1!').subscribe((response) => {
+      expect(response.completed).toBe(true);
+    });
+
+    const validateRequest = httpTestingController.expectOne('/api/auth/password-reset/validate');
+    expect(validateRequest.request.method).toBe('POST');
+    expect(validateRequest.request.body).toEqual({ token: 'token-123' });
+    validateRequest.flush({ valid: true, expiresAt: '2026-05-21T10:30:00Z' });
+
+    const confirmRequest = httpTestingController.expectOne('/api/auth/password-reset/confirm');
+    expect(confirmRequest.request.method).toBe('POST');
+    expect(confirmRequest.request.body).toEqual({ token: 'token-123', newPassword: 'ResetPass1!' });
+    confirmRequest.flush({ completed: true });
+  });
+
   it('calls backend logout without mutating local state by itself', () => {
     const authService = TestBed.inject(AuthService);
 

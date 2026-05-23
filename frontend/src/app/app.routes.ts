@@ -5,6 +5,8 @@ import { permissionGuard } from './core/authorization/permission.guard';
 import { AccessDeniedComponent } from './features/access-denied/access-denied.component';
 import { HomeComponent } from './features/home/home.component';
 import { LoginComponent } from './features/login/login.component';
+import { PasswordRecoveryRequestComponent } from './features/password-recovery/password-recovery-request.component';
+import { PasswordRecoveryResetComponent } from './features/password-recovery/password-recovery-reset.component';
 import { CompanyProfileAdministrationComponent } from './features/company-profile-administration/company-profile-administration.component';
 import { CompanyProfileAdministrationDetailComponent } from './features/company-profile-administration/company-profile-administration-detail.component';
 import { CompanyProfileAdministrationFormComponent } from './features/company-profile-administration/company-profile-administration-form.component';
@@ -42,6 +44,14 @@ export const routes: Routes = [
     path: 'login',
     component: LoginComponent,
     canActivate: [loginRedirectGuard]
+  },
+  {
+    path: 'password-recovery',
+    component: PasswordRecoveryRequestComponent
+  },
+  {
+    path: 'reset-password',
+    component: PasswordRecoveryResetComponent
   },
   {
     path: '',

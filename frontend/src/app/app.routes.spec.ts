@@ -4,6 +4,8 @@ import { routes } from './app.routes';
 import { AccessDeniedComponent } from './features/access-denied/access-denied.component';
 import { LeaveRequestAbsenceOverviewComponent } from './features/leave-request-administration/leave-request-absence-overview.component';
 import { LeaveRequestAdministrationDetailComponent } from './features/leave-request-administration/leave-request-administration-detail.component';
+import { PasswordRecoveryRequestComponent } from './features/password-recovery/password-recovery-request.component';
+import { PasswordRecoveryResetComponent } from './features/password-recovery/password-recovery-reset.component';
 
 describe('app routes', () => {
   it('registers device administration routes with device permissions', () => {
@@ -142,6 +144,16 @@ describe('app routes', () => {
       permissionModule: 'my-documents',
       requiredAction: 'view'
     });
+  });
+
+  it('registers public password recovery routes', () => {
+    const passwordRecoveryRoute = findRoute(routes, 'password-recovery');
+    const resetPasswordRoute = findRoute(routes, 'reset-password');
+
+    expect(passwordRecoveryRoute?.component).toBe(PasswordRecoveryRequestComponent);
+    expect(passwordRecoveryRoute?.canActivate).toBeUndefined();
+    expect(resetPasswordRoute?.component).toBe(PasswordRecoveryResetComponent);
+    expect(resetPasswordRoute?.canActivate).toBeUndefined();
   });
 });
 
