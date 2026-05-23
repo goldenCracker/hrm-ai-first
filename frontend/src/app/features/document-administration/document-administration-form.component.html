@@ -1,0 +1,140 @@
+<section class="kt-container-fixed py-4 document-administration-form-page" aria-labelledby="document-administration-form-title">
+  <div class="document-administration-form-layout">
+    <header class="document-administration-form-page-header">
+      <div class="document-administration-form-heading">
+        <span class="document-administration-form-eyebrow">{{ i18n.t('nav.hrOperations') }}</span>
+        <h1 id="document-administration-form-title" class="text-xl font-semibold text-mono">{{ title() }}</h1>
+        <p class="document-administration-form-subtitle">{{ subtitle() }}</p>
+      </div>
+    </header>
+
+    <app-detail-action-bar
+      [ariaLabel]="i18n.t('documentAdministration.actions.toolbar')"
+      [backLabel]="i18n.t('employeeAdministration.form.actions.cancel')"
+      [backDisabled]="loading() || saving()"
+      [secondaryActions]="secondaryActions()"
+      [primaryAction]="primaryAction()"
+      (backPressed)="navigateBack()"
+      (actionPressed)="handleAction($event)" />
+
+    @if (loading()) {
+      <section class="kt-card document-administration-form-state" role="status" aria-live="polite">
+        <p>{{ i18n.t('documentAdministration.form.loading') }}</p>
+      </section>
+    } @else if (hasError()) {
+      <section class="kt-card document-administration-form-state document-administration-form-state-error" role="alert">
+        <p>{{ i18n.t('documentAdministration.form.errors.load') }}</p>
+      </section>
+    } @else {
+      <form class="document-administration-form-grid" [formGroup]="form" (ngSubmit)="$event.preventDefault()">
+        <section class="kt-card document-administration-form-card" aria-labelledby="document-administration-form-general">
+          <h2 id="document-administration-form-general" class="document-administration-form-card-title">
+            {{ i18n.t('documentAdministration.detail.sections.assignment') }}
+          </h2>
+
+          @if (mode() === 'create') {
+            <app-lookup-select
+              formControlName="employeeId"
+              [label]="i18n.t('documentAdministration.upload.employee')"
+              [labelRequired]="true"
+              [required]="true"
+              [placeholder]="i18n.t('documentAdministration.upload.placeholders.employee')"
+              [options]="employeeLookupOptions()"
+              [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+              [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+              [errorText]="fieldHasError('employeeId') ? i18n.t(fieldErrorKey('employeeId')) : ''" />
+          } @else {
+            <div class="document-administration-form-readonly-field">
+              <span class="document-administration-form-readonly-label">{{ i18n.t('documentAdministration.upload.employee') }}</span>
+              <div class="document-administration-form-readonly">{{ currentEmployeeLabel() }}</div>
+            </div>
+          }
+
+          <app-lookup-select
+            formControlName="documentTypeId"
+            [label]="i18n.t('documentAdministration.upload.documentType')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('documentAdministration.upload.placeholders.documentType')"
+            [options]="documentTypeLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="fieldHasError('documentTypeId') ? i18n.t(fieldErrorKey('documentTypeId')) : ''"
+            [helpText]="selectedDocumentTypeDefaultsLabel()" />
+
+          <app-input
+            formControlName="title"
+            [label]="i18n.t('documentAdministration.upload.titleLabel')"
+            [placeholder]="i18n.t('documentAdministration.upload.placeholders.title')"
+            [errorText]="fieldHasError('title') ? i18n.t(fieldErrorKey('title')) : ''" />
+
+          @if (mode() === 'create') {
+            <label class="document-administration-form-file-field">
+              <span class="document-administration-form-file-label">{{ i18n.t('documentAdministration.upload.file') }}</span>
+              <input
+                class="kt-input"
+                type="file"
+                accept="application/pdf,.pdf"
+                (change)="updateSelectedFile($event)" />
+              <small class="document-administration-form-hint">{{ selectedFileName() }}</small>
+              @if (submitted() && selectedFile() === null) {
+                <small class="document-administration-form-error">{{ i18n.t('documentAdministration.form.errors.fileRequired') }}</small>
+              }
+            </label>
+          } @else {
+            <div class="document-administration-form-readonly-field">
+              <span class="document-administration-form-readonly-label">{{ i18n.t('documentAdministration.fields.filename') }}</span>
+              <div class="document-administration-form-readonly">
+                {{ document()?.originalFilename || i18n.t('documentAdministration.values.notAvailable') }}
+              </div>
+            </div>
+          }
+        </section>
+
+        <section class="kt-card document-administration-form-card" aria-labelledby="document-administration-form-publication">
+          <h2 id="document-administration-form-publication" class="document-administration-form-card-title">
+            {{ i18n.t('documentAdministration.detail.sections.publication') }}
+          </h2>
+
+          <app-checkbox
+            formControlName="employeeVisible"
+            [label]="i18n.t('documentAdministration.upload.employeeVisible')" />
+
+          <app-checkbox
+            formControlName="downloadable"
+            [label]="i18n.t('documentAdministration.upload.downloadable')" />
+        </section>
+
+        <section class="kt-card document-administration-form-card" aria-labelledby="document-administration-form-payroll">
+          <h2 id="document-administration-form-payroll" class="document-administration-form-card-title">
+            {{ i18n.t('documentAdministration.detail.sections.payroll') }}
+          </h2>
+
+          <app-lookup-select
+            formControlName="payrollDocumentTypeId"
+            [label]="i18n.t('documentAdministration.upload.payrollDocumentType')"
+            [placeholder]="i18n.t('documentAdministration.upload.placeholders.payrollDocumentType')"
+            [options]="payrollDocumentTypeLookupOptions()"
+            [clearable]="true"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder" />
+
+          <app-input
+            formControlName="periodYear"
+            type="number"
+            [label]="i18n.t('documentAdministration.upload.periodYear')"
+            [placeholder]="i18n.t('documentAdministration.upload.placeholders.periodYear')" />
+
+          <app-lookup-select
+            formControlName="periodMonth"
+            [label]="i18n.t('documentAdministration.upload.periodMonth')"
+            [placeholder]="i18n.t('documentAdministration.upload.placeholders.periodMonth')"
+            [options]="monthLookupOptions()"
+            [clearable]="true"
+            [closedLabelBuilder]="monthLookupClosedLabelBuilder"
+            [optionLabelBuilder]="monthLookupOptionLabelBuilder" />
+        </section>
+      </form>
+    }
+  </div>
+</section>

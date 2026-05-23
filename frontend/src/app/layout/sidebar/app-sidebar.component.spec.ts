@@ -30,6 +30,7 @@ describe('AppSidebarComponent', () => {
                 'TENANT.MASTER_DATA.READ',
                 'TENANT.DEVICE.READ',
                 'TENANT.LEAVE_REQUEST.READ',
+                'TENANT.MY_DOCUMENT.READ',
                 'TENANT.PAYROLL_DOCUMENT.READ',
                 'TENANT.HOLIDAY_CALENDAR.READ',
                 'PLATFORM.TENANT.READ',
@@ -55,6 +56,7 @@ describe('AppSidebarComponent', () => {
           {
             path: 'admin',
             children: [
+              { path: 'documents', component: DummyRouteComponent },
               { path: 'devices', component: DummyRouteComponent },
               { path: 'leave-requests', component: DummyRouteComponent },
               { path: 'leave-requests/overview', component: DummyRouteComponent },
@@ -96,6 +98,7 @@ describe('AppSidebarComponent', () => {
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/security"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/documents"]')).toBeTruthy();
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/documents"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/devices"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/leave-requests/overview"]')).toBeTruthy();
@@ -131,7 +134,7 @@ describe('AppSidebarComponent', () => {
 
     const textContent = fixture.nativeElement.textContent as string;
     expect(textContent).toContain('Richieste ferie e permessi');
-    expect(textContent).not.toContain('Documenti paga');
+    expect(textContent).not.toContain('Documenti HR');
   });
 
   it('collapses the sidebar while keeping the home route available', () => {
@@ -209,6 +212,7 @@ describe('AppSidebarComponent', () => {
           {
             path: 'admin',
             children: [
+              { path: 'documents', component: DummyRouteComponent },
               { path: 'devices', component: DummyRouteComponent },
               { path: 'leave-requests', component: DummyRouteComponent },
               { path: 'leave-requests/overview', component: DummyRouteComponent },

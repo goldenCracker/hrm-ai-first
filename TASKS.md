@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.31
+Versione: 3.34
 Ultimo aggiornamento: 2026-05-22
 Stato: In avanzamento
 
@@ -7591,13 +7591,13 @@ Scope:
 
 #### TASK-071.4 - HR document administration foundation
 
-Stato: TODO
+Stato: DONE
 
-Tipo: Backend/Frontend, da rifinire
+Tipo: Backend / Frontend
 
 Obiettivo:
 
-Definire e implementare progressivamente la foundation amministrativa HR per caricamento, pubblicazione e gestione visibilita/scaricabilita dei documenti.
+Introdurre la foundation amministrativa HR per upload singolo PDF, pubblicazione e gestione autoritativa della visibilita/scaricabilita dei documenti dipendente.
 
 Scope:
 
@@ -7607,6 +7607,76 @@ Scope:
 - ritiro pubblicazione;
 - gestione `employee_visible` / `downloadable`;
 - filtri HR.
+
+Implementazione completata:
+
+- backend admin `/api/admin/documents` con lista filtrata/paginata, upload PDF singolo, publish/unpublish, update access flags e download HR tenant-aware;
+- backend self-service `/api/my/documents` con lista/download autoritativi solo per documenti `PUBLISHED`, `employeeVisible=true` e `downloadable=true` per il download;
+- validazioni upload PDF (`file` obbligatorio, `employeeId` obbligatorio, `documentTypeId` obbligatorio, controllo estensione/content-type/header PDF, tenant scope enforcement);
+- storage locale foundation riusando il perimetro MVP senza S3/MinIO;
+- frontend admin `/admin/documents` riallineato allo standard lista + pagine dedicate `/admin/documents/new`, `/admin/documents/:id` e `/admin/documents/:id/edit`, con filtri HR, upload singolo PDF, dettaglio e modifica metadati/visibilita/scaricabilita;
+- frontend employee `My Documents` riallineato alle nuove API `/api/my/documents` con download governato dal backend;
+- follow-up RBAC/UI completato: separato il permesso self-service `TENANT.MY_DOCUMENT.READ` dal modulo HR/admin `TENANT.PAYROLL_DOCUMENT.*`, matrice ruoli aggiornata con riga distinta `I miei documenti`, bootstrap `DevSelfServiceEmployeeBootstrap` riallineato e UI admin documenti standardizzata su lista/dettaglio/form dedicati.
+- follow-up hardening completato: visibilita self-service confermata su chain backend autoritativa (`employee`, `tenant`, `PUBLISHED`, `employeeVisible`, `downloadable`) e flusso admin upload/create riallineato ai default di `DocumentType` invece di sovrascriverli implicitamente da UI;
+- `DocumentType` master data completato end-to-end: campi `documentArea`, `employeeVisibleDefault`, `downloadableDefault`, `systemDefault` e `sortOrder` esposti nei DTO/backend service e nella UI master data, con protezione dei record seed `systemDefault` su disable/delete fisico e ordinamento coerente;
+- form/detail admin documenti riallineati ai componenti shared e allo standard visuale delle altre aree admin (`app-input`, `app-lookup-select`, `app-checkbox`, `app-detail-action-bar`, card/detail layout coerente).
+
+Test eseguiti:
+
+- `cd backend && .\mvnw.cmd test`
+- `cd frontend && npm.cmd run build`
+- `cd frontend && npm.cmd test`
+
+Esito:
+
+- test backend completi passati;
+- build frontend passata con warning preesistenti di budget/CommonJS non introdotti da questo task;
+- test frontend passati.
+
+#### TASK-071.5 - Localized master data labels and document UI refinements
+
+Stato: TODO
+
+Tipo: Backend + Frontend
+
+Obiettivo:
+
+Introdurre una gestione coerente delle label localizzate `it/fr/en` per i tipi documento e per le master data visibili in UI, evitando la visualizzazione di valori tecnici o inglesi non tradotti.
+
+Scope:
+
+- aggiungere/normalizzare campi localizzati:
+  - `name_it`;
+  - `name_fr`;
+  - `name_en`;
+- applicare almeno a:
+  - `document_types`;
+  - `payroll_document_types`;
+- valutare estensione ad altre master data esposte in UI:
+  - `leave_request_types`;
+  - `employment_statuses`;
+  - `contract_types`;
+  - `departments`;
+  - `job_titles`;
+  - `work_modes`;
+  - `device_types`;
+  - `device_statuses`;
+  - `company_profile_types`;
+- aggiornare DTO/API per esporre label localizzate;
+- aggiornare frontend per mostrare la label in base alla lingua corrente;
+- fallback frontend/backend:
+  1. label lingua corrente;
+  2. `name`;
+  3. `code`;
+- piccoli refinement UI emersi da TASK-071.4 / TASK-071.3;
+- i18n `it/fr/en`;
+- test backend/frontend.
+
+Fuori scope:
+
+- non cambiare il modello documentale principale di TASK-071.4;
+- non introdurre un sistema generico complesso di traduzioni runtime;
+- non creare nuove funzionalità HR fuori dal dominio documenti/master data.
 
 ### TASK-072 - UI disciplinary governance
 
@@ -7744,6 +7814,9 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.35 | 2026-05-23 | Follow-up hardening `TASK-071.4` completato: riallineati i default `DocumentType` nel flusso admin upload/create, completata l esposizione master data `DocumentType` con campi area/default/system/sort-order e protezioni seed, uniformate create/edit/view documenti ai componenti shared e al layout standard detail; test reali backend/frontend/build rieseguiti con esito positivo. |
+| 3.34 | 2026-05-22 | Follow-up `TASK-071.4` completato: introdotto il permesso self-service separato `TENANT.MY_DOCUMENT.READ` con migration `V56`, matrice ruoli aggiornata con modulo distinto `I miei documenti`, bootstrap employee seed riallineato e UI admin documenti riorganizzata su lista `/admin/documents` + pagine dedicate `new/detail/edit`, con test backend/frontend/build rieseguiti con esito positivo. |
+| 3.32 | 2026-05-22 | `TASK-071.4 - HR document administration foundation` completato cross-stack: API admin `/api/admin/documents` per lista/upload/publish/unpublish/access/download, nuove API self-service `/api/my/documents`, enforcement backend su pubblicazione/visibilita/download/tenant scope, UI admin documenti dipendenti con filtri e upload singolo PDF, `My Documents` riallineato alle nuove API, i18n `it/fr/en` e test reali backend/frontend/build eseguiti con esito positivo. |
 | 3.31 | 2026-05-22 | `TASK-071.3 - Employee My Documents UI foundation` completato frontend-only: aggiunte route e sidebar `I miei documenti`, pagina read-only dipendente con filtri anno/mese/tipo (`documentType.code/name`), lista documenti, fallback PDF non disponibile con i18n `it/fr/en`, test/build frontend eseguiti con esito positivo e nessuna modifica backend/security. |
 | 3.30 | 2026-05-22 | `TASK-071.2 - Backend document model foundation` completato backend-only: introdotte migration `V54` con rename `payroll_documents -> documents`, dettaglio payroll 1:1, `payroll_document_types`, seed documentali foundation, refactor JPA/repository/service per `EmployeeDocument` e test backend Maven completi eseguiti con successo. |
 | 3.29 | 2026-05-22 | `TASK-071` riallineato dal precedente backlog payroll-only a `My Documents foundation`: aggiunti i subtask `TASK-071.1` analisi documentale, `TASK-071.2` backend model foundation, `TASK-071.3` UI dipendente read-only e `TASK-071.4` amministrazione documenti HR, senza modifiche applicative. |

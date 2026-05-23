@@ -55,6 +55,7 @@ public class DevSelfServiceEmployeeBootstrap implements ApplicationRunner {
 	private static final String DEV_EMPLOYEE_FIRST_NAME = "Dev";
 	private static final String DEV_EMPLOYEE_LAST_NAME = "Employee";
 	private static final List<String> REQUIRED_PERMISSION_CODES = List.of(
+			"TENANT.MY_DOCUMENT.READ",
 			"TENANT.LEAVE_REQUEST.READ",
 			"TENANT.LEAVE_REQUEST.CREATE",
 			"TENANT.LEAVE_REQUEST.UPDATE",
@@ -156,7 +157,7 @@ public class DevSelfServiceEmployeeBootstrap implements ApplicationRunner {
 		return roleRepository.findByTenantIdAndCode(FOUNDATION_TENANT_ID, DEV_SELF_SERVICE_ROLE_CODE)
 				.map(existingRole -> {
 					existingRole.setName(DEV_SELF_SERVICE_ROLE_NAME);
-					existingRole.setDescription("Minimal dev self-service leave-request role");
+					existingRole.setDescription("Minimal dev self-service employee role");
 					existingRole.setSystemRole(false);
 					existingRole.setActive(true);
 					return roleRepository.saveAndFlush(existingRole);
@@ -166,7 +167,7 @@ public class DevSelfServiceEmployeeBootstrap implements ApplicationRunner {
 					role.setTenantId(FOUNDATION_TENANT_ID);
 					role.setCode(DEV_SELF_SERVICE_ROLE_CODE);
 					role.setName(DEV_SELF_SERVICE_ROLE_NAME);
-					role.setDescription("Minimal dev self-service leave-request role");
+					role.setDescription("Minimal dev self-service employee role");
 					role.setSystemRole(false);
 					role.setActive(true);
 					return roleRepository.saveAndFlush(role);

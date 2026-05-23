@@ -20,6 +20,7 @@ import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.device.Device;
 import com.odsoftware.hrm.entity.document.EmployeeDocument;
 import com.odsoftware.hrm.entity.document.EmployeeDocumentPayrollDetail;
+import com.odsoftware.hrm.entity.document.EmployeeDocumentStatus;
 import com.odsoftware.hrm.entity.disciplinary.EmployeeDisciplinaryAction;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
@@ -67,6 +68,7 @@ public class CoreHrReadService {
 	private final EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository;
 	private final BusinessDayService businessDayService;
 	private final CurrentCallerService currentCallerService;
+	private final SelfServiceContextService selfServiceContextService;
 
 	public CoreHrReadService(
 			EmployeeRepository employeeRepository,
@@ -78,7 +80,8 @@ public class CoreHrReadService {
 			AuditLogRepository auditLogRepository,
 			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
 			BusinessDayService businessDayService,
-			CurrentCallerService currentCallerService) {
+			CurrentCallerService currentCallerService,
+			SelfServiceContextService selfServiceContextService) {
 		this.employeeRepository = employeeRepository;
 		this.contractRepository = contractRepository;
 		this.deviceRepository = deviceRepository;
@@ -89,6 +92,7 @@ public class CoreHrReadService {
 		this.employeeDisciplinaryActionRepository = employeeDisciplinaryActionRepository;
 		this.businessDayService = businessDayService;
 		this.currentCallerService = currentCallerService;
+		this.selfServiceContextService = selfServiceContextService;
 	}
 
 	public EmployeeDetailResponse findEmployeeById(UUID id) {
@@ -125,15 +129,23 @@ public class CoreHrReadService {
 	}
 
 	public List<PayrollDocumentResponse> findPayrollDocuments() {
-		UUID tenantId = currentCallerService.requireCurrentCaller().tenantId();
-		return employeeDocumentRepository.findPayrollDocumentsByTenantId(tenantId).stream()
+		SelfServiceContextService.SelfServiceContext context = selfServiceContextService.requireCurrentEmployeeContext();
+		return employeeDocumentRepository.findVisibleEmployeeDocuments(
+						context.tenantId(),
+						context.employee().getId(),
+						EmployeeDocumentStatus.PUBLISHED)
+				.stream()
 				.map(this::toPayrollDocumentResponse)
 				.toList();
 	}
 
 	public PayrollDocumentResponse findPayrollDocumentById(UUID id) {
-		UUID tenantId = currentCallerService.requireCurrentCaller().tenantId();
-		return employeeDocumentRepository.findPayrollDocumentByIdAndTenantId(id, tenantId)
+		SelfServiceContextService.SelfServiceContext context = selfServiceContextService.requireCurrentEmployeeContext();
+		return employeeDocumentRepository.findVisibleEmployeeDocumentById(
+						id,
+						context.tenantId(),
+						context.employee().getId(),
+						EmployeeDocumentStatus.PUBLISHED)
 				.map(this::toPayrollDocumentResponse)
 				.orElseThrow(() -> new ResourceNotFoundException("Payroll document not found: " + id));
 	}

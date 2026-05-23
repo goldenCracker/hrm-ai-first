@@ -65,6 +65,7 @@ export type RolePermissionResourceCode =
   | 'EMPLOYEE'
   | 'CONTRACT'
   | 'DEVICE'
+  | 'MY_DOCUMENT'
   | 'PAYROLL_DOCUMENT'
   | 'LEAVE_REQUEST';
 export type RolePermissionActionCode = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'MANAGE';

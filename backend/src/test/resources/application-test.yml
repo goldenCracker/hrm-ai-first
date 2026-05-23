@@ -1,0 +1,3 @@
+hrm:
+  documents:
+    storage-root: ./target/test-documents

@@ -1,0 +1,154 @@
+<section class="kt-container-fixed py-4 document-administration-page" aria-labelledby="document-administration-title">
+  <div class="document-administration-layout">
+    <header class="document-administration-header">
+      <div class="document-administration-heading">
+        <span class="document-administration-eyebrow">{{ i18n.t('nav.hrOperations') }}</span>
+        <h1 id="document-administration-title" class="document-administration-title text-xl font-semibold text-mono">
+          {{ i18n.t('documentAdministration.title') }}
+        </h1>
+        <p class="document-administration-subtitle">{{ i18n.t('documentAdministration.subtitle') }}</p>
+      </div>
+
+      @if (modulePermissions().canCreate) {
+        <div class="document-administration-page-actions" role="group" [attr.aria-label]="i18n.t('documentAdministration.actions.toolbar')">
+          <app-button
+            variant="primary"
+            size="sm"
+            icon="ki-filled ki-plus"
+            [label]="i18n.t('documentAdministration.actions.create')"
+            [disabled]="loading()"
+            (pressed)="createDocument()" />
+        </div>
+      }
+    </header>
+
+    <section class="kt-card document-administration-list-card" aria-labelledby="document-administration-list-title">
+      <div class="document-administration-list-toolbar">
+        <div class="document-administration-list-heading">
+          <h2 id="document-administration-list-title" class="document-administration-list-title">
+            {{ i18n.t('documentAdministration.list.title') }}
+          </h2>
+          <div class="document-administration-list-meta-row">
+            <p class="document-administration-list-meta">{{ i18n.t('documentAdministration.list.subtitle') }}</p>
+            <span class="document-administration-record-count">
+              {{ pageData().totalElements }} {{ i18n.t('dataTable.pagination.results') }}
+            </span>
+          </div>
+        </div>
+
+        <label class="document-administration-search">
+          <span class="document-administration-search-label">{{ i18n.t('documentAdministration.searchLabel') }}</span>
+          <input
+            class="kt-input document-administration-search-input"
+            type="search"
+            [disabled]="loading()"
+            [value]="searchInput()"
+            [placeholder]="i18n.t('documentAdministration.searchPlaceholder')"
+            (input)="updateSearch($event)" />
+        </label>
+      </div>
+
+      <app-filter-panel [activeFilterCount]="activeFilterCount()" [disabled]="loading()">
+        <div class="document-administration-filters-panel">
+          <div class="document-administration-filters">
+            <label class="document-administration-field">
+              <span>{{ i18n.t('documentAdministration.filters.employee') }}</span>
+              <select class="kt-input" [value]="employeeFilter()" (change)="updateEmployeeFilter($event)">
+                <option value="">{{ i18n.t('documentAdministration.filters.placeholders.employee') }}</option>
+                @for (employee of formOptions().employees; track employee.id) {
+                  <option [value]="employee.id">{{ employeeOptionLabel(employee.id) }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="document-administration-field">
+              <span>{{ i18n.t('documentAdministration.filters.documentType') }}</span>
+              <select class="kt-input" [value]="documentTypeFilter()" (change)="updateDocumentTypeFilter($event)">
+                <option value="">{{ i18n.t('documentAdministration.filters.placeholders.documentType') }}</option>
+                @for (documentType of formOptions().documentTypes; track documentType.id) {
+                  <option [value]="documentType.id">{{ referenceOptionLabel(documentType.id, formOptions().documentTypes) }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="document-administration-field">
+              <span>{{ i18n.t('documentAdministration.filters.status') }}</span>
+              <select class="kt-input" [value]="statusFilter()" (change)="updateStatusFilter($event)">
+                <option value="">{{ i18n.t('documentAdministration.filters.placeholders.status') }}</option>
+                <option value="DRAFT">{{ i18n.t('documentAdministration.status.draft') }}</option>
+                <option value="PUBLISHED">{{ i18n.t('documentAdministration.status.published') }}</option>
+              </select>
+            </label>
+
+            <label class="document-administration-field">
+              <span>{{ i18n.t('documentAdministration.filters.employeeVisible') }}</span>
+              <select class="kt-input" [value]="employeeVisibleFilter()" (change)="updateEmployeeVisibleFilter($event)">
+                <option value="">{{ i18n.t('documentAdministration.filters.placeholders.boolean') }}</option>
+                <option value="true">{{ i18n.t('documentAdministration.values.yes') }}</option>
+                <option value="false">{{ i18n.t('documentAdministration.values.no') }}</option>
+              </select>
+            </label>
+
+            <label class="document-administration-field">
+              <span>{{ i18n.t('documentAdministration.filters.downloadable') }}</span>
+              <select class="kt-input" [value]="downloadableFilter()" (change)="updateDownloadableFilter($event)">
+                <option value="">{{ i18n.t('documentAdministration.filters.placeholders.boolean') }}</option>
+                <option value="true">{{ i18n.t('documentAdministration.values.yes') }}</option>
+                <option value="false">{{ i18n.t('documentAdministration.values.no') }}</option>
+              </select>
+            </label>
+
+            <label class="document-administration-field">
+              <span>{{ i18n.t('documentAdministration.filters.periodYear') }}</span>
+              <input
+                class="kt-input"
+                type="number"
+                [value]="periodYearFilter()"
+                [placeholder]="i18n.t('documentAdministration.filters.placeholders.periodYear')"
+                (input)="updatePeriodYearFilter($event)" />
+            </label>
+
+            <label class="document-administration-field">
+              <span>{{ i18n.t('documentAdministration.filters.periodMonth') }}</span>
+              <select class="kt-input" [value]="periodMonthFilter()" (change)="updatePeriodMonthFilter($event)">
+                <option value="">{{ i18n.t('documentAdministration.filters.placeholders.periodMonth') }}</option>
+                @for (monthOption of monthOptions; track monthOption.value) {
+                  <option [value]="monthOption.value">{{ monthOption.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          @if (activeFilterCount() > 0) {
+            <div class="document-administration-filter-actions">
+              <app-button
+                variant="outline"
+                size="sm"
+                icon="ki-filled ki-cross"
+                [label]="i18n.t('documentAdministration.filters.reset')"
+                [disabled]="loading()"
+                (pressed)="resetFilters()" />
+            </div>
+          }
+        </div>
+      </app-filter-panel>
+
+      <app-data-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [rowActions]="rowActions()"
+        [actionsColumnSticky]="'right'"
+        [pageData]="pageData()"
+        [pageSizeOptions]="pageSizeOptions"
+        [loading]="loading()"
+        [hasError]="hasError()"
+        [errorMessageKey]="'documentAdministration.errors.load'"
+        [emptyMessageKey]="tableEmptyMessageKey()"
+        (rowAction)="handleRowAction($event)"
+        (previousPage)="goToPreviousPage()"
+        (nextPage)="goToNextPage()"
+        (pageChange)="goToPage($event)"
+        (pageSizeChange)="updatePageSize($event)" />
+    </section>
+  </div>
+</section>

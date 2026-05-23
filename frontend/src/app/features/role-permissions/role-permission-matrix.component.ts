@@ -25,7 +25,7 @@ import { RolePermissionMatrixService } from './role-permission-matrix.service';
 
 const ROLE_PAGE_SIZE = 100;
 const PERMISSION_PAGE_SIZE = 100;
-const RESOURCE_ORDER: readonly RolePermissionResourceCode[] = ['MASTER_DATA', 'COMPANY_PROFILE', 'EMPLOYEE', 'USER', 'USER_MFA', 'ROLE', 'DEVICE', 'PAYROLL_DOCUMENT', 'LEAVE_REQUEST'];
+const RESOURCE_ORDER: readonly RolePermissionResourceCode[] = ['MASTER_DATA', 'COMPANY_PROFILE', 'EMPLOYEE', 'USER', 'USER_MFA', 'ROLE', 'DEVICE', 'MY_DOCUMENT', 'PAYROLL_DOCUMENT', 'LEAVE_REQUEST'];
 const VISIBLE_RESOURCES = new Set<RolePermissionResourceCode>(RESOURCE_ORDER);
 
 const MODULE_LABELS: Record<RolePermissionResourceCode, I18nKey> = {
@@ -39,6 +39,7 @@ const MODULE_LABELS: Record<RolePermissionResourceCode, I18nKey> = {
   EMPLOYEE: 'rolePermissions.modules.employee',
   CONTRACT: 'rolePermissions.modules.contract',
   DEVICE: 'rolePermissions.modules.device',
+  MY_DOCUMENT: 'rolePermissions.modules.myDocument',
   PAYROLL_DOCUMENT: 'rolePermissions.modules.payrollDocument',
   LEAVE_REQUEST: 'rolePermissions.modules.leaveRequest'
 };

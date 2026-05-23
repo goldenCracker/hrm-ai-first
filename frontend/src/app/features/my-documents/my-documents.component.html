@@ -152,17 +152,14 @@
                           size="sm"
                           icon="ki-filled ki-eye"
                           [label]="i18n.t('myDocuments.actions.openPdf')"
-                          [disabled]="true" />
+                          [disabled]="isDownloadDisabled(document)"
+                          (pressed)="openDocument(document)" />
                       </td>
                     </tr>
                   }
                 </tbody>
               </table>
             </div>
-
-            <p class="my-documents-note">
-              {{ i18n.t('myDocuments.pdf.unavailable') }}
-            </p>
           </div>
         }
       </section>

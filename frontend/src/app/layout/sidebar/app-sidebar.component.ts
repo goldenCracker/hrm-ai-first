@@ -57,7 +57,7 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
         id: 'personal-my-documents',
         titleKey: 'nav.myDocuments',
         route: '/my/documents',
-        permissionModule: 'payroll-documents'
+        permissionModule: 'my-documents'
       }
     ]
   },
@@ -68,7 +68,9 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
     children: [
       {
         id: 'hr-documents',
-        titleKey: 'nav.payrollDocuments'
+        titleKey: 'nav.payrollDocuments',
+        route: '/admin/documents',
+        permissionModule: 'payroll-documents'
       },
       {
         id: 'hr-leave',
@@ -536,6 +538,7 @@ export class AppSidebarComponent {
                 'devices',
                 'holiday-calendars',
                 'leave-requests',
+                'my-documents',
                 'payroll-documents'
               ] as const)
                 .filter((moduleId) => this.permissionSummaryService.hasAnyPermission(user, moduleId))

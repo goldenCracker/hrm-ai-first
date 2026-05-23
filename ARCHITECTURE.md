@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.10
+Versione: 1.11
 Ultimo aggiornamento: 2026-05-22
 Stato: Bozza
 
@@ -200,6 +200,7 @@ Regole:
 
 - Spring Security/JWT autentica l'utente e il backend applica enforcement autorizzativo reale con mapping esplicito endpoint/permesso e `default deny` sugli endpoint non mappati;
 - il naming futuro dei permessi deve restare coerente con il modello `SCOPE.RESOURCE.ACTION`, ad esempio `PLATFORM.TENANT.MANAGE`, `TENANT.MASTER_DATA.READ`, `TENANT.MASTER_DATA.CREATE`;
+- per il dominio documentale, la consultazione self-service `I miei documenti` usa una resource dedicata `MY_DOCUMENT` con permesso minimo `TENANT.MY_DOCUMENT.READ`, mentre l area HR/admin documenti resta protetta dalla resource `PAYROLL_DOCUMENT`;
 - le authority derivate dal token non sono trusted in modo statico: i permessi runtime devono essere ricalcolati dal backend usando i bridge e lo stato attivo dell'account;
 - tenant isolation deve essere verificata lato backend su ogni API tenant-scoped;
 - il backend non deve fidarsi della sola visibilita frontend;
@@ -270,6 +271,7 @@ La visibilita frontend e supporto UX, non sicurezza.
 Regole:
 
 - menu, route, bottoni e azioni devono essere mostrati, nascosti o disabilitati in base ai permessi disponibili;
+- la route/sidebar self-service `/my/documents` deve dipendere da `MY_DOCUMENT`, non dai permessi HR/admin `PAYROLL_DOCUMENT`;
 - quando manca `CREATE`, `UPDATE` o `DELETE`, la UI deve degradare in read-only o disabilitare l'azione con feedback chiaro;
 - la UI non deve mostrare funzioni cross-tenant a utenti tenant normali;
 - nessuna nuova UI amministrativa completa viene introdotta da questa decisione;

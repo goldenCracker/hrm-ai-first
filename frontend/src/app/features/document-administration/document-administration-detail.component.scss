@@ -1,0 +1,156 @@
+.document-administration-detail-page {
+  background: #f5f7fb;
+  border-radius: 1rem;
+  display: block;
+}
+
+.document-administration-detail-layout {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.document-administration-detail-page-header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.document-administration-detail-heading {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.document-administration-detail-eyebrow {
+  color: var(--color-primary, #203070);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.document-administration-detail-subtitle,
+.document-administration-detail-state,
+.document-administration-detail-card-subtitle {
+  color: var(--color-text-muted, #64748b);
+}
+
+.document-administration-detail-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.document-administration-detail-card {
+  align-content: start;
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  border-radius: 1rem;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.06);
+  display: grid;
+  overflow: hidden;
+}
+
+.document-administration-detail-card-header {
+  align-items: center;
+  border-bottom: 1px solid #e6edf5;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+}
+
+.document-administration-detail-card-heading {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.document-administration-detail-card-icon {
+  align-items: center;
+  background: #eef4ff;
+  border-radius: 0.8rem;
+  color: #2080f0;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 1rem;
+  height: 2.25rem;
+  justify-content: center;
+  width: 2.25rem;
+}
+
+.document-administration-detail-card-title {
+  color: var(--color-text-default, #0f172a);
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.document-administration-detail-card-subtitle {
+  font-size: 0.82rem;
+  margin: 0.2rem 0 0;
+}
+
+.document-administration-detail-card-body {
+  display: grid;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.document-administration-detail-fields {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+}
+
+.document-administration-detail-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.document-administration-detail-field dt {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.document-administration-detail-field dd {
+  color: var(--color-text-default, #0f172a);
+  font-size: 0.96rem;
+  font-weight: 600;
+  line-height: 1.45;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.document-administration-detail-state {
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  border-radius: 0.95rem;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+  padding: 1.25rem;
+}
+
+.document-administration-detail-state-error {
+  border-color: var(--color-destructive, #dc2626);
+  color: var(--color-destructive, #dc2626);
+}
+
+@media (max-width: 960px) {
+  .document-administration-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .document-administration-detail-page {
+    border-radius: 0.75rem;
+  }
+
+  .document-administration-detail-card-header,
+  .document-administration-detail-card-body,
+  .document-administration-detail-state {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}

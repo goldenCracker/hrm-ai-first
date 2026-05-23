@@ -10,6 +10,9 @@ import { CompanyProfileAdministrationFormComponent } from './features/company-pr
 import { DeviceAdministrationComponent } from './features/device-administration/device-administration.component';
 import { DeviceAdministrationDetailComponent } from './features/device-administration/device-administration-detail.component';
 import { DeviceAdministrationFormComponent } from './features/device-administration/device-administration-form.component';
+import { DocumentAdministrationComponent } from './features/document-administration/document-administration.component';
+import { DocumentAdministrationDetailComponent } from './features/document-administration/document-administration-detail.component';
+import { DocumentAdministrationFormComponent } from './features/document-administration/document-administration-form.component';
 import { EmployeeAdministrationComponent } from './features/employee-administration/employee-administration.component';
 import { EmployeeAdministrationDetailComponent } from './features/employee-administration/employee-administration-detail.component';
 import { EmployeeAdministrationFormComponent } from './features/employee-administration/employee-administration-form.component';
@@ -97,7 +100,7 @@ export const routes: Routes = [
             component: MyDocumentsComponent,
             canActivate: [permissionGuard],
             data: {
-              permissionModule: 'payroll-documents',
+              permissionModule: 'my-documents',
               requiredAction: 'view'
             }
           }
@@ -184,6 +187,42 @@ export const routes: Routes = [
             canActivate: [permissionGuard],
             data: {
               permissionModule: 'employees',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'documents',
+            component: DocumentAdministrationComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'payroll-documents',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'documents/new',
+            component: DocumentAdministrationFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'payroll-documents',
+              requiredAction: 'create'
+            }
+          },
+          {
+            path: 'documents/:id/edit',
+            component: DocumentAdministrationFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'payroll-documents',
+              requiredAction: 'update'
+            }
+          },
+          {
+            path: 'documents/:id',
+            component: DocumentAdministrationDetailComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'payroll-documents',
               requiredAction: 'view'
             }
           },

@@ -1,0 +1,67 @@
+<section class="kt-container-fixed py-4 document-administration-detail-page" aria-labelledby="document-administration-detail-title">
+  <div class="document-administration-detail-layout">
+    <header class="document-administration-detail-page-header">
+      <div class="document-administration-detail-heading">
+        <span class="document-administration-detail-eyebrow">{{ i18n.t('nav.hrOperations') }}</span>
+        <h1 id="document-administration-detail-title" class="text-xl font-semibold text-mono">
+          {{ detailTitle() }}
+        </h1>
+        <p class="document-administration-detail-subtitle">{{ i18n.t('documentAdministration.detail.subtitle') }}</p>
+      </div>
+    </header>
+
+    <app-detail-action-bar
+      [ariaLabel]="i18n.t('documentAdministration.actions.toolbar')"
+      [backLabel]="i18n.t('employeeAdministration.actions.back')"
+      [backDisabled]="loading() || actionLoading()"
+      [secondaryActions]="detailSecondaryActions()"
+      [primaryAction]="detailPrimaryAction()"
+      (backPressed)="navigateBack()"
+      (actionPressed)="handleAction($event)" />
+
+    @if (loading()) {
+      <section class="kt-card document-administration-detail-state" role="status" aria-live="polite">
+        <p>{{ i18n.t('documentAdministration.detail.loading') }}</p>
+      </section>
+    } @else if (hasError()) {
+      <section class="kt-card document-administration-detail-state document-administration-detail-state-error" role="alert">
+        <p>{{ i18n.t('documentAdministration.errors.detailLoad') }}</p>
+      </section>
+    } @else if (document(); as currentDocument) {
+      <div class="document-administration-detail-grid">
+        @for (section of sections(); track section.id) {
+          <section class="kt-card document-administration-detail-card" [attr.aria-labelledby]="'document-detail-section-' + section.id">
+            <header class="document-administration-detail-card-header">
+              <div class="document-administration-detail-card-heading">
+                <span class="document-administration-detail-card-icon" aria-hidden="true">
+                  <i [class]="section.icon"></i>
+                </span>
+                <div>
+                  <h2 [id]="'document-detail-section-' + section.id" class="document-administration-detail-card-title">
+                    {{ sectionTitle(section) }}
+                  </h2>
+                  <p class="document-administration-detail-card-subtitle">{{ sectionSubtitle(section) }}</p>
+                </div>
+              </div>
+
+              @if (section.id === 'publication') {
+                <app-status-badge [tone]="statusTone()" [label]="statusLabel()" size="sm" [showDot]="true" />
+              }
+            </header>
+
+            <div class="document-administration-detail-card-body">
+              <dl class="document-administration-detail-fields">
+                @for (field of section.fields; track field.labelKey) {
+                  <div class="document-administration-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          </section>
+        }
+      </div>
+    }
+  </div>
+</section>

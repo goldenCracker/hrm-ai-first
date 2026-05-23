@@ -155,6 +155,7 @@ class DevSelfServiceEmployeeBootstrapTests {
 				savedRole.getId())).thenReturn(false);
 
 		for (String permissionCode : java.util.List.of(
+				"TENANT.MY_DOCUMENT.READ",
 				"TENANT.LEAVE_REQUEST.READ",
 				"TENANT.LEAVE_REQUEST.CREATE",
 				"TENANT.LEAVE_REQUEST.UPDATE",
@@ -195,7 +196,7 @@ class DevSelfServiceEmployeeBootstrapTests {
 		verify(roleRepository).saveAndFlush(any(Role.class));
 		verify(employeeRepository).saveAndFlush(employeeCaptor.capture());
 		verify(userAccountRepository).saveAndFlush(userAccountCaptor.capture());
-		verify(rolePermissionRepository, times(4)).save(any());
+		verify(rolePermissionRepository, times(5)).save(any());
 		verify(userTenantAccessRepository).saveAndFlush(any());
 		verify(userRoleRepository).saveAndFlush(any());
 		verify(userAccountRepository).findByEmailIgnoreCase("employee.selfservice@foundation.local");
@@ -207,6 +208,7 @@ class DevSelfServiceEmployeeBootstrapTests {
 		assertThat(userAccountCaptor.getValue().getCompanyProfile()).isSameAs(foundationCompanyProfile);
 		assertThat(userAccountCaptor.getValue().getEmailOtpEnabled()).isTrue();
 		assertThat(userAccountCaptor.getValue().getAppOtpEnabled()).isFalse();
+		verify(permissionRepository).findByTenantIdAndCode(FOUNDATION_TENANT_ID, "TENANT.MY_DOCUMENT.READ");
 	}
 
 	private static void setId(Object target, UUID id) throws Exception {

@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.67
+Versione: 1.68
 Ultimo aggiornamento: 2026-05-22
 Stato: Attivo
 
@@ -2541,10 +2541,46 @@ Impatto:
 
 ---
 
+### DEC-065 - My Documents self-service permission is separated from HR/admin document administration
+
+Data: 2026-05-22
+Stato: Approvata
+
+Decisione:
+
+Il dominio documentale usa due resource RBAC distinte:
+
+- `MY_DOCUMENT` per la sola consultazione self-service del dipendente;
+- `PAYROLL_DOCUMENT` per l amministrazione HR/admin dei documenti dipendente.
+
+Regole durevoli minime:
+
+- la route/sidebar/API self-service `/my/documents` usa `TENANT.MY_DOCUMENT.READ`;
+- il download self-service dei propri documenti usa lo stesso permesso `TENANT.MY_DOCUMENT.READ` e resta comunque soggetto a ownership, `PUBLISHED`, `employeeVisible=true` e `downloadable=true`;
+- l area HR/admin `/admin/documents` continua a usare `PAYROLL_DOCUMENT` per lista, upload, view, edit, publish/unpublish, access flags e download HR;
+- il ruolo employee seed di sviluppo riceve `TENANT.MY_DOCUMENT.READ` e non riceve permessi HR/admin `PAYROLL_DOCUMENT.CREATE/UPDATE/DELETE/MANAGE`.
+
+Motivazione:
+
+Usare `TENANT.PAYROLL_DOCUMENT.READ` per entrambe le aree rende ambiguo il modello RBAC, espone nella matrice un modulo etichettato payroll anche per la sola area personale e confonde il confine tra accesso self-service e amministrazione HR. Lo split preserva il backend autoritativo e rende la matrice ruoli semanticamente corretta.
+
+Alternative escluse:
+
+- continuare a usare `PAYROLL_DOCUMENT.READ` sia per self-service sia per area HR/admin;
+- introdurre una resource documentale admin completamente nuova in questo follow-up;
+- affidare la separazione solo a route/sidebar frontend senza split del catalogo permessi.
+
+Impatto:
+
+`TASK-071.4` e i suoi follow-up devono esporre in matrice due moduli distinti: `I miei documenti` per `MY_DOCUMENT` e il modulo HR/admin documenti per `PAYROLL_DOCUMENT`. I matcher Spring Security, il bootstrap employee dev e il mapping frontend permission module devono essere riallineati a questa separazione.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.68 | 2026-05-22 | Aggiunta `DEC-065` per separare definitivamente il permesso self-service `MY_DOCUMENT.READ` dai permessi HR/admin `PAYROLL_DOCUMENT.*`, mantenendo `/my/documents` e il download employee su resource dedicata e lasciando `/admin/documents` sull area HR/admin esistente. |
 | 1.67 | 2026-05-22 | Aggiunta `DEC-064` per formalizzare il passaggio da `PayrollDocument` a modello generale `My Documents`: `documents` come tabella generale, `document_payroll_details` come specializzazione payroll, `document_types` categoria generale, `payroll_document_types` dettaglio payroll e resource RBAC `PAYROLL_DOCUMENT` mantenuta temporaneamente. |
 | 1.66 | 2026-05-22 | Aggiunta `DEC-063` per formalizzare la scelta iniziale di stampa QR asset su A4 adesivo e lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli, mantenendo approccio vendor-neutral e senza integrazioni runtime in questa fase. |
 | 1.65 | 2026-05-22 | Aggiunta `DEC-062` per formalizzare il picker metodo MFA come challenge `METHOD_SELECTION` dentro `auth_mfa_challenges`, con endpoint pubblico `POST /api/auth/mfa/select`, nessun partial JWT e invio `EMAIL_OTP` solo dopo la scelta del metodo. |

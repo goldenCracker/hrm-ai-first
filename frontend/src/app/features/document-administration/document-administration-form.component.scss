@@ -1,0 +1,97 @@
+.document-administration-form-page {
+  display: block;
+}
+
+.document-administration-form-layout {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.document-administration-form-page-header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.document-administration-form-heading {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.document-administration-form-eyebrow {
+  color: var(--color-primary, #203070);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.document-administration-form-subtitle,
+.document-administration-form-state {
+  color: var(--color-text-muted, #64748b);
+}
+
+.document-administration-form-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.document-administration-form-card {
+  align-content: start;
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.document-administration-form-card-title {
+  color: var(--color-text-default, #0f172a);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.document-administration-form-state {
+  padding: 1.25rem;
+}
+
+.document-administration-form-state-error {
+  border-color: var(--color-destructive, #dc2626);
+  color: var(--color-destructive, #dc2626);
+}
+
+.document-administration-form-readonly-field,
+.document-administration-form-file-field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.document-administration-form-readonly-label,
+.document-administration-form-file-label {
+  color: var(--color-text-default, #0f172a);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.document-administration-form-readonly {
+  min-height: 2.625rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--kt-input-border-color, #d9dee7);
+  border-radius: 0.75rem;
+  background: var(--kt-gray-100, #f8f9fb);
+  color: var(--color-text-default, #0f172a);
+}
+
+.document-administration-form-hint {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.875rem;
+}
+
+.document-administration-form-error {
+  color: #b42318;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 960px) {
+  .document-administration-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -9,6 +9,12 @@ export class MyDocumentsService {
   private readonly http = inject(HttpClient);
 
   findMyDocuments(): Observable<readonly MyDocument[]> {
-    return this.http.get<readonly MyDocument[]>('/api/core-hr/payroll-documents');
+    return this.http.get<readonly MyDocument[]>('/api/my/documents');
+  }
+
+  downloadMyDocument(documentId: string): Observable<Blob> {
+    return this.http.get(`/api/my/documents/${documentId}/download`, {
+      responseType: 'blob'
+    });
   }
 }

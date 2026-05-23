@@ -3,10 +3,13 @@ package com.odsoftware.hrm.service;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataAutoCodeRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataResponse;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.DocumentTypeMasterDataRequest;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.DocumentTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
 import com.odsoftware.hrm.entity.common.BaseTenantMasterEntity;
+import com.odsoftware.hrm.entity.document.DocumentArea;
 import com.odsoftware.hrm.entity.master.ContractType;
 import com.odsoftware.hrm.entity.master.Department;
 import com.odsoftware.hrm.entity.master.DeviceBrand;
@@ -19,6 +22,7 @@ import com.odsoftware.hrm.entity.master.LeaveRequestCalculationMode;
 import com.odsoftware.hrm.entity.master.LeaveRequestType;
 import com.odsoftware.hrm.entity.master.LeaveRequestUnitType;
 import com.odsoftware.hrm.entity.master.WorkMode;
+import com.odsoftware.hrm.exception.InvalidRequestException;
 import com.odsoftware.hrm.exception.ResourceConflictException;
 import com.odsoftware.hrm.exception.ResourceNotFoundException;
 import com.odsoftware.hrm.repository.core.TenantRepository;
@@ -312,31 +316,78 @@ public class MasterDataHrBusinessService {
 		deletePhysical(id, leaveRequestTypeRepository, this::isLeaveRequestTypeReferenced, "Leave request type");
 	}
 
-	public MasterDataPageResponse<TenantMasterDataResponse> findDocumentTypes(Integer page, Integer size, String search) {
-		return findAll(documentTypeRepository, page, size, search);
+	public MasterDataPageResponse<DocumentTypeMasterDataResponse> findDocumentTypes(Integer page, Integer size, String search) {
+		return findPage(
+				documentTypeRepository,
+				page,
+				size,
+				search,
+				MasterDataQuerySupport.searchSpecification(search, "code", "name"),
+				Sort.by(
+						Sort.Order.asc("sortOrder").nullsLast(),
+						Sort.Order.asc("code")),
+				this::toDocumentTypeResponse);
 	}
 
-	public TenantMasterDataResponse findDocumentTypeById(UUID id) {
-		return findById(id, documentTypeRepository, "Document type");
+	public DocumentTypeMasterDataResponse findDocumentTypeById(UUID id) {
+		return toDocumentTypeResponse(findEntity(id, documentTypeRepository, "Document type"));
 	}
 
 	@Transactional
-	public TenantMasterDataResponse createDocumentType(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, DocumentType::new, documentTypeRepository, "Document type", "DT");
+	public DocumentTypeMasterDataResponse createDocumentType(DocumentTypeMasterDataRequest request) {
+		validateTenant(request.tenantId());
+		String code = generateNextCode(request.tenantId(), "DT", documentTypeRepository, "Document type");
+		DocumentType entity = new DocumentType();
+		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
+		applyDocumentTypePolicy(entity, request, false);
+		try {
+			return toDocumentTypeResponse(documentTypeRepository.save(entity));
+		}
+		catch (DataIntegrityViolationException exception) {
+			throw new ResourceConflictException(
+					"Document type code generation collision for tenant. Retry create operation.");
+		}
 	}
 
 	@Transactional
-	public TenantMasterDataResponse updateDocumentType(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, documentTypeRepository, documentTypeRepository::existsByTenantIdAndCodeAndIdNot, "Document type");
+	public DocumentTypeMasterDataResponse updateDocumentType(UUID id, DocumentTypeMasterDataRequest request) {
+		DocumentType entity = findEntity(id, documentTypeRepository, "Document type");
+		validateTenant(request.tenantId());
+		String code = cleanUpper(entity.getCode());
+		if (documentTypeRepository.existsByTenantIdAndCodeAndIdNot(request.tenantId(), code, id)) {
+			throw new ResourceConflictException("Document type code already exists for tenant: " + code);
+		}
+		applyTenantMasterData(
+				entity,
+				request.tenantId(),
+				code,
+				request.name(),
+				request.active() != null ? request.active() : entity.getActive());
+		applyDocumentTypePolicy(entity, request, true);
+		try {
+			return toDocumentTypeResponse(documentTypeRepository.save(entity));
+		}
+		catch (DataIntegrityViolationException exception) {
+			throw new ResourceConflictException("Document type code already exists for tenant: " + code);
+		}
 	}
 
 	@Transactional
 	public void disableDocumentType(UUID id) {
-		disable(id, documentTypeRepository, "Document type");
+		DocumentType entity = findEntity(id, documentTypeRepository, "Document type");
+		if (Boolean.TRUE.equals(entity.getSystemDefault())) {
+			throw new ResourceConflictException("Document type system defaults cannot be disabled");
+		}
+		entity.setActive(false);
+		documentTypeRepository.save(entity);
 	}
 
 	@Transactional
 	public void deletePhysicalDocumentType(UUID id) {
+		DocumentType entity = findEntity(id, documentTypeRepository, "Document type");
+		if (Boolean.TRUE.equals(entity.getSystemDefault())) {
+			throw new ResourceConflictException("Document type system defaults cannot be physically deleted");
+		}
 		deletePhysical(id, documentTypeRepository, this::isDocumentTypeReferenced, "Document type");
 	}
 
@@ -614,6 +665,22 @@ public class MasterDataHrBusinessService {
 				entity.getUpdatedAt());
 	}
 
+	private DocumentTypeMasterDataResponse toDocumentTypeResponse(DocumentType entity) {
+		return new DocumentTypeMasterDataResponse(
+				entity.getId(),
+				entity.getTenantId(),
+				entity.getCode(),
+				entity.getName(),
+				entity.getActive(),
+				entity.getDocumentArea(),
+				entity.getEmployeeVisibleDefault(),
+				entity.getDownloadableDefault(),
+				entity.getSystemDefault(),
+				entity.getSortOrder(),
+				entity.getCreatedAt(),
+				entity.getUpdatedAt());
+	}
+
 	private void applyLeaveRequestTypePolicy(
 			LeaveRequestType entity,
 			LeaveRequestTypeMasterDataRequest request,
@@ -650,6 +717,29 @@ public class MasterDataHrBusinessService {
 				true));
 	}
 
+	private void applyDocumentTypePolicy(
+			DocumentType entity,
+			DocumentTypeMasterDataRequest request,
+			boolean preserveExistingWhenNull) {
+		entity.setDocumentArea(resolveDocumentArea(
+				request.documentArea(),
+				preserveExistingWhenNull ? entity.getDocumentArea() : null));
+		entity.setEmployeeVisibleDefault(resolveBoolean(
+				request.employeeVisibleDefault(),
+				preserveExistingWhenNull ? entity.getEmployeeVisibleDefault() : null,
+				false));
+		entity.setDownloadableDefault(resolveBoolean(
+				request.downloadableDefault(),
+				preserveExistingWhenNull ? entity.getDownloadableDefault() : null,
+				false));
+		if (!preserveExistingWhenNull) {
+			entity.setSystemDefault(false);
+		}
+		entity.setSortOrder(resolveSortOrder(
+				request.sortOrder(),
+				preserveExistingWhenNull ? entity.getSortOrder() : null));
+	}
+
 	private LeaveRequestCalculationMode resolveCalculationMode(
 			LeaveRequestCalculationMode requestedValue,
 			LeaveRequestCalculationMode existingValue) {
@@ -672,6 +762,28 @@ public class MasterDataHrBusinessService {
 			return existingValue;
 		}
 		return LeaveRequestUnitType.DAYS;
+	}
+
+	private DocumentArea resolveDocumentArea(
+			DocumentArea requestedValue,
+			DocumentArea existingValue) {
+		if (requestedValue != null) {
+			return requestedValue;
+		}
+		if (existingValue != null) {
+			return existingValue;
+		}
+		return DocumentArea.OTHER;
+	}
+
+	private Integer resolveSortOrder(Integer requestedValue, Integer existingValue) {
+		if (requestedValue != null) {
+			if (requestedValue < 0) {
+				throw new InvalidRequestException("Sort order must be greater than or equal to zero");
+			}
+			return requestedValue;
+		}
+		return existingValue;
 	}
 
 	private Boolean resolveBoolean(Boolean requestedValue, Boolean existingValue, boolean defaultValue) {
@@ -708,13 +820,31 @@ public class MasterDataHrBusinessService {
 			String search,
 			org.springframework.data.jpa.domain.Specification<T> specification,
 			Function<T, R> mapper) {
+		return findPage(
+				repository,
+				page,
+				size,
+				search,
+				specification,
+				MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("code")),
+				mapper);
+	}
+
+	private <T extends BaseTenantMasterEntity, R> MasterDataPageResponse<R> findPage(
+			com.odsoftware.hrm.repository.master.MasterDataRepository<T> repository,
+			Integer page,
+			Integer size,
+			String search,
+			org.springframework.data.jpa.domain.Specification<T> specification,
+			Sort sort,
+			Function<T, R> mapper) {
 		return MasterDataQuerySupport.toPageResponse(
 				repository.findAll(
 						specification,
 						MasterDataQuerySupport.buildPageable(
 								page,
 								size,
-								MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("code")))),
+								sort)),
 				mapper);
 	}
 

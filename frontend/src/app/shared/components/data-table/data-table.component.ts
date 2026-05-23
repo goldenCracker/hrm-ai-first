@@ -38,12 +38,19 @@ export class DataTableComponent {
   protected readonly skeletonRows = Array.from({ length: 6 });
   private readonly rowActionIconMap: Record<string, readonly string[]> = {
     activate: ['ki-filled', 'ki-check-circle'],
+    publish: ['ki-filled', 'ki-check-circle'],
+    showemployee: ['ki-filled', 'ki-eye'],
     view: ['ki-filled', 'ki-eye'],
     details: ['ki-filled', 'ki-eye'],
     read: ['ki-filled', 'ki-eye'],
+    download: ['ki-filled', 'ki-file-down'],
     edit: ['ki-filled', 'ki-pencil'],
     update: ['ki-filled', 'ki-pencil'],
     deactivate: ['ki-filled', 'ki-minus-circle'],
+    unpublish: ['ki-filled', 'ki-minus-circle'],
+    hideemployee: ['ki-filled', 'ki-eye-slash'],
+    allowdownload: ['ki-filled', 'ki-file-down'],
+    blockdownload: ['ki-filled', 'ki-file-deleted'],
     delete: ['ki-filled', 'ki-trash'],
     deletephysical: ['ki-filled', 'ki-trash'],
     cancelrequest: ['ki-filled', 'ki-trash']

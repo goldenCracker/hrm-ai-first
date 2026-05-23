@@ -403,7 +403,7 @@ class HrmBackendApplicationTests {
 		assertThat(roleRepository.findAll())
 				.extracting(role -> role.getCode())
 				.contains("TENANT_ADMIN", "HR_MANAGER", "SUPERVISOR");
-		assertThat(permissionRepository.count()).isEqualTo(124);
+		assertThat(permissionRepository.count()).isEqualTo(125);
 		assertThat(companyProfileTypeRepository.count()).isEqualTo(5);
 		assertThat(officeLocationTypeRepository.count()).isEqualTo(3);
 	}
@@ -498,6 +498,7 @@ class HrmBackendApplicationTests {
 						PermissionCode.of(PermissionScope.PLATFORM, PermissionResource.DEVICE, PermissionAction.DELETE),
 						PermissionCode.of(PermissionScope.TENANT, PermissionResource.HOLIDAY_CALENDAR, PermissionAction.READ),
 						PermissionCode.of(PermissionScope.TENANT, PermissionResource.LEAVE_REQUEST, PermissionAction.READ),
+						PermissionCode.of(PermissionScope.TENANT, PermissionResource.MY_DOCUMENT, PermissionAction.READ),
 						PermissionCode.of(PermissionScope.TENANT, PermissionResource.PAYROLL_DOCUMENT, PermissionAction.READ),
 						PermissionCode.of(PermissionScope.TENANT, PermissionResource.COMPANY_PROFILE, PermissionAction.DELETE),
 						PermissionCode.of(PermissionScope.PLATFORM, PermissionResource.COMPANY_PROFILE, PermissionAction.DELETE))
@@ -1350,7 +1351,14 @@ class HrmBackendApplicationTests {
 		device.setAssignedTo(employee);
 		device.setAssignedAt(OffsetDateTime.now());
 		device = deviceRepository.saveAndFlush(device);
-		EmployeeDocument payrollDocument = employeeDocumentRepository.saveAndFlush(newPayrollDocument(employee, contract, 2026, 8));
+		UserAccount payrollCaller = userAccountRepository.saveAndFlush(newUserAccount("core.hr.payroll.caller@example.com"));
+		payrollCaller.setEmployee(employee);
+		payrollCaller.setCompanyProfile(employee.getCompany());
+		payrollCaller = userAccountRepository.saveAndFlush(payrollCaller);
+		EmployeeDocument payrollDocument = newPayrollDocument(employee, contract, 2026, 8);
+		payrollDocument.setStatus(EmployeeDocumentStatus.PUBLISHED);
+		payrollDocument.setPublishedAt(OffsetDateTime.parse("2026-05-22T11:00:00Z"));
+		payrollDocument = employeeDocumentRepository.saveAndFlush(payrollDocument);
 		LeaveRequestType leaveRequestType = leaveRequestTypeRepository.saveAndFlush(newLeaveRequestType("TASK_028_LEAVE"));
 		LeaveRequest leaveRequest = leaveRequestRepository.saveAndFlush(newLeaveRequest(employee, leaveRequestType));
 		Country country = countryRepository.findById(ITALY_COUNTRY_ID).orElseThrow();
@@ -1407,11 +1415,11 @@ class HrmBackendApplicationTests {
 				.andExpect(jsonPath("$.assignedTo.code").value("EMP-CORE-HR-API"));
 
 		mockMvc.perform(get("/api/core-hr/payroll-documents")
-						.with(coreHrTenantCaller("TENANT.PAYROLL_DOCUMENT.READ")))
+						.with(coreHrTenantCaller(payrollCaller.getId(), "TENANT.PAYROLL_DOCUMENT.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$").isArray());
 		mockMvc.perform(get("/api/core-hr/payroll-documents/{id}", payrollDocument.getId())
-						.with(coreHrTenantCaller("TENANT.PAYROLL_DOCUMENT.READ")))
+						.with(coreHrTenantCaller(payrollCaller.getId(), "TENANT.PAYROLL_DOCUMENT.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.originalFilename").value("payslip-april-2026.pdf"))
 				.andExpect(jsonPath("$.storedFilename").doesNotExist())
@@ -2050,6 +2058,10 @@ class HrmBackendApplicationTests {
 	}
 
 	private RequestPostProcessor coreHrTenantCaller(String... authorities) {
+		return coreHrTenantCaller(TENANT_CALLER_USER_ID, authorities);
+	}
+
+	private RequestPostProcessor coreHrTenantCaller(UUID userId, String... authorities) {
 		String[] effectiveAuthorities = authorities.length == 0
 				? new String[] {"TENANT.EMPLOYEE.READ"}
 				: authorities;
@@ -2061,7 +2073,7 @@ class HrmBackendApplicationTests {
 				.toList();
 		return jwt().jwt(jwt -> jwt
 						.subject("core-hr.employee.caller@example.com")
-						.claim("userId", TENANT_CALLER_USER_ID.toString())
+						.claim("userId", userId.toString())
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "TENANT_ADMIN"))
 				.authorities(grantedAuthorities);

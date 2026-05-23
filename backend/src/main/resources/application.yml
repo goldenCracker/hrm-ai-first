@@ -27,6 +27,8 @@ management:
       show-details: always
 
 hrm:
+  documents:
+    storage-root: ${HRM_DOCUMENT_STORAGE_ROOT:./var/hrm-documents}
   security:
     jwt:
       secret: ${HRM_JWT_SECRET:dev-test-only-change-this-secret-32-bytes-minimum}

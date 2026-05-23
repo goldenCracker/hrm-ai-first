@@ -142,6 +142,29 @@ const REQUIRES_APPROVAL_COLUMN: MasterDataColumn = {
   type: 'boolean'
 };
 
+const DOCUMENT_AREA_COLUMN: MasterDataColumn = {
+  key: 'documentArea',
+  labelKey: 'masterData.columns.documentArea'
+};
+
+const EMPLOYEE_VISIBLE_DEFAULT_COLUMN: MasterDataColumn = {
+  key: 'employeeVisibleDefault',
+  labelKey: 'masterData.columns.employeeVisibleDefault',
+  type: 'boolean'
+};
+
+const DOWNLOADABLE_DEFAULT_COLUMN: MasterDataColumn = {
+  key: 'downloadableDefault',
+  labelKey: 'masterData.columns.downloadableDefault',
+  type: 'boolean'
+};
+
+const SORT_ORDER_COLUMN: MasterDataColumn = {
+  key: 'sortOrder',
+  labelKey: 'masterData.columns.sortOrder',
+  type: 'number'
+};
+
 const TENANT_COLUMN: MasterDataColumn = {
   key: 'tenantId',
   labelKey: 'masterData.columns.tenant'
@@ -266,6 +289,47 @@ const STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS: readonly MasterDataRowActi
   ...STANDARD_CRUD_ROW_ACTIONS,
   ...PHYSICAL_DELETE_ROW_ACTION
 ];
+
+const DOCUMENT_TYPE_ROW_ACTIONS: readonly MasterDataRowAction[] = [
+  {
+    id: 'view',
+    labelKey: 'masterData.actions.view'
+  },
+  {
+    id: 'edit',
+    labelKey: 'masterData.actions.edit'
+  },
+  {
+    id: 'deactivate',
+    labelKey: 'masterData.actions.delete',
+    tone: 'danger',
+    visible: (row) => row['systemDefault'] !== true,
+    confirmation: {
+      titleKey: 'masterData.delete.confirmTitle',
+      messageKey: 'masterData.delete.confirmMessage',
+      confirmLabelKey: 'masterData.delete.confirmAction',
+      cancelLabelKey: 'masterData.form.cancel',
+      severity: 'warning',
+      targetLabelKey: 'confirmDialog.target.selectedEntity',
+      targetValue: (row) => describeConfirmationTarget(row)
+    }
+  },
+  {
+    id: 'deletePhysical',
+    labelKey: 'masterData.actions.deletePhysical',
+    tone: 'danger',
+    visible: (row) => row['systemDefault'] !== true,
+    confirmation: {
+      titleKey: 'masterData.deletePhysical.confirmTitle',
+      messageKey: 'masterData.deletePhysical.confirmMessage',
+      confirmLabelKey: 'masterData.deletePhysical.confirmAction',
+      cancelLabelKey: 'masterData.form.cancel',
+      severity: 'danger',
+      targetLabelKey: 'confirmDialog.target.selectedEntity',
+      targetValue: (row) => describeConfirmationTarget(row)
+    }
+  }
+] as const;
 
 const STANDARD_CRUD_FORM: MasterDataFormConfig = {
   modes: ['create', 'edit', 'view'],
@@ -438,6 +502,91 @@ const LEAVE_REQUEST_TYPE_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
       sectionTitleKey: 'masterData.form.sections.leaveRequestTypePolicies',
       sectionDescriptionKey: 'masterData.form.sections.leaveRequestTypePoliciesDescription',
       sectionIcon: 'ki-filled ki-check-circle'
+    }
+  ]
+} as const;
+
+const DOCUMENT_TYPE_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
+  modes: ['create', 'edit', 'view'],
+  fields: [
+    {
+      key: 'name',
+      labelKey: 'masterData.columns.name',
+      required: true,
+      sectionTitleKey: 'masterData.form.sections.documentTypeGeneral',
+      sectionDescriptionKey: 'masterData.form.sections.documentTypeGeneralDescription',
+      sectionIcon: 'ki-filled ki-notepad'
+    },
+    {
+      key: 'code',
+      labelKey: 'masterData.columns.code',
+      readOnly: true,
+      modes: ['edit', 'view'],
+      sectionTitleKey: 'masterData.form.sections.documentTypeGeneral',
+      sectionDescriptionKey: 'masterData.form.sections.documentTypeGeneralDescription',
+      sectionIcon: 'ki-filled ki-notepad'
+    },
+    {
+      key: 'active',
+      labelKey: 'masterData.columns.active',
+      type: 'boolean',
+      sectionTitleKey: 'masterData.form.sections.documentTypeGeneral',
+      sectionDescriptionKey: 'masterData.form.sections.documentTypeGeneralDescription',
+      sectionIcon: 'ki-filled ki-notepad'
+    },
+    {
+      key: 'documentArea',
+      labelKey: 'masterData.columns.documentArea',
+      type: 'select',
+      required: true,
+      defaultValue: 'OTHER',
+      sectionTitleKey: 'masterData.form.sections.documentTypeClassification',
+      sectionDescriptionKey: 'masterData.form.sections.documentTypeClassificationDescription',
+      sectionIcon: 'ki-filled ki-category',
+      options: [
+        { value: 'PAYROLL', labelKey: 'masterData.documentArea.payroll' },
+        { value: 'CONTRACT', labelKey: 'masterData.documentArea.contract' },
+        { value: 'EMPLOYEE_DOCUMENT', labelKey: 'masterData.documentArea.employeeDocument' },
+        { value: 'HR_COMMUNICATION', labelKey: 'masterData.documentArea.hrCommunication' },
+        { value: 'HR_INTERNAL', labelKey: 'masterData.documentArea.hrInternal' },
+        { value: 'OTHER', labelKey: 'masterData.documentArea.other' }
+      ]
+    },
+    {
+      key: 'sortOrder',
+      labelKey: 'masterData.columns.sortOrder',
+      type: 'number',
+      sectionTitleKey: 'masterData.form.sections.documentTypeClassification',
+      sectionDescriptionKey: 'masterData.form.sections.documentTypeClassificationDescription',
+      sectionIcon: 'ki-filled ki-category'
+    },
+    {
+      key: 'employeeVisibleDefault',
+      labelKey: 'masterData.columns.employeeVisibleDefault',
+      type: 'boolean',
+      defaultValue: false,
+      sectionTitleKey: 'masterData.form.sections.documentTypeDefaults',
+      sectionDescriptionKey: 'masterData.form.sections.documentTypeDefaultsDescription',
+      sectionIcon: 'ki-filled ki-setting-2'
+    },
+    {
+      key: 'downloadableDefault',
+      labelKey: 'masterData.columns.downloadableDefault',
+      type: 'boolean',
+      defaultValue: false,
+      sectionTitleKey: 'masterData.form.sections.documentTypeDefaults',
+      sectionDescriptionKey: 'masterData.form.sections.documentTypeDefaultsDescription',
+      sectionIcon: 'ki-filled ki-setting-2'
+    },
+    {
+      key: 'systemDefault',
+      labelKey: 'masterData.columns.systemFlag',
+      type: 'boolean',
+      readOnly: true,
+      modes: ['view'],
+      sectionTitleKey: 'masterData.form.sections.documentTypeDefaults',
+      sectionDescriptionKey: 'masterData.form.sections.documentTypeDefaultsDescription',
+      sectionIcon: 'ki-filled ki-setting-2'
     }
   ]
 } as const;
@@ -732,9 +881,20 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         id: 'document-types',
         titleKey: 'masterData.entities.documentTypes',
         endpoint: '/api/master-data/hr-business/document-types',
-        columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
-        rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        columns: [
+          TENANT_COLUMN,
+          CODE_COLUMN,
+          NAME_COLUMN,
+          DOCUMENT_AREA_COLUMN,
+          EMPLOYEE_VISIBLE_DEFAULT_COLUMN,
+          DOWNLOADABLE_DEFAULT_COLUMN,
+          { key: 'systemDefault', labelKey: 'masterData.columns.systemFlag', type: 'boolean' },
+          SORT_ORDER_COLUMN,
+          ACTIVE_COLUMN,
+          UPDATED_AT_COLUMN
+        ],
+        rowActions: DOCUMENT_TYPE_ROW_ACTIONS,
+        form: DOCUMENT_TYPE_CRUD_AUTO_CODE_FORM,
         autoCode: true,
         mutationScope: 'tenant'
       },

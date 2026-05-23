@@ -25,13 +25,13 @@ describe('MyDocumentsService', () => {
     TestBed.resetTestingModule();
   });
 
-  it('loads payroll documents from the compatibility endpoint', () => {
+  it('loads payroll documents from the self-service endpoint', () => {
     service.findMyDocuments().subscribe((documents) => {
       expect(documents).toHaveLength(1);
       expect(documents[0]?.id).toBe('document-1');
     });
 
-    const request = httpTestingController.expectOne('/api/core-hr/payroll-documents');
+    const request = httpTestingController.expectOne('/api/my/documents');
     expect(request.request.method).toBe('GET');
     request.flush([
       {
@@ -41,17 +41,29 @@ describe('MyDocumentsService', () => {
         employee: { id: 'employee-1', code: 'EMP001', name: 'Employee One' },
         contract: null,
         documentType: { id: 'doc-type-1', code: 'DT001', name: 'Payroll' },
+        payrollDocumentType: null,
         uploadedBy: null,
+        title: 'May payroll',
         originalFilename: 'payslip-2026-05.pdf',
         contentType: 'application/pdf',
         fileSizeBytes: 128000,
         periodYear: 2026,
         periodMonth: 5,
         status: 'PUBLISHED',
+        downloadable: true,
         publishedAt: '2026-05-20T09:00:00Z',
         issuerName: 'Payroll office',
         uploadedAt: '2026-05-20T08:00:00Z'
       }
     ]);
+  });
+
+  it('downloads a single employee document', () => {
+    service.downloadMyDocument('document-1').subscribe();
+
+    const request = httpTestingController.expectOne('/api/my/documents/document-1/download');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.responseType).toBe('blob');
+    request.flush(new Blob(['pdf'], { type: 'application/pdf' }));
   });
 });

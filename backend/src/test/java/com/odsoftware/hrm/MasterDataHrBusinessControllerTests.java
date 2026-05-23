@@ -4,6 +4,7 @@ import com.odsoftware.hrm.entity.contract.Contract;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.device.Device;
+import com.odsoftware.hrm.entity.document.DocumentArea;
 import com.odsoftware.hrm.entity.document.EmployeeDocument;
 import com.odsoftware.hrm.entity.document.EmployeeDocumentPayrollDetail;
 import com.odsoftware.hrm.entity.employee.Employee;
@@ -766,6 +767,9 @@ class MasterDataHrBusinessControllerTests {
 	}
 
 	private Map<String, Object> tenantMasterRequestForResource(String path, String code, String name) {
+		if ("/api/master-data/hr-business/document-types".equals(path)) {
+			return documentTypeMasterRequest(FOUNDATION_TENANT_ID, name);
+		}
 		if (isAutoCodeResource(path)) {
 			return tenantMasterAutoCodeRequest(FOUNDATION_TENANT_ID, name);
 		}
@@ -788,6 +792,17 @@ class MasterDataHrBusinessControllerTests {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("tenantId", tenantId);
 		request.put("name", name);
+		return request;
+	}
+
+	private Map<String, Object> documentTypeMasterRequest(UUID tenantId, String name) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("tenantId", tenantId);
+		request.put("name", name);
+		request.put("documentArea", DocumentArea.OTHER.name());
+		request.put("employeeVisibleDefault", false);
+		request.put("downloadableDefault", false);
+		request.put("sortOrder", 50);
 		return request;
 	}
 

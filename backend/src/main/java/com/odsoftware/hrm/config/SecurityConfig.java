@@ -37,7 +37,14 @@ import com.odsoftware.hrm.security.PermissionAuthorityService;
 import java.util.UUID;
 
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, LoginSecurityProperties.class, MfaProperties.class, MfaEmailOtpProperties.class, MfaTotpProperties.class, MfaTrustedDeviceProperties.class})
+@EnableConfigurationProperties({
+		JwtProperties.class,
+		LoginSecurityProperties.class,
+		MfaProperties.class,
+		MfaEmailOtpProperties.class,
+		MfaTotpProperties.class,
+		MfaTrustedDeviceProperties.class,
+		DocumentStorageProperties.class})
 public class SecurityConfig {
 
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
@@ -214,6 +221,39 @@ public class SecurityConfig {
 								"PLATFORM.LEAVE_REQUEST.READ",
 								"PLATFORM.LEAVE_REQUEST.MANAGE"))
 						.requestMatchers(
+								HttpMethod.GET,
+								"/api/admin/documents",
+								"/api/admin/documents/*",
+								"/api/admin/documents/form-options",
+								"/api/admin/documents/*/download")
+						.access(hasAnyAuthority(
+								"TENANT.PAYROLL_DOCUMENT.READ",
+								"TENANT.PAYROLL_DOCUMENT.MANAGE",
+								"PLATFORM.PAYROLL_DOCUMENT.READ",
+								"PLATFORM.PAYROLL_DOCUMENT.MANAGE"))
+						.requestMatchers(HttpMethod.POST, "/api/admin/documents/upload")
+						.access(hasAnyAuthority(
+								"TENANT.PAYROLL_DOCUMENT.CREATE",
+								"TENANT.PAYROLL_DOCUMENT.MANAGE",
+								"PLATFORM.PAYROLL_DOCUMENT.CREATE",
+								"PLATFORM.PAYROLL_DOCUMENT.MANAGE"))
+						.requestMatchers(
+								HttpMethod.PUT,
+								"/api/admin/documents/*",
+								"/api/admin/documents/*/publish",
+								"/api/admin/documents/*/unpublish")
+						.access(hasAnyAuthority(
+								"TENANT.PAYROLL_DOCUMENT.UPDATE",
+								"TENANT.PAYROLL_DOCUMENT.MANAGE",
+								"PLATFORM.PAYROLL_DOCUMENT.UPDATE",
+								"PLATFORM.PAYROLL_DOCUMENT.MANAGE"))
+						.requestMatchers(HttpMethod.PATCH, "/api/admin/documents/*/access")
+						.access(hasAnyAuthority(
+								"TENANT.PAYROLL_DOCUMENT.UPDATE",
+								"TENANT.PAYROLL_DOCUMENT.MANAGE",
+								"PLATFORM.PAYROLL_DOCUMENT.UPDATE",
+								"PLATFORM.PAYROLL_DOCUMENT.MANAGE"))
+						.requestMatchers(
 								HttpMethod.POST,
 								"/api/admin/leave-requests/*/approve",
 								"/api/admin/leave-requests/*/reject")
@@ -267,6 +307,9 @@ public class SecurityConfig {
 								"TENANT.LEAVE_REQUEST.MANAGE",
 								"PLATFORM.LEAVE_REQUEST.UPDATE",
 								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.requestMatchers(HttpMethod.GET, "/api/my/documents", "/api/my/documents/*/download")
+						.access(hasAnyAuthority(
+								"TENANT.MY_DOCUMENT.READ"))
 						.requestMatchers(
 								HttpMethod.GET,
 								"/api/admin/holiday-calendars",

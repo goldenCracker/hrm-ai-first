@@ -4,6 +4,7 @@ import { finalize } from 'rxjs';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { FilterPanelComponent } from '../../shared/components/filter-panel/filter-panel.component';
+import { NotificationService } from '../../shared/feedback/notification.service';
 import { MyDocument } from './my-documents.models';
 import { MyDocumentsService } from './my-documents.service';
 
@@ -22,10 +23,12 @@ interface DocumentTypeFilterOption {
 })
 export class MyDocumentsComponent {
   private readonly myDocumentsService = inject(MyDocumentsService);
+  private readonly notificationService = inject(NotificationService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
+  protected readonly openingDocumentId = signal<string | null>(null);
   protected readonly documents = signal<readonly MyDocument[]>([]);
   protected readonly textFilter = signal('');
   protected readonly selectedYear = signal('');
@@ -192,6 +195,39 @@ export class MyDocumentsComponent {
     return document.originalFilename?.trim() || this.i18n.t('myDocuments.values.notAvailable');
   }
 
+  protected isDownloadDisabled(document: MyDocument): boolean {
+    return !document.downloadable || this.openingDocumentId() === document.id;
+  }
+
+  protected openDocument(myDocument: MyDocument): void {
+    if (!myDocument.downloadable) {
+      return;
+    }
+
+    this.openingDocumentId.set(myDocument.id);
+    this.myDocumentsService.downloadMyDocument(myDocument.id)
+      .pipe(finalize(() => this.openingDocumentId.set(null)))
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const openedWindow = window.open(url, '_blank', 'noopener');
+          if (!openedWindow) {
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = this.originalFilename(myDocument);
+            anchor.click();
+          }
+          URL.revokeObjectURL(url);
+        },
+        error: () => {
+          this.notificationService.error(this.i18n.t('myDocuments.errors.download'), {
+            titleKey: 'alert.title.danger',
+            dismissible: true
+          });
+        }
+      });
+  }
+
   protected publishedLabel(document: MyDocument): string {
     return this.formatDateTime(document.publishedAt);
   }
@@ -207,6 +243,7 @@ export class MyDocumentsComponent {
   private matchesTextFilter(document: MyDocument, textFilter: string): boolean {
     return [
       document.originalFilename,
+      document.title,
       document.documentType?.code,
       document.documentType?.name,
       document.employee?.code,

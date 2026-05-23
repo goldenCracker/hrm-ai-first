@@ -3,6 +3,8 @@ package com.odsoftware.hrm.controller;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataAutoCodeRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.TenantMasterDataResponse;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.DocumentTypeMasterDataRequest;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.DocumentTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
@@ -291,7 +293,7 @@ public class MasterDataHrBusinessController {
 
 	@GetMapping("/document-types")
 	@Operation(summary = "List document types")
-	public MasterDataPageResponse<TenantMasterDataResponse> findDocumentTypes(
+	public MasterDataPageResponse<DocumentTypeMasterDataResponse> findDocumentTypes(
 			@RequestParam(defaultValue = "0") Integer page,
 			@RequestParam(defaultValue = "25") Integer size,
 			@RequestParam(required = false) String search) {
@@ -300,20 +302,20 @@ public class MasterDataHrBusinessController {
 
 	@GetMapping("/document-types/{id}")
 	@Operation(summary = "Get document type by id")
-	public TenantMasterDataResponse findDocumentTypeById(@PathVariable UUID id) {
+	public DocumentTypeMasterDataResponse findDocumentTypeById(@PathVariable UUID id) {
 		return masterDataHrBusinessService.findDocumentTypeById(id);
 	}
 
 	@PostMapping("/document-types")
 	@ResponseStatus(HttpStatus.CREATED)
 	@Operation(summary = "Create document type")
-	public TenantMasterDataResponse createDocumentType(@Valid @RequestBody TenantMasterDataAutoCodeRequest request) {
+	public DocumentTypeMasterDataResponse createDocumentType(@Valid @RequestBody DocumentTypeMasterDataRequest request) {
 		return masterDataHrBusinessService.createDocumentType(request);
 	}
 
 	@PutMapping("/document-types/{id}")
 	@Operation(summary = "Update document type")
-	public TenantMasterDataResponse updateDocumentType(@PathVariable UUID id, @Valid @RequestBody TenantMasterDataAutoCodeRequest request) {
+	public DocumentTypeMasterDataResponse updateDocumentType(@PathVariable UUID id, @Valid @RequestBody DocumentTypeMasterDataRequest request) {
 		return masterDataHrBusinessService.updateDocumentType(id, request);
 	}
 

@@ -8,11 +8,31 @@ describe('app routes', () => {
   it('registers device administration routes with device permissions', () => {
     const rootChildren = findChildren(routes, '');
     const adminChildren = findChildren(rootChildren, 'admin');
+    const documentsRoute = findRoute(adminChildren, 'documents');
+    const documentsCreateRoute = findRoute(adminChildren, 'documents/new');
+    const documentsEditRoute = findRoute(adminChildren, 'documents/:id/edit');
+    const documentsDetailRoute = findRoute(adminChildren, 'documents/:id');
     const devicesRoute = findRoute(adminChildren, 'devices');
     const devicesCreateRoute = findRoute(adminChildren, 'devices/new');
     const devicesEditRoute = findRoute(adminChildren, 'devices/:id/edit');
     const devicesDetailRoute = findRoute(adminChildren, 'devices/:id');
 
+    expect(documentsRoute?.data).toEqual({
+      permissionModule: 'payroll-documents',
+      requiredAction: 'view'
+    });
+    expect(documentsCreateRoute?.data).toEqual({
+      permissionModule: 'payroll-documents',
+      requiredAction: 'create'
+    });
+    expect(documentsEditRoute?.data).toEqual({
+      permissionModule: 'payroll-documents',
+      requiredAction: 'update'
+    });
+    expect(documentsDetailRoute?.data).toEqual({
+      permissionModule: 'payroll-documents',
+      requiredAction: 'view'
+    });
     expect(devicesRoute?.data).toEqual({
       permissionModule: 'devices',
       requiredAction: 'view'
@@ -116,7 +136,7 @@ describe('app routes', () => {
       formMode: 'edit'
     });
     expect(myDocumentsRoute?.data).toEqual({
-      permissionModule: 'payroll-documents',
+      permissionModule: 'my-documents',
       requiredAction: 'view'
     });
   });

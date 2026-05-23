@@ -18,6 +18,8 @@ class PermissionCodeTests {
 				.isEqualTo("TENANT.MASTER_DATA.READ");
 		assertThat(PermissionCode.of(PermissionScope.TENANT, PermissionResource.COMPANY_PROFILE, PermissionAction.UPDATE))
 				.isEqualTo("TENANT.COMPANY_PROFILE.UPDATE");
+		assertThat(PermissionCode.of(PermissionScope.TENANT, PermissionResource.MY_DOCUMENT, PermissionAction.READ))
+				.isEqualTo("TENANT.MY_DOCUMENT.READ");
 		assertThat(PermissionCode.of(PermissionScope.PLATFORM, PermissionResource.COMPANY_PROFILE, PermissionAction.DELETE))
 				.isEqualTo("PLATFORM.COMPANY_PROFILE.DELETE");
 		assertThat(PermissionCode.of(PermissionScope.TENANT, PermissionResource.HOLIDAY_CALENDAR, PermissionAction.CREATE))

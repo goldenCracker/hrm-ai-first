@@ -155,6 +155,7 @@ export class PermissionSummaryService {
       || value === 'DEVICE'
       || value === 'HOLIDAY_CALENDAR'
       || value === 'LEAVE_REQUEST'
+      || value === 'MY_DOCUMENT'
       || value === 'PAYROLL_DOCUMENT';
   }
 

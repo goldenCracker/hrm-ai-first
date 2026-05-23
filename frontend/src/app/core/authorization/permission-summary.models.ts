@@ -12,6 +12,7 @@ export type PermissionModuleId =
   | 'devices'
   | 'holiday-calendars'
   | 'leave-requests'
+  | 'my-documents'
   | 'payroll-documents';
 
 export type PermissionScopeCode = 'PLATFORM' | 'TENANT';
@@ -28,6 +29,7 @@ export type PermissionResourceCode =
   | 'DEVICE'
   | 'HOLIDAY_CALENDAR'
   | 'LEAVE_REQUEST'
+  | 'MY_DOCUMENT'
   | 'PAYROLL_DOCUMENT';
 
 export type PermissionCodeAction = 'READ' | 'VIEW' | 'CREATE' | 'UPDATE' | 'DELETE' | 'MANAGE';
@@ -59,6 +61,7 @@ export const MODULE_PERMISSION_RESOURCE_MAP: Record<PermissionModuleId, Permissi
   devices: 'DEVICE',
   'holiday-calendars': 'HOLIDAY_CALENDAR',
   'leave-requests': 'LEAVE_REQUEST',
+  'my-documents': 'MY_DOCUMENT',
   'payroll-documents': 'PAYROLL_DOCUMENT'
 };
 
@@ -87,5 +90,6 @@ export function isPermissionModuleId(value: unknown): value is PermissionModuleI
     || value === 'devices'
     || value === 'holiday-calendars'
     || value === 'leave-requests'
+    || value === 'my-documents'
     || value === 'payroll-documents';
 }
