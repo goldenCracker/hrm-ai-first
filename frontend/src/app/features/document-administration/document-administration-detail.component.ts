@@ -7,6 +7,7 @@ import { PermissionSummaryService } from '../../core/authorization/permission-su
 import { AuthService } from '../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import {
@@ -332,7 +333,7 @@ export class DocumentAdministrationDetailComponent implements OnDestroy {
       return this.notAvailable();
     }
 
-    return reference.code ? `${reference.code} - ${reference.name}` : reference.name;
+    return resolveLocalizedLabel(reference, this.i18n.language()) || this.notAvailable();
   }
 
   private statusText(status: string): string {

@@ -1,5 +1,6 @@
 package com.odsoftware.hrm.dto.masterdata.hrbusiness;
 
+import com.odsoftware.hrm.dto.common.LocalizedNameCarrier;
 import com.odsoftware.hrm.entity.master.LeaveRequestCalculationMode;
 import com.odsoftware.hrm.entity.master.LeaveRequestUnitType;
 import jakarta.validation.constraints.NotBlank;
@@ -10,6 +11,9 @@ import java.util.UUID;
 public record LeaveRequestTypeMasterDataRequest(
 		@NotNull UUID tenantId,
 		@NotBlank @Size(max = 100) String name,
+		@Size(max = 100) String nameIt,
+		@Size(max = 100) String nameFr,
+		@Size(max = 100) String nameEn,
 		Boolean active,
 		LeaveRequestCalculationMode calculationMode,
 		Boolean excludeHolidays,
@@ -18,5 +22,5 @@ public record LeaveRequestTypeMasterDataRequest(
 		LeaveRequestUnitType unitType,
 		Boolean requiresReason,
 		Boolean requiresAttachment,
-		Boolean requiresApproval) {
+		Boolean requiresApproval) implements LocalizedNameCarrier {
 }

@@ -15,7 +15,9 @@ import com.odsoftware.hrm.dto.masterdata.governancesecurity.SeverityMasterDataRe
 import com.odsoftware.hrm.dto.masterdata.governancesecurity.TenantGovernanceMasterDataAutoCodeRequest;
 import com.odsoftware.hrm.dto.masterdata.governancesecurity.TenantGovernanceMasterDataRequest;
 import com.odsoftware.hrm.dto.masterdata.governancesecurity.TenantGovernanceMasterDataResponse;
+import com.odsoftware.hrm.dto.common.LocalizedNameCarrier;
 import com.odsoftware.hrm.entity.common.BaseTenantMasterEntity;
+import com.odsoftware.hrm.entity.common.LocalizedTenantMasterEntity;
 import com.odsoftware.hrm.entity.master.AuditActionType;
 import com.odsoftware.hrm.entity.master.AuthenticationMethod;
 import com.odsoftware.hrm.entity.master.CompanyProfileType;
@@ -542,6 +544,7 @@ public class MasterDataGovernanceSecurityService {
 		String code = generateNextTenantCode(request.tenantId(), codePrefix, repository, label);
 		T entity = factory.get();
 		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
+		applyLocalizedNames(entity, request);
 		try {
 			return toTenantGovernanceMasterDataResponse(repository.save(entity));
 		}
@@ -579,6 +582,7 @@ public class MasterDataGovernanceSecurityService {
 			throw new ResourceConflictException(label + " code already exists for tenant: " + code);
 		}
 		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
+		applyLocalizedNames(entity, request);
 		try {
 			return toTenantGovernanceMasterDataResponse(repository.save(entity));
 		}
@@ -709,6 +713,15 @@ public class MasterDataGovernanceSecurityService {
 		entity.setActive(activeOrDefault(active));
 	}
 
+	private void applyLocalizedNames(BaseTenantMasterEntity entity, LocalizedNameCarrier localizedNameCarrier) {
+		if (!(entity instanceof LocalizedTenantMasterEntity localizedEntity) || localizedNameCarrier == null) {
+			return;
+		}
+		localizedEntity.setNameIt(clean(localizedNameCarrier.nameIt()));
+		localizedEntity.setNameFr(clean(localizedNameCarrier.nameFr()));
+		localizedEntity.setNameEn(clean(localizedNameCarrier.nameEn()));
+	}
+
 	private GlobalGovernanceMasterDataResponse toUserTypeResponse(UserType userType) {
 		return toGlobalResponse(userType.getId(), userType.getCode(), userType.getName(), userType.getActive(), userType.getCreatedAt(), userType.getUpdatedAt());
 	}
@@ -767,6 +780,9 @@ public class MasterDataGovernanceSecurityService {
 				entity.getTenantId(),
 				entity.getCode(),
 				entity.getName(),
+				entity instanceof LocalizedTenantMasterEntity localizedEntity ? localizedEntity.getNameIt() : null,
+				entity instanceof LocalizedTenantMasterEntity localizedEntity ? localizedEntity.getNameFr() : null,
+				entity instanceof LocalizedTenantMasterEntity localizedEntity ? localizedEntity.getNameEn() : null,
 				entity.getActive(),
 				entity.getCreatedAt(),
 				entity.getUpdatedAt());

@@ -1,6 +1,6 @@
 package com.odsoftware.hrm.entity.document;
 
-import com.odsoftware.hrm.entity.common.BaseTenantMasterEntity;
+import com.odsoftware.hrm.entity.common.LocalizedTenantMasterEntity;
 import com.odsoftware.hrm.entity.master.DocumentType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,7 +18,7 @@ import jakarta.validation.constraints.Size;
 @Table(
 		name = "payroll_document_types",
 		uniqueConstraints = @UniqueConstraint(name = "uk_payroll_document_types_tenant_code", columnNames = {"tenant_id", "code"}))
-public class PayrollDocumentType extends BaseTenantMasterEntity {
+public class PayrollDocumentType extends LocalizedTenantMasterEntity {
 
 	@NotNull
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)

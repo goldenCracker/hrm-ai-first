@@ -36,6 +36,7 @@ describe('CompanyProfileAdministrationDetailComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="company-profile-detail-card-working-week"]')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Dati principali');
     expect(fixture.nativeElement.textContent).toContain('Tenant e tipo');
+    expect(fixture.nativeElement.textContent).toContain('Sede legale (CP001)');
     expect(fixture.nativeElement.textContent).toContain('Dati fiscali');
     expect(fixture.nativeElement.textContent).toContain('Contatti');
     expect(fixture.nativeElement.textContent).toContain('Indirizzo');
@@ -124,7 +125,7 @@ describe('CompanyProfileAdministrationDetailComponent', () => {
       findCompanyProfileById: vi.fn(() => of({
         id: 'company-2',
         tenant: { id: 'tenant-1', code: 'TENANT', name: 'Tenant' },
-        companyProfileType: { id: 'type-2', code: 'CP002', name: 'Branch' },
+        companyProfileType: { id: 'type-2', code: 'CP002', name: 'Branch', nameIt: 'Filiale', nameFr: 'Succursale', nameEn: 'Branch' },
         code: 'CP002',
         legalName: 'Legal Two',
         tradeName: 'Trade Two',
@@ -171,7 +172,7 @@ describe('CompanyProfileAdministrationDetailComponent', () => {
       findCompanyProfileById: vi.fn(() => of({
         id: 'company-3',
         tenant: { id: 'tenant-1', code: 'TENANT', name: 'Tenant' },
-        companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity' },
+        companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity', nameIt: 'Sede legale', nameFr: 'Siege legal', nameEn: 'Registered office' },
         code: 'CP003',
         legalName: 'Legal Three',
         tradeName: 'Trade Three',
@@ -203,7 +204,7 @@ describe('CompanyProfileAdministrationDetailComponent', () => {
       })),
       findFormOptions: vi.fn(() => of({
         tenants: [{ id: 'tenant-1', code: 'TENANT', name: 'Tenant' }],
-        companyProfileTypes: [{ id: 'type-1', tenantId: 'tenant-1', code: 'CP001', name: 'Legal entity' }],
+        companyProfileTypes: [{ id: 'type-1', tenantId: 'tenant-1', code: 'CP001', name: 'Legal entity', nameIt: 'Sede legale', nameFr: 'Siege legal', nameEn: 'Registered office' }],
         countries: [{ id: 'country-1', code: 'IT', name: 'Italy' }],
         regions: [],
         areas: [],
@@ -232,7 +233,7 @@ describe('CompanyProfileAdministrationDetailComponent', () => {
       findCompanyProfileById: vi.fn(() => of({
         id: 'company-4',
         tenant: { id: 'tenant-1', code: 'TENANT', name: 'Tenant' },
-        companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity' },
+        companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity', nameIt: 'Sede legale', nameFr: 'Siege legal', nameEn: 'Registered office' },
         code: 'CP004',
         legalName: 'Legal Four',
         tradeName: 'Trade Four',
@@ -468,7 +469,7 @@ function createService(overrides: Partial<CompanyProfileAdministrationService> =
     findCompanyProfiles: vi.fn(),
     findFormOptions: vi.fn(() => of({
       tenants: [{ id: 'tenant-1', code: 'TENANT', name: 'Tenant' }],
-      companyProfileTypes: [{ id: 'type-1', tenantId: 'tenant-1', code: 'CP001', name: 'Legal entity' }],
+      companyProfileTypes: [{ id: 'type-1', tenantId: 'tenant-1', code: 'CP001', name: 'Legal entity', nameIt: 'Sede legale', nameFr: 'Siege legal', nameEn: 'Registered office' }],
       countries: [{ id: 'country-1', code: 'IT', name: 'Italy' }],
       regions: [{ id: 'region-1', tenantId: 'tenant-1', countryId: 'country-1', code: 'RG001', name: 'Lazio' }],
       areas: [{ id: 'area-1', tenantId: 'tenant-1', countryId: 'country-1', regionId: 'region-1', code: 'RM', name: 'Rome' }],
@@ -488,7 +489,7 @@ function createActiveDetail() {
   return {
     id: 'company-1',
     tenant: { id: 'tenant-1', code: 'TENANT', name: 'Tenant' },
-    companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity' },
+    companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity', nameIt: 'Sede legale', nameFr: 'Siege legal', nameEn: 'Registered office' },
     code: 'CP001',
     legalName: 'Legal One',
     tradeName: 'Trade One',

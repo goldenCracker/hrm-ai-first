@@ -8,6 +8,9 @@ public record TenantMasterDataResponse(
 		UUID tenantId,
 		String code,
 		String name,
+		String nameIt,
+		String nameFr,
+		String nameEn,
 		Boolean active,
 		OffsetDateTime createdAt,
 		OffsetDateTime updatedAt) {

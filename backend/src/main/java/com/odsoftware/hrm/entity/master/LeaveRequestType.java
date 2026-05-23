@@ -1,6 +1,6 @@
 package com.odsoftware.hrm.entity.master;
 
-import com.odsoftware.hrm.entity.common.BaseTenantMasterEntity;
+import com.odsoftware.hrm.entity.common.LocalizedTenantMasterEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotNull;
 
 @Entity
 @Table(name = "leave_request_types", uniqueConstraints = @UniqueConstraint(name = "uk_leave_request_types_tenant_code", columnNames = {"tenant_id", "code"}))
-public class LeaveRequestType extends BaseTenantMasterEntity {
+public class LeaveRequestType extends LocalizedTenantMasterEntity {
 
 	@NotNull
 	@Enumerated(EnumType.STRING)

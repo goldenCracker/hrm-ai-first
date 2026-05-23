@@ -6,5 +6,8 @@ public record CompanyProfileAdministrationCompanyProfileTypeOptionResponse(
 		UUID id,
 		String code,
 		String name,
+		String nameIt,
+		String nameFr,
+		String nameEn,
 		UUID tenantId) {
 }

@@ -40,12 +40,14 @@
               [required]="true"
               [placeholder]="i18n.t('documentAdministration.upload.placeholders.employee')"
               [options]="employeeLookupOptions()"
-              [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
-              [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+              [closedLabelBuilder]="employeeLookupClosedLabelBuilder"
+              [optionLabelBuilder]="employeeLookupOptionLabelBuilder"
               [errorText]="fieldHasError('employeeId') ? i18n.t(fieldErrorKey('employeeId')) : ''" />
           } @else {
             <div class="document-administration-form-readonly-field">
-              <span class="document-administration-form-readonly-label">{{ i18n.t('documentAdministration.upload.employee') }}</span>
+              <span class="document-administration-form-readonly-label">
+                {{ i18n.t('documentAdministration.upload.employee') }} <span aria-hidden="true">*</span>
+              </span>
               <div class="document-administration-form-readonly">{{ currentEmployeeLabel() }}</div>
             </div>
           }
@@ -57,8 +59,8 @@
             [required]="true"
             [placeholder]="i18n.t('documentAdministration.upload.placeholders.documentType')"
             [options]="documentTypeLookupOptions()"
-            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
-            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [closedLabelBuilder]="localizedLookupClosedLabelBuilder"
+            [optionLabelBuilder]="localizedLookupOptionLabelBuilder"
             [errorText]="fieldHasError('documentTypeId') ? i18n.t(fieldErrorKey('documentTypeId')) : ''"
             [helpText]="selectedDocumentTypeDefaultsLabel()" />
 
@@ -70,7 +72,7 @@
 
           @if (mode() === 'create') {
             <label class="document-administration-form-file-field">
-              <span class="document-administration-form-file-label">{{ i18n.t('documentAdministration.upload.file') }}</span>
+              <span class="document-administration-form-file-label">{{ i18n.t('documentAdministration.upload.file') }} <span aria-hidden="true">*</span></span>
               <input
                 class="kt-input"
                 type="file"
@@ -113,26 +115,35 @@
           <app-lookup-select
             formControlName="payrollDocumentTypeId"
             [label]="i18n.t('documentAdministration.upload.payrollDocumentType')"
+            [labelRequired]="payrollFieldsRequired()"
+            [required]="payrollFieldsRequired()"
             [placeholder]="i18n.t('documentAdministration.upload.placeholders.payrollDocumentType')"
             [options]="payrollDocumentTypeLookupOptions()"
             [clearable]="true"
-            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
-            [optionLabelBuilder]="referenceLookupOptionLabelBuilder" />
+            [closedLabelBuilder]="localizedLookupClosedLabelBuilder"
+            [optionLabelBuilder]="localizedLookupOptionLabelBuilder"
+            [errorText]="fieldHasError('payrollDocumentTypeId') ? i18n.t(fieldErrorKey('payrollDocumentTypeId')) : ''" />
 
           <app-input
             formControlName="periodYear"
             type="number"
             [label]="i18n.t('documentAdministration.upload.periodYear')"
-            [placeholder]="i18n.t('documentAdministration.upload.placeholders.periodYear')" />
+            [labelRequired]="payrollFieldsRequired()"
+            [required]="payrollFieldsRequired()"
+            [placeholder]="i18n.t('documentAdministration.upload.placeholders.periodYear')"
+            [errorText]="fieldHasError('periodYear') ? i18n.t(fieldErrorKey('periodYear')) : ''" />
 
           <app-lookup-select
             formControlName="periodMonth"
             [label]="i18n.t('documentAdministration.upload.periodMonth')"
+            [labelRequired]="payrollFieldsRequired()"
+            [required]="payrollFieldsRequired()"
             [placeholder]="i18n.t('documentAdministration.upload.placeholders.periodMonth')"
             [options]="monthLookupOptions()"
             [clearable]="true"
             [closedLabelBuilder]="monthLookupClosedLabelBuilder"
-            [optionLabelBuilder]="monthLookupOptionLabelBuilder" />
+            [optionLabelBuilder]="monthLookupOptionLabelBuilder"
+            [errorText]="fieldHasError('periodMonth') ? i18n.t(fieldErrorKey('periodMonth')) : ''" />
         </section>
       </form>
     }

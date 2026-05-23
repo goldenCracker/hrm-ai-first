@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 
 import { I18nService } from '../../core/i18n/i18n.service';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { FilterPanelComponent } from '../../shared/components/filter-panel/filter-panel.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
@@ -176,19 +177,7 @@ export class MyDocumentsComponent {
   }
 
   protected documentTypeLabel(document: MyDocument): string {
-    const code = document.documentType?.code?.trim();
-    const name = document.documentType?.name?.trim();
-
-    if (code && name) {
-      return `${code} - ${name}`;
-    }
-    if (name) {
-      return name;
-    }
-    if (code) {
-      return code;
-    }
-    return this.i18n.t('myDocuments.values.notAvailable');
+    return resolveLocalizedLabel(document.documentType, this.i18n.language()) || this.i18n.t('myDocuments.values.notAvailable');
   }
 
   protected originalFilename(document: MyDocument): string {

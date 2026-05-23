@@ -216,6 +216,35 @@ class DocumentAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void documentAdministrationFormOptionsExposeLocalizedLabels() throws Exception {
+		UserAccount adminCaller = saveUserAccount(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				null,
+				"task0715.admin.options@example.com");
+		DocumentType documentType = documentTypeRepository.findById(PAYSLIP_DOCUMENT_TYPE_ID).orElseThrow();
+		documentType.setNameIt("Cedolino");
+		documentType.setNameFr("Bulletin de paie");
+		documentType.setNameEn("Payslip");
+		documentTypeRepository.saveAndFlush(documentType);
+		PayrollDocumentType payrollDocumentType = payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow();
+		payrollDocumentType.setNameIt("Mensile");
+		payrollDocumentType.setNameFr("Mensuel");
+		payrollDocumentType.setNameEn("Monthly");
+		payrollDocumentTypeRepository.saveAndFlush(payrollDocumentType);
+
+		mockMvc.perform(get("/api/admin/documents/form-options").with(tenantAdminCaller(adminCaller)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.documentTypes[0].nameIt").exists())
+				.andExpect(jsonPath("$.documentTypes[?(@.id=='" + PAYSLIP_DOCUMENT_TYPE_ID + "')].nameIt").value(org.hamcrest.Matchers.hasItem("Cedolino")))
+				.andExpect(jsonPath("$.documentTypes[?(@.id=='" + PAYSLIP_DOCUMENT_TYPE_ID + "')].nameFr").value(org.hamcrest.Matchers.hasItem("Bulletin de paie")))
+				.andExpect(jsonPath("$.documentTypes[?(@.id=='" + PAYSLIP_DOCUMENT_TYPE_ID + "')].nameEn").value(org.hamcrest.Matchers.hasItem("Payslip")))
+				.andExpect(jsonPath("$.payrollDocumentTypes[?(@.id=='" + MONTHLY_PAYROLL_DOCUMENT_TYPE_ID + "')].nameIt").value(org.hamcrest.Matchers.hasItem("Mensile")))
+				.andExpect(jsonPath("$.payrollDocumentTypes[?(@.id=='" + MONTHLY_PAYROLL_DOCUMENT_TYPE_ID + "')].nameFr").value(org.hamcrest.Matchers.hasItem("Mensuel")))
+				.andExpect(jsonPath("$.payrollDocumentTypes[?(@.id=='" + MONTHLY_PAYROLL_DOCUMENT_TYPE_ID + "')].nameEn").value(org.hamcrest.Matchers.hasItem("Monthly")));
+	}
+
+	@Test
+	@WithMockUser
 	void documentAdministrationRejectsNonPdfUploads() throws Exception {
 		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
 		UserAccount adminCaller = saveUserAccount(tenant, null, "task0714.admin.reject@example.com");
@@ -230,9 +259,33 @@ class DocumentAdministrationControllerTests {
 						.file(new MockMultipartFile("file", "not-a-pdf.txt", "text/plain", "hello".getBytes()))
 						.param("employeeId", employee.getId().toString())
 						.param("documentTypeId", PAYSLIP_DOCUMENT_TYPE_ID.toString())
+						.param("payrollDocumentTypeId", MONTHLY_PAYROLL_DOCUMENT_TYPE_ID.toString())
+						.param("periodYear", "2026")
+						.param("periodMonth", "5")
 						.with(tenantAdminCaller(adminCaller)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value("Only PDF uploads are allowed"));
+	}
+
+	@Test
+	@WithMockUser
+	void documentAdministrationRejectsPayrollUploadWithoutRequiredPayrollFields() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		UserAccount adminCaller = saveUserAccount(tenant, null, "task0715.admin.payroll-required@example.com");
+		Employee employee = saveEmployee(
+				tenant,
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0715_EMPLOYEE_PAYROLL",
+				"Hedy",
+				"Lamarr");
+
+		mockMvc.perform(multipart("/api/admin/documents/upload")
+						.file(new MockMultipartFile("file", "payslip-required.pdf", "application/pdf", pdfBytes("required")))
+						.param("employeeId", employee.getId().toString())
+						.param("documentTypeId", PAYSLIP_DOCUMENT_TYPE_ID.toString())
+						.with(tenantAdminCaller(adminCaller)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Payroll document type is required for payroll documents"));
 	}
 
 	@Test

@@ -1,5 +1,5 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, finalize, forkJoin, switchMap, take } from 'rxjs';
 
@@ -8,6 +8,7 @@ import { PermissionSummaryService } from '../../core/authorization/permission-su
 import { AuthService } from '../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppCheckboxComponent } from '../../shared/components/checkbox/app-checkbox.component';
 import {
@@ -34,6 +35,25 @@ const EMPTY_FORM_OPTIONS: DocumentAdministrationFormOptions = {
   documentTypes: [],
   payrollDocumentTypes: []
 };
+
+const PERIOD_YEAR_RANGE = { min: 1900, max: 2200 } as const;
+const PERIOD_MONTH_RANGE = { min: 1, max: 12 } as const;
+
+function numericRangeValidator(errorKey: string, min: number, max: number): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const rawValue = String(control.value ?? '').trim();
+    if (!rawValue) {
+      return null;
+    }
+
+    const parsedValue = Number(rawValue);
+    if (!Number.isInteger(parsedValue) || parsedValue < min || parsedValue > max) {
+      return { [errorKey]: true };
+    }
+
+    return null;
+  };
+}
 
 @Component({
   selector: 'app-document-administration-form',
@@ -70,6 +90,8 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
   protected readonly formOptions = signal<DocumentAdministrationFormOptions>(EMPTY_FORM_OPTIONS);
   protected readonly document = signal<DocumentAdministrationDocumentListItem | null>(null);
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
+  protected readonly selectedDocumentTypeId = signal('');
+  protected readonly payrollFieldsRequired = computed(() => this.selectedDocumentType()?.documentArea === 'PAYROLL');
   protected readonly monthLookupOptions = signal<readonly LookupOption[]>(
     Array.from({ length: 12 }, (_value, index) => {
       const value = String(index + 1);
@@ -88,20 +110,22 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
     this.formOptions().documentTypes.map((documentType) => ({
       id: documentType.id,
       code: documentType.code ?? '',
-      name: documentType.name
+      name: this.localizedLabel(documentType)
     }))
   );
   protected readonly payrollDocumentTypeLookupOptions = computed<readonly LookupOption[]>(() =>
     this.formOptions().payrollDocumentTypes.map((documentType) => ({
       id: documentType.id,
       code: documentType.code ?? '',
-      name: documentType.name
+      name: this.localizedLabel(documentType)
     }))
   );
-  protected readonly referenceLookupClosedLabelBuilder = (option: LookupOption): string =>
+  protected readonly employeeLookupClosedLabelBuilder = (option: LookupOption): string =>
     option.code?.trim() ? `${option.code} - ${option.name}` : option.name;
-  protected readonly referenceLookupOptionLabelBuilder = (option: LookupOption): string =>
+  protected readonly employeeLookupOptionLabelBuilder = (option: LookupOption): string =>
     option.code?.trim() ? `${option.code} - ${option.name}` : option.name;
+  protected readonly localizedLookupClosedLabelBuilder = (option: LookupOption): string => option.name;
+  protected readonly localizedLookupOptionLabelBuilder = (option: LookupOption): string => option.name;
   protected readonly monthLookupClosedLabelBuilder = (option: LookupOption): string => option.name;
   protected readonly monthLookupOptionLabelBuilder = (option: LookupOption): string => option.name;
   protected readonly title = computed(() =>
@@ -150,7 +174,7 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
     documentTypeId: ['', [Validators.required]],
     title: ['', [Validators.maxLength(255)]],
     payrollDocumentTypeId: [''],
-    periodYear: ['', [Validators.maxLength(4)]],
+    periodYear: [''],
     periodMonth: [''],
     employeeVisible: [false],
     downloadable: [false]
@@ -239,17 +263,23 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
     if (control.hasError('required')) {
       return 'documentAdministration.form.errors.required';
     }
+    if (control.hasError('yearRange')) {
+      return 'documentAdministration.form.errors.periodYearRange';
+    }
+    if (control.hasError('monthRange')) {
+      return 'documentAdministration.form.errors.periodMonthRange';
+    }
 
     return 'documentAdministration.form.errors.invalid';
   }
 
   private bindDocumentTypeDefaults(): void {
-    if (this.mode() !== 'create') {
-      return;
-    }
-
     this.documentTypeDefaultsSubscription = this.form.controls.documentTypeId.valueChanges.subscribe((documentTypeId) => {
-      this.applyDocumentTypeDefaults(documentTypeId);
+      this.selectedDocumentTypeId.set(documentTypeId);
+      if (this.mode() === 'create') {
+        this.applyDocumentTypeDefaults(documentTypeId);
+      }
+      this.configurePayrollValidators(documentTypeId, true);
     });
   }
 
@@ -278,7 +308,9 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
           if (this.mode() === 'create') {
             this.formOptions.set(result as DocumentAdministrationFormOptions);
             this.document.set(null);
+            this.selectedDocumentTypeId.set(this.form.controls.documentTypeId.getRawValue());
             this.applyDocumentTypeDefaults(this.form.controls.documentTypeId.getRawValue());
+            this.configurePayrollValidators(this.form.controls.documentTypeId.getRawValue(), false);
             return;
           }
 
@@ -286,6 +318,7 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
           this.formOptions.set(payload.options);
           this.document.set(payload.document);
           this.patchForm(payload.document);
+          this.configurePayrollValidators(payload.document.documentType?.id ?? '', false);
         },
         error: () => {
           this.modulePermissions.set(FROZEN_MODULE_PERMISSION_SUMMARY);
@@ -307,6 +340,7 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
       employeeVisible: document.employeeVisible,
       downloadable: document.downloadable
     });
+    this.selectedDocumentTypeId.set(document.documentType?.id ?? '');
   }
 
   private applyDocumentTypeDefaults(documentTypeId: string): void {
@@ -327,6 +361,41 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
       employeeVisible: documentType.employeeVisibleDefault,
       downloadable: documentType.downloadableDefault
     }, { emitEvent: false });
+  }
+
+  private configurePayrollValidators(documentTypeId: string, resetValues: boolean): void {
+    const requiresPayrollFields = this.formOptions().documentTypes.some((item) =>
+      item.id === documentTypeId && item.documentArea === 'PAYROLL');
+    const payrollDocumentTypeControl = this.form.controls.payrollDocumentTypeId;
+    const periodYearControl = this.form.controls.periodYear;
+    const periodMonthControl = this.form.controls.periodMonth;
+
+    if (requiresPayrollFields) {
+      payrollDocumentTypeControl.setValidators([Validators.required]);
+      periodYearControl.setValidators([
+        Validators.required,
+        numericRangeValidator('yearRange', PERIOD_YEAR_RANGE.min, PERIOD_YEAR_RANGE.max)
+      ]);
+      periodMonthControl.setValidators([
+        Validators.required,
+        numericRangeValidator('monthRange', PERIOD_MONTH_RANGE.min, PERIOD_MONTH_RANGE.max)
+      ]);
+    } else {
+      payrollDocumentTypeControl.clearValidators();
+      periodYearControl.clearValidators();
+      periodMonthControl.clearValidators();
+      if (resetValues) {
+        this.form.patchValue({
+          payrollDocumentTypeId: '',
+          periodYear: '',
+          periodMonth: ''
+        }, { emitEvent: false });
+      }
+    }
+
+    payrollDocumentTypeControl.updateValueAndValidity({ emitEvent: false });
+    periodYearControl.updateValueAndValidity({ emitEvent: false });
+    periodMonthControl.updateValueAndValidity({ emitEvent: false });
   }
 
   private submit(): void {
@@ -417,8 +486,12 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
   }
 
   private selectedDocumentType(): DocumentAdministrationDocumentTypeOption | null {
-    const documentTypeId = this.form.controls.documentTypeId.getRawValue();
+    const documentTypeId = this.selectedDocumentTypeId();
     return this.formOptions().documentTypes.find((item) => item.id === documentTypeId) ?? null;
+  }
+
+  private localizedLabel(reference: { code: string | null; name: string; nameIt?: string | null; nameFr?: string | null; nameEn?: string | null }): string {
+    return resolveLocalizedLabel(reference, this.i18n.language());
   }
 
   private referenceLabel(reference: { code: string | null; name: string } | null): string {

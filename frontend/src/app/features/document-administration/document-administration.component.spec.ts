@@ -25,8 +25,8 @@ describe('DocumentAdministrationComponent', () => {
             companyProfile: { id: 'company-1', code: 'CP001', name: 'Company 1' },
             employee: { id: 'employee-1', code: 'EMP001', name: 'Employee One' },
             contract: null,
-            documentType: { id: 'type-1', code: 'DT001', name: 'Payroll' },
-            payrollDocumentType: { id: 'payroll-type-1', code: 'PDT001', name: 'Monthly' },
+            documentType: { id: 'type-1', code: 'DT001', name: 'Payroll', nameIt: 'Cedolino', nameFr: 'Bulletin de paie', nameEn: 'Payslip' },
+            payrollDocumentType: { id: 'payroll-type-1', code: 'PDT001', name: 'Monthly', nameIt: 'Mensile', nameFr: 'Mensuel', nameEn: 'Monthly' },
             uploadedBy: null,
             title: 'May payroll',
             originalFilename: 'may-payroll.pdf',
@@ -54,13 +54,16 @@ describe('DocumentAdministrationComponent', () => {
           id: 'type-1',
           code: 'DT001',
           name: 'Payroll',
+          nameIt: 'Cedolino',
+          nameFr: 'Bulletin de paie',
+          nameEn: 'Payslip',
           documentArea: 'PAYROLL',
           employeeVisibleDefault: true,
           downloadableDefault: true,
           systemDefault: true,
           sortOrder: 1
         }],
-        payrollDocumentTypes: [{ id: 'payroll-type-1', code: 'PDT001', name: 'Monthly' }]
+        payrollDocumentTypes: [{ id: 'payroll-type-1', code: 'PDT001', name: 'Monthly', nameIt: 'Mensile', nameFr: 'Mensuel', nameEn: 'Monthly' }]
       })),
       publishDocument: vi.fn(() => of({ id: 'document-1' })),
       unpublishDocument: vi.fn(() => of({ id: 'document-1' })),
@@ -102,6 +105,7 @@ describe('DocumentAdministrationComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Documenti dipendenti');
     expect(compiled.textContent).toContain('May payroll');
+    expect(compiled.textContent).toContain('Cedolino');
     expect(compiled.textContent).toContain('Carica documento');
     expect(compiled.textContent).not.toContain('File PDF');
 

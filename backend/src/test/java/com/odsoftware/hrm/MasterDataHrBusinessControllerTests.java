@@ -378,6 +378,70 @@ class MasterDataHrBusinessControllerTests {
 
 	@Test
 	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void masterDataHrBusinessPersistsLocalizedLabelsForSupportedResources() throws Exception {
+		Map<String, Object> departmentRequest = withLocalizedNames(
+				tenantMasterAutoCodeRequest(FOUNDATION_TENANT_ID, "Task 071.5 Department"),
+				"Reparto",
+				"Departement",
+				"Department");
+		MvcResult departmentResult = mockMvc.perform(postJson("/api/master-data/hr-business/departments", departmentRequest))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.nameIt").value("Reparto"))
+				.andExpect(jsonPath("$.nameFr").value("Departement"))
+				.andExpect(jsonPath("$.nameEn").value("Department"))
+				.andReturn();
+		UUID departmentId = responseId(departmentResult);
+		mockMvc.perform(get("/api/master-data/hr-business/departments/{id}", departmentId))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nameIt").value("Reparto"))
+				.andExpect(jsonPath("$.nameFr").value("Departement"))
+				.andExpect(jsonPath("$.nameEn").value("Department"));
+
+		Map<String, Object> leaveRequestTypeRequest = withLocalizedNames(
+				tenantMasterRequestForResource("/api/master-data/hr-business/leave-request-types", "IGNORED", "Task 071.5 Leave"),
+				"Permesso",
+				"Conge",
+				"Leave");
+		MvcResult leaveRequestTypeResult = mockMvc.perform(postJson("/api/master-data/hr-business/leave-request-types", leaveRequestTypeRequest))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.nameIt").value("Permesso"))
+				.andExpect(jsonPath("$.nameFr").value("Conge"))
+				.andExpect(jsonPath("$.nameEn").value("Leave"))
+				.andReturn();
+		UUID leaveRequestTypeId = responseId(leaveRequestTypeResult);
+		mockMvc.perform(putJson(
+						"/api/master-data/hr-business/leave-request-types/" + leaveRequestTypeId,
+						withLocalizedNames(
+								tenantMasterRequestForResource("/api/master-data/hr-business/leave-request-types", "IGNORED", "Task 071.5 Leave Updated"),
+								"Permesso aggiornato",
+								"Conge mis a jour",
+								"Updated leave")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nameIt").value("Permesso aggiornato"))
+				.andExpect(jsonPath("$.nameFr").value("Conge mis a jour"))
+				.andExpect(jsonPath("$.nameEn").value("Updated leave"));
+
+		Map<String, Object> documentTypeRequest = withLocalizedNames(
+				documentTypeMasterRequest(FOUNDATION_TENANT_ID, "Task 071.5 Document"),
+				"Cedolino personalizzato",
+				"Document payroll",
+				"Payroll document");
+		MvcResult documentTypeResult = mockMvc.perform(postJson("/api/master-data/hr-business/document-types", documentTypeRequest))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.nameIt").value("Cedolino personalizzato"))
+				.andExpect(jsonPath("$.nameFr").value("Document payroll"))
+				.andExpect(jsonPath("$.nameEn").value("Payroll document"))
+				.andReturn();
+		UUID documentTypeId = responseId(documentTypeResult);
+		mockMvc.perform(get("/api/master-data/hr-business/document-types/{id}", documentTypeId))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nameIt").value("Cedolino personalizzato"))
+				.andExpect(jsonPath("$.nameFr").value("Document payroll"))
+				.andExpect(jsonPath("$.nameEn").value("Payroll document"));
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
 	void masterDataHrBusinessApiReturnsNotFoundForMissingRecord() throws Exception {
 		mockMvc.perform(get("/api/master-data/hr-business/departments/{id}", MISSING_ID))
 				.andExpect(status().isNotFound())
@@ -792,6 +856,13 @@ class MasterDataHrBusinessControllerTests {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("tenantId", tenantId);
 		request.put("name", name);
+		return request;
+	}
+
+	private Map<String, Object> withLocalizedNames(Map<String, Object> request, String nameIt, String nameFr, String nameEn) {
+		request.put("nameIt", nameIt);
+		request.put("nameFr", nameFr);
+		request.put("nameEn", nameEn);
 		return request;
 	}
 

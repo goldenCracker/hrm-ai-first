@@ -9,6 +9,8 @@ import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataRe
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
 import com.odsoftware.hrm.entity.common.BaseTenantMasterEntity;
+import com.odsoftware.hrm.entity.common.LocalizedTenantMasterEntity;
+import com.odsoftware.hrm.dto.common.LocalizedNameCarrier;
 import com.odsoftware.hrm.entity.document.DocumentArea;
 import com.odsoftware.hrm.entity.master.ContractType;
 import com.odsoftware.hrm.entity.master.Department;
@@ -272,7 +274,7 @@ public class MasterDataHrBusinessService {
 		validateTenant(request.tenantId());
 		String code = generateNextCode(request.tenantId(), "LR", leaveRequestTypeRepository, "Leave request type");
 		LeaveRequestType entity = new LeaveRequestType();
-		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
+		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.nameIt(), request.nameFr(), request.nameEn(), request.active());
 		applyLeaveRequestTypePolicy(entity, request, false);
 		try {
 			return toLeaveRequestTypeResponse(leaveRequestTypeRepository.save(entity));
@@ -296,6 +298,9 @@ public class MasterDataHrBusinessService {
 				request.tenantId(),
 				code,
 				request.name(),
+				request.nameIt(),
+				request.nameFr(),
+				request.nameEn(),
 				request.active() != null ? request.active() : entity.getActive());
 		applyLeaveRequestTypePolicy(entity, request, true);
 		try {
@@ -338,7 +343,7 @@ public class MasterDataHrBusinessService {
 		validateTenant(request.tenantId());
 		String code = generateNextCode(request.tenantId(), "DT", documentTypeRepository, "Document type");
 		DocumentType entity = new DocumentType();
-		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
+		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.nameIt(), request.nameFr(), request.nameEn(), request.active());
 		applyDocumentTypePolicy(entity, request, false);
 		try {
 			return toDocumentTypeResponse(documentTypeRepository.save(entity));
@@ -362,6 +367,9 @@ public class MasterDataHrBusinessService {
 				request.tenantId(),
 				code,
 				request.name(),
+				request.nameIt(),
+				request.nameFr(),
+				request.nameEn(),
 				request.active() != null ? request.active() : entity.getActive());
 		applyDocumentTypePolicy(entity, request, true);
 		try {
@@ -548,6 +556,7 @@ public class MasterDataHrBusinessService {
 		String code = generateNextCode(request.tenantId(), codePrefix, repository, label);
 		T entity = factory.get();
 		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
+		applyLocalizedNames(entity, request);
 		try {
 			return toResponse(repository.save(entity));
 		}
@@ -570,6 +579,7 @@ public class MasterDataHrBusinessService {
 			throw new ResourceConflictException(label + " code already exists for tenant: " + code);
 		}
 		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
+		applyLocalizedNames(entity, request);
 		try {
 			return toResponse(repository.save(entity));
 		}
@@ -635,12 +645,52 @@ public class MasterDataHrBusinessService {
 		entity.setActive(activeOrDefault(active));
 	}
 
+	private void applyTenantMasterData(
+			BaseTenantMasterEntity entity,
+			UUID tenantId,
+			String code,
+			String name,
+			String nameIt,
+			String nameFr,
+			String nameEn,
+			Boolean active) {
+		applyTenantMasterData(entity, tenantId, code, name, active);
+		applyLocalizedNames(entity, nameIt, nameFr, nameEn);
+	}
+
+	private void applyLocalizedNames(
+			BaseTenantMasterEntity entity,
+			String nameIt,
+			String nameFr,
+			String nameEn) {
+		if (!(entity instanceof LocalizedTenantMasterEntity localizedEntity)) {
+			return;
+		}
+		localizedEntity.setNameIt(clean(nameIt));
+		localizedEntity.setNameFr(clean(nameFr));
+		localizedEntity.setNameEn(clean(nameEn));
+	}
+
+	private void applyLocalizedNames(BaseTenantMasterEntity entity, LocalizedNameCarrier localizedNameCarrier) {
+		if (localizedNameCarrier == null) {
+			return;
+		}
+		applyLocalizedNames(
+				entity,
+				localizedNameCarrier.nameIt(),
+				localizedNameCarrier.nameFr(),
+				localizedNameCarrier.nameEn());
+	}
+
 	private TenantMasterDataResponse toResponse(BaseTenantMasterEntity entity) {
 		return new TenantMasterDataResponse(
 				entity.getId(),
 				entity.getTenantId(),
 				entity.getCode(),
 				entity.getName(),
+				localizedNameIt(entity),
+				localizedNameFr(entity),
+				localizedNameEn(entity),
 				entity.getActive(),
 				entity.getCreatedAt(),
 				entity.getUpdatedAt());
@@ -652,6 +702,9 @@ public class MasterDataHrBusinessService {
 				entity.getTenantId(),
 				entity.getCode(),
 				entity.getName(),
+				entity.getNameIt(),
+				entity.getNameFr(),
+				entity.getNameEn(),
 				entity.getActive(),
 				entity.getCalculationMode(),
 				entity.getExcludeHolidays(),
@@ -671,6 +724,9 @@ public class MasterDataHrBusinessService {
 				entity.getTenantId(),
 				entity.getCode(),
 				entity.getName(),
+				entity.getNameIt(),
+				entity.getNameFr(),
+				entity.getNameEn(),
 				entity.getActive(),
 				entity.getDocumentArea(),
 				entity.getEmployeeVisibleDefault(),
@@ -798,6 +854,18 @@ public class MasterDataHrBusinessService {
 
 	private Boolean activeOrDefault(Boolean active) {
 		return active == null ? Boolean.TRUE : active;
+	}
+
+	private String localizedNameIt(BaseTenantMasterEntity entity) {
+		return entity instanceof LocalizedTenantMasterEntity localizedEntity ? localizedEntity.getNameIt() : null;
+	}
+
+	private String localizedNameFr(BaseTenantMasterEntity entity) {
+		return entity instanceof LocalizedTenantMasterEntity localizedEntity ? localizedEntity.getNameFr() : null;
+	}
+
+	private String localizedNameEn(BaseTenantMasterEntity entity) {
+		return entity instanceof LocalizedTenantMasterEntity localizedEntity ? localizedEntity.getNameEn() : null;
 	}
 
 	private String cleanUpper(String value) {

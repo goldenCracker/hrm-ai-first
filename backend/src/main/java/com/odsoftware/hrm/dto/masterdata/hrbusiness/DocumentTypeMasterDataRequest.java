@@ -1,5 +1,6 @@
 package com.odsoftware.hrm.dto.masterdata.hrbusiness;
 
+import com.odsoftware.hrm.dto.common.LocalizedNameCarrier;
 import com.odsoftware.hrm.entity.document.DocumentArea;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -9,9 +10,12 @@ import java.util.UUID;
 public record DocumentTypeMasterDataRequest(
 		@NotNull UUID tenantId,
 		@NotBlank @Size(max = 100) String name,
+		@Size(max = 100) String nameIt,
+		@Size(max = 100) String nameFr,
+		@Size(max = 100) String nameEn,
 		Boolean active,
 		@NotNull DocumentArea documentArea,
 		Boolean employeeVisibleDefault,
 		Boolean downloadableDefault,
-		Integer sortOrder) {
+		Integer sortOrder) implements LocalizedNameCarrier {
 }

@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.68
-Ultimo aggiornamento: 2026-05-22
+Versione: 1.69
+Ultimo aggiornamento: 2026-05-23
 Stato: Attivo
 
 ---
@@ -2576,10 +2576,46 @@ Impatto:
 
 ---
 
+### DEC-066 - Selected tenant master data and document types expose nullable localized labels
+
+Data: 2026-05-23
+Stato: Approvata
+
+Decisione:
+
+Per i master data tenant-scoped selezionati e per i tipi documento visibili in UI si adottano colonne opzionali:
+
+- `name_it`;
+- `name_fr`;
+- `name_en`.
+
+La persistenza mantiene `name` come campo base obbligatorio. Backend e API espongono i campi localizzati quando disponibili, senza introdurre un motore generico di traduzione runtime. La risoluzione della label visibile segue il fallback:
+
+- lingua corrente;
+- `name`;
+- `code`.
+
+Motivazione:
+
+Nel dominio documentale e nelle UI amministrative diversi lookup mostravano valori tecnici o inglesi non adatti all utente finale. L aggiunta di label localizzate mirate risolve il problema con impatto limitato su schema, DTO e frontend, preservando il modello master data esistente.
+
+Alternative escluse:
+
+- sostituire `name` con un solo campo localizzato;
+- introdurre subito una tabella generica di traduzioni runtime;
+- lasciare le label documentali e master data dipendenti da `code` o nomi tecnici inglesi.
+
+Impatto:
+
+`TASK-071.5` applica questo standard a `document_types`, `payroll_document_types` e alle master data tenant-scoped selezionate dallo scope del task. I futuri task devono riusare lo stesso pattern solo quando la master data e realmente esposta in UI e la localizzazione porta valore operativo.
+
+---
+
 ## 4. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.69 | 2026-05-23 | Aggiunta `DEC-066` per formalizzare le colonne localizzate nullable `name_it` / `name_fr` / `name_en` sui master data tenant-scoped e tipi documento selezionati, con `name` come base autorevole e fallback UI `lingua corrente -> name -> code` senza motore generico di traduzione runtime. |
 | 1.68 | 2026-05-22 | Aggiunta `DEC-065` per separare definitivamente il permesso self-service `MY_DOCUMENT.READ` dai permessi HR/admin `PAYROLL_DOCUMENT.*`, mantenendo `/my/documents` e il download employee su resource dedicata e lasciando `/admin/documents` sull area HR/admin esistente. |
 | 1.67 | 2026-05-22 | Aggiunta `DEC-064` per formalizzare il passaggio da `PayrollDocument` a modello generale `My Documents`: `documents` come tabella generale, `document_payroll_details` come specializzazione payroll, `document_types` categoria generale, `payroll_document_types` dettaglio payroll e resource RBAC `PAYROLL_DOCUMENT` mantenuta temporaneamente. |
 | 1.66 | 2026-05-22 | Aggiunta `DEC-063` per formalizzare la scelta iniziale di stampa QR asset su A4 adesivo e lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli, mantenendo approccio vendor-neutral e senza integrazioni runtime in questa fase. |

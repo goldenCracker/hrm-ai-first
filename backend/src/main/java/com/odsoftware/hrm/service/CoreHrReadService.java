@@ -408,78 +408,78 @@ public class CoreHrReadService {
 	}
 
 	private CoreHrReferenceResponse toReference(Tenant tenant) {
-		return tenant == null ? null : new CoreHrReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName());
+		return tenant == null ? null : new CoreHrReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(CompanyProfile companyProfile) {
-		return companyProfile == null ? null : new CoreHrReferenceResponse(companyProfile.getId(), companyProfile.getCode(), companyProfile.getLegalName());
+		return companyProfile == null ? null : new CoreHrReferenceResponse(companyProfile.getId(), companyProfile.getCode(), companyProfile.getLegalName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(OfficeLocation officeLocation) {
-		return officeLocation == null ? null : new CoreHrReferenceResponse(officeLocation.getId(), officeLocation.getCode(), officeLocation.getName());
+		return officeLocation == null ? null : new CoreHrReferenceResponse(officeLocation.getId(), officeLocation.getCode(), officeLocation.getName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(Employee employee) {
-		return employee == null ? null : new CoreHrReferenceResponse(employee.getId(), employee.getEmployeeCode(), employee.getFirstName() + " " + employee.getLastName());
+		return employee == null ? null : new CoreHrReferenceResponse(employee.getId(), employee.getEmployeeCode(), employee.getFirstName() + " " + employee.getLastName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(UserAccount userAccount) {
-		return userAccount == null ? null : new CoreHrReferenceResponse(userAccount.getId(), userAccount.getEmail(), userAccount.getEmail());
+		return userAccount == null ? null : new CoreHrReferenceResponse(userAccount.getId(), userAccount.getEmail(), userAccount.getEmail(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(Contract contract) {
-		return contract == null ? null : new CoreHrReferenceResponse(contract.getId(), contract.getId().toString(), "Contract " + contract.getStartDate());
+		return contract == null ? null : new CoreHrReferenceResponse(contract.getId(), contract.getId().toString(), "Contract " + contract.getStartDate(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(EmployeeDocument payrollDocument) {
-		return payrollDocument == null ? null : new CoreHrReferenceResponse(payrollDocument.getId(), payrollDocument.getOriginalFilename(), payrollDocument.getOriginalFilename());
+		return payrollDocument == null ? null : new CoreHrReferenceResponse(payrollDocument.getId(), payrollDocument.getOriginalFilename(), payrollDocument.getOriginalFilename(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(Country country) {
-		return country == null ? null : new CoreHrReferenceResponse(country.getId(), country.getIsoCode(), country.getName());
+		return country == null ? null : new CoreHrReferenceResponse(country.getId(), country.getIsoCode(), country.getName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(Region region) {
-		return region == null ? null : new CoreHrReferenceResponse(region.getId(), region.getCode(), region.getName());
+		return region == null ? null : new CoreHrReferenceResponse(region.getId(), region.getCode(), region.getName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(Area area) {
-		return area == null ? null : new CoreHrReferenceResponse(area.getId(), area.getCode(), area.getName());
+		return area == null ? null : new CoreHrReferenceResponse(area.getId(), area.getCode(), area.getName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(ContractType contractType) {
-		return contractType == null ? null : new CoreHrReferenceResponse(contractType.getId(), contractType.getCode(), contractType.getName());
+		return contractType == null ? null : new CoreHrReferenceResponse(contractType.getId(), contractType.getCode(), contractType.getName(), contractType.getNameIt(), contractType.getNameFr(), contractType.getNameEn());
 	}
 
 	private CoreHrReferenceResponse toReference(Currency currency) {
-		return currency == null ? null : new CoreHrReferenceResponse(currency.getId(), currency.getCode(), currency.getName());
+		return currency == null ? null : new CoreHrReferenceResponse(currency.getId(), currency.getCode(), currency.getName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(DeviceType deviceType) {
-		return deviceType == null ? null : new CoreHrReferenceResponse(deviceType.getId(), deviceType.getCode(), deviceType.getName());
+		return deviceType == null ? null : new CoreHrReferenceResponse(deviceType.getId(), deviceType.getCode(), deviceType.getName(), deviceType.getNameIt(), deviceType.getNameFr(), deviceType.getNameEn());
 	}
 
 	private CoreHrReferenceResponse toReference(DeviceBrand deviceBrand) {
-		return deviceBrand == null ? null : new CoreHrReferenceResponse(deviceBrand.getId(), deviceBrand.getCode(), deviceBrand.getName());
+		return deviceBrand == null ? null : new CoreHrReferenceResponse(deviceBrand.getId(), deviceBrand.getCode(), deviceBrand.getName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(DeviceStatus deviceStatus) {
-		return deviceStatus == null ? null : new CoreHrReferenceResponse(deviceStatus.getId(), deviceStatus.getCode(), deviceStatus.getName());
+		return deviceStatus == null ? null : new CoreHrReferenceResponse(deviceStatus.getId(), deviceStatus.getCode(), deviceStatus.getName(), deviceStatus.getNameIt(), deviceStatus.getNameFr(), deviceStatus.getNameEn());
 	}
 
 	private CoreHrReferenceResponse toReference(DocumentType documentType) {
-		return documentType == null ? null : new CoreHrReferenceResponse(documentType.getId(), documentType.getCode(), documentType.getName());
+		return documentType == null ? null : new CoreHrReferenceResponse(documentType.getId(), documentType.getCode(), documentType.getName(), documentType.getNameIt(), documentType.getNameFr(), documentType.getNameEn());
 	}
 
 	private CoreHrReferenceResponse toReference(LeaveRequestType leaveRequestType) {
-		return leaveRequestType == null ? null : new CoreHrReferenceResponse(leaveRequestType.getId(), leaveRequestType.getCode(), leaveRequestType.getName());
+		return leaveRequestType == null ? null : new CoreHrReferenceResponse(leaveRequestType.getId(), leaveRequestType.getCode(), leaveRequestType.getName(), leaveRequestType.getNameIt(), leaveRequestType.getNameFr(), leaveRequestType.getNameEn());
 	}
 
 	private CoreHrReferenceResponse toReference(AuditActionType auditActionType) {
-		return auditActionType == null ? null : new CoreHrReferenceResponse(auditActionType.getId(), auditActionType.getCode(), auditActionType.getName());
+		return auditActionType == null ? null : new CoreHrReferenceResponse(auditActionType.getId(), auditActionType.getCode(), auditActionType.getName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toReference(DisciplinaryActionType disciplinaryActionType) {
-		return disciplinaryActionType == null ? null : new CoreHrReferenceResponse(disciplinaryActionType.getId(), disciplinaryActionType.getCode(), disciplinaryActionType.getName());
+		return disciplinaryActionType == null ? null : new CoreHrReferenceResponse(disciplinaryActionType.getId(), disciplinaryActionType.getCode(), disciplinaryActionType.getName(), null, null, null);
 	}
 }

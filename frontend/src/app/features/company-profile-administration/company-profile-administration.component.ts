@@ -7,6 +7,7 @@ import { PermissionSummaryService } from '../../core/authorization/permission-su
 import { AuthService } from '../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { DataTableComponent } from '../../shared/components/data-table/data-table.component';
@@ -52,7 +53,15 @@ export class CompanyProfileAdministrationComponent implements OnDestroy {
     { key: 'legalName', labelKey: 'companyProfileAdministration.fields.legalName', minWidth: '16rem' },
     { key: 'tradeName', labelKey: 'companyProfileAdministration.fields.tradeName', minWidth: '14rem' },
     { key: 'tenant.name', labelKey: 'masterData.columns.tenant', minWidth: '12rem' },
-    { key: 'companyProfileType.name', labelKey: 'companyProfileAdministration.fields.companyProfileType', minWidth: '12rem' },
+    {
+      key: 'companyProfileType.name',
+      labelKey: 'companyProfileAdministration.fields.companyProfileType',
+      minWidth: '12rem',
+      formatter: (_value, row) => resolveLocalizedLabel(
+        (row as CompanyProfileAdministrationCompanyProfileListItem).companyProfileType,
+        this.i18n.language()
+      ) || this.i18n.t('companyProfileAdministration.values.none')
+    },
     {
       key: 'taxIdentifier',
       labelKey: 'companyProfileAdministration.fields.fiscalIdentifier',

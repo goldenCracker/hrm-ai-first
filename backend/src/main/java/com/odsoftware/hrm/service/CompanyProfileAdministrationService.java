@@ -427,32 +427,35 @@ public class CompanyProfileAdministrationService {
 	}
 
 	private CompanyProfileAdministrationReferenceResponse toTenantReference(Tenant tenant) {
-		return new CompanyProfileAdministrationReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName());
+		return new CompanyProfileAdministrationReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName(), null, null, null);
 	}
 
 	private CompanyProfileAdministrationReferenceResponse toCompanyProfileTypeReference(CompanyProfileType companyProfileType) {
 		return new CompanyProfileAdministrationReferenceResponse(
 				companyProfileType.getId(),
 				companyProfileType.getCode(),
-				companyProfileType.getName());
+				companyProfileType.getName(),
+				companyProfileType.getNameIt(),
+				companyProfileType.getNameFr(),
+				companyProfileType.getNameEn());
 	}
 
 	private CompanyProfileAdministrationReferenceResponse toCountryReference(Country country) {
-		return new CompanyProfileAdministrationReferenceResponse(country.getId(), country.getIsoCode(), country.getName());
+		return new CompanyProfileAdministrationReferenceResponse(country.getId(), country.getIsoCode(), country.getName(), null, null, null);
 	}
 
 	private CompanyProfileAdministrationReferenceResponse toRegionReference(Region region) {
 		if (region == null) {
 			return null;
 		}
-		return new CompanyProfileAdministrationReferenceResponse(region.getId(), region.getCode(), region.getName());
+		return new CompanyProfileAdministrationReferenceResponse(region.getId(), region.getCode(), region.getName(), null, null, null);
 	}
 
 	private CompanyProfileAdministrationReferenceResponse toAreaReference(Area area) {
 		if (area == null) {
 			return null;
 		}
-		return new CompanyProfileAdministrationReferenceResponse(area.getId(), area.getCode(), area.getName());
+		return new CompanyProfileAdministrationReferenceResponse(area.getId(), area.getCode(), area.getName(), null, null, null);
 	}
 
 	private CompanyProfileAdministrationReferenceResponse toGlobalZipCodeReference(GlobalZipCode globalZipCode) {
@@ -462,7 +465,10 @@ public class CompanyProfileAdministrationService {
 		return new CompanyProfileAdministrationReferenceResponse(
 				globalZipCode.getId(),
 				globalZipCode.getPostalCode(),
-				globalZipCode.getCity());
+				globalZipCode.getCity(),
+				null,
+				null,
+				null);
 	}
 
 	private CompanyProfileAdministrationCompanyProfileTypeOptionResponse toCompanyProfileTypeOption(CompanyProfileType companyProfileType) {
@@ -470,6 +476,9 @@ public class CompanyProfileAdministrationService {
 				companyProfileType.getId(),
 				companyProfileType.getCode(),
 				companyProfileType.getName(),
+				companyProfileType.getNameIt(),
+				companyProfileType.getNameFr(),
+				companyProfileType.getNameEn(),
 				companyProfileType.getTenantId());
 	}
 

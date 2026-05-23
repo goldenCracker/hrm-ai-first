@@ -2,6 +2,9 @@ export interface MyDocumentsReference {
   readonly id: string;
   readonly code: string;
   readonly name: string;
+  readonly nameIt?: string | null;
+  readonly nameFr?: string | null;
+  readonly nameEn?: string | null;
 }
 
 export type MyDocumentStatus = 'DRAFT' | 'PUBLISHED';

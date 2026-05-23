@@ -130,8 +130,8 @@ describe('CompanyProfileAdministrationFormComponent', () => {
     fixture.detectChanges();
 
     const optionLabels = component.companyProfileTypeLookupOptions().map((option) => option.name);
-    expect(optionLabels).toContain('Branch');
-    expect(optionLabels).not.toContain('Legal entity');
+    expect(optionLabels).toContain('Filiale');
+    expect(optionLabels).not.toContain('Sede legale');
   });
 
   it('defaults the phone prefix from country without overriding manual changes', async () => {
@@ -840,7 +840,7 @@ function createService(overrides: Partial<CompanyProfileAdministrationService> =
   const detail = {
     id: 'company-1',
     tenant: { id: 'tenant-1', code: 'TENANT', name: 'Tenant' },
-    companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity' },
+    companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity', nameIt: 'Sede legale', nameFr: 'Siege legal', nameEn: 'Registered office' },
     code: 'CP001',
     legalName: 'Legal One',
     tradeName: 'Trade One',
@@ -879,8 +879,8 @@ function createService(overrides: Partial<CompanyProfileAdministrationService> =
         { id: 'tenant-2', code: 'TENANT_2', name: 'Tenant Two' }
       ],
       companyProfileTypes: [
-        { id: 'type-1', tenantId: 'tenant-1', code: 'CP001', name: 'Legal entity' },
-        { id: 'type-2', tenantId: 'tenant-2', code: 'CP002', name: 'Branch' }
+        { id: 'type-1', tenantId: 'tenant-1', code: 'CP001', name: 'Legal entity', nameIt: 'Sede legale', nameFr: 'Siege legal', nameEn: 'Registered office' },
+        { id: 'type-2', tenantId: 'tenant-2', code: 'CP002', name: 'Branch', nameIt: 'Filiale', nameFr: 'Succursale', nameEn: 'Branch' }
       ],
       countries: [
         { id: 'country-5', code: 'ES', name: 'Spain' },

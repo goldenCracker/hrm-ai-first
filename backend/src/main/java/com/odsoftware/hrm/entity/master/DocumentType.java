@@ -1,6 +1,6 @@
 package com.odsoftware.hrm.entity.master;
 
-import com.odsoftware.hrm.entity.common.BaseTenantMasterEntity;
+import com.odsoftware.hrm.entity.common.LocalizedTenantMasterEntity;
 import com.odsoftware.hrm.entity.document.DocumentArea;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,7 +12,7 @@ import jakarta.validation.constraints.NotNull;
 
 @Entity
 @Table(name = "document_types", uniqueConstraints = @UniqueConstraint(name = "uk_document_types_tenant_code", columnNames = {"tenant_id", "code"}))
-public class DocumentType extends BaseTenantMasterEntity {
+public class DocumentType extends LocalizedTenantMasterEntity {
 
 	@NotNull
 	@Enumerated(EnumType.STRING)

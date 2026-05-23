@@ -246,6 +246,34 @@ class MasterDataGovernanceSecurityControllerTests {
 
 	@Test
 	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void masterDataGovernanceSecurityPersistsLocalizedLabelsForCompanyProfileTypes() throws Exception {
+		MvcResult result = mockMvc.perform(postJson(
+				"/api/master-data/governance-security/company-profile-types",
+				tenantAutoCodeRequest("Task 071.5 Company Profile Type", "Sede principale", "Siege principal", "Headquarters")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.nameIt").value("Sede principale"))
+				.andExpect(jsonPath("$.nameFr").value("Siege principal"))
+				.andExpect(jsonPath("$.nameEn").value("Headquarters"))
+				.andReturn();
+		UUID companyProfileTypeId = responseId(result);
+
+		mockMvc.perform(get("/api/master-data/governance-security/company-profile-types/{id}", companyProfileTypeId))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nameIt").value("Sede principale"))
+				.andExpect(jsonPath("$.nameFr").value("Siege principal"))
+				.andExpect(jsonPath("$.nameEn").value("Headquarters"));
+
+		mockMvc.perform(putJson(
+						"/api/master-data/governance-security/company-profile-types/" + companyProfileTypeId,
+						tenantAutoCodeRequest("Task 071.5 Company Profile Type Updated", "Sede legale", "Siege legal", "Registered office")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nameIt").value("Sede legale"))
+				.andExpect(jsonPath("$.nameFr").value("Siege legal"))
+				.andExpect(jsonPath("$.nameEn").value("Registered office"));
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
 	void masterDataGovernanceSecurityApiReturnsConflictForGlobalCodeDuplicates() throws Exception {
 		createMaster("/api/master-data/governance-security/user-types", globalRequest("TASK032_DUPLICATE_USER_TYPE", "Task 032 Duplicate"));
 
@@ -421,9 +449,22 @@ class MasterDataGovernanceSecurityControllerTests {
 	}
 
 	private Map<String, Object> tenantAutoCodeRequest(String name) {
+		return tenantAutoCodeRequest(name, null, null, null);
+	}
+
+	private Map<String, Object> tenantAutoCodeRequest(String name, String nameIt, String nameFr, String nameEn) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("tenantId", FOUNDATION_TENANT_ID);
 		request.put("name", name);
+		if (nameIt != null) {
+			request.put("nameIt", nameIt);
+		}
+		if (nameFr != null) {
+			request.put("nameFr", nameFr);
+		}
+		if (nameEn != null) {
+			request.put("nameEn", nameEn);
+		}
 		return request;
 	}
 

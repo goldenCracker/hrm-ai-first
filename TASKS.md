@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.34
-Ultimo aggiornamento: 2026-05-22
+Versione: 3.37
+Ultimo aggiornamento: 2026-05-23
 Stato: In avanzamento
 
 ---
@@ -7515,7 +7515,7 @@ Contesto:
 Output atteso:
 
 - analisi documentale consolidata;
-- backlog `TASK-071.1`..`TASK-071.4` allineato;
+  - backlog `TASK-071.1`..`TASK-071.6` allineato;
 - decisioni minime registrate solo dove stabili;
 - nessuna modifica backend/frontend/migration nel subtask di analisi.
 
@@ -7635,7 +7635,7 @@ Esito:
 
 #### TASK-071.5 - Localized master data labels and document UI refinements
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend + Frontend
 
@@ -7672,11 +7672,48 @@ Scope:
 - i18n `it/fr/en`;
 - test backend/frontend.
 
+Validazione:
+
+- migration `V57__add_localized_master_data_labels.sql` aggiunta per `document_types`, `payroll_document_types` e le master data tenant-scoped selezionate;
+- DTO/API backend estesi con `nameIt` / `nameFr` / `nameEn` sui riferimenti e CRUD coinvolti;
+- fallback frontend applicato con ordine `lingua corrente -> name -> code`;
+- form documenti admin create/edit riallineata ai campi required reali con marker `*`, blocco submit e messaggi di validazione puntuali su campi mancanti o range invalidi;
+- nessun errore generico di upload mostrato quando il problema e la validazione della form;
+- test reali backend/frontend/build eseguiti.
+
 Fuori scope:
 
 - non cambiare il modello documentale principale di TASK-071.4;
 - non introdurre un sistema generico complesso di traduzioni runtime;
 - non creare nuove funzionalità HR fuori dal dominio documenti/master data.
+
+#### TASK-071.6 - HR documents physical deletion
+
+Stato: TODO
+
+Tipo: Backend + Frontend
+
+Obiettivo:
+
+Implementare la cancellazione fisica dei documenti HR dalla sezione admin documenti, distinguendola chiaramente da eventuali azioni di disattivazione o cancellazione logica.
+
+Scope:
+
+- aggiungere azione `Elimina definitivamente` in `http://localhost:4200/admin/documents`;
+- valutare se inserirla anche nel dettaglio documento;
+- usare il dialog di conferma shared esistente;
+- implementare o collegare endpoint backend per delete fisico;
+- cancellare anche il file associato, se presente nello storage;
+- gestire correttamente il caso file non trovato;
+- proteggere l azione con permesso coerente di `DELETE` sui documenti HR;
+- aggiornare i18n `it/fr/en`;
+- aggiungere test backend/frontend.
+
+Fuori scope:
+
+- non modificare il modello documentale principale;
+- non introdurre gestione archivio/cestino;
+- non cambiare logiche di pubblicazione o visibilità documenti.
 
 ### TASK-072 - UI disciplinary governance
 
@@ -7814,6 +7851,8 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.37 | 2026-05-23 | Allineati i task documentali del filone `TASK-071`: confermato in backlog `TASK-071.5` anche nel perimetro `TASK-071`, aggiunto `TASK-071.6 - HR documents physical deletion` come prossimo follow-up documenti HR e mantenuti invariati gli stati dei task già completati. |
+| 3.36 | 2026-05-23 | `TASK-071.5` completato cross-stack: aggiunte label localizzate nullable `name_it` / `name_fr` / `name_en` a `document_types`, `payroll_document_types` e master data tenant-scoped selezionate con migration `V57`, estesi DTO/API e lookup UI con fallback `lingua corrente -> name -> code`, raffinata la form admin documenti con marker required `*`, blocco submit/upload e messaggi field-level chiari per campi payroll e file; test reali backend/frontend/build eseguiti con esito positivo. |
 | 3.35 | 2026-05-23 | Follow-up hardening `TASK-071.4` completato: riallineati i default `DocumentType` nel flusso admin upload/create, completata l esposizione master data `DocumentType` con campi area/default/system/sort-order e protezioni seed, uniformate create/edit/view documenti ai componenti shared e al layout standard detail; test reali backend/frontend/build rieseguiti con esito positivo. |
 | 3.34 | 2026-05-22 | Follow-up `TASK-071.4` completato: introdotto il permesso self-service separato `TENANT.MY_DOCUMENT.READ` con migration `V56`, matrice ruoli aggiornata con modulo distinto `I miei documenti`, bootstrap employee seed riallineato e UI admin documenti riorganizzata su lista `/admin/documents` + pagine dedicate `new/detail/edit`, con test backend/frontend/build rieseguiti con esito positivo. |
 | 3.32 | 2026-05-22 | `TASK-071.4 - HR document administration foundation` completato cross-stack: API admin `/api/admin/documents` per lista/upload/publish/unpublish/access/download, nuove API self-service `/api/my/documents`, enforcement backend su pubblicazione/visibilita/download/tenant scope, UI admin documenti dipendenti con filtri e upload singolo PDF, `My Documents` riallineato alle nuove API, i18n `it/fr/en` e test reali backend/frontend/build eseguiti con esito positivo. |

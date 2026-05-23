@@ -31,6 +31,7 @@ describe('CompanyProfileAdministrationComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Vista tenant');
     expect(fixture.nativeElement.textContent).toContain('CP001');
     expect(fixture.nativeElement.textContent).toContain('Legal One');
+    expect(fixture.nativeElement.textContent).toContain('Sede legale');
     expect(fixture.nativeElement.textContent).toContain('VAT-1');
   }, 10000);
 
@@ -43,7 +44,7 @@ describe('CompanyProfileAdministrationComponent', () => {
           {
             id: 'company-2',
             tenant: { id: 'tenant-1', code: 'TENANT', name: 'Tenant' },
-            companyProfileType: { id: 'type-2', code: 'CP002', name: 'Branch' },
+            companyProfileType: { id: 'type-2', code: 'CP002', name: 'Branch', nameIt: 'Filiale', nameFr: 'Succursale', nameEn: 'Branch' },
             code: 'CP002',
             legalName: 'Legal Two',
             tradeName: 'Trade Two',
@@ -215,7 +216,7 @@ function createService(overrides: Partial<CompanyProfileAdministrationService> =
         {
           id: 'company-1',
           tenant: { id: 'tenant-1', code: 'TENANT', name: 'Tenant' },
-          companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity' },
+          companyProfileType: { id: 'type-1', code: 'CP001', name: 'Legal entity', nameIt: 'Sede legale', nameFr: 'Siege legal', nameEn: 'Registered office' },
           code: 'CP001',
           legalName: 'Legal One',
           tradeName: 'Trade One',
@@ -241,7 +242,7 @@ function createService(overrides: Partial<CompanyProfileAdministrationService> =
     activateCompanyProfile: vi.fn(() => of({
       id: 'company-2',
       tenant: { id: 'tenant-1', code: 'TENANT', name: 'Tenant' },
-      companyProfileType: { id: 'type-2', code: 'CP002', name: 'Branch' },
+      companyProfileType: { id: 'type-2', code: 'CP002', name: 'Branch', nameIt: 'Filiale', nameFr: 'Succursale', nameEn: 'Branch' },
       code: 'CP002',
       legalName: 'Legal Two',
       tradeName: 'Trade Two',

@@ -9,6 +9,7 @@ import com.odsoftware.hrm.dto.documentadministration.DocumentAdministrationRefer
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
 import com.odsoftware.hrm.dto.mydocuments.MyDocumentResponse;
 import com.odsoftware.hrm.entity.contract.Contract;
+import com.odsoftware.hrm.entity.document.DocumentArea;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.document.EmployeeDocument;
@@ -187,7 +188,10 @@ public class DocumentAdministrationService {
 		DocumentType documentType = findDocumentTypeForTenant(documentTypeId, employee.getTenant().getId());
 		PayrollDocumentType payrollDocumentType = findPayrollDocumentTypeForTenantOrNull(payrollDocumentTypeId, employee.getTenant().getId());
 		Contract contract = findContractForTenantOrNull(contractId, employee.getTenant().getId());
-		validatePayrollDetailParameters(payrollDocumentType, periodYear, periodMonth);
+		validatePayrollDetailParameters(documentType, payrollDocumentType, periodYear, periodMonth);
+		if (documentType.getDocumentArea() != DocumentArea.PAYROLL) {
+			payrollDocumentType = null;
+		}
 
 		LocalDocumentStorageService.StoredDocument storedDocument = localDocumentStorageService.storePdf(employee.getTenant().getId(), file);
 		EmployeeDocument document = new EmployeeDocument();
@@ -254,7 +258,10 @@ public class DocumentAdministrationService {
 		EmployeeDocument document = findDocumentForAdministration(documentId);
 		DocumentType documentType = findDocumentTypeForTenant(documentTypeId, document.getTenant().getId());
 		PayrollDocumentType payrollDocumentType = findPayrollDocumentTypeForTenantOrNull(payrollDocumentTypeId, document.getTenant().getId());
-		validatePayrollDetailParameters(payrollDocumentType, periodYear, periodMonth);
+		validatePayrollDetailParameters(documentType, payrollDocumentType, periodYear, periodMonth);
+		if (documentType.getDocumentArea() != DocumentArea.PAYROLL) {
+			payrollDocumentType = null;
+		}
 
 		document.setDocumentType(documentType);
 		document.setTitle(resolveTitle(title, document.getOriginalFilename()));
@@ -405,14 +412,22 @@ public class DocumentAdministrationService {
 	}
 
 	private void validatePayrollDetailParameters(
+			DocumentType documentType,
 			PayrollDocumentType payrollDocumentType,
 			Integer periodYear,
 			Integer periodMonth) {
-		if (payrollDocumentType == null) {
+		boolean payrollDocument = documentType != null && documentType.getDocumentArea() == DocumentArea.PAYROLL;
+		if (!payrollDocument) {
 			return;
+		}
+		if (payrollDocumentType == null) {
+			throw new InvalidRequestException("Payroll document type is required for payroll documents");
 		}
 		if (periodYear == null || periodMonth == null) {
 			throw new InvalidRequestException("Payroll period year and month are required for payroll document details");
+		}
+		if (periodYear < 1900 || periodYear > 2200) {
+			throw new InvalidRequestException("Payroll period year must be between 1900 and 2200");
 		}
 		if (periodMonth < 1 || periodMonth > 12) {
 			throw new InvalidRequestException("Payroll period month must be between 1 and 12");
@@ -480,29 +495,41 @@ public class DocumentAdministrationService {
 	}
 
 	private DocumentAdministrationReferenceResponse toAdminReference(Tenant tenant) {
-		return tenant == null ? null : new DocumentAdministrationReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName());
+		return tenant == null ? null : new DocumentAdministrationReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName(), null, null, null);
 	}
 
 	private DocumentAdministrationReferenceResponse toAdminReference(CompanyProfile companyProfile) {
 		return companyProfile == null ? null : new DocumentAdministrationReferenceResponse(
 				companyProfile.getId(),
 				companyProfile.getCode(),
-				firstNonBlank(companyProfile.getTradeName(), companyProfile.getLegalName(), companyProfile.getCode()));
+				firstNonBlank(companyProfile.getTradeName(), companyProfile.getLegalName(), companyProfile.getCode()),
+				null,
+				null,
+				null);
 	}
 
 	private DocumentAdministrationReferenceResponse toAdminReference(Employee employee) {
 		return employee == null ? null : new DocumentAdministrationReferenceResponse(
 				employee.getId(),
 				employee.getEmployeeCode(),
-				employeeDisplayName(employee));
+				employeeDisplayName(employee),
+				null,
+				null,
+				null);
 	}
 
 	private DocumentAdministrationReferenceResponse toAdminReference(Contract contract) {
-		return contract == null ? null : new DocumentAdministrationReferenceResponse(contract.getId(), null, contract.getStartDate() == null ? contract.getId().toString() : contract.getStartDate().toString());
+		return contract == null ? null : new DocumentAdministrationReferenceResponse(contract.getId(), null, contract.getStartDate() == null ? contract.getId().toString() : contract.getStartDate().toString(), null, null, null);
 	}
 
 	private DocumentAdministrationReferenceResponse toAdminReference(DocumentType documentType) {
-		return documentType == null ? null : new DocumentAdministrationReferenceResponse(documentType.getId(), documentType.getCode(), documentType.getName());
+		return documentType == null ? null : new DocumentAdministrationReferenceResponse(
+				documentType.getId(),
+				documentType.getCode(),
+				documentType.getName(),
+				documentType.getNameIt(),
+				documentType.getNameFr(),
+				documentType.getNameEn());
 	}
 
 	private DocumentAdministrationDocumentTypeOptionResponse toDocumentTypeOption(DocumentType documentType) {
@@ -510,6 +537,9 @@ public class DocumentAdministrationService {
 				documentType.getId(),
 				documentType.getCode(),
 				documentType.getName(),
+				documentType.getNameIt(),
+				documentType.getNameFr(),
+				documentType.getNameEn(),
 				documentType.getDocumentArea(),
 				documentType.getEmployeeVisibleDefault(),
 				documentType.getDownloadableDefault(),
@@ -518,42 +548,63 @@ public class DocumentAdministrationService {
 	}
 
 	private DocumentAdministrationReferenceResponse toAdminReference(PayrollDocumentType payrollDocumentType) {
-		return payrollDocumentType == null ? null : new DocumentAdministrationReferenceResponse(payrollDocumentType.getId(), payrollDocumentType.getCode(), payrollDocumentType.getName());
+		return payrollDocumentType == null ? null : new DocumentAdministrationReferenceResponse(
+				payrollDocumentType.getId(),
+				payrollDocumentType.getCode(),
+				payrollDocumentType.getName(),
+				payrollDocumentType.getNameIt(),
+				payrollDocumentType.getNameFr(),
+				payrollDocumentType.getNameEn());
 	}
 
 	private DocumentAdministrationReferenceResponse toAdminReference(UserAccount userAccount) {
-		return userAccount == null ? null : new DocumentAdministrationReferenceResponse(userAccount.getId(), userAccount.getEmail(), userAccount.getEmail());
+		return userAccount == null ? null : new DocumentAdministrationReferenceResponse(userAccount.getId(), userAccount.getEmail(), userAccount.getEmail(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toCoreReference(Tenant tenant) {
-		return tenant == null ? null : new CoreHrReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName());
+		return tenant == null ? null : new CoreHrReferenceResponse(tenant.getId(), tenant.getCode(), tenant.getName(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toCoreReference(CompanyProfile companyProfile) {
 		return companyProfile == null ? null : new CoreHrReferenceResponse(
 				companyProfile.getId(),
 				companyProfile.getCode(),
-				firstNonBlank(companyProfile.getTradeName(), companyProfile.getLegalName(), companyProfile.getCode()));
+				firstNonBlank(companyProfile.getTradeName(), companyProfile.getLegalName(), companyProfile.getCode()),
+				null,
+				null,
+				null);
 	}
 
 	private CoreHrReferenceResponse toCoreReference(Employee employee) {
-		return employee == null ? null : new CoreHrReferenceResponse(employee.getId(), employee.getEmployeeCode(), employeeDisplayName(employee));
+		return employee == null ? null : new CoreHrReferenceResponse(employee.getId(), employee.getEmployeeCode(), employeeDisplayName(employee), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toCoreReference(Contract contract) {
-		return contract == null ? null : new CoreHrReferenceResponse(contract.getId(), null, contract.getStartDate() == null ? contract.getId().toString() : contract.getStartDate().toString());
+		return contract == null ? null : new CoreHrReferenceResponse(contract.getId(), null, contract.getStartDate() == null ? contract.getId().toString() : contract.getStartDate().toString(), null, null, null);
 	}
 
 	private CoreHrReferenceResponse toCoreReference(DocumentType documentType) {
-		return documentType == null ? null : new CoreHrReferenceResponse(documentType.getId(), documentType.getCode(), documentType.getName());
+		return documentType == null ? null : new CoreHrReferenceResponse(
+				documentType.getId(),
+				documentType.getCode(),
+				documentType.getName(),
+				documentType.getNameIt(),
+				documentType.getNameFr(),
+				documentType.getNameEn());
 	}
 
 	private CoreHrReferenceResponse toCoreReference(PayrollDocumentType payrollDocumentType) {
-		return payrollDocumentType == null ? null : new CoreHrReferenceResponse(payrollDocumentType.getId(), payrollDocumentType.getCode(), payrollDocumentType.getName());
+		return payrollDocumentType == null ? null : new CoreHrReferenceResponse(
+				payrollDocumentType.getId(),
+				payrollDocumentType.getCode(),
+				payrollDocumentType.getName(),
+				payrollDocumentType.getNameIt(),
+				payrollDocumentType.getNameFr(),
+				payrollDocumentType.getNameEn());
 	}
 
 	private CoreHrReferenceResponse toCoreReference(UserAccount userAccount) {
-		return userAccount == null ? null : new CoreHrReferenceResponse(userAccount.getId(), userAccount.getEmail(), userAccount.getEmail());
+		return userAccount == null ? null : new CoreHrReferenceResponse(userAccount.getId(), userAccount.getEmail(), userAccount.getEmail(), null, null, null);
 	}
 
 	private UUID resolveAuthorizedTenantFilter(UUID tenantId) {

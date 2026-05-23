@@ -6,6 +6,7 @@ import { PermissionSummaryService } from '../../core/authorization/permission-su
 import { AuthService } from '../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { DataTableComponent } from '../../shared/components/data-table/data-table.component';
@@ -41,6 +42,19 @@ import { LookupOption } from '../../shared/lookup/lookup.models';
   styleUrl: './master-data-admin.component.scss'
 })
 export class MasterDataAdminComponent implements OnDestroy {
+  private static readonly LOCALIZED_RESOURCE_IDS = new Set([
+    'departments',
+    'job-titles',
+    'contract-types',
+    'employment-statuses',
+    'work-modes',
+    'leave-request-types',
+    'document-types',
+    'device-types',
+    'device-statuses',
+    'company-profile-types'
+  ]);
+
   private readonly authService = inject(AuthService);
   private readonly permissionSummaryService = inject(PermissionSummaryService);
   private readonly masterDataService = inject(MasterDataService);
@@ -93,7 +107,9 @@ export class MasterDataAdminComponent implements OnDestroy {
     this.decorateFormFields(this.formConfig()?.fields ?? [])
   );
   protected readonly visibleColumns = computed<readonly MasterDataColumn[]>(() =>
-    this.selectedResource().columns.filter((column) => !this.isTechnicalColumn(column.key))
+    this.selectedResource().columns
+      .filter((column) => !this.isTechnicalColumn(column.key))
+      .map((column) => this.decorateColumn(column))
   );
   protected readonly openFormMode = computed<MasterDataFormMode>(() => this.formMode() ?? 'view');
   protected readonly supportsCreate = computed(
@@ -451,6 +467,23 @@ export class MasterDataAdminComponent implements OnDestroy {
 
       return field;
     });
+  }
+
+  private decorateColumn(column: MasterDataColumn): MasterDataColumn {
+    if (column.key !== 'name' || !MasterDataAdminComponent.LOCALIZED_RESOURCE_IDS.has(this.selectedResource().id)) {
+      return column;
+    }
+
+    return {
+      ...column,
+      formatter: (_value, row) => resolveLocalizedLabel({
+        code: typeof row['code'] === 'string' ? row['code'] : null,
+        name: typeof row['name'] === 'string' ? row['name'] : '',
+        nameIt: typeof row['nameIt'] === 'string' ? row['nameIt'] : null,
+        nameFr: typeof row['nameFr'] === 'string' ? row['nameFr'] : null,
+        nameEn: typeof row['nameEn'] === 'string' ? row['nameEn'] : null
+      }, this.i18n.language())
+    };
   }
 
   private isTechnicalColumn(key: string): boolean {

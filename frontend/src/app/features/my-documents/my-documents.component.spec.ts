@@ -91,6 +91,7 @@ describe('MyDocumentsComponent', () => {
     expect(compiled.textContent).toContain('I miei documenti');
 
     const component = fixture.componentInstance as any;
+    expect(component.typeOptions()[0].label).toBe('Cedolino');
     expect(component.filteredDocuments().map((document: MyDocument) => document.id)).toEqual(['document-1', 'document-2']);
 
     const searchInput = compiled.querySelector('.my-documents-search-input') as HTMLInputElement;
@@ -269,7 +270,14 @@ function documentFixture(
     companyProfile: { id: 'company-1', code: 'COMP-1', name: 'Company 1' },
     employee: { id: 'employee-1', code: 'EMP001', name: 'Employee One' },
     contract: null,
-    documentType: { id: documentTypeCode === 'DT001' ? 'doc-type-1' : 'doc-type-2', code: documentTypeCode, name: documentTypeName },
+    documentType: {
+      id: documentTypeCode === 'DT001' ? 'doc-type-1' : 'doc-type-2',
+      code: documentTypeCode,
+      name: documentTypeName,
+      nameIt: documentTypeCode === 'DT001' ? 'Cedolino' : 'Contratto',
+      nameFr: documentTypeCode === 'DT001' ? 'Bulletin de paie' : 'Contrat',
+      nameEn: documentTypeCode === 'DT001' ? 'Payslip' : 'Contract'
+    },
     payrollDocumentType: null,
     uploadedBy: null,
     title: `Title ${id}`,

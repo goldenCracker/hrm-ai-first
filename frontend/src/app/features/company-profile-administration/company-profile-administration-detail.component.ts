@@ -7,6 +7,7 @@ import { PermissionSummaryService } from '../../core/authorization/permission-su
 import { AuthService } from '../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ConfirmDialogConfig } from '../../shared/components/confirm-dialog/confirm-dialog.models';
@@ -483,12 +484,18 @@ export class CompanyProfileAdministrationDetailComponent implements OnDestroy {
     return countryCode?.trim().toUpperCase() === 'IT';
   }
 
-  private referenceValue(reference: { code: string; name: string } | null | undefined): string {
+  private referenceValue(reference: {
+    code: string;
+    name: string;
+    nameIt?: string | null;
+    nameFr?: string | null;
+    nameEn?: string | null;
+  } | null | undefined): string {
     if (!reference) {
       return this.i18n.t('companyProfileAdministration.values.none');
     }
 
-    const name = reference.name?.trim();
+    const name = resolveLocalizedLabel(reference, this.i18n.language())?.trim() ?? '';
     const code = reference.code?.trim();
     if (name && code) {
       return `${name} (${code})`;

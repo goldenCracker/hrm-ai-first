@@ -11,6 +11,9 @@ export interface CompanyProfileAdministrationReference {
   readonly id: string;
   readonly code: string;
   readonly name: string;
+  readonly nameIt?: string | null;
+  readonly nameFr?: string | null;
+  readonly nameEn?: string | null;
 }
 
 export interface CompanyProfileAdministrationCompanyProfileTypeOption extends CompanyProfileAdministrationReference {

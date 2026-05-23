@@ -7,6 +7,7 @@ import { PermissionSummaryService } from '../../core/authorization/permission-su
 import { AuthService } from '../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { DataTableComponent } from '../../shared/components/data-table/data-table.component';
@@ -324,7 +325,7 @@ export class DocumentAdministrationComponent implements OnDestroy {
     if (!option) {
       return '';
     }
-    return option.code ? `${option.code} - ${option.name}` : option.name;
+    return this.localizedReferenceLabel(option);
   }
 
   protected statusLabel(status: string): string {
@@ -471,7 +472,12 @@ export class DocumentAdministrationComponent implements OnDestroy {
     if (!reference) {
       return this.i18n.t('documentAdministration.values.notAvailable');
     }
-    return reference.code ? `${reference.code} - ${reference.name}` : reference.name;
+    return this.localizedReferenceLabel(reference);
+  }
+
+  private localizedReferenceLabel(reference: { code: string | null; name: string; nameIt?: string | null; nameFr?: string | null; nameEn?: string | null }): string {
+    const localizedLabel = resolveLocalizedLabel(reference, this.i18n.language());
+    return localizedLabel || this.i18n.t('documentAdministration.values.notAvailable');
   }
 
   private documentTitle(row: DocumentAdministrationDocumentListItem): string {

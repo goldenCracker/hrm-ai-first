@@ -88,6 +88,30 @@ export interface MasterDataPage<T> {
 
 export type MasterDataMutationRequest = Record<string, unknown>;
 
+const LOCALIZED_LABEL_FIELDS: readonly MasterDataFormField[] = [
+  {
+    key: 'nameIt',
+    labelKey: 'masterData.columns.nameIt',
+    sectionTitleKey: 'masterData.form.sections.localizedLabels',
+    sectionDescriptionKey: 'masterData.form.sections.localizedLabelsDescription',
+    sectionIcon: 'ki-filled ki-translate'
+  },
+  {
+    key: 'nameFr',
+    labelKey: 'masterData.columns.nameFr',
+    sectionTitleKey: 'masterData.form.sections.localizedLabels',
+    sectionDescriptionKey: 'masterData.form.sections.localizedLabelsDescription',
+    sectionIcon: 'ki-filled ki-translate'
+  },
+  {
+    key: 'nameEn',
+    labelKey: 'masterData.columns.nameEn',
+    sectionTitleKey: 'masterData.form.sections.localizedLabels',
+    sectionDescriptionKey: 'masterData.form.sections.localizedLabelsDescription',
+    sectionIcon: 'ki-filled ki-translate'
+  }
+] as const;
+
 export const EMPTY_MASTER_DATA_PAGE: MasterDataPage<MasterDataRow> = {
   content: [],
   page: 0,
@@ -373,6 +397,13 @@ const STANDARD_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
     }
   ]
 } as const;
+
+function withLocalizedLabelFields(form: MasterDataFormConfig): MasterDataFormConfig {
+  return {
+    ...form,
+    fields: [...form.fields, ...LOCALIZED_LABEL_FIELDS]
+  };
+}
 
 const LEAVE_REQUEST_TYPE_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
   modes: ['create', 'edit', 'view'],
@@ -813,7 +844,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         endpoint: '/api/master-data/hr-business/departments',
         columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(STANDARD_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },
@@ -823,7 +854,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         endpoint: '/api/master-data/hr-business/job-titles',
         columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(STANDARD_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },
@@ -833,7 +864,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         endpoint: '/api/master-data/hr-business/contract-types',
         columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(STANDARD_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },
@@ -843,7 +874,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         endpoint: '/api/master-data/hr-business/employment-statuses',
         columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(STANDARD_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },
@@ -853,7 +884,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         endpoint: '/api/master-data/hr-business/work-modes',
         columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(STANDARD_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },
@@ -873,7 +904,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
           UPDATED_AT_COLUMN
         ],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: LEAVE_REQUEST_TYPE_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(LEAVE_REQUEST_TYPE_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },
@@ -894,7 +925,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
           UPDATED_AT_COLUMN
         ],
         rowActions: DOCUMENT_TYPE_ROW_ACTIONS,
-        form: DOCUMENT_TYPE_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(DOCUMENT_TYPE_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },
@@ -904,7 +935,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         endpoint: '/api/master-data/hr-business/device-types',
         columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(STANDARD_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },
@@ -924,7 +955,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         endpoint: '/api/master-data/hr-business/device-statuses',
         columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(STANDARD_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       }
@@ -968,7 +999,7 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         endpoint: '/api/master-data/governance-security/company-profile-types',
         columns: [TENANT_COLUMN, CODE_COLUMN, NAME_COLUMN, ACTIVE_COLUMN, UPDATED_AT_COLUMN],
         rowActions: STANDARD_CRUD_WITH_PHYSICAL_DELETE_ROW_ACTIONS,
-        form: STANDARD_CRUD_AUTO_CODE_FORM,
+        form: withLocalizedLabelFields(STANDARD_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },

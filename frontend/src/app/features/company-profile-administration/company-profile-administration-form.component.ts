@@ -7,6 +7,7 @@ import { Subscription, forkJoin, finalize, map, of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { AppCheckboxComponent } from '../../shared/components/checkbox/app-checkbox.component';
@@ -270,7 +271,7 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     this.filteredCompanyProfileTypes().map((type) => ({
       id: type.id,
       code: type.code,
-      name: type.name
+      name: this.localizedReferenceValue(type)
     })));
   protected readonly countryLookupOptions = computed<readonly LookupOption[]>(() =>
     this.orderedCountries().map((country) => ({
@@ -280,8 +281,8 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     })));
   protected readonly tenantLookupClosedLabelBuilder = (option: LookupOption): string => `${option.name} (${option.code})`;
   protected readonly tenantLookupOptionLabelBuilder = (option: LookupOption): string => `${option.name} (${option.code})`;
-  protected readonly companyProfileTypeClosedLabelBuilder = (option: LookupOption): string => `${option.name} (${option.code})`;
-  protected readonly companyProfileTypeOptionLabelBuilder = (option: LookupOption): string => `${option.name} (${option.code})`;
+  protected readonly companyProfileTypeClosedLabelBuilder = (option: LookupOption): string => option.name;
+  protected readonly companyProfileTypeOptionLabelBuilder = (option: LookupOption): string => option.name;
   protected readonly countryLookupClosedLabelBuilder = (option: LookupOption): string => `${option.name} (${option.code})`;
   protected readonly countryLookupOptionLabelBuilder = (option: LookupOption): string => `${option.name} (${option.code})`;
   protected readonly showItalianFiscalFields = computed(() => this.isItalianCountryCode(this.selectedCountryCode()));
@@ -793,18 +794,38 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     return this.referenceValue(tenant);
   }
 
-  private referenceValue(reference: { code: string; name: string } | null | undefined): string {
+  private referenceValue(reference: {
+    code: string;
+    name: string;
+    nameIt?: string | null;
+    nameFr?: string | null;
+    nameEn?: string | null;
+  } | null | undefined): string {
     if (!reference) {
       return this.i18n.t('companyProfileAdministration.values.none');
     }
 
-    const name = reference.name?.trim();
+    const name = resolveLocalizedLabel(reference, this.i18n.language())?.trim() ?? '';
     const code = reference.code?.trim();
     if (name && code) {
       return `${name} (${code})`;
     }
 
     return name || code || this.i18n.t('companyProfileAdministration.values.none');
+  }
+
+  private localizedReferenceValue(reference: {
+    code: string;
+    name: string;
+    nameIt?: string | null;
+    nameFr?: string | null;
+    nameEn?: string | null;
+  } | null | undefined): string {
+    if (!reference) {
+      return this.i18n.t('companyProfileAdministration.values.none');
+    }
+
+    return resolveLocalizedLabel(reference, this.i18n.language()) || this.i18n.t('companyProfileAdministration.values.none');
   }
 
   private buildCreatePayload(): CompanyProfileAdministrationCreateRequest {

@@ -571,7 +571,7 @@ public class EmployeeAdministrationService {
 	}
 
 	private CoreHrReferenceResponse toReference(UUID id, String code, String name) {
-		return new CoreHrReferenceResponse(id, code, name);
+		return new CoreHrReferenceResponse(id, code, name, null, null, null);
 	}
 
 	private UUID currentTenantId() {

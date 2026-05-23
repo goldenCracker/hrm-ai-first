@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.37
-Ultimo aggiornamento: 2026-05-22
+Versione: 3.40
+Ultimo aggiornamento: 2026-05-23
 Stato: In avanzamento
 
 ---
@@ -205,7 +205,9 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-071.4` completato cross-stack: foundation amministrativa HR documenti con API admin `/api/admin/documents`, upload singolo PDF, publish/unpublish, toggle `employeeVisible`/`downloadable`, download HR tenant-aware, nuove API self-service `/api/my/documents`, UI admin dedicata e riallineamento `My Documents` al backend autoritativo.
 - Follow-up `TASK-071.4` completato: permesso self-service separato `TENANT.MY_DOCUMENT.READ`, matrice ruoli con modulo distinto `I miei documenti`, bootstrap employee seed riallineato senza privilegi HR aggiuntivi e UI admin documenti standardizzata su lista + pagine dedicate `new/detail/edit`.
 - Follow-up hardening `TASK-071.4` completato: create/edit/view admin documenti riallineati ai componenti shared e al layout standard detail, `DocumentType` master data completato con campi area/default/system/sort-order e protezioni seed, flusso upload/create documenti riallineato ai default di visibilita/scaricabilita del `DocumentType`.
-- Prossimo passo operativo: `TASK-072 - UI disciplinary governance`.
+- `TASK-071.5` completato cross-stack: localizzate le label di `document_types`, `payroll_document_types` e delle master data tenant-scoped selezionate con fallback UI `lingua corrente -> name -> code`, aggiornate API/DTO e lookup, e raffinata la form admin documenti su campi obbligatori, blocco submit e messaggi di validazione payroll/file.
+- Nuovo follow-up documentale: `TASK-071.6 - HR documents physical deletion`, dedicato alla cancellazione fisica dei documenti HR da area admin con endpoint/backend storage cleanup, permesso `DELETE`, i18n e test dedicati.
+- Prossimo passo operativo: `TASK-071.6 - HR documents physical deletion`.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
 - `TASK-071.2` completato backend-only: introdotta la foundation documentale generale con migration `V54`, rename `payroll_documents -> documents`, dettaglio payroll 1:1, `payroll_document_types`, seed default, refactor JPA/repository/service e compatibilita read preservata su `/api/core-hr/payroll-documents`.
@@ -526,6 +528,8 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.40 | 2026-05-23 | Allineata la roadmap del filone documenti HR: aggiunto `TASK-071.6 - HR documents physical deletion` come nuovo follow-up admin documenti e aggiornato il prossimo passo operativo della roadmap, mantenendo invariati gli stati dei task già completati. |
+| 3.39 | 2026-05-23 | `TASK-071.5` completato cross-stack: introdotte label localizzate nullable per tipi documento e master data tenant-scoped selezionate via migration `V57`, aggiornati DTO/API e lookup frontend con fallback `lingua corrente -> name -> code`, e raffinata la form admin documenti su required state e validazione field-level; test backend/frontend/build rieseguiti con esito positivo. |
 | 3.38 | 2026-05-23 | Follow-up hardening `TASK-071.4` completato: confermata la chain backend autoritativa di visibilita `My Documents`, esposti in master data `DocumentType` i campi `documentArea` / default visibilita-scaricabilita / `systemDefault` / `sortOrder`, protetti i seed `systemDefault` e riallineate le pagine admin documenti ai componenti shared e al layout detail standard; test backend/frontend/build rieseguiti con esito positivo. |
 | 3.37 | 2026-05-22 | Follow-up `TASK-071.4` completato: introdotto `TENANT.MY_DOCUMENT.READ` con migration dedicata, matrice ruoli separata tra `I miei documenti` e `Documenti HR`, bootstrap employee seed aggiornato e UI admin documenti riallineata al pattern lista + pagine dedicate `new/detail/edit`; test backend/frontend/build rieseguiti con esito positivo. |
 | 3.35 | 2026-05-22 | `TASK-071.4 - HR document administration foundation` completato cross-stack: aggiunte API admin documenti dipendenti con upload singolo PDF, publish/unpublish, access flags e download tenant-aware, introdotte API self-service `/api/my/documents`, UI admin dedicata con filtri/azioni/i18n `it/fr/en`, test reali backend/frontend/build eseguiti e prossimo passo operativo spostato a `TASK-072`. |
