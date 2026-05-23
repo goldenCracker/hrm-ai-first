@@ -27,6 +27,8 @@ management:
       show-details: always
 
 hrm:
+  frontend:
+    base-url: ${HRM_FRONTEND_BASE_URL:http://localhost:4200}
   documents:
     storage-root: ${HRM_DOCUMENT_STORAGE_ROOT:./var/hrm-documents}
   security:
@@ -38,7 +40,7 @@ hrm:
     password-recovery:
       ttl-seconds: ${HRM_PASSWORD_RECOVERY_TTL_SECONDS:900}
       token-bytes: ${HRM_PASSWORD_RECOVERY_TOKEN_BYTES:32}
-      reset-url: ${HRM_PASSWORD_RECOVERY_RESET_URL:http://localhost:4200/reset-password}
+      reset-url: ${HRM_PASSWORD_RECOVERY_RESET_URL:${hrm.frontend.base-url}/reset-password}
     mfa:
       secret-protection-key: ${HRM_MFA_SECRET_PROTECTION_KEY:dev-test-only-change-this-mfa-secret-protection-key-32bytes}
       secret-protection-key-version: ${HRM_MFA_SECRET_PROTECTION_KEY_VERSION:1}

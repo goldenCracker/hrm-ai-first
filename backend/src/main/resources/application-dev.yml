@@ -8,6 +8,8 @@ spring:
     show-sql: true
 
 hrm:
+  frontend:
+    base-url: ${HRM_FRONTEND_BASE_URL:http://localhost:4200}
   dev:
     platform-admin:
       enabled: ${HRM_DEV_PLATFORM_ADMIN_ENABLED:false}
@@ -19,7 +21,7 @@ hrm:
       password: ${HRM_DEV_SELF_SERVICE_EMPLOYEE_PASSWORD:}
   security:
     password-recovery:
-      reset-url: ${HRM_PASSWORD_RECOVERY_RESET_URL:http://localhost:4201/reset-password}
+      reset-url: ${HRM_PASSWORD_RECOVERY_RESET_URL:${hrm.frontend.base-url}/reset-password}
 
 management:
   endpoint:

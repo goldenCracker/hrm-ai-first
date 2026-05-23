@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.41
+Versione: 3.43
 Ultimo aggiornamento: 2026-05-23
 Stato: In avanzamento
 
@@ -7822,6 +7822,41 @@ Vincoli:
 - i18n email/UI;
 - fuori scope MFA recovery avanzato, SMS recovery e redesign globale della login.
 
+### TASK-074.1 - Fix password reset frontend URL configuration
+
+Stato: DONE
+
+Tipo: Backend / Configuration / Security UX fix
+
+Obiettivo:
+Correggere la generazione del link email di reset password, evitando che la URL frontend venga costruita con porta hardcoded `4201` e rendendola configurabile/coerente con l’ambiente di esecuzione.
+
+Contesto:
+Durante la validazione manuale di `TASK-074 - Password Recovery Flow`, il link ricevuto via email per reimpostare la password puntava a `http://localhost:4201`, mentre il frontend locale era avviato su `http://localhost:4200`.
+
+Scope minimo:
+- cercare tutte le occorrenze di `4201` e configurazioni correlate al frontend base URL;
+- verificare `application-dev.yml` e le configurazioni equivalenti;
+- verificare il service backend che costruisce il link di reset password;
+- introdurre o correggere una proprietà configurabile per la base URL frontend, ad esempio `hrm.frontend.base-url`;
+- impostare in dev il valore coerente con `http://localhost:4200`;
+- evitare hardcode nel codice Java;
+- mantenere invariati token, scadenza, invalidazione, endpoint e flusso funzionale del reset password;
+- aggiornare o aggiungere test backend mirati sulla generazione del link.
+
+Vincoli:
+- patch minima;
+- non modificare la UI salvo necessità non prevista;
+- non modificare la logica security del token;
+- non modificare il comportamento anti-enumeration;
+- non introdurre nuove dipendenze;
+- non eseguire refactoring fuori scope.
+
+Validazione:
+- test backend mirati sul password reset;
+- verifica manuale che il link email punti alla base URL configurata;
+- nessun commit automatico senza richiesta esplicita.
+
 ### TASK-075 - UI disciplinary governance
 
 Stato: TODO
@@ -7958,6 +7993,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.43 | 2026-05-23 | `TASK-074.1 - Fix password reset frontend URL configuration` completato backend/configuration: introdotta la proprietà configurabile `hrm.frontend.base-url`, riallineata la generazione di `hrm.security.password-recovery.reset-url` senza default hardcoded `4201`, aggiornato `application-dev.yml` su `http://localhost:4200` e aggiunto test backend mirato sulla reset URL; test Maven focused + suite completa eseguiti con esito positivo. |
 | 3.42 | 2026-05-23 | Aggiunto `TASK-073.1 - Extend Detail Content Wrapper Adoption` come subtask frontend dedicato all estensione controllata di `app-detail-content` sulle altre detail page simili; implementazione Angular applicata su `EmployeeAdministrationDetailComponent`, `DocumentAdministrationDetailComponent`, `CompanyProfileAdministrationDetailComponent` e `HolidayCalendarAdministrationDetailComponent` con build/test reali verdi, lasciando il subtask `In avanzamento` finche non viene completata la validazione manuale richiesta. |
 | 3.41 | 2026-05-23 | `TASK-073 - Standard Detail View Card Layout` completato frontend-only: introdotto shared wrapper `app-detail-content` per uniformare background/padding/radius/spacing dell area contenuto detail con content projection, adottato inizialmente su `UserAdministrationDetailComponent` e `LeaveRequestAdministrationDetailComponent`, aggiunti test focused del wrapper e build/test frontend reali verdi. |
 | 3.41 | 2026-05-23 | `TASK-074 - Password Recovery Flow` completato cross-stack: aggiunti endpoint pubblici `/api/auth/password-reset/*` con risposta generica anti-enumeration, token reset random hash-only monouso con scadenza/invalidazione e no JWT, email reset localizzata `it/fr/en` su pipeline SMTP esistente, UI login+request/reset password con i18n `it/fr/en`, test backend/frontend/build eseguiti con esito positivo. |

@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.44
+Versione: 3.47
 Ultimo aggiornamento: 2026-05-23
 Stato: In avanzamento
 
@@ -209,6 +209,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-071.6` completato cross-stack: delete fisica admin documenti con endpoint `DELETE /api/admin/documents/{documentId}`, cleanup storage post-flush, blocco applicativo `409` su riferimenti disciplinari, azione `Elimina definitivamente` in lista/dettaglio, i18n `it/fr/en` e test reali backend/frontend/build verdi.
 - `TASK-072 - Uniform RBAC frontend visibility and access-denied UX` completato.
 - `TASK-074 - Password Recovery Flow` completato cross-stack con token reset hash-only monouso a scadenza, endpoint pubblici `/api/auth/password-reset/*`, email localizzata `it/fr/en`, UI login/request/reset password e test backend/frontend/build verdi.
+- `TASK-074.1 - Fix password reset frontend URL configuration` completato backend/configuration con `hrm.frontend.base-url` configurabile, rimozione del default hardcoded `http://localhost:4201`, riallineamento dev su `http://localhost:4200` e test backend mirati sulla reset URL.
 - `TASK-073 - Standard Detail View Card Layout` completato frontend-only: introdotto shared wrapper `app-detail-content` per l area contenuto detail con content projection e stile standard, adottato in prima istanza su `UserAdministrationDetailComponent` e `LeaveRequestAdministrationDetailComponent`, senza modifiche backend/API.
 - `TASK-073.1 - Extend Detail Content Wrapper Adoption` avviato frontend-only: inventario detail/view completato e adozione estesa a `EmployeeAdministrationDetailComponent`, `DocumentAdministrationDetailComponent`, `CompanyProfileAdministrationDetailComponent` e `HolidayCalendarAdministrationDetailComponent`; build/test frontend verdi, validazione manuale dedicata ancora richiesta prima della chiusura.
 - Prossimo passo operativo: `TASK-073.1 - Extend Detail Content Wrapper Adoption`.
@@ -534,6 +535,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 |---|---|---|
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.47 | 2026-05-23 | `TASK-074.1 - Fix password reset frontend URL configuration` completato backend/configuration: introdotta proprietà `hrm.frontend.base-url`, reset URL password recovery resa derivata/configurabile senza hardcode `4201`, profilo dev riallineato a `http://localhost:4200` e test backend focused + suite Maven completa eseguiti con esito positivo. |
 | 3.46 | 2026-05-23 | Aggiunto `TASK-073.1 - Extend Detail Content Wrapper Adoption` come subtask frontend per estendere il wrapper shared `app-detail-content` alle altre detail page simili; patch applicata su `EmployeeAdministrationDetailComponent`, `DocumentAdministrationDetailComponent`, `CompanyProfileAdministrationDetailComponent` e `HolidayCalendarAdministrationDetailComponent`, mantenendo `DeviceAdministrationDetailComponent` come baseline visuale già conforme; build/test frontend reali verdi e validazione manuale eseguita. |
 | 3.45 | 2026-05-23 | `TASK-074 - Password Recovery Flow` completato cross-stack: endpoint pubblici `/api/auth/password-reset/*` con risposta generica anti-enumeration, token reset random hash-only monouso a scadenza con invalidazione post-consumo, email reset localizzata `it/fr/en` riusando la pipeline SMTP esistente, UI login/request/reset password e test backend/frontend/build eseguiti con esito positivo. |
 | 3.44 | 2026-05-23 | `TASK-073 - Standard Detail View Card Layout` completato frontend-only: introdotto shared wrapper `app-detail-content` per l area contenuto detail standard e adottato in prima istanza su `UserAdministrationDetailComponent` e `LeaveRequestAdministrationDetailComponent`, con build/test frontend reali verdi e prossimo passo operativo spostato a `TASK-074`. |

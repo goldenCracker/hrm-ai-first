@@ -629,6 +629,7 @@ class AuthControllerTests {
 		String rawToken = resetTokenRef.get();
 		assertThat(rawToken).isNotBlank();
 		String resetUrl = capturedResetUrl();
+		assertThat(resetUrl).startsWith("http://localhost:4200/reset-password?token=");
 		assertThat(resetUrl).contains("/reset-password?token=");
 		assertThat(resetUrl).doesNotContain("/?token=");
 		PasswordResetToken storedToken = passwordResetTokenRepository.findAll().stream()
