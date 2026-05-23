@@ -154,4 +154,12 @@ describe('DocumentAdministrationService', () => {
     updateRequest.flush({ id: 'document-1' });
     downloadRequest.flush(new Blob(['pdf'], { type: 'application/pdf' }));
   });
+
+  it('deletes documents through the admin endpoint', () => {
+    service.deleteDocument('document-1').subscribe();
+
+    const deleteRequest = httpTestingController.expectOne('/api/admin/documents/document-1');
+    expect(deleteRequest.request.method).toBe('DELETE');
+    deleteRequest.flush(null);
+  });
 });

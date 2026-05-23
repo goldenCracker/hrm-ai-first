@@ -16,6 +16,7 @@
       [backDisabled]="loading() || actionLoading()"
       [secondaryActions]="detailSecondaryActions()"
       [primaryAction]="detailPrimaryAction()"
+      [destructiveActions]="detailDestructiveActions()"
       (backPressed)="navigateBack()"
       (actionPressed)="handleAction($event)" />
 
@@ -62,6 +63,13 @@
           </section>
         }
       </div>
+    }
+
+    @if (pendingConfirmation(); as confirmation) {
+      <app-confirm-dialog
+        [config]="confirmation.config"
+        (confirmed)="confirmPendingAction()"
+        (cancelled)="cancelPendingAction()" />
     }
   </div>
 </section>

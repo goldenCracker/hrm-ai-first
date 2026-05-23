@@ -96,6 +96,25 @@ describe('I18nService', () => {
       }
     }
   });
+
+  it('keeps the document physical delete keys aligned across supported languages', () => {
+    const keys = [
+      'documentAdministration.actions.deletePhysical',
+      'documentAdministration.deletePhysical.confirmTitle',
+      'documentAdministration.deletePhysical.confirmMessage',
+      'documentAdministration.deletePhysical.confirmAction',
+      'documentAdministration.deletePhysical.error.forbidden',
+      'documentAdministration.deletePhysical.error.notFound',
+      'documentAdministration.deletePhysical.error.conflict',
+      'documentAdministration.feedback.deletePhysicalSuccess'
+    ] as const;
+
+    for (const language of ['it', 'fr', 'en'] as const) {
+      for (const key of keys) {
+        expect(I18N_MESSAGES[language][key]).toBeTruthy();
+      }
+    }
+  });
 });
 
 function createService(): I18nService {

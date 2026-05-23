@@ -20,10 +20,12 @@ import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.master.DocumentType;
 import com.odsoftware.hrm.exception.InvalidRequestException;
+import com.odsoftware.hrm.exception.ResourceConflictException;
 import com.odsoftware.hrm.exception.ResourceNotFoundException;
 import com.odsoftware.hrm.repository.contract.ContractRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
 import com.odsoftware.hrm.repository.document.PayrollDocumentTypeRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
@@ -41,6 +43,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -52,10 +55,15 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @Transactional(readOnly = true)
 public class DocumentAdministrationService {
+
+	private static final Logger log = LoggerFactory.getLogger(DocumentAdministrationService.class);
+	private static final String DELETE_BLOCKED_MESSAGE = "Document cannot be deleted because it is referenced by one or more records";
 
 	private final EmployeeDocumentRepository employeeDocumentRepository;
 	private final EmployeeRepository employeeRepository;
@@ -65,6 +73,7 @@ public class DocumentAdministrationService {
 	private final TenantRepository tenantRepository;
 	private final CompanyProfileRepository companyProfileRepository;
 	private final UserAccountRepository userAccountRepository;
+	private final EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository;
 	private final CurrentCallerService currentCallerService;
 	private final SelfServiceContextService selfServiceContextService;
 	private final LocalDocumentStorageService localDocumentStorageService;
@@ -78,6 +87,7 @@ public class DocumentAdministrationService {
 			TenantRepository tenantRepository,
 			CompanyProfileRepository companyProfileRepository,
 			UserAccountRepository userAccountRepository,
+			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
 			CurrentCallerService currentCallerService,
 			SelfServiceContextService selfServiceContextService,
 			LocalDocumentStorageService localDocumentStorageService) {
@@ -89,6 +99,7 @@ public class DocumentAdministrationService {
 		this.tenantRepository = tenantRepository;
 		this.companyProfileRepository = companyProfileRepository;
 		this.userAccountRepository = userAccountRepository;
+		this.employeeDisciplinaryActionRepository = employeeDisciplinaryActionRepository;
 		this.currentCallerService = currentCallerService;
 		this.selfServiceContextService = selfServiceContextService;
 		this.localDocumentStorageService = localDocumentStorageService;
@@ -285,6 +296,32 @@ public class DocumentAdministrationService {
 	public ResponseEntity<InputStreamResource> downloadForAdministration(UUID documentId) {
 		EmployeeDocument document = findDocumentForAdministration(documentId);
 		return buildDownloadResponse(document);
+	}
+
+	@Transactional
+	public void deleteDocument(UUID documentId) {
+		EmployeeDocument document = findDocumentForAdministration(documentId);
+		assertDocumentIsNotReferenced(document);
+		try {
+			employeeDocumentRepository.delete(document);
+			employeeDocumentRepository.flush();
+		}
+		catch (DataIntegrityViolationException exception) {
+			throw new ResourceConflictException(DELETE_BLOCKED_MESSAGE);
+		}
+
+		if (!localDocumentStorageService.deleteIfExists(document.getStoragePath())) {
+			log.warn(
+					"Document storage file already missing during physical delete: documentId={}, storagePath={}",
+					document.getId(),
+					document.getStoragePath());
+		}
+	}
+
+	private void assertDocumentIsNotReferenced(EmployeeDocument document) {
+		if (employeeDisciplinaryActionRepository.existsByTenant_IdAndRelatedDocument_Id(document.getTenant().getId(), document.getId())) {
+			throw new ResourceConflictException(DELETE_BLOCKED_MESSAGE);
+		}
 	}
 
 	public List<MyDocumentResponse> findMyDocuments() {

@@ -22,6 +22,7 @@ import {
   DocumentAdministrationQuery,
   DocumentAdministrationRowAction,
   DocumentAdministrationRowActionEvent,
+  DocumentAdministrationStatusKeyMap,
   DocumentAdministrationTriState,
   EMPTY_DOCUMENT_ADMIN_PAGE
 } from './document-administration.models';
@@ -156,6 +157,22 @@ export class DocumentAdministrationComponent implements OnDestroy {
       id: 'download',
       labelKey: 'documentAdministration.actions.download',
       disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem) || !this.modulePermissions().canView
+    },
+    {
+      id: 'deletePhysical',
+      labelKey: 'documentAdministration.actions.deletePhysical',
+      tone: 'danger',
+      confirmation: {
+        titleKey: 'documentAdministration.deletePhysical.confirmTitle',
+        messageKey: 'documentAdministration.deletePhysical.confirmMessage',
+        confirmLabelKey: 'documentAdministration.deletePhysical.confirmAction',
+        cancelLabelKey: 'masterData.form.cancel',
+        severity: 'danger',
+        targetLabelKey: 'confirmDialog.target.selectedEntity',
+        targetValue: (row) => this.confirmationTarget(row as DocumentAdministrationDocumentListItem)
+      },
+      visible: () => this.modulePermissions().canDelete,
+      disabled: (row) => this.actionDisabled(row as DocumentAdministrationDocumentListItem) || !this.modulePermissions().canDelete
     }
   ]);
   protected readonly activeFilterCount = computed(() => {
@@ -276,6 +293,9 @@ export class DocumentAdministrationComponent implements OnDestroy {
         break;
       case 'download':
         this.downloadDocument(row);
+        break;
+      case 'deletePhysical':
+        this.deleteDocument(row);
         break;
       default:
         break;
@@ -433,6 +453,37 @@ export class DocumentAdministrationComponent implements OnDestroy {
       });
   }
 
+  private deleteDocument(row: DocumentAdministrationDocumentListItem): void {
+    this.actingDocumentId.set(row.id);
+    this.actionSubscription?.unsubscribe();
+    this.actionSubscription = this.documentAdministrationService.deleteDocument(row.id)
+      .pipe(finalize(() => this.actingDocumentId.set(null)))
+      .subscribe({
+        next: () => {
+          if (this.rows().length === 1 && this.pageIndex() > 0) {
+            this.pageIndex.update((page) => Math.max(0, page - 1));
+          }
+          this.notificationService.success(this.i18n.t('documentAdministration.feedback.deletePhysicalSuccess'), {
+            titleKey: 'alert.title.success'
+          });
+          this.loadDocuments();
+        },
+        error: (error) => {
+          this.notificationService.error(
+            this.resolveStatusAwareApiMessage(error, 'documentAdministration.errors.deletePhysical', {
+              403: 'documentAdministration.deletePhysical.error.forbidden',
+              404: 'documentAdministration.deletePhysical.error.notFound',
+              409: 'documentAdministration.deletePhysical.error.conflict'
+            }),
+            {
+              titleKey: 'alert.title.danger',
+              dismissible: true
+            }
+          );
+        }
+      });
+  }
+
   private buildQuery(): DocumentAdministrationQuery {
     return {
       page: this.pageIndex(),
@@ -484,6 +535,10 @@ export class DocumentAdministrationComponent implements OnDestroy {
     return row.title?.trim() || row.originalFilename?.trim() || this.i18n.t('documentAdministration.values.notAvailable');
   }
 
+  private confirmationTarget(row: DocumentAdministrationDocumentListItem): string {
+    return row.title?.trim() || row.originalFilename?.trim() || row.id;
+  }
+
   private toQueryBoolean(value: DocumentAdministrationTriState): boolean | undefined {
     if (!value) {
       return undefined;
@@ -502,5 +557,13 @@ export class DocumentAdministrationComponent implements OnDestroy {
 
   private resolveApiMessage(error: unknown, fallbackKey: I18nKey): string {
     return resolveApiErrorMessage(this.i18n, error, { fallbackKey });
+  }
+
+  private resolveStatusAwareApiMessage(
+    error: unknown,
+    fallbackKey: I18nKey,
+    statusKeys: DocumentAdministrationStatusKeyMap
+  ): string {
+    return resolveApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
   }
 }

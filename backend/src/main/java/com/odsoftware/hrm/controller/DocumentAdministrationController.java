@@ -15,6 +15,7 @@ import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -145,5 +146,12 @@ public class DocumentAdministrationController {
 	@Operation(summary = "Download a document for administration")
 	public ResponseEntity<InputStreamResource> downloadDocument(@PathVariable UUID documentId) {
 		return documentAdministrationService.downloadForAdministration(documentId);
+	}
+
+	@DeleteMapping("/{documentId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(summary = "Permanently delete a document when it is not referenced")
+	public void deleteDocument(@PathVariable UUID documentId) {
+		documentAdministrationService.deleteDocument(documentId);
 	}
 }

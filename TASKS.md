@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.37
+Versione: 3.38
 Ultimo aggiornamento: 2026-05-23
 Stato: In avanzamento
 
@@ -7689,7 +7689,7 @@ Fuori scope:
 
 #### TASK-071.6 - HR documents physical deletion
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend + Frontend
 
@@ -7708,6 +7708,18 @@ Scope:
 - proteggere l azione con permesso coerente di `DELETE` sui documenti HR;
 - aggiornare i18n `it/fr/en`;
 - aggiungere test backend/frontend.
+
+Validazione:
+
+- endpoint `DELETE /api/admin/documents/{documentId}` esposto con risposta `204 No Content`, enforcement RBAC `PAYROLL_DOCUMENT.DELETE/MANAGE` e tenant-scope esistente;
+- cancellazione fisica backend eseguita in ordine `delete record -> flush -> delete file`, con warning controllato se il file manca e `409 Conflict` se il documento e referenziato da `employee_disciplinary_actions.related_document_id`;
+- UI admin documenti aggiornata con azione distinta `Elimina definitivamente` in lista e dettaglio, `ConfirmDialog` shared, feedback utente coerenti e redirect a lista dopo delete da dettaglio;
+- i18n `it/fr/en` aggiornato per conferma, successo ed errori `403/404/409`;
+- test reali eseguiti con esito positivo:
+  - `cd backend && .\mvnw.cmd -Dtest=DocumentAdministrationControllerTests test`
+  - `cd backend && .\mvnw.cmd test`
+  - `cd frontend && npm.cmd test`
+  - `cd frontend && npm.cmd run build`
 
 Fuori scope:
 
@@ -7851,6 +7863,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.38 | 2026-05-23 | `TASK-071.6 - HR documents physical deletion` completato cross-stack: aggiunti endpoint/backend storage cleanup con blocco applicativo `409` su documenti referenziati, azione admin `Elimina definitivamente` in lista/dettaglio, i18n `it/fr/en` e test reali backend/frontend/build eseguiti con esito positivo. |
 | 3.37 | 2026-05-23 | Allineati i task documentali del filone `TASK-071`: confermato in backlog `TASK-071.5` anche nel perimetro `TASK-071`, aggiunto `TASK-071.6 - HR documents physical deletion` come prossimo follow-up documenti HR e mantenuti invariati gli stati dei task già completati. |
 | 3.36 | 2026-05-23 | `TASK-071.5` completato cross-stack: aggiunte label localizzate nullable `name_it` / `name_fr` / `name_en` a `document_types`, `payroll_document_types` e master data tenant-scoped selezionate con migration `V57`, estesi DTO/API e lookup UI con fallback `lingua corrente -> name -> code`, raffinata la form admin documenti con marker required `*`, blocco submit/upload e messaggi field-level chiari per campi payroll e file; test reali backend/frontend/build eseguiti con esito positivo. |
 | 3.35 | 2026-05-23 | Follow-up hardening `TASK-071.4` completato: riallineati i default `DocumentType` nel flusso admin upload/create, completata l esposizione master data `DocumentType` con campi area/default/system/sort-order e protezioni seed, uniformate create/edit/view documenti ai componenti shared e al layout standard detail; test reali backend/frontend/build rieseguiti con esito positivo. |

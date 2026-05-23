@@ -9,6 +9,8 @@ import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ConfirmDialogConfig } from '../../shared/components/confirm-dialog/confirm-dialog.models';
 import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import {
   DETAIL_ACTION_BAR_STANDARD_ACTION_IDS,
@@ -16,7 +18,10 @@ import {
   DetailActionBarComponent
 } from '../../shared/components/detail-action-bar/detail-action-bar.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
-import { DocumentAdministrationDocumentListItem } from './document-administration.models';
+import {
+  DocumentAdministrationDocumentListItem,
+  DocumentAdministrationStatusKeyMap
+} from './document-administration.models';
 import { DocumentAdministrationService } from './document-administration.service';
 
 interface DetailField {
@@ -32,9 +37,14 @@ interface DetailSection {
   readonly fields: readonly DetailField[];
 }
 
+interface PendingDocumentConfirmation {
+  readonly action: 'deletePhysical';
+  readonly config: ConfirmDialogConfig;
+}
+
 @Component({
   selector: 'app-document-administration-detail',
-  imports: [AppStatusBadgeComponent, DetailActionBarComponent],
+  imports: [AppStatusBadgeComponent, ConfirmDialogComponent, DetailActionBarComponent],
   templateUrl: './document-administration-detail.component.html',
   styleUrl: './document-administration-detail.component.scss'
 })
@@ -55,6 +65,7 @@ export class DocumentAdministrationDetailComponent implements OnDestroy {
   protected readonly hasError = signal(false);
   protected readonly document = signal<DocumentAdministrationDocumentListItem | null>(null);
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
+  protected readonly pendingConfirmation = signal<PendingDocumentConfirmation | null>(null);
   protected readonly statusLabel = computed(() => this.statusText(this.document()?.status ?? 'DRAFT'));
   protected readonly statusTone = computed(() => this.document()?.status === 'PUBLISHED' ? 'success' : 'neutral');
   protected readonly sections = computed<readonly DetailSection[]>(() => {
@@ -185,6 +196,21 @@ export class DocumentAdministrationDetailComponent implements OnDestroy {
     };
   }
 
+  protected detailDestructiveActions(): readonly DetailActionBarAction[] {
+    if (this.hasError() || !this.document()) {
+      return [];
+    }
+
+    return [{
+      id: DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.deletePhysical,
+      label: this.i18n.t('documentAdministration.actions.deletePhysical'),
+      icon: 'ki-filled ki-trash',
+      loading: this.actionLoading(),
+      disabled: this.actionLoading() || !this.modulePermissions().canDelete,
+      visible: this.modulePermissions().canDelete
+    }];
+  }
+
   protected handleAction(actionId: string): void {
     switch (actionId) {
       case 'retry':
@@ -206,6 +232,9 @@ export class DocumentAdministrationDetailComponent implements OnDestroy {
       case 'unpublish':
         this.updatePublication('unpublish');
         break;
+      case DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.deletePhysical:
+        this.triggerDeleteAction();
+        break;
       default:
         break;
     }
@@ -217,6 +246,24 @@ export class DocumentAdministrationDetailComponent implements OnDestroy {
 
   protected sectionTitle(section: DetailSection): string {
     return this.i18n.t(section.titleKey);
+  }
+
+  protected cancelPendingAction(): void {
+    if (this.actionLoading()) {
+      return;
+    }
+
+    this.pendingConfirmation.set(null);
+  }
+
+  protected confirmPendingAction(): void {
+    const pending = this.pendingConfirmation();
+    if (!pending) {
+      return;
+    }
+
+    this.pendingConfirmation.set(null);
+    this.deleteDocument();
   }
 
   private load(): void {
@@ -320,6 +367,60 @@ export class DocumentAdministrationDetailComponent implements OnDestroy {
       });
   }
 
+  private triggerDeleteAction(): void {
+    const detail = this.document();
+    if (!detail || this.actionLoading() || !this.modulePermissions().canDelete) {
+      return;
+    }
+
+    this.pendingConfirmation.set({
+      action: 'deletePhysical',
+      config: {
+        titleKey: 'documentAdministration.deletePhysical.confirmTitle',
+        messageKey: 'documentAdministration.deletePhysical.confirmMessage',
+        confirmLabelKey: 'documentAdministration.deletePhysical.confirmAction',
+        cancelLabelKey: 'masterData.form.cancel',
+        severity: 'danger',
+        mode: 'confirm',
+        targetLabelKey: 'confirmDialog.target.selectedEntity',
+        targetValue: this.documentTitle(detail)
+      }
+    });
+  }
+
+  private deleteDocument(): void {
+    const detail = this.document();
+    if (!detail) {
+      return;
+    }
+
+    this.actionLoading.set(true);
+    this.actionSubscription?.unsubscribe();
+    this.actionSubscription = this.documentAdministrationService.deleteDocument(detail.id)
+      .pipe(finalize(() => this.actionLoading.set(false)))
+      .subscribe({
+        next: () => {
+          this.notificationService.success(this.i18n.t('documentAdministration.feedback.deletePhysicalSuccess'), {
+            titleKey: 'alert.title.success'
+          });
+          void this.router.navigate(['/admin/documents']);
+        },
+        error: (error) => {
+          this.notificationService.error(
+            this.resolveApiMessage(error, 'documentAdministration.errors.deletePhysical', {
+              403: 'documentAdministration.deletePhysical.error.forbidden',
+              404: 'documentAdministration.deletePhysical.error.notFound',
+              409: 'documentAdministration.deletePhysical.error.conflict'
+            }),
+            {
+              titleKey: 'alert.title.danger',
+              dismissible: true
+            }
+          );
+        }
+      });
+  }
+
   private documentTitle(document: DocumentAdministrationDocumentListItem | null): string {
     if (!document) {
       return this.i18n.t('documentAdministration.detail.title');
@@ -390,7 +491,11 @@ export class DocumentAdministrationDetailComponent implements OnDestroy {
     return this.i18n.t('documentAdministration.values.notAvailable');
   }
 
-  private resolveApiMessage(error: unknown, fallbackKey: I18nKey): string {
-    return resolveApiErrorMessage(this.i18n, error, { fallbackKey });
+  private resolveApiMessage(
+    error: unknown,
+    fallbackKey: I18nKey,
+    statusKeys?: Partial<DocumentAdministrationStatusKeyMap>
+  ): string {
+    return resolveApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
   }
 }

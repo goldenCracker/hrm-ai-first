@@ -75,6 +75,20 @@ public class LocalDocumentStorageService {
 		}
 	}
 
+	public boolean deleteIfExists(String storagePath) {
+		if (storagePath == null || storagePath.isBlank()) {
+			throw new InvalidRequestException("Document storage path is invalid");
+		}
+		Path targetPath = rootPath().resolve(storagePath).normalize();
+		ensurePathWithinRoot(targetPath);
+		try {
+			return Files.deleteIfExists(targetPath);
+		}
+		catch (IOException exception) {
+			throw new IllegalStateException("Unable to delete stored document file", exception);
+		}
+	}
+
 	private Path rootPath() {
 		return Path.of(properties.getStorageRoot()).toAbsolutePath().normalize();
 	}

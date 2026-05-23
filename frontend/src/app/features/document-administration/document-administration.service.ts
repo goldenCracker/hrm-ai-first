@@ -112,4 +112,8 @@ export class DocumentAdministrationService {
       responseType: 'blob'
     });
   }
+
+  deleteDocument(documentId: string): Observable<void> {
+    return this.http.delete<void>(`/api/admin/documents/${documentId}`);
+  }
 }

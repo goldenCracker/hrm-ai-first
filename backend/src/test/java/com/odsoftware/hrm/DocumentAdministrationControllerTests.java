@@ -1,8 +1,8 @@
 package com.odsoftware.hrm;
 
-import com.odsoftware.hrm.entity.contract.Contract;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
+import com.odsoftware.hrm.entity.disciplinary.EmployeeDisciplinaryAction;
 import com.odsoftware.hrm.entity.document.DocumentArea;
 import com.odsoftware.hrm.entity.document.EmployeeDocument;
 import com.odsoftware.hrm.entity.document.EmployeeDocumentPayrollDetail;
@@ -11,17 +11,22 @@ import com.odsoftware.hrm.entity.document.PayrollDocumentType;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.master.DocumentType;
-import com.odsoftware.hrm.repository.contract.ContractRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
 import com.odsoftware.hrm.repository.document.PayrollDocumentTypeRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
+import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
+import com.odsoftware.hrm.repository.master.DisciplinaryActionTypeRepository;
 import com.odsoftware.hrm.repository.master.DocumentTypeRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
+import com.odsoftware.hrm.config.DocumentStorageProperties;
 import com.odsoftware.hrm.service.LocalDocumentStorageService;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -48,7 +53,9 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -105,10 +112,19 @@ class DocumentAdministrationControllerTests {
 	private AuthenticationMethodRepository authenticationMethodRepository;
 
 	@Autowired
+	private CompanyProfileTypeRepository companyProfileTypeRepository;
+
+	@Autowired
+	private DisciplinaryActionTypeRepository disciplinaryActionTypeRepository;
+
+	@Autowired
+	private EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository;
+
+	@Autowired
 	private LocalDocumentStorageService localDocumentStorageService;
 
 	@Autowired
-	private ContractRepository contractRepository;
+	private DocumentStorageProperties documentStorageProperties;
 
 	@Test
 	@WithMockUser
@@ -399,6 +415,211 @@ class DocumentAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void documentAdministrationDeletesDocumentWithDeletePermissionAndRemovesStoredFile() throws Exception {
+		UserAccount adminCaller = saveUserAccount(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				null,
+				"task0716.admin.delete@example.com");
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0716_EMPLOYEE_DELETE",
+				"Katherine",
+				"Johnson");
+		EmployeeDocument document = saveDocument(
+				employee,
+				documentTypeRepository.findById(PAYSLIP_DOCUMENT_TYPE_ID).orElseThrow(),
+				payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow(),
+				"Task 071.6 Delete",
+				"task0716-delete.pdf",
+				EmployeeDocumentStatus.PUBLISHED,
+				true,
+				true,
+				2026,
+				5);
+
+		Path storedFile = storageFilePath(document);
+		assertThat(Files.exists(storedFile)).isTrue();
+
+		mockMvc.perform(delete("/api/admin/documents/{documentId}", document.getId())
+						.with(tenantAdminCaller(adminCaller, "TENANT.PAYROLL_DOCUMENT.DELETE"))
+						.with(csrf()))
+				.andExpect(status().isNoContent());
+
+		assertThat(employeeDocumentRepository.findById(document.getId())).isEmpty();
+		assertThat(Files.exists(storedFile)).isFalse();
+	}
+
+	@Test
+	@WithMockUser
+	void documentAdministrationDeletesDocumentWithManagePermission() throws Exception {
+		UserAccount adminCaller = saveUserAccount(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				null,
+				"task0716.admin.manage-delete@example.com");
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0716_EMPLOYEE_MANAGE",
+				"Dorothy",
+				"Vaughan");
+		EmployeeDocument document = saveDocument(
+				employee,
+				documentTypeRepository.findById(PAYSLIP_DOCUMENT_TYPE_ID).orElseThrow(),
+				payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow(),
+				"Task 071.6 Manage Delete",
+				"task0716-manage-delete.pdf",
+				EmployeeDocumentStatus.DRAFT,
+				false,
+				false,
+				2026,
+				6);
+
+		mockMvc.perform(delete("/api/admin/documents/{documentId}", document.getId())
+						.with(tenantAdminCaller(adminCaller, "TENANT.PAYROLL_DOCUMENT.MANAGE"))
+						.with(csrf()))
+				.andExpect(status().isNoContent());
+
+		assertThat(employeeDocumentRepository.findById(document.getId())).isEmpty();
+	}
+
+	@Test
+	@WithMockUser
+	void documentAdministrationDeleteReturnsNoContentWhenStoredFileIsMissing() throws Exception {
+		UserAccount adminCaller = saveUserAccount(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				null,
+				"task0716.admin.missing-file@example.com");
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0716_EMPLOYEE_MISSING",
+				"Mary",
+				"Jackson");
+		EmployeeDocument document = saveDocument(
+				employee,
+				documentTypeRepository.findById(PAYSLIP_DOCUMENT_TYPE_ID).orElseThrow(),
+				payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow(),
+				"Task 071.6 Missing File",
+				"task0716-missing.pdf",
+				EmployeeDocumentStatus.DRAFT,
+				true,
+				false,
+				2026,
+				7);
+
+		Path storedFile = storageFilePath(document);
+		Files.deleteIfExists(storedFile);
+		assertThat(Files.exists(storedFile)).isFalse();
+
+		mockMvc.perform(delete("/api/admin/documents/{documentId}", document.getId())
+						.with(tenantAdminCaller(adminCaller, "TENANT.PAYROLL_DOCUMENT.DELETE"))
+						.with(csrf()))
+				.andExpect(status().isNoContent());
+
+		assertThat(employeeDocumentRepository.findById(document.getId())).isEmpty();
+	}
+
+	@Test
+	@WithMockUser
+	void documentAdministrationDeleteRejectsRequestsWithoutPayrollDocumentDeletePermission() throws Exception {
+		UserAccount adminCaller = saveUserAccount(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				null,
+				"task0716.admin.no-delete@example.com");
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0716_EMPLOYEE_FORBIDDEN",
+				"Barbara",
+				"McClintock");
+		EmployeeDocument document = saveDocument(
+				employee,
+				documentTypeRepository.findById(PAYSLIP_DOCUMENT_TYPE_ID).orElseThrow(),
+				payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow(),
+				"Task 071.6 Forbidden",
+				"task0716-forbidden.pdf",
+				EmployeeDocumentStatus.DRAFT,
+				true,
+				false,
+				2026,
+				8);
+
+		mockMvc.perform(delete("/api/admin/documents/{documentId}", document.getId())
+						.with(tenantAdminCaller(adminCaller, "TENANT.PAYROLL_DOCUMENT.READ"))
+						.with(csrf()))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"));
+	}
+
+	@Test
+	@WithMockUser
+	void documentAdministrationDeleteRejectsCrossTenantAccess() throws Exception {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		UserAccount adminCaller = saveUserAccount(foundationTenant, null, "task0716.admin.cross-delete@example.com");
+		Tenant otherTenant = saveTenant("TASK0716_OTHER_TENANT");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK0716_CP");
+		Employee otherEmployee = saveEmployee(otherTenant, otherCompanyProfile, "TASK0716_EMPLOYEE_OTHER", "Annie", "Easley");
+		EmployeeDocument document = saveDocument(
+				otherEmployee,
+				documentTypeRepository.findById(PAYSLIP_DOCUMENT_TYPE_ID).orElseThrow(),
+				null,
+				"Task 071.6 Cross Tenant",
+				"task0716-cross-tenant.pdf",
+				EmployeeDocumentStatus.DRAFT,
+				false,
+				false,
+				null,
+				null);
+
+		mockMvc.perform(delete("/api/admin/documents/{documentId}", document.getId())
+						.with(tenantAdminCaller(adminCaller, "TENANT.PAYROLL_DOCUMENT.DELETE"))
+						.with(csrf()))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant document administration is not allowed for caller"));
+	}
+
+	@Test
+	@WithMockUser
+	void documentAdministrationDeleteReturnsConflictWhenDocumentIsReferencedAndKeepsStoredFile() throws Exception {
+		UserAccount adminCaller = saveUserAccount(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				null,
+				"task0716.admin.conflict@example.com");
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0716_EMPLOYEE_CONFLICT",
+				"Ellen",
+				"Ochoa");
+		EmployeeDocument document = saveDocument(
+				employee,
+				documentTypeRepository.findById(PAYSLIP_DOCUMENT_TYPE_ID).orElseThrow(),
+				payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow(),
+				"Task 071.6 Conflict",
+				"task0716-conflict.pdf",
+				EmployeeDocumentStatus.PUBLISHED,
+				true,
+				true,
+				2026,
+				9);
+		Path storedFile = storageFilePath(document);
+		assertThat(Files.exists(storedFile)).isTrue();
+
+		saveDisciplinaryAction(employee, document);
+
+		mockMvc.perform(delete("/api/admin/documents/{documentId}", document.getId())
+						.with(tenantAdminCaller(adminCaller, "TENANT.PAYROLL_DOCUMENT.DELETE"))
+						.with(csrf()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("Document cannot be deleted because it is referenced by one or more records"));
+
+		assertThat(employeeDocumentRepository.findById(document.getId())).isPresent();
+		assertThat(Files.exists(storedFile)).isTrue();
+	}
+
+	@Test
+	@WithMockUser
 	void documentAdministrationRejectsRequestsWithoutPayrollDocumentPermission() throws Exception {
 		UserAccount adminCaller = saveUserAccount(
 				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
@@ -545,6 +766,37 @@ class DocumentAdministrationControllerTests {
 		return tenantRepository.saveAndFlush(tenant);
 	}
 
+	private CompanyProfile saveCompanyProfile(Tenant tenant, String code) {
+		CompanyProfile companyProfile = new CompanyProfile();
+		companyProfile.setTenant(tenant);
+		companyProfile.setCompanyProfileType(companyProfileTypeRepository.findAll().stream().findFirst().orElseThrow());
+		companyProfile.setCode(code);
+		companyProfile.setLegalName(code + " Legal");
+		companyProfile.setTradeName(code + " Trade");
+		companyProfile.setEmail(code.toLowerCase(Locale.ROOT) + "@example.com");
+		companyProfile.setCountry(tenant.getDefaultCountry());
+		companyProfile.setStreet("Test Street");
+		companyProfile.setStreetNumber("1");
+		companyProfile.setActive(true);
+		return companyProfileRepository.saveAndFlush(companyProfile);
+	}
+
+	private EmployeeDisciplinaryAction saveDisciplinaryAction(Employee employee, EmployeeDocument relatedDocument) {
+		UserAccount issuer = saveUserAccount(employee.getTenant(), null, employee.getEmployeeCode().toLowerCase(Locale.ROOT) + ".issuer@example.com");
+		EmployeeDisciplinaryAction action = new EmployeeDisciplinaryAction();
+		action.setTenant(employee.getTenant());
+		action.setCompanyProfile(employee.getCompany());
+		action.setEmployee(employee);
+		action.setDisciplinaryActionType(disciplinaryActionTypeRepository.findAll().stream().findFirst().orElseThrow());
+		action.setActionDate(LocalDate.of(2026, 1, 1));
+		action.setTitle("Task 071.6 linked disciplinary action");
+		action.setDescription("References a related employee document");
+		action.setIssuedBy(issuer);
+		action.setRelatedDocument(relatedDocument);
+		action.setActive(true);
+		return employeeDisciplinaryActionRepository.saveAndFlush(action);
+	}
+
 	private EmployeeDocument saveDocument(
 			Employee employee,
 			DocumentType documentType,
@@ -611,6 +863,14 @@ class DocumentAdministrationControllerTests {
 						.claim("tenantId", userAccount.getTenant().getId().toString())
 						.claim("userType", "TENANT_ADMIN"))
 				.authorities(grantedAuthorities);
+	}
+
+	private Path storageFilePath(EmployeeDocument document) {
+		return Path.of(documentStorageProperties.getStorageRoot())
+				.toAbsolutePath()
+				.normalize()
+				.resolve(document.getStoragePath())
+				.normalize();
 	}
 
 	private RequestPostProcessor employeeSelfServiceCaller(UserAccount userAccount) {

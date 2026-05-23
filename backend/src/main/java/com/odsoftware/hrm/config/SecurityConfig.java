@@ -253,6 +253,12 @@ public class SecurityConfig {
 								"TENANT.PAYROLL_DOCUMENT.MANAGE",
 								"PLATFORM.PAYROLL_DOCUMENT.UPDATE",
 								"PLATFORM.PAYROLL_DOCUMENT.MANAGE"))
+						.requestMatchers(HttpMethod.DELETE, "/api/admin/documents/*")
+						.access(hasAnyAuthority(
+								"TENANT.PAYROLL_DOCUMENT.DELETE",
+								"TENANT.PAYROLL_DOCUMENT.MANAGE",
+								"PLATFORM.PAYROLL_DOCUMENT.DELETE",
+								"PLATFORM.PAYROLL_DOCUMENT.MANAGE"))
 						.requestMatchers(
 								HttpMethod.POST,
 								"/api/admin/leave-requests/*/approve",

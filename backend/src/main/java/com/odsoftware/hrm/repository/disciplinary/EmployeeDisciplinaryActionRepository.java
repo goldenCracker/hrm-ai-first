@@ -15,6 +15,8 @@ public interface EmployeeDisciplinaryActionRepository extends JpaRepository<Empl
 
 	boolean existsByDisciplinaryActionType_Id(UUID disciplinaryActionTypeId);
 
+	boolean existsByTenant_IdAndRelatedDocument_Id(UUID tenantId, UUID relatedDocumentId);
+
 	List<EmployeeDisciplinaryAction> findByTenant_IdAndCompanyProfile_Id(UUID tenantId, UUID companyProfileId);
 
 	List<EmployeeDisciplinaryAction> findByTenant_IdAndEmployee_IdAndActiveTrue(UUID tenantId, UUID employeeId);

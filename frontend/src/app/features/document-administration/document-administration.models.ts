@@ -1,3 +1,4 @@
+import { I18nKey } from '../../core/i18n/i18n.messages';
 import {
   DataTableAction,
   DataTableColumn,
@@ -111,6 +112,12 @@ export interface DocumentAdministrationPage<T> {
 export type DocumentAdministrationColumn = DataTableColumn;
 export type DocumentAdministrationRowAction = DataTableAction;
 export type DocumentAdministrationRowActionEvent = DataTableRowActionEvent;
+
+export type DocumentAdministrationStatusKeyMap = Partial<Record<number, I18nKey>> & {
+  readonly 403: I18nKey;
+  readonly 404: I18nKey;
+  readonly 409: I18nKey;
+};
 
 export const EMPTY_DOCUMENT_ADMIN_PAGE: DocumentAdministrationPage<DocumentAdministrationDocumentListItem> = {
   content: [],
