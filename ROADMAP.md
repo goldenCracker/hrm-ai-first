@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.66
+Versione: 3.69
 Ultimo aggiornamento: 2026-05-24
 Stato: In avanzamento
 
@@ -227,6 +227,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-077.4` completato frontend-only: implementata Home Angular con API reali `/api/home/*`, area Employee personale, widget Admin/Segretario/HR visibili solo con permessi combinati `leave-requests.canView` + `employees.canView`, i18n `it/fr/en`, stati loading/empty/error e test/build frontend verdi.
 - `TASK-077.4.x` completato con fix incrementali backend+frontend: aggiunta migration Flyway idempotente `V61` per il ruolo system tenant-scoped `EMPLOYEE_SELF_SERVICE` con permessi minimi `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE` necessari alla Home Employee e al flusso self-service LeaveRequest; follow-up frontend-only completato con separazione visibility tra self-service e admin tramite moduli virtuali `my-leave-requests` e `leave-request-administration`; bootstrap dev/QA riallineato senza `TENANT.MASTER_DATA.READ`, senza nuovi permessi dashboard e senza assegnare `TENANT.EMPLOYEE.READ`.
 - `TASK-077.6` completato backend-only: hardening RBAC/privacy su admin LeaveRequest con requisito combinato `LEAVE_REQUEST` + `EMPLOYEE` sia per `/api/admin/leave-requests/**` sia per i read endpoint admin collegati `/api/core-hr/leave-requests*`; nessun nuovo permission code, test backend mirati e suite completa verdi.
+- `TASK-077.7` completato cross-stack: il self-service LeaveRequest ora blocca create/update con `startDate <= oggi` solo su `/api/my/leave-requests`, il backend restituisce `400` con codice `LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY`, il form employee usa `minDate = domani` con validazione i18n `it/fr/en`, mentre il flusso admin resta libero per date storiche o odierne.
 - `TASK-077.5` chiuso in re-test QA post-fix: blocker privacy verificato risolto, regressioni backend/frontend verdi.
 - Prossimo passo operativo: riprendere backlog dal task successivo pianificato (`TASK-071`/`TASK-072` secondo priorita di sprint).
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
@@ -549,6 +550,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.69 | 2026-05-24 | Completato `TASK-077.7 - Validazione date richiesta ferie/permesso self-service`: enforcement backend solo sul flusso `/api/my/leave-requests` con blocco `startDate <= oggi`, codice applicativo dedicato, UI Angular employee aggiornata con `minDate = domani`, i18n `it/fr/en` e nessun impatto sul CRUD admin storico. |
 | 3.68 | 2026-05-24 | Chiuso il re-test `TASK-077.5 - QA Home dashboard` dopo `TASK-077.6`: blocker privacy RBAC confermato risolto e regressioni backend/frontend rieseguite con esito positivo. |
 | 3.67 | 2026-05-24 | Completato `TASK-077.6 - Fix backend RBAC admin leave requests privacy`: `SecurityConfig` richiede ora `LEAVE_REQUEST` + `EMPLOYEE` per tutte le API admin LeaveRequest e per i read endpoint admin collegati `/api/core-hr/leave-requests*`, chiudendo il blocker privacy emerso in QA; test backend mirati e suite completa verdi. |
 | 3.66 | 2026-05-24 | Hardening backend completato su `TASK-077.4.x`: il bootstrap dev/QA self-service non assegna piu `TENANT.MASTER_DATA.READ`, il ruolo system `EMPLOYEE_SELF_SERVICE` resta limitato a `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE` e i test backend confermano assenza di privilegi `TENANT.EMPLOYEE.READ` e `TENANT.MASTER_DATA.READ`. |

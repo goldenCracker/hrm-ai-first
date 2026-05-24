@@ -13,6 +13,7 @@ import { AppDateTimeFieldComponent } from './app-date-time-field.component';
         formControlName="purchaseDate"
         [label]="'Purchase date'"
         [helpText]="'Choose a date'"
+        [minDate]="purchaseMinDate"
         [errorText]="purchaseError"
         [required]="true" />
       <app-date-time-field
@@ -27,6 +28,7 @@ class DateTimeFieldHostComponent {
   readonly form;
   isReadonly = false;
   purchaseError = '';
+  purchaseMinDate = '';
 
   constructor(private readonly formBuilder: NonNullableFormBuilder) {
     this.form = this.formBuilder.group({
@@ -208,6 +210,29 @@ describe('AppDateTimeFieldComponent', () => {
     const toggle = dateTimeFields()[1].querySelector('.app-date-time-toggle') as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(firstPanel()).toBeNull();
+  });
+
+  it('disables calendar days before the configured minimum date', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 4, 16, 6, 34));
+    host.form.controls.purchaseDate.setValue('');
+    host.purchaseMinDate = '2026-05-17';
+    fixture.detectChanges();
+
+    openField(0);
+
+    const todayButton = Array.from(firstPanel()?.querySelectorAll('.app-date-time-day') ?? [])
+      .find((candidate) => candidate.textContent?.trim() === '16') as HTMLButtonElement | undefined;
+    const tomorrowButton = Array.from(firstPanel()?.querySelectorAll('.app-date-time-day') ?? [])
+      .find((candidate) => candidate.textContent?.trim() === '17') as HTMLButtonElement | undefined;
+
+    expect(todayButton?.disabled).toBe(true);
+    expect(firstPanel()?.textContent).toContain('17');
+    clickButton(firstPanel(), 'Conferma');
+
+    expect(host.form.controls.purchaseDate.value).toBe('2026-05-17');
+    expect(fieldInput(0).value).toBe('17/05/2026');
+    expect(tomorrowButton?.disabled).toBe(false);
   });
 
   function dateTimeFields(): HTMLElement[] {

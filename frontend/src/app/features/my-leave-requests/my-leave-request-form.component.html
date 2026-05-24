@@ -75,6 +75,7 @@
                 <app-date-time-field
                   formControlName="startDate"
                   mode="date"
+                  [minDate]="minimumStartDate()"
                   [label]="i18n.t('myLeaveRequests.fields.startDate')"
                   [labelRequired]="true"
                   [required]="true"
@@ -97,6 +98,7 @@
                 <app-date-time-field
                   formControlName="startDate"
                   mode="date"
+                  [minDate]="minimumStartDate()"
                   [label]="i18n.t('myLeaveRequests.fields.startDate')"
                   [labelRequired]="true"
                   [required]="true"
@@ -123,6 +125,7 @@
                 <app-date-time-field
                   formControlName="startDate"
                   mode="date"
+                  [minDate]="minimumStartDate()"
                   [label]="i18n.t('myLeaveRequests.fields.startDate')"
                   [labelRequired]="true"
                   [required]="true"
@@ -131,6 +134,7 @@
                 <app-date-time-field
                   formControlName="endDate"
                   mode="date"
+                  [minDate]="minimumStartDate()"
                   [label]="i18n.t('myLeaveRequests.fields.endDate')"
                   [labelRequired]="true"
                   [required]="true"

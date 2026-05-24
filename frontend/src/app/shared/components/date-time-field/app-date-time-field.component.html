@@ -90,9 +90,12 @@
                 type="button"
                 role="gridcell"
                 [class.app-date-time-day-outside]="cell.outsideMonth"
+                [class.app-date-time-day-disabled]="cell.disabled"
                 [class.app-date-time-day-today]="cell.today"
                 [class.app-date-time-day-selected]="cell.selected"
                 [attr.aria-selected]="cell.selected"
+                [attr.aria-disabled]="cell.disabled"
+                [disabled]="cell.disabled"
                 (click)="selectDate(cell)">
                 {{ cell.day }}
               </button>
@@ -141,7 +144,11 @@
           {{ i18n.t('dateTimeField.actions.cancel') }}
         </button>
         <div class="app-date-time-footer-main">
-          <button class="app-date-time-action app-date-time-action-ghost" type="button" (click)="useToday()">
+          <button
+            class="app-date-time-action app-date-time-action-ghost"
+            type="button"
+            [disabled]="!canUseToday()"
+            (click)="useToday()">
             {{ i18n.t('dateTimeField.actions.today') }}
           </button>
           <button class="app-date-time-action app-date-time-action-primary" type="button" (click)="confirmSelection()">

@@ -30,6 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class LeaveRequestSelfServiceService {
 
+	private static final String SELF_SERVICE_START_DATE_VALIDATION_CODE =
+			"LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY";
+
 	private final LeaveRequestRepository leaveRequestRepository;
 	private final LeaveRequestTypeRepository leaveRequestTypeRepository;
 	private final SelfServiceContextService selfServiceContextService;
@@ -86,6 +89,7 @@ public class LeaveRequestSelfServiceService {
 		SelfServiceContextService.SelfServiceContext context = selfServiceContextService.requireCurrentEmployeeContext();
 		Employee employee = context.employee();
 		LeaveRequestType leaveRequestType = findActiveLeaveRequestTypeForTenant(request.leaveRequestTypeId(), context.tenantId());
+		validateSelfServiceStartDate(request.startDate());
 		String urgentReason = validateUrgentReason(request.urgent(), request.urgentReason());
 
 		LeaveRequest leaveRequest = new LeaveRequest();
@@ -117,6 +121,7 @@ public class LeaveRequestSelfServiceService {
 		LeaveRequest leaveRequest = lockLeaveRequestForSelfService(leaveRequestId, context.tenantId(), context.employee().getId());
 		assertLeaveRequestIsDraft(leaveRequest, "updated");
 		LeaveRequestType leaveRequestType = findActiveLeaveRequestTypeForTenant(request.leaveRequestTypeId(), context.tenantId());
+		validateSelfServiceStartDate(request.startDate());
 		String urgentReason = validateUrgentReason(request.urgent(), request.urgentReason());
 
 		leaveRequest.setStatus(LeaveRequestStatus.DRAFT);
@@ -174,6 +179,15 @@ public class LeaveRequestSelfServiceService {
 			throw new InvalidRequestException("Leave request type is inactive and cannot be used: " + leaveRequestTypeId);
 		}
 		return leaveRequestType;
+	}
+
+	private void validateSelfServiceStartDate(LocalDate startDate) {
+		LocalDate today = LocalDate.now();
+		if (startDate != null && !startDate.isAfter(today)) {
+			throw new InvalidRequestException(
+					"Self-service leave request start date must be after today",
+					SELF_SERVICE_START_DATE_VALIDATION_CODE);
+		}
 	}
 
 	private void applyMutableFields(

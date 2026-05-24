@@ -34,7 +34,7 @@ type MyLeaveRequestFormMode = 'create' | 'edit';
 
 const SELF_SERVICE_TEXT_MAX_LENGTH = 1000;
 
-function myLeaveRequestFormValidator(): ValidatorFn {
+function myLeaveRequestFormValidator(minimumStartDate: () => string): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const durationMode = String(control.get('durationMode')?.value ?? '').trim();
     const startDate = String(control.get('startDate')?.value ?? '').trim();
@@ -48,6 +48,10 @@ function myLeaveRequestFormValidator(): ValidatorFn {
 
     if (startDate && endDate && endDate < startDate) {
       errors['invalidDateRange'] = true;
+    }
+
+    if (startDate && startDate < minimumStartDate()) {
+      errors['startDateBeforeMinimum'] = true;
     }
 
     if (durationMode === 'HALF_DAY') {
@@ -117,6 +121,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   protected readonly submitted = signal(false);
   protected readonly tenantId = signal<string | null>(null);
   protected readonly companyProfileId = signal<string | null>(null);
+  protected readonly minimumStartDate = signal(tomorrowIsoDate());
   protected readonly leaveRequest = signal<MyLeaveRequest | null>(null);
   protected readonly previewNonWorkingDays = signal<readonly NonWorkingDaySummary[] | null>(null);
   protected readonly selectedLeaveRequestTypeOption = signal<LookupOption | null>(null);
@@ -133,7 +138,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
     urgent: [false],
     urgentReason: ['', [Validators.maxLength(SELF_SERVICE_TEXT_MAX_LENGTH)]]
   }, {
-    validators: myLeaveRequestFormValidator()
+    validators: myLeaveRequestFormValidator(() => this.minimumStartDate())
   });
   protected readonly leaveRequestTypeLookup = (query: { page: number; size: number; search?: string }) =>
     this.myLeaveRequestsService.findLeaveRequestTypeLookups(query, this.tenantId());
@@ -360,6 +365,10 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
       return this.i18n.t('myLeaveRequests.form.validation.dateRange');
     }
 
+    if (controlName === 'startDate' && this.form.hasError('startDateBeforeMinimum')) {
+      return this.i18n.t('myLeaveRequests.form.validation.startDateFromTomorrow');
+    }
+
     if ((controlName === 'startDate' || controlName === 'endDate') && this.form.hasError('singleDateRequired')) {
       return this.i18n.t('leaveRequest.validation.singleDateRequired');
     }
@@ -523,7 +532,8 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
     this.notificationService.error(resolveApiErrorMessage(this.i18n, error, {
       fallbackKey,
       codeKeys: {
-        SELF_SERVICE_EMPLOYEE_LINK_REQUIRED: 'myLeaveRequests.errors.missingEmployeeLink'
+        SELF_SERVICE_EMPLOYEE_LINK_REQUIRED: 'myLeaveRequests.errors.missingEmployeeLink',
+        LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY: 'myLeaveRequests.form.validation.startDateFromTomorrow'
       },
       statusKeys: {
         400: fallbackKey,
@@ -637,4 +647,15 @@ function normalizeHalfDayPeriod(value: string | null | undefined): LeaveRequestH
 function normalizeTimeValue(value: string | null | undefined): string | null {
   const normalized = String(value ?? '').trim();
   return normalized ? normalized.slice(0, 5) : null;
+}
+
+function tomorrowIsoDate(): string {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + 1);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')
+  ].join('-');
 }

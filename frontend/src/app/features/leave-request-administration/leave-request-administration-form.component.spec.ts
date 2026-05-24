@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { AppDateTimeFieldComponent } from '../../shared/components/date-time-field/app-date-time-field.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LeaveRequestCalendarService } from '../leave-request/shared/leave-request-calendar.service';
 import { LeaveRequestAdministrationFormComponent } from './leave-request-administration-form.component';
@@ -177,6 +179,66 @@ describe('LeaveRequestAdministrationFormComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Questa richiesta e consultabile in sola lettura.');
     expect(fixture.nativeElement.querySelector('[data-status-tone="purple"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('button[type="submit"]')).toBeNull();
+  });
+
+  it('switches between full-day and hourly request types updating visible fields and values', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      form: any;
+      rememberLeaveRequestType: (option: { id: string; code: string; name: string; metadata?: Record<string, string> } | null) => void;
+      durationMode: () => string | null;
+    };
+
+    component.form.controls.startDate.setValue('2026-06-10');
+    component.form.controls.endDate.setValue('2026-06-12');
+    component.rememberLeaveRequestType({
+      id: 'type-days',
+      code: 'FER',
+      name: 'Ferie',
+      metadata: { unitType: 'DAYS' }
+    });
+    fixture.detectChanges();
+
+    expect(component.durationMode()).toBe('FULL_DAY');
+    expect(fixture.debugElement.queryAll(By.directive(AppDateTimeFieldComponent))).toHaveLength(2);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('input[type="time"]')).toHaveLength(0);
+
+    component.form.controls.startTime.setValue('09:00');
+    component.form.controls.endTime.setValue('11:00');
+    component.form.controls.halfDayPeriod.setValue('AM');
+    component.rememberLeaveRequestType({
+      id: 'type-hours',
+      code: 'PER',
+      name: 'Permesso orario',
+      metadata: { unitType: 'HOURS' }
+    });
+    fixture.detectChanges();
+
+    expect(component.durationMode()).toBe('HOURLY');
+    expect(component.form.controls.endDate.value).toBe('2026-06-10');
+    expect(component.form.controls.halfDayPeriod.value).toBe('');
+    expect(fixture.debugElement.queryAll(By.directive(AppDateTimeFieldComponent))).toHaveLength(1);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('input[type="time"]')).toHaveLength(2);
+
+    component.rememberLeaveRequestType({
+      id: 'type-days',
+      code: 'FER',
+      name: 'Ferie',
+      metadata: { unitType: 'DAYS' }
+    });
+    fixture.detectChanges();
+
+    expect(component.durationMode()).toBe('FULL_DAY');
+    expect(component.form.controls.startTime.value).toBe('');
+    expect(component.form.controls.endTime.value).toBe('');
+    expect(fixture.debugElement.queryAll(By.directive(AppDateTimeFieldComponent))).toHaveLength(2);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('input[type="time"]')).toHaveLength(0);
   });
 
   it('validates required fields, date range, and urgent reason', async () => {

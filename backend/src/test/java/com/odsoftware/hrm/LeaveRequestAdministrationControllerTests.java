@@ -411,6 +411,39 @@ class LeaveRequestAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void leaveRequestAdministrationAllowsCreateForPastOrToday() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0777_EMPLOYEE_ADMIN_DATES",
+				"Admin",
+				"Dates",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK0777_TYPE_ADMIN_DATES",
+				"Task 077.7 Admin Dates",
+				true);
+		LocalDate today = LocalDate.now();
+		LocalDate yesterday = today.minusDays(1);
+
+		mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						yesterday.toString(),
+						today.toString(),
+						null,
+						"DRAFT"))
+						.with(leaveRequestTenantCaller()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.startDate").value(yesterday.toString()))
+				.andExpect(jsonPath("$.endDate").value(today.toString()))
+				.andExpect(jsonPath("$.status").value("DRAFT"));
+	}
+
+	@Test
+	@WithMockUser
 	void leaveRequestAdministrationUpdatesMutableRequest() throws Exception {
 		Employee employee = saveEmployee(
 				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),

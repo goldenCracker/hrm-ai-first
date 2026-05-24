@@ -300,6 +300,96 @@ class LeaveRequestSelfServiceControllerTests {
 	}
 
 	@Test
+	void leaveRequestSelfServiceRejectsCreateForYesterday() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0777_EMPLOYEE_YESTERDAY",
+				"Past",
+				"Day",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task0777.yesterday.self@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK0777_TYPE_YESTERDAY",
+				"Task 077.7 Yesterday",
+				true);
+		LocalDate yesterday = LocalDate.now().minusDays(1);
+
+		mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						leaveRequestType.getId(),
+						yesterday.toString(),
+						yesterday.plusDays(1).toString(),
+						"Past leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY"))
+				.andExpect(jsonPath("$.message").value("Self-service leave request start date must be after today"));
+	}
+
+	@Test
+	void leaveRequestSelfServiceRejectsCreateForToday() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0777_EMPLOYEE_TODAY",
+				"Today",
+				"Day",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task0777.today.self@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK0777_TYPE_TODAY",
+				"Task 077.7 Today",
+				true);
+		LocalDate today = LocalDate.now();
+
+		mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						leaveRequestType.getId(),
+						today.toString(),
+						today.plusDays(1).toString(),
+						"Today leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY"))
+				.andExpect(jsonPath("$.message").value("Self-service leave request start date must be after today"));
+	}
+
+	@Test
+	void leaveRequestSelfServiceCreatesDraftStartingTomorrow() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0777_EMPLOYEE_TOMORROW",
+				"Future",
+				"Day",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task0777.tomorrow.self@example.com");
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK0777_TYPE_TOMORROW",
+				"Task 077.7 Tomorrow",
+				true);
+		LocalDate tomorrow = LocalDate.now().plusDays(1);
+
+		mockMvc.perform(postJson("/api/my/leave-requests", createRequest(
+						leaveRequestType.getId(),
+						tomorrow.toString(),
+						tomorrow.plusDays(1).toString(),
+						"Future leave",
+						false,
+						null))
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.startDate").value(tomorrow.toString()))
+				.andExpect(jsonPath("$.status").value("DRAFT"));
+	}
+
+	@Test
 	void leaveRequestSelfServiceCreatesHalfDayRequest() throws Exception {
 		Employee callerEmployee = saveEmployee(
 				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),

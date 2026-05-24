@@ -81,6 +81,21 @@ describe('MyLeaveRequestFormComponent', () => {
     expect(component.durationPreview()).toBeNull();
   });
 
+  it('rejects self-service start dates on or before today', () => {
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance as any;
+    fixture.detectChanges();
+
+    component.submitted.set(true);
+    component.form.controls.startDate.setValue(todayIsoDate());
+    component.form.controls.endDate.setValue(tomorrowIsoDate());
+    component.form.updateValueAndValidity();
+
+    expect(component.validationMessage('startDate')).toBe('La prima data disponibile e domani.');
+  });
+
   it('shows duration preview as not available when period dates are incomplete', () => {
     const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
     const router = TestBed.inject(Router);
@@ -219,6 +234,7 @@ describe('MyLeaveRequestFormComponent', () => {
     expect(lookup).toBeTruthy();
     expect(dateFields).toHaveLength(2);
     expect(dateFields.map((field) => field.componentInstance.mode)).toEqual(['date', 'date']);
+    expect(dateFields.map((field) => field.componentInstance.minDate)).toEqual([tomorrowIsoDate(), tomorrowIsoDate()]);
   });
 
   it('switches between full-day and hourly request types updating visible fields and values', async () => {
@@ -461,4 +477,23 @@ function leaveRequestFixture(id: string, status: MyLeaveRequest['status']): MyLe
     createdAt: '2026-05-18T08:00:00Z',
     updatedAt: '2026-05-18T08:00:00Z'
   };
+}
+
+function todayIsoDate(): string {
+  return isoDateWithOffset(0);
+}
+
+function tomorrowIsoDate(): string {
+  return isoDateWithOffset(1);
+}
+
+function isoDateWithOffset(offsetDays: number): string {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + offsetDays);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')
+  ].join('-');
 }

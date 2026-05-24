@@ -24,6 +24,7 @@ interface CalendarCell {
   readonly day: number;
   readonly isoDate: string;
   readonly outsideMonth: boolean;
+  readonly disabled: boolean;
   readonly selected: boolean;
   readonly today: boolean;
 }
@@ -67,6 +68,7 @@ export class AppDateTimeFieldComponent implements ControlValueAccessor, AfterVie
   @Input() required = false;
   @Input() disabled = false;
   @Input() readonly = false;
+  @Input() minDate = '';
   @Input() mode: AppDateTimeFieldMode = 'date';
   @Input() id = '';
   @Output() valueChange = new EventEmitter<string>();
@@ -196,6 +198,7 @@ export class AppDateTimeFieldComponent implements ControlValueAccessor, AfterVie
         day: date.getDate(),
         isoDate: this.toDateValue(date),
         outsideMonth: date.getMonth() !== this.displayedMonth,
+        disabled: !this.isSelectableDate(date),
         selected: this.draftDate ? this.sameDate(date, this.draftDate) : false,
         today: this.sameDate(date, new Date())
       });
@@ -264,6 +267,10 @@ export class AppDateTimeFieldComponent implements ControlValueAccessor, AfterVie
   }
 
   protected selectDate(cell: CalendarCell): void {
+    if (cell.disabled) {
+      return;
+    }
+
     this.draftDate = new Date(cell.date.getFullYear(), cell.date.getMonth(), cell.date.getDate());
     this.displayedYear = cell.date.getFullYear();
     this.displayedMonth = cell.date.getMonth();
@@ -279,6 +286,10 @@ export class AppDateTimeFieldComponent implements ControlValueAccessor, AfterVie
 
   protected useToday(): void {
     const now = new Date();
+    if (!this.isSelectableDate(now)) {
+      return;
+    }
+
     this.draftDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     this.displayedYear = now.getFullYear();
     this.displayedMonth = now.getMonth();
@@ -303,7 +314,7 @@ export class AppDateTimeFieldComponent implements ControlValueAccessor, AfterVie
       this.useToday();
     }
 
-    if (!this.draftDate) {
+    if (!this.draftDate || !this.isSelectableDate(this.draftDate)) {
       return;
     }
 
@@ -359,6 +370,10 @@ export class AppDateTimeFieldComponent implements ControlValueAccessor, AfterVie
     return minute === this.draftMinute;
   }
 
+  protected canUseToday(): boolean {
+    return this.isSelectableDate(new Date());
+  }
+
   ngAfterViewInit(): void {
     this.applyTextValueToInput();
   }
@@ -406,7 +421,7 @@ export class AppDateTimeFieldComponent implements ControlValueAccessor, AfterVie
 
   private initializeDraft(value: string): void {
     const parsedValue = this.parseIsoValue(value);
-    const fallback = new Date();
+    const fallback = this.defaultDraftDate();
     const draft = parsedValue ?? fallback;
 
     this.syncDraftFromDate(draft);
@@ -597,6 +612,38 @@ export class AppDateTimeFieldComponent implements ControlValueAccessor, AfterVie
     }
 
     return candidate;
+  }
+
+  private minimumDateValue(): Date | null {
+    const parsedMinimumDate = this.parseIsoValue(this.minDate);
+    if (!parsedMinimumDate) {
+      return null;
+    }
+
+    return new Date(
+      parsedMinimumDate.getFullYear(),
+      parsedMinimumDate.getMonth(),
+      parsedMinimumDate.getDate()
+    );
+  }
+
+  private defaultDraftDate(): Date {
+    const minimumDate = this.minimumDateValue();
+    if (minimumDate) {
+      return minimumDate;
+    }
+
+    return new Date();
+  }
+
+  private isSelectableDate(date: Date): boolean {
+    const minimumDate = this.minimumDateValue();
+    if (!minimumDate) {
+      return true;
+    }
+
+    const candidate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    return candidate.getTime() >= minimumDate.getTime();
   }
 
   private invalidFormatKey(): I18nKey {

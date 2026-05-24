@@ -30,7 +30,7 @@ public class ApiExceptionHandler {
 
 	@ExceptionHandler(InvalidRequestException.class)
 	public ResponseEntity<ApiErrorResponse> handleInvalidRequest(InvalidRequestException exception, HttpServletRequest request) {
-		return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request, null, null, null);
+		return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request, exception.getCode(), null, null);
 	}
 
 	@ExceptionHandler(ResourceConflictException.class)

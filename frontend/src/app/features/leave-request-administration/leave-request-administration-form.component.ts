@@ -229,14 +229,6 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
   }, {
     validators: leaveRequestAdministrationFormValidator()
   });
-  protected readonly durationMode = computed<LeaveRequestDurationMode | null>(() => {
-    const explicitDurationMode = normalizeDurationMode(this.form.controls.durationMode.value);
-    if (explicitDurationMode) {
-      return explicitDurationMode;
-    }
-
-    return resolveDurationModeFromUnitType(this.selectedLeaveRequestTypeOption()?.metadata?.['unitType']);
-  });
 
   constructor() {
     this.form.controls.startDate.valueChanges.subscribe((startDate) => {
@@ -587,6 +579,15 @@ export class LeaveRequestAdministrationFormComponent implements OnDestroy {
       code: employee.code,
       name: employee.name
     };
+  }
+
+  protected durationMode(): LeaveRequestDurationMode | null {
+    const explicitDurationMode = normalizeDurationMode(this.form.controls.durationMode.value);
+    if (explicitDurationMode) {
+      return explicitDurationMode;
+    }
+
+    return resolveDurationModeFromUnitType(this.selectedLeaveRequestTypeOption()?.metadata?.['unitType']);
   }
 
   private load(): void {

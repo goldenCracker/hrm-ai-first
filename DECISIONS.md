@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.71
+Versione: 1.72
 Ultimo aggiornamento: 2026-05-24
 Stato: Attivo
 
@@ -2683,8 +2683,46 @@ Questa decisione supersede la parte UX/sidebar frozen di `DEC-036`, mantenendo v
 
 ---
 
+### DEC-069 - LeaveRequest self-service can start only from tomorrow
+
+Data: 2026-05-24  
+Stato: Approvata
+
+Decisione:
+
+Nel flusso `LeaveRequest` self-service employee:
+
+- l utente non puo creare o aggiornare una richiesta con `startDate` nel passato;
+- l utente non puo creare o aggiornare una richiesta con `startDate` uguale alla data corrente;
+- la prima data valida e sempre domani rispetto alla data server corrente;
+- il backend resta la fonte autorevole del controllo e il frontend applica lo stesso vincolo solo come supporto UX;
+- il flusso amministrativo `/api/admin/leave-requests` resta libero di creare o modificare richieste anche nel passato o per oggi per riallineamenti storici, eccezioni e inserimenti operativi autorizzati.
+
+Motivazione:
+
+Separare in modo esplicito la UX/policy self-service employee dalle eccezioni operative HR/Admin, evitando richieste retroattive o "per oggi" da canali aggirabili lato client e preservando al tempo stesso la flessibilita amministrativa necessaria nel MVP.
+
+Alternative escluse:
+
+- consentire ai dipendenti self-service richieste per oggi;
+- consentire ai dipendenti self-service richieste retroattive;
+- applicare il blocco anche al CRUD admin/tenant;
+- affidare il controllo solo al frontend.
+
+Impatto:
+
+I task LeaveRequest futuri devono preservare questa distinzione:
+
+- self-service employee: `startDate > oggi` con riferimento server-side;
+- admin/tenant autorizzato: nessun blocco automatico su passato/oggi salvo regole future esplicite;
+- i form self-service devono guidare la selezione dalla data di domani e mostrare messaggistica i18n coerente;
+- eventuali nuove API personali LeaveRequest devono riusare la stessa policy backend e, quando utile, lo stesso codice applicativo dedicato.
+
+---
+
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.72 | 2026-05-24 | Aggiunta `DEC-069` per formalizzare la regola durevole LeaveRequest self-service: employee puo creare/aggiornare richieste solo con `startDate` da domani in poi, backend autoritativo, frontend allineato solo come UX e nessun blocco aggiuntivo sul CRUD admin storico. |
 | 1.71 | 2026-05-24 | Aggiunta `DEC-068` per completare la governance del link `UserAccount.employee`: opzionalita confermata, `TENANT_ADMIN` collegabile a `Employee`, cardinalita funzionale `Employee 1 -> 0..1 UserAccount`, associazione solo esplicita (non via email), validazione tenant obbligatoria, policy UX self-service informativa senza errore tecnico e `/my/security` sempre disponibile. |
 | 1.70 | 2026-05-23 | Aggiunta `DEC-067` per formalizzare la policy UX RBAC frontend: menu non autorizzati nascosti, route non autorizzate indirizzate a `/access-denied`, azioni senza permesso nascoste e superamento della UX frozen di `DEC-036` senza modificare l autoritativita backend. |
 | 1.69 | 2026-05-23 | Aggiunta `DEC-066` per formalizzare le colonne localizzate nullable `name_it` / `name_fr` / `name_en` sui master data tenant-scoped e tipi documento selezionati, con `name` come base autorevole e fallback UI `lingua corrente -> name -> code` senza motore generico di traduzione runtime. |

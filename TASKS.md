@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.62
+Versione: 3.65
 Ultimo aggiornamento: 2026-05-24
 Stato: In avanzamento
 
@@ -8520,6 +8520,37 @@ Note:
 - aggiornata la suite `LeaveRequestAdministrationControllerTests` con denial esplicito senza `EMPLOYEE.READ` e successo con permessi combinati;
 - aggiornati anche i test `HrmBackendApplicationTests` per i read endpoint `core-hr` delle leave requests.
 
+#### TASK-077.7 - Validazione date richiesta ferie/permesso self-service
+
+Stato: DONE
+
+Tipo: Backend / Frontend / Validation / i18n / Test
+
+Modello consigliato: 5.3 Codex
+
+Motivo:
+Task cross-stack piccolo ma sensibile su regole di dominio, enforcement backend, UX self-service e regressioni LeaveRequest; 5.3 Codex e la scelta primaria del repository per patch implementative rigorose con test reali.
+
+Obiettivo:
+Impedire nel flusso employee self-service la creazione o modifica di richieste ferie/permesso con `startDate` nel passato o nel giorno corrente, mantenendo invece invariato il flusso amministrativo tenant/platform per riallineamenti storici ed eccezioni.
+
+Scope completato:
+- analisi dei flussi esistenti:
+  - self-service `POST/PUT /api/my/leave-requests` -> `LeaveRequestSelfServiceController` -> `LeaveRequestSelfServiceService`;
+  - admin `POST/PUT /api/admin/leave-requests` -> `LeaveRequestAdministrationController` -> `LeaveRequestAdministrationService`;
+- validazione backend autoritativa solo nel self-service con riferimento a `LocalDate.now()` lato server;
+- blocco self-service quando `startDate <= oggi`;
+- nessuna restrizione nuova sul CRUD admin/tenant autorizzato;
+- validazione frontend sul form `/my/leave-requests/new` e `/my/leave-requests/:id/edit` con prima data selezionabile = domani;
+- i18n `it/fr/en` aggiornata per il messaggio self-service;
+- test backend e frontend aggiornati.
+
+Note implementative:
+- il backend restituisce `400 Bad Request` con codice applicativo `LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY` quando il controllo self-service fallisce;
+- il frontend employee riusa il componente shared `app-date-time-field` estendendolo con `minDate` opzionale, applicato solo al form self-service;
+- l errore form self-service e mostrato come messaggio i18n dedicato `La prima data disponibile e domani.`;
+- il form admin `/admin/leave-requests/*` non riceve il blocco `minDate` e continua a consentire date storiche o odierne.
+
 ### TASK-078 - UI disciplinary governance
 
 Stato: TODO
@@ -8656,6 +8687,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.65 | 2026-05-24 | Completato `TASK-077.7 - Validazione date richiesta ferie/permesso self-service`: introdotto enforcement backend autoritativo solo su `/api/my/leave-requests` con codice applicativo `LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY`, mantenuto invariato il CRUD admin, aggiornato il form Angular employee con `minDate = domani`, validazione i18n `it/fr/en` e test backend/frontend eseguiti. |
 | 3.64 | 2026-05-24 | Chiuso `TASK-077.5 - QA Home dashboard` con re-test post `TASK-077.6`: blocker privacy RBAC verificato come risolto, regressioni backend/frontend rieseguite (`.\mvnw.cmd test`, `npm.cmd run build`, `npm.cmd test -- --watch=false`) con esito positivo. |
 | 3.63 | 2026-05-24 | Completato `TASK-077.6 - Fix backend RBAC admin leave requests privacy`: `SecurityConfig` ora richiede permessi combinati `LEAVE_REQUEST` + `EMPLOYEE` per `/api/admin/leave-requests/**` e per i read endpoint admin collegati `/api/core-hr/leave-requests*`, chiudendo il varco privacy emerso in QA; test backend mirati e suite completa Maven eseguiti con esito positivo. |
 | 3.62 | 2026-05-24 | Hardening backend completato su `TASK-077.4.x`: il bootstrap dev/QA self-service non assegna piu `TENANT.MASTER_DATA.READ`, i test backend verificano che il ruolo system `EMPLOYEE_SELF_SERVICE` mantiene solo `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE` e non riceve privilegi `TENANT.EMPLOYEE.READ` o `TENANT.MASTER_DATA.READ`. |
