@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import * as QRCode from 'qrcode';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { MfaStatusResponse, MfaTotpSetupResponse } from '../../core/auth/auth.models';
@@ -29,6 +30,10 @@ export class MySecurityComponent {
   protected readonly totpConfirming = signal(false);
   protected readonly totpDisabling = signal(false);
   protected readonly trustedDevicesSaving = signal(false);
+  protected readonly totpQrCodeDataUrl = signal<string | null>(null);
+  protected readonly totpQrCodeLoading = signal(false);
+  protected readonly totpQrCodeError = signal(false);
+  protected readonly showManualTotpKey = signal(false);
   protected readonly status = signal<MfaStatusResponse | null>(null);
   protected readonly pendingTotpSetup = signal<MfaTotpSetupResponse | null>(null);
   protected readonly totpConfirmForm = this.formBuilder.group({
@@ -141,13 +146,18 @@ export class MySecurityComponent {
       return;
     }
 
+    this.pendingTotpSetup.set(null);
+    this.showManualTotpKey.set(false);
+    this.clearTotpSetupVisuals();
     this.totpSetupLoading.set(true);
     this.authService.startTotpSetup()
       .pipe(finalize(() => this.totpSetupLoading.set(false)))
       .subscribe({
         next: (response) => {
           this.pendingTotpSetup.set(response);
+          this.showManualTotpKey.set(false);
           this.totpConfirmForm.reset({ code: '' });
+          this.renderTotpQrCode(response.provisioningUri);
         },
         error: (error) => this.notifyError(error, 'mySecurity.errors.totpSetup')
       });
@@ -166,6 +176,8 @@ export class MySecurityComponent {
       .subscribe({
         next: () => {
           this.pendingTotpSetup.set(null);
+          this.showManualTotpKey.set(false);
+          this.clearTotpSetupVisuals();
           this.totpConfirmForm.reset({ code: '' });
           this.notificationService.success(this.i18n.t('mySecurity.feedback.totpConfirmed'), {
             titleKey: 'alert.title.success'
@@ -188,6 +200,8 @@ export class MySecurityComponent {
       .subscribe({
         next: (updatedStatus) => {
           this.pendingTotpSetup.set(null);
+          this.showManualTotpKey.set(false);
+          this.clearTotpSetupVisuals();
           this.totpConfirmForm.reset({ code: '' });
           this.status.set(updatedStatus);
           this.notificationService.success(this.i18n.t('mySecurity.feedback.totpDisabled'), {
@@ -311,14 +325,8 @@ export class MySecurityComponent {
     return null;
   }
 
-  protected manualSetupRows(setup: MfaTotpSetupResponse): ReadonlyArray<{ labelKey: I18nKey; value: string }> {
-    return [
-      { labelKey: 'mySecurity.totp.manualKey', value: setup.secret },
-      { labelKey: 'mySecurity.totp.provisioningUri', value: setup.provisioningUri },
-      { labelKey: 'mySecurity.totp.issuer', value: setup.issuer },
-      { labelKey: 'mySecurity.totp.account', value: setup.account },
-      { labelKey: 'mySecurity.totp.algorithm', value: `${setup.algorithm} / ${setup.digits} / ${setup.periodSeconds}s` }
-    ];
+  protected toggleManualTotpKey(): void {
+    this.showManualTotpKey.update((current) => !current);
   }
 
   private loadStatus(): void {
@@ -330,9 +338,35 @@ export class MySecurityComponent {
         next: (status) => this.status.set(status),
         error: () => {
           this.status.set(null);
+          this.clearTotpSetupVisuals();
           this.loadError.set(true);
         }
       });
+  }
+
+  private renderTotpQrCode(provisioningUri: string): void {
+    this.totpQrCodeLoading.set(true);
+    this.totpQrCodeError.set(false);
+    this.totpQrCodeDataUrl.set(null);
+
+    void QRCode.toDataURL(provisioningUri, {
+      errorCorrectionLevel: 'M',
+      margin: 1,
+      width: 208,
+      color: {
+        dark: '#0f172a',
+        light: '#ffffff'
+      }
+    })
+      .then((qrDataUrl) => this.totpQrCodeDataUrl.set(qrDataUrl))
+      .catch(() => this.totpQrCodeError.set(true))
+      .finally(() => this.totpQrCodeLoading.set(false));
+  }
+
+  private clearTotpSetupVisuals(): void {
+    this.totpQrCodeDataUrl.set(null);
+    this.totpQrCodeLoading.set(false);
+    this.totpQrCodeError.set(false);
   }
 
   private currentMfaStateKey(status: MfaStatusResponse | null): I18nKey {

@@ -166,19 +166,22 @@
 
           @if (pendingTotpSetup(); as setup) {
             <div class="my-security-manual-setup">
-              <div class="my-security-manual-header">
-                <h3>{{ i18n.t('mySecurity.totp.manualSetupTitle') }}</h3>
-                <p>{{ i18n.t('mySecurity.totp.manualSetupCopy') }}</p>
+              <p class="my-security-totp-instruction">{{ i18n.t('mySecurity.totp.setupInstructionsScan') }}</p>
+
+              <div class="my-security-totp-qr-panel" role="group" [attr.aria-label]="i18n.t('mySecurity.totp.manualSetupTitle')">
+                @if (totpQrCodeLoading()) {
+                  <p class="my-security-totp-qr-state">{{ i18n.t('mySecurity.totp.qrLoading') }}</p>
+                } @else if (totpQrCodeError()) {
+                  <p class="my-security-banner my-security-banner--hint">{{ i18n.t('mySecurity.totp.qrError') }}</p>
+                } @else if (totpQrCodeDataUrl(); as qrCodeDataUrl) {
+                  <img
+                    [src]="qrCodeDataUrl"
+                    class="my-security-totp-qr-image"
+                    [alt]="i18n.t('mySecurity.totp.qrCodeAlt')" />
+                }
               </div>
 
-              <dl class="my-security-manual-grid">
-                @for (row of manualSetupRows(setup); track row.labelKey) {
-                  <div class="my-security-fact my-security-fact--wide">
-                    <dt>{{ i18n.t(row.labelKey) }}</dt>
-                    <dd class="my-security-code-value">{{ row.value }}</dd>
-                  </div>
-                }
-              </dl>
+              <p class="my-security-totp-instruction">{{ i18n.t('mySecurity.totp.setupInstructionsConfirm') }}</p>
 
               <form class="my-security-confirm-form" [formGroup]="totpConfirmForm" (ngSubmit)="confirmTotp()">
                 <label class="my-security-confirm-label" for="mySecurityTotpCode">
@@ -208,6 +211,26 @@
                     [loading]="totpConfirming()" />
                 </div>
               </form>
+
+              <div class="my-security-manual-fallback">
+                <p class="my-security-manual-fallback-title">{{ i18n.t('mySecurity.totp.manualFallbackTitle') }}</p>
+                <button
+                  class="my-security-manual-toggle"
+                  type="button"
+                  [attr.aria-expanded]="showManualTotpKey()"
+                  (click)="toggleManualTotpKey()">
+                  {{ i18n.t(showManualTotpKey() ? 'mySecurity.actions.hideManualKey' : 'mySecurity.actions.showManualKey') }}
+                </button>
+
+                @if (showManualTotpKey()) {
+                  <dl class="my-security-manual-grid">
+                    <div class="my-security-fact my-security-fact--wide">
+                      <dt>{{ i18n.t('mySecurity.totp.manualKey') }}</dt>
+                      <dd class="my-security-code-value">{{ setup.secret }}</dd>
+                    </div>
+                  </dl>
+                }
+              </div>
             </div>
           } @else {
             <div class="my-security-empty">

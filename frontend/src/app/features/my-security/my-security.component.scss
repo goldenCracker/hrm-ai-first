@@ -28,7 +28,7 @@
 
 .my-security-subtitle,
 .my-security-card-copy,
-.my-security-manual-header p,
+.my-security-totp-instruction,
 .my-security-empty p,
 .my-security-state {
   color: var(--color-text-muted, #64748b);
@@ -67,7 +67,7 @@
 }
 
 .my-security-card-title,
-.my-security-manual-header h3 {
+.my-security-manual-fallback-title {
   color: var(--color-text-default, #0f172a);
   font-size: 1rem;
   font-weight: 700;
@@ -75,7 +75,7 @@
 }
 
 .my-security-card-copy,
-.my-security-manual-header p,
+.my-security-totp-instruction,
 .my-security-empty p {
   margin: 0;
 }
@@ -206,6 +206,66 @@
 .my-security-empty strong,
 .my-security-confirm-label {
   color: var(--color-text-default, #0f172a);
+}
+
+.my-security-totp-qr-panel {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  display: flex;
+  justify-content: center;
+  min-height: 13rem;
+  padding: 1rem;
+}
+
+.my-security-totp-qr-state {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.my-security-totp-qr-image {
+  display: block;
+  height: auto;
+  max-width: 13rem;
+  width: 100%;
+}
+
+.my-security-manual-fallback {
+  border-top: 1px solid #e5e7eb;
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.2rem;
+  padding-top: 0.9rem;
+}
+
+.my-security-manual-fallback-title {
+  font-size: 0.9rem;
+}
+
+.my-security-manual-toggle {
+  background: transparent;
+  border: none;
+  color: #1d4ed8;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  justify-self: start;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15rem;
+}
+
+.my-security-manual-toggle:hover {
+  color: #1e3a8a;
+}
+
+.my-security-manual-toggle:focus-visible {
+  border-radius: 0.25rem;
+  box-shadow: 0 0 0 3px rgb(47 84 235 / 18%);
+  outline: none;
 }
 
 .my-security-code-value {

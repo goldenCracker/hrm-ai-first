@@ -6,6 +6,10 @@ import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { MySecurityComponent } from './my-security.component';
 
+vi.mock('qrcode', () => ({
+  toDataURL: vi.fn(() => Promise.resolve('data:image/png;base64,totp-qr'))
+}));
+
 describe('MySecurityComponent', () => {
   afterEach(() => {
     window.localStorage.removeItem('hrflow.language');
@@ -79,9 +83,24 @@ describe('MySecurityComponent', () => {
     fixture.detectChanges();
 
     clickButtonByText(fixture.nativeElement, 'Avvia setup TOTP');
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(authService.startTotpSetup).toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Scansiona il QR Code con la tua app di autenticazione.');
+    expect(fixture.nativeElement.textContent).toContain('Poi inserisci il codice a 6 cifre generato dall app.');
+    expect(fixture.nativeElement.textContent).not.toContain('Provisioning URI');
+    expect(fixture.nativeElement.textContent).not.toContain('Issuer');
+    expect(fixture.nativeElement.textContent).not.toContain('Account');
+    expect(fixture.nativeElement.textContent).not.toContain('Algoritmo');
+
+    const qrImage = fixture.nativeElement.querySelector('.my-security-totp-qr-image') as HTMLImageElement | null;
+    expect(qrImage).not.toBeNull();
+    expect(qrImage?.src).toContain('data:image/png;base64,totp-qr');
+
+    expect(fixture.nativeElement.textContent).not.toContain('SECRET123');
+    clickButtonByText(fixture.nativeElement, 'Mostra chiave manuale');
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('SECRET123');
 
     const input = fixture.nativeElement.querySelector('#mySecurityTotpCode') as HTMLInputElement;

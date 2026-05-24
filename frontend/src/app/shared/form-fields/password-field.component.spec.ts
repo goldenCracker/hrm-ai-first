@@ -73,7 +73,7 @@ describe('PasswordFieldComponent', () => {
     host.submitted = true;
     fixture.detectChanges();
 
-    const error = fixture.nativeElement.querySelector('.text-destructive') as HTMLElement;
+    const error = fixture.nativeElement.querySelector('.app-password-error') as HTMLElement;
     expect(error.textContent).toContain('Password obbligatoria.');
   });
 
@@ -83,7 +83,7 @@ describe('PasswordFieldComponent', () => {
     host.errorText = 'La conferma password non coincide.';
     fixture.detectChanges();
 
-    const error = fixture.nativeElement.querySelector('.text-destructive') as HTMLElement;
+    const error = fixture.nativeElement.querySelector('.app-password-error') as HTMLElement;
     expect(error.textContent).toContain('La conferma password non coincide.');
   });
 

@@ -54,6 +54,39 @@ describe('EmployeeAdministrationFormComponent', () => {
     expect(component.officeLookupOptions().map((option: { name: string }) => option.name)).toEqual(['Paris Hub']);
   });
 
+  it('auto-selects company profile and office when exactly one option is available on create', async () => {
+    const service = createService({
+      findFormOptions: vi.fn(() => of({
+        tenantId: 'tenant-1',
+        companyProfiles: [
+          { id: 'company-1', code: 'COM001', name: 'Alpha Company' }
+        ],
+        offices: [
+          { id: 'office-1', companyProfileId: 'company-1', code: 'OFF001', name: 'Milan HQ' }
+        ],
+        countries: [
+          { id: 'country-it', code: 'IT', name: 'Italy' }
+        ],
+        departments: [],
+        jobTitles: [],
+        contractTypes: [],
+        employmentStatuses: [
+          { id: 'employment-status-1', code: 'ACTIVE', name: 'Active' }
+        ],
+        workModes: [],
+        genders: [],
+        maritalStatuses: [],
+        nationalIdentifierTypes: []
+      }))
+    });
+    const fixture = await createFixture(service);
+    fixture.detectChanges();
+    const component = fixture.componentInstance as any;
+
+    expect(component.form.controls.companyProfileId.getRawValue()).toBe('company-1');
+    expect(component.form.controls.officeId.getRawValue()).toBe('office-1');
+  });
+
   it('disables children count when hasChildren is false and enables it when true', async () => {
     const fixture = await createFixture(createService());
     fixture.detectChanges();
@@ -226,6 +259,36 @@ describe('EmployeeAdministrationFormComponent', () => {
     expect(component.form.controls.residenceArea.getRawValue()).toBe('Paris');
     expect(component.selectedResidenceRegionOption()?.id).toBe('region-fr-1');
     expect(component.selectedResidenceAreaOption()?.id).toBe('area-fr-1');
+  });
+
+  it('keeps foreign ZIP lookup disabled until area is selected', async () => {
+    const fixture = await createFixture(createService());
+    fixture.detectChanges();
+    const component = fixture.componentInstance as any;
+
+    component.selectResidenceCountry({
+      id: 'FR',
+      code: 'FR',
+      name: 'France',
+      metadata: { countryId: 'country-fr' }
+    });
+    expect(component.residenceZipLookupDisabled()).toBe(true);
+
+    component.selectResidenceRegionOption({
+      id: 'region-fr-1',
+      code: 'REG001',
+      name: 'Ile-de-France',
+      metadata: { countryId: 'country-fr' }
+    });
+    expect(component.residenceZipLookupDisabled()).toBe(true);
+
+    component.selectResidenceAreaOption({
+      id: 'area-fr-1',
+      code: 'AR001',
+      name: 'Paris',
+      metadata: { countryId: 'country-fr', regionId: 'region-fr-1' }
+    });
+    expect(component.residenceZipLookupDisabled()).toBe(false);
   });
 
   it('creates and auto-selects a foreign birth zip from the guided dialog flow', async () => {

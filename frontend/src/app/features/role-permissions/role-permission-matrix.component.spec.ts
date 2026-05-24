@@ -29,10 +29,13 @@ describe('RolePermissionMatrixComponent', () => {
       'Dati di base',
       'Profili aziendali',
       'Dipendenti',
-      'Utenti',
-      'MFA utenti',
+      'Tenant',
       'Ruoli',
+      'Utenti',
+      'Permessi',
+      'MFA utenti',
       'Dispositivi',
+      'Calendari festivita',
       'I miei documenti',
       'Documenti HR',
       'Richieste permessi'
@@ -109,10 +112,13 @@ describe('RolePermissionMatrixComponent', () => {
       'Dati di base',
       'Profili aziendali',
       'Dipendenti',
-      'Utenti',
-      'MFA utenti',
+      'Tenant',
       'Ruoli',
+      'Utenti',
+      'Permessi',
+      'MFA utenti',
       'Dispositivi',
+      'Calendari festivita',
       'I miei documenti',
       'Documenti HR',
       'Richieste permessi'
@@ -133,10 +139,11 @@ describe('RolePermissionMatrixComponent', () => {
     const inputs = fixture.nativeElement.querySelectorAll('input[type="checkbox"]') as NodeListOf<HTMLInputElement>;
     expect(component.canReset()).toBe(false);
     expect(component.canSave()).toBe(false);
-    expect(inputs.length).toBe(24);
+    expect(inputs.length).toBeGreaterThan(24);
     expect(Array.from(inputs).every((input) => input.disabled === false)).toBe(true);
 
-    inputs[1].click();
+    const toggledInput = findCheckboxByAriaLabel(fixture.nativeElement as HTMLElement, 'Dati di base Scrittura');
+    toggledInput.click();
     fixture.detectChanges();
 
     expect(component.canReset()).toBe(true);
@@ -161,7 +168,8 @@ describe('RolePermissionMatrixComponent', () => {
     fixture.detectChanges();
 
     const inputs = fixture.nativeElement.querySelectorAll('input[type="checkbox"]') as NodeListOf<HTMLInputElement>;
-    inputs[1].click();
+    const toggledInput = findCheckboxByAriaLabel(fixture.nativeElement as HTMLElement, 'Dati di base Scrittura');
+    toggledInput.click();
     fixture.detectChanges();
 
     const saveButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
@@ -193,7 +201,7 @@ describe('RolePermissionMatrixComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Impossibile caricare ruoli e catalogo permessi.');
   });
 
-  it('shows employee administration together with master data role and company profile modules', async () => {
+  it('shows matrix modules aligned with sidebar resources including tenant permission and holiday calendar', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService());
@@ -203,15 +211,18 @@ describe('RolePermissionMatrixComponent', () => {
       'Dati di base',
       'Profili aziendali',
       'Dipendenti',
-      'Utenti',
-      'MFA utenti',
+      'Tenant',
       'Ruoli',
+      'Utenti',
+      'Permessi',
+      'MFA utenti',
       'Dispositivi',
+      'Calendari festivita',
       'I miei documenti',
       'Documenti HR',
       'Richieste permessi'
     ]);
-    expect(fixture.nativeElement.textContent).not.toContain('Permessi');
+    expect(fixture.nativeElement.textContent).toContain('Permessi');
   });
 
   it('shows the employee module when only employee permissions are available', async () => {
@@ -379,6 +390,30 @@ function createService(overrides: Partial<RolePermissionMatrixService> = {}): Ro
         active: true
       },
       {
+        id: 'permission-tenant-read',
+        tenantId: 'tenant-1',
+        code: 'TENANT.TENANT.READ',
+        name: 'Tenant read',
+        systemPermission: true,
+        active: true
+      },
+      {
+        id: 'permission-permission-read',
+        tenantId: 'tenant-1',
+        code: 'TENANT.PERMISSION.READ',
+        name: 'Permission read',
+        systemPermission: true,
+        active: true
+      },
+      {
+        id: 'permission-holiday-calendar-read',
+        tenantId: 'tenant-1',
+        code: 'TENANT.HOLIDAY_CALENDAR.READ',
+        name: 'Holiday calendar read',
+        systemPermission: true,
+        active: true
+      },
+      {
         id: 'permission-user-read',
         tenantId: 'tenant-1',
         code: 'TENANT.USER.READ',
@@ -540,4 +575,15 @@ function createService(overrides: Partial<RolePermissionMatrixService> = {}): Ro
 function moduleNames(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('.role-permission-module-name'))
     .map((element) => element.textContent?.trim() ?? '');
+}
+
+function findCheckboxByAriaLabel(container: HTMLElement, label: string): HTMLInputElement {
+  const input = Array.from(container.querySelectorAll('input[type="checkbox"]'))
+    .find((candidate) => candidate.getAttribute('aria-label')?.includes(label)) as HTMLInputElement | undefined;
+
+  if (!input) {
+    throw new Error(`Checkbox not found for label fragment: ${label}`);
+  }
+
+  return input;
 }

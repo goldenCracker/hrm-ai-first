@@ -65,6 +65,7 @@ export type RolePermissionResourceCode =
   | 'EMPLOYEE'
   | 'CONTRACT'
   | 'DEVICE'
+  | 'HOLIDAY_CALENDAR'
   | 'MY_DOCUMENT'
   | 'PAYROLL_DOCUMENT'
   | 'LEAVE_REQUEST';

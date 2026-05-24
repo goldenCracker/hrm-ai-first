@@ -371,6 +371,30 @@ public class SecurityConfig {
 								"TENANT.HOLIDAY_CALENDAR.MANAGE",
 								"PLATFORM.HOLIDAY_CALENDAR.DELETE",
 								"PLATFORM.HOLIDAY_CALENDAR.MANAGE"))
+						.requestMatchers(
+								HttpMethod.GET,
+								"/api/admin/roles",
+								"/api/admin/roles/*",
+								"/api/admin/roles/*/permissions")
+						.access(hasAnyAuthority(
+								"TENANT.PERMISSION.READ",
+								"TENANT.PERMISSION.MANAGE",
+								"PLATFORM.PERMISSION.READ",
+								"PLATFORM.PERMISSION.MANAGE",
+								"TENANT.ROLE.READ",
+								"TENANT.ROLE.MANAGE",
+								"PLATFORM.ROLE.READ",
+								"PLATFORM.ROLE.MANAGE"))
+						.requestMatchers(HttpMethod.PUT, "/api/admin/roles/*/permissions")
+						.access(hasAnyAuthority(
+								"TENANT.PERMISSION.UPDATE",
+								"TENANT.PERMISSION.MANAGE",
+								"PLATFORM.PERMISSION.UPDATE",
+								"PLATFORM.PERMISSION.MANAGE",
+								"TENANT.ROLE.UPDATE",
+								"TENANT.ROLE.MANAGE",
+								"PLATFORM.ROLE.UPDATE",
+								"PLATFORM.ROLE.MANAGE"))
 						.requestMatchers(HttpMethod.GET, "/api/admin/roles/**")
 						.access(hasAnyAuthority(
 								"TENANT.ROLE.READ",
@@ -395,6 +419,19 @@ public class SecurityConfig {
 								"TENANT.ROLE.MANAGE",
 								"PLATFORM.ROLE.DELETE",
 								"PLATFORM.ROLE.MANAGE"))
+						.requestMatchers(
+								HttpMethod.GET,
+								"/api/master-data/governance-security/permissions",
+								"/api/master-data/governance-security/permissions/**")
+						.access(hasAnyAuthority(
+								"TENANT.PERMISSION.READ",
+								"TENANT.PERMISSION.MANAGE",
+								"PLATFORM.PERMISSION.READ",
+								"PLATFORM.PERMISSION.MANAGE",
+								"TENANT.MASTER_DATA.READ",
+								"TENANT.MASTER_DATA.MANAGE",
+								"PLATFORM.MASTER_DATA.READ",
+								"PLATFORM.MASTER_DATA.MANAGE"))
 						.requestMatchers(HttpMethod.GET, "/api/master-data/global/**", "/api/master-data/hr-business/**", "/api/master-data/governance-security/**")
 						.access(hasAnyAuthority(
 								"TENANT.MASTER_DATA.READ",

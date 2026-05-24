@@ -5,10 +5,12 @@ import { finalize, switchMap, take } from 'rxjs';
 import { FROZEN_MODULE_PERMISSION_SUMMARY, ModulePermissionSummary } from '../../core/authorization/permission-summary.models';
 import { PermissionSummaryService } from '../../core/authorization/permission-summary.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { DataTableComponent } from '../../shared/components/data-table/data-table.component';
+import { NotificationService } from '../../shared/feedback/notification.service';
 import {
   DEFAULT_EMPLOYEE_ADMIN_PAGE_SIZE,
   EMPTY_EMPLOYEE_ADMIN_PAGE,
@@ -28,6 +30,7 @@ import { EmployeeAdministrationService } from './employee-administration.service
 })
 export class EmployeeAdministrationComponent {
   private readonly authService = inject(AuthService);
+  private readonly notificationService = inject(NotificationService);
   private readonly permissionSummaryService = inject(PermissionSummaryService);
   private readonly router = inject(Router);
   private readonly employeeAdministrationService = inject(EmployeeAdministrationService);
@@ -35,7 +38,9 @@ export class EmployeeAdministrationComponent {
 
   protected readonly pageSizeOptions = [10, 20, 50] as const;
   protected readonly loading = signal(false);
+  protected readonly deleting = signal(false);
   protected readonly hasError = signal(false);
+  protected readonly actingEmployeeId = signal<string | null>(null);
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly allRows = signal<readonly EmployeeAdministrationListItem[]>([]);
   protected readonly searchInput = signal('');
@@ -94,13 +99,29 @@ export class EmployeeAdministrationComponent {
       id: 'view',
       labelKey: 'masterData.actions.view',
       visible: () => this.modulePermissions().canView,
-      disabled: () => this.loading()
+      disabled: (row) => this.loading() || this.isBusy((row as EmployeeAdministrationListItem).id)
     },
     {
       id: 'edit',
       labelKey: 'masterData.actions.edit',
       visible: () => this.modulePermissions().canUpdate,
-      disabled: () => this.loading()
+      disabled: (row) => this.loading() || this.isBusy((row as EmployeeAdministrationListItem).id)
+    },
+    {
+      id: 'deletePhysical',
+      labelKey: 'employeeAdministration.actions.deletePhysical',
+      tone: 'danger',
+      confirmation: {
+        titleKey: 'employeeAdministration.deletePhysical.confirmTitle',
+        messageKey: 'employeeAdministration.deletePhysical.confirmMessage',
+        confirmLabelKey: 'employeeAdministration.deletePhysical.confirmAction',
+        cancelLabelKey: 'masterData.form.cancel',
+        severity: 'danger',
+        targetLabelKey: 'confirmDialog.target.selectedEntity',
+        targetValue: (row) => this.confirmationTarget(row as EmployeeAdministrationListItem)
+      },
+      visible: () => this.modulePermissions().canDelete,
+      disabled: (row) => this.loading() || this.isBusy((row as EmployeeAdministrationListItem).id)
     }
   ]);
   protected readonly filteredRows = computed<readonly EmployeeAdministrationListItem[]>(() => {
@@ -167,6 +188,11 @@ export class EmployeeAdministrationComponent {
 
     if (event.action.id === 'edit' && this.modulePermissions().canUpdate) {
       void this.router.navigate(['/admin/employees', row.id, 'edit']);
+      return;
+    }
+
+    if (event.action.id === 'deletePhysical' && this.modulePermissions().canDelete) {
+      this.deleteEmployee(row);
     }
   }
 
@@ -254,5 +280,55 @@ export class EmployeeAdministrationComponent {
   private valueOrNone(value: unknown): string {
     const normalized = value?.toString().trim();
     return normalized || this.i18n.t('employeeAdministration.values.none');
+  }
+
+  private deleteEmployee(row: EmployeeAdministrationListItem): void {
+    if (!this.modulePermissions().canDelete || this.isBusy(row.id)) {
+      return;
+    }
+
+    this.deleting.set(true);
+    this.actingEmployeeId.set(row.id);
+    this.employeeAdministrationService.deleteEmployee(row.id)
+      .pipe(finalize(() => {
+        this.deleting.set(false);
+        this.actingEmployeeId.set(null);
+      }))
+      .subscribe({
+        next: () => {
+          this.notificationService.success(this.i18n.t('employeeAdministration.feedback.deleteSuccess'), {
+            titleKey: 'alert.title.success'
+          });
+          this.loadEmployees();
+        },
+        error: (error) => {
+          this.notificationService.error(this.resolveApiMessage(error, 'employeeAdministration.deletePhysical.error.generic', {
+            401: 'employeeAdministration.deletePhysical.error.unauthorized',
+            403: 'employeeAdministration.deletePhysical.error.forbidden',
+            404: 'employeeAdministration.deletePhysical.error.notFound',
+            409: 'employeeAdministration.deletePhysical.error.conflict'
+          }), {
+            titleKey: 'alert.title.danger',
+            dismissible: true
+          });
+        }
+      });
+  }
+
+  private confirmationTarget(row: EmployeeAdministrationListItem): string {
+    const displayName = `${row.firstName ?? ''} ${row.lastName ?? ''}`.trim();
+    return displayName ? `${displayName} (${row.employeeCode})` : row.employeeCode;
+  }
+
+  private isBusy(employeeId: string): boolean {
+    return this.deleting() || this.actingEmployeeId() === employeeId;
+  }
+
+  private resolveApiMessage(
+    error: unknown,
+    fallbackKey: I18nKey,
+    statusKeys?: Partial<Record<number, I18nKey>>
+  ): string {
+    return resolveApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
   }
 }

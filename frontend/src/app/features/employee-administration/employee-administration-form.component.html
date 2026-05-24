@@ -133,8 +133,8 @@
               [errorText]="validationMessage('residenceStreetNumber')" />
           </div>
 
-          <div class="employee-form-row employee-form-row-two-columns">
-            @if (isItalianResidenceSelected()) {
+          @if (isItalianResidenceSelected()) {
+            <div class="employee-form-row employee-form-row-two-columns">
               <app-lookup-select
                 formControlName="residenceZipLookup"
                 [label]="i18n.t('masterData.columns.postalCode')"
@@ -152,32 +152,8 @@
                 [label]="i18n.t('masterData.columns.city')"
                 [disabled]="true"
                 [errorText]="validationMessage('residenceCity')" />
-            } @else {
-              <app-lookup-select
-                formControlName="residenceZipLookup"
-                [label]="i18n.t('masterData.columns.postalCode')"
-                [clearable]="true"
-                [placeholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
-                [searchPlaceholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
-                [loadPage]="residenceZipLookup"
-                [initialOption]="selectedResidenceZipOption()"
-                [disabled]="residenceZipLookupDisabled()"
-                [createEnabled]="geographyCreateEnabled()"
-                [createDisabled]="!canCreateResidenceZip()"
-                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createZip')"
-                [errorText]="validationMessage('residenceGlobalZipCode')"
-                (optionChange)="selectResidenceZipOption($event)"
-                (createRequested)="openResidenceZipCreateDialog()" />
+            </div>
 
-              <app-input
-                formControlName="residenceCity"
-                [label]="i18n.t('masterData.columns.city')"
-                [disabled]="true"
-                [errorText]="validationMessage('residenceCity')" />
-            }
-          </div>
-
-          @if (isItalianResidenceSelected()) {
             <app-input
               formControlName="residenceArea"
               [label]="i18n.t('employeeAdministration.fields.province')"
@@ -221,6 +197,30 @@
                 (optionChange)="selectResidenceAreaOption($event)"
                 (createRequested)="openResidenceAreaCreateDialog()" />
             </div>
+
+            <div class="employee-form-row employee-form-row-two-columns">
+              <app-lookup-select
+                formControlName="residenceZipLookup"
+                [label]="i18n.t('masterData.columns.postalCode')"
+                [clearable]="true"
+                [placeholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [searchPlaceholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [loadPage]="residenceZipLookup"
+                [initialOption]="selectedResidenceZipOption()"
+                [disabled]="residenceZipLookupDisabled()"
+                [createEnabled]="geographyCreateEnabled()"
+                [createDisabled]="!canCreateResidenceZip()"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createZip')"
+                [errorText]="validationMessage('residenceGlobalZipCode')"
+                (optionChange)="selectResidenceZipOption($event)"
+                (createRequested)="openResidenceZipCreateDialog()" />
+
+              <app-input
+                formControlName="residenceCity"
+                [label]="i18n.t('masterData.columns.city')"
+                [disabled]="true"
+                [errorText]="validationMessage('residenceCity')" />
+            </div>
           }
 
           <app-input
@@ -239,7 +239,6 @@
           </h2>
 
           <app-input formControlName="fiscalCode" [label]="i18n.t('employeeAdministration.fields.fiscalCode')" [errorText]="validationMessage('fiscalCode')" />
-          <app-input formControlName="nationalIdentifier" [label]="i18n.t('employeeAdministration.fields.nationalIdentifier')" [errorText]="validationMessage('nationalIdentifier')" />
           <app-lookup-select
             formControlName="nationalIdentifierType"
             [label]="i18n.t('employeeAdministration.fields.nationalIdentifierType')"
@@ -249,6 +248,7 @@
             [closedLabelBuilder]="nationalIdentifierTypeClosedLabelBuilder"
             [optionLabelBuilder]="nationalIdentifierTypeOptionLabelBuilder"
             [errorText]="validationMessage('nationalIdentifierType')" />
+          <app-input formControlName="nationalIdentifier" [label]="i18n.t('employeeAdministration.fields.nationalIdentifier')" [errorText]="validationMessage('nationalIdentifier')" />
         </section>
 
         <section class="kt-card employee-form-card" aria-labelledby="employee-form-birth">
@@ -272,8 +272,8 @@
               (optionChange)="selectBirthCountry($event)" />
           </div>
 
-          <div class="employee-form-row employee-form-row-two-columns">
-            @if (isItalianBirthSelected()) {
+          @if (isItalianBirthSelected()) {
+            <div class="employee-form-row employee-form-row-two-columns">
               <app-lookup-select
                 formControlName="birthZipLookup"
                 [label]="i18n.t('masterData.columns.postalCode')"
@@ -290,31 +290,8 @@
                 [label]="i18n.t('masterData.columns.city')"
                 [disabled]="true"
                 [errorText]="validationMessage('birthCity')" />
-            } @else {
-              <app-lookup-select
-                formControlName="birthZipLookup"
-                [label]="i18n.t('masterData.columns.postalCode')"
-                [clearable]="true"
-                [placeholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
-                [searchPlaceholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
-                [loadPage]="birthZipLookup"
-                [initialOption]="selectedBirthZipOption()"
-                [disabled]="birthZipLookupDisabled()"
-                [createEnabled]="geographyCreateEnabled()"
-                [createDisabled]="!canCreateBirthZip()"
-                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createZip')"
-                (optionChange)="selectBirthZipOption($event)"
-                (createRequested)="openBirthZipCreateDialog()" />
+            </div>
 
-              <app-input
-                formControlName="birthCity"
-                [label]="i18n.t('masterData.columns.city')"
-                [disabled]="true"
-                [errorText]="validationMessage('birthCity')" />
-            }
-          </div>
-
-          @if (isItalianBirthSelected()) {
             <app-input
               formControlName="birthArea"
               [label]="i18n.t('employeeAdministration.fields.province')"
@@ -357,6 +334,29 @@
                 [errorText]="validationMessage('birthArea')"
                 (optionChange)="selectBirthAreaOption($event)"
                 (createRequested)="openBirthAreaCreateDialog()" />
+            </div>
+
+            <div class="employee-form-row employee-form-row-two-columns">
+              <app-lookup-select
+                formControlName="birthZipLookup"
+                [label]="i18n.t('masterData.columns.postalCode')"
+                [clearable]="true"
+                [placeholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [searchPlaceholder]="i18n.t('employeeAdministration.form.placeholders.residenceGlobalZipCode')"
+                [loadPage]="birthZipLookup"
+                [initialOption]="selectedBirthZipOption()"
+                [disabled]="birthZipLookupDisabled()"
+                [createEnabled]="geographyCreateEnabled()"
+                [createDisabled]="!canCreateBirthZip()"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createZip')"
+                (optionChange)="selectBirthZipOption($event)"
+                (createRequested)="openBirthZipCreateDialog()" />
+
+              <app-input
+                formControlName="birthCity"
+                [label]="i18n.t('masterData.columns.city')"
+                [disabled]="true"
+                [errorText]="validationMessage('birthCity')" />
             </div>
           }
 

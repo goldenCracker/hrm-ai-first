@@ -80,6 +80,23 @@ describe('PermissionSummaryService', () => {
     expect(summary.isFrozen).toBe(false);
   });
 
+  it('does not enable tenant administration for tenant-scoped tenant permissions', () => {
+    const summary = service.summaryForModule({
+      id: 'user-1',
+      tenantId: 'tenant-1',
+      email: 'qa@example.com',
+      userType: 'TENANT_ADMIN',
+      permissions: ['TENANT.TENANT.READ', 'TENANT.TENANT.UPDATE']
+    }, 'tenants');
+
+    expect(summary.canView).toBe(false);
+    expect(summary.canCreate).toBe(false);
+    expect(summary.canUpdate).toBe(false);
+    expect(summary.canDelete).toBe(false);
+    expect(summary.hasAnyPermission).toBe(false);
+    expect(summary.isFrozen).toBe(true);
+  });
+
   it('supports company profile administration permissions', () => {
     const summary = service.summaryForModule({
       id: 'user-1',

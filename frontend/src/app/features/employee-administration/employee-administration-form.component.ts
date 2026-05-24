@@ -462,7 +462,7 @@ export class EmployeeAdministrationFormComponent implements OnDestroy {
     this.load();
   }
 
-  protected selectCompanyProfile(value: string | Event): void {
+  protected selectCompanyProfile(value: string | Event, autoSelectOffice = false): void {
     const companyProfileId = this.lookupValue(value);
     this.form.controls.companyProfileId.setValue(companyProfileId);
     this.refreshOfficeOptions(companyProfileId);
@@ -470,6 +470,10 @@ export class EmployeeAdministrationFormComponent implements OnDestroy {
     const officeId = this.form.controls.officeId.getRawValue().trim();
     if (officeId && !this.officeLookupOptions().some((option) => option.id === officeId)) {
       this.form.controls.officeId.setValue('');
+    }
+
+    if (autoSelectOffice) {
+      this.tryAutoSelectSingleOffice();
     }
   }
 
@@ -821,6 +825,7 @@ export class EmployeeAdministrationFormComponent implements OnDestroy {
     this.selectedBirthZipOption.set(null);
     this.refreshOfficeOptions('');
     this.configureChildrenCountControl(false);
+    this.tryAutoSelectSingleCompanyProfileAndOffice();
   }
 
   private populateEditForm(employee: EmployeeAdministrationDetail): void {
@@ -1010,6 +1015,30 @@ export class EmployeeAdministrationFormComponent implements OnDestroy {
         name: office.name
       }));
     this.officeLookupOptions.set(filteredOptions);
+  }
+
+  private tryAutoSelectSingleCompanyProfileAndOffice(): void {
+    const selectedCompanyProfileId = this.form.controls.companyProfileId.getRawValue().trim();
+    if (!selectedCompanyProfileId) {
+      const companyProfileOptions = this.companyProfileLookupOptions();
+      if (companyProfileOptions.length === 1) {
+        this.selectCompanyProfile(companyProfileOptions[0].id, true);
+        return;
+      }
+    }
+
+    this.tryAutoSelectSingleOffice();
+  }
+
+  private tryAutoSelectSingleOffice(): void {
+    if (this.form.controls.officeId.getRawValue().trim()) {
+      return;
+    }
+
+    const officeOptions = this.officeLookupOptions();
+    if (officeOptions.length === 1) {
+      this.form.controls.officeId.setValue(officeOptions[0].id);
+    }
   }
 
   private toReferenceLookupOptions(

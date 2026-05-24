@@ -39,6 +39,11 @@ export class PermissionSummaryService {
         continue;
       }
 
+      // Tenant administration is platform-only in backend security rules.
+      if (moduleId === 'tenants' && parsedCode.scope !== 'PLATFORM') {
+        continue;
+      }
+
       if (parsedCode.action === 'MANAGE') {
         actions.add('view');
         actions.add('create');

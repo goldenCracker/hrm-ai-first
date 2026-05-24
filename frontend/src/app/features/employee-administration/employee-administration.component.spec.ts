@@ -3,9 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import { FROZEN_MODULE_PERMISSION_SUMMARY } from '../../core/authorization/permission-summary.models';
+import { FROZEN_MODULE_PERMISSION_SUMMARY, ModulePermissionSummary } from '../../core/authorization/permission-summary.models';
 import { PermissionSummaryService } from '../../core/authorization/permission-summary.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { NotificationService } from '../../shared/feedback/notification.service';
 import { EmployeeAdministrationComponent } from './employee-administration.component';
 import { EmployeeAdministrationService } from './employee-administration.service';
 
@@ -75,6 +76,99 @@ describe('EmployeeAdministrationComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/admin/employees', 'employee-2', 'edit']);
   });
 
+  it('deletes the employee from the row action and reloads the list', async () => {
+    const deleteEmployee = vi.fn(() => of(void 0));
+    const findEmployees = vi.fn(() => of([
+      createEmployee('employee-1', 'EMP001', 'Ada', 'Lovelace'),
+      createEmployee('employee-2', 'EMP002', 'Grace', 'Hopper')
+    ]));
+    const notifications = {
+      success: vi.fn(),
+      error: vi.fn()
+    };
+    const fixture = await createFixture(
+      {
+        findEmployees,
+        deleteEmployee
+      },
+      undefined,
+      { canDelete: true },
+      notifications
+    );
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      handleRowAction: (event: unknown) => void;
+    };
+
+    component.handleRowAction({
+      action: { id: 'deletePhysical', labelKey: 'employeeAdministration.actions.deletePhysical' },
+      row: createEmployee('employee-2', 'EMP002', 'Grace', 'Hopper')
+    });
+
+    expect(deleteEmployee).toHaveBeenCalledWith('employee-2');
+    expect(notifications.success).toHaveBeenCalledTimes(1);
+    expect(notifications.error).not.toHaveBeenCalled();
+    expect(findEmployees).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not delete when canDelete permission is missing', async () => {
+    const deleteEmployee = vi.fn(() => of(void 0));
+    const fixture = await createFixture(
+      { deleteEmployee },
+      undefined,
+      { canDelete: false }
+    );
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      handleRowAction: (event: unknown) => void;
+    };
+
+    component.handleRowAction({
+      action: { id: 'deletePhysical', labelKey: 'employeeAdministration.actions.deletePhysical' },
+      row: createEmployee('employee-2', 'EMP002', 'Grace', 'Hopper')
+    });
+
+    expect(deleteEmployee).not.toHaveBeenCalled();
+  });
+
+  it('shows an error notification when physical delete returns conflict', async () => {
+    const findEmployees = vi.fn(() => of([
+      createEmployee('employee-1', 'EMP001', 'Ada', 'Lovelace'),
+      createEmployee('employee-2', 'EMP002', 'Grace', 'Hopper')
+    ]));
+    const deleteEmployee = vi.fn(() => throwError(() => ({ status: 409 })));
+    const notifications = {
+      success: vi.fn(),
+      error: vi.fn()
+    };
+    const fixture = await createFixture(
+      {
+        findEmployees,
+        deleteEmployee
+      },
+      undefined,
+      { canDelete: true },
+      notifications
+    );
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      handleRowAction: (event: unknown) => void;
+    };
+
+    component.handleRowAction({
+      action: { id: 'deletePhysical', labelKey: 'employeeAdministration.actions.deletePhysical' },
+      row: createEmployee('employee-2', 'EMP002', 'Grace', 'Hopper')
+    });
+
+    expect(deleteEmployee).toHaveBeenCalledWith('employee-2');
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(notifications.error).toHaveBeenCalledTimes(1);
+    expect(findEmployees).toHaveBeenCalledTimes(1);
+  });
+
   it('navigates to the employee create form from the toolbar action', async () => {
     const router = {
       navigate: vi.fn(() => Promise.resolve(true))
@@ -118,9 +212,14 @@ describe('EmployeeAdministrationComponent', () => {
 });
 
 async function createFixture(
-  serviceOverride: Partial<Pick<EmployeeAdministrationService, 'findEmployees'>> = {},
+  serviceOverride: Partial<Pick<EmployeeAdministrationService, 'findEmployees' | 'deleteEmployee'>> = {},
   routerOverride: Pick<Router, 'navigate'> = {
     navigate: vi.fn(() => Promise.resolve(true))
+  },
+  permissionOverride: Partial<ModulePermissionSummary> = {},
+  notificationOverride: Pick<NotificationService, 'success' | 'error'> = {
+    success: vi.fn(),
+    error: vi.fn()
   }
 ) {
   await TestBed.configureTestingModule({
@@ -144,8 +243,10 @@ async function createFixture(
             canView: true,
             canCreate: true,
             canUpdate: true,
+            canDelete: true,
             hasAnyPermission: true,
-            isFrozen: false
+            isFrozen: false,
+            ...permissionOverride
           }))
         }
       },
@@ -156,8 +257,13 @@ async function createFixture(
             createEmployee('employee-1', 'EMP001', 'Ada', 'Lovelace'),
             createEmployee('employee-2', 'EMP002', 'Grace', 'Hopper')
           ])),
+          deleteEmployee: vi.fn(() => of(void 0)),
           ...serviceOverride
         }
+      },
+      {
+        provide: NotificationService,
+        useValue: notificationOverride
       },
       {
         provide: Router,
