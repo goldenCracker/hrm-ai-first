@@ -19,5 +19,6 @@ public record DeviceAdministrationDeviceCreateRequest(
 		LocalDate warrantyEndDate,
 		@NotNull UUID deviceStatusId,
 		UUID assignedToEmployeeId,
-		OffsetDateTime assignedAt) {
+		OffsetDateTime assignedAt,
+		String notes) {
 }

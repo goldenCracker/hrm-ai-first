@@ -31,6 +31,7 @@ interface DeviceAdministrationFormHandle {
       deviceStatusId: { setValue: (value: string) => void };
       assignedToEmployeeId: { setValue: (value: string) => void; value: string };
       assignedAt: { setValue: (value: string) => void; value: string };
+      notes: { setValue: (value: string) => void; value: string };
     };
     hasError: (errorCode: string) => boolean;
   };
@@ -55,12 +56,13 @@ describe('DeviceAdministrationFormComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Nuovo dispositivo');
     expect(fixture.nativeElement.textContent).toContain('Dati asset');
+    expect(fixture.nativeElement.textContent).toContain('Note');
     expect(fixture.nativeElement.textContent).toContain('Generato automaticamente dal backend');
     const checkbox = fixture.nativeElement.querySelector('app-checkbox input') as HTMLInputElement;
     expect(checkbox.disabled).toBe(true);
   });
 
-  it('renders four responsive form cards with asset data as the first section', async () => {
+  it('renders five responsive form cards with asset data as the first section', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture(createService());
@@ -75,7 +77,8 @@ describe('DeviceAdministrationFormComponent', () => {
       'Dati asset',
       'Identità bene',
       'Azienda e tenant',
-      'Acquisto e garanzia'
+      'Acquisto e garanzia',
+      'Note'
     ]);
   });
 
@@ -234,7 +237,8 @@ describe('DeviceAdministrationFormComponent', () => {
       warrantyEndDate: '2028-05-15',
       deviceStatusId: 'status-1',
       assignedToEmployeeId: 'employee-1',
-      assignedAt: new Date('2026-05-15T09:30').toISOString()
+      assignedAt: new Date('2026-05-15T09:30').toISOString(),
+      notes: null
     });
     expect(navigateSpy).toHaveBeenCalledWith(['/admin/devices', 'device-created']);
   });
@@ -278,7 +282,8 @@ describe('DeviceAdministrationFormComponent', () => {
       warrantyEndDate: '2028-05-20',
       deviceStatusId: 'status-2',
       assignedToEmployeeId: null,
-      assignedAt: null
+      assignedAt: null,
+      notes: 'Existing device note'
     });
     expect(navigateSpy).toHaveBeenCalledWith(['/admin/devices', 'device-1']);
   });
@@ -414,6 +419,7 @@ function createService(overrides: Partial<DeviceAdministrationService> = {}): De
     deviceStatus: { id: 'status-1', code: 'READY', name: 'Ready' },
     assignedTo: { id: 'employee-1', code: 'EMP001', name: 'Mario Rossi' },
     assignedAt: '2026-05-11T08:00:00Z',
+    notes: 'Existing device note',
     active: true,
     createdAt: '2026-05-10T09:00:00Z',
     updatedAt: '2026-05-15T10:00:00Z'

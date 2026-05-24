@@ -61,6 +61,8 @@ describe('DeviceAdministrationDetailComponent', () => {
     expect(textContent).toContain('Stato alla consegna');
     expect(textContent).toContain('Stato alla restituzione');
     expect(textContent).toContain('Nota restituzione');
+    expect(textContent).toContain('Note');
+    expect(textContent).toContain('Device-level note');
     expect(textContent).toContain('Riassegna');
     expect(textContent).toContain('Restituisci');
     expect(textContent).not.toContain('Assegna dispositivo');
@@ -107,7 +109,8 @@ describe('DeviceAdministrationDetailComponent', () => {
       findDeviceById: vi.fn(() => of({
         ...createDetail(),
         assignedTo: null,
-        assignedAt: null
+        assignedAt: null,
+        notes: null
       })),
       findDeviceAssignments: vi.fn(() => of([]))
     }));
@@ -116,6 +119,8 @@ describe('DeviceAdministrationDetailComponent', () => {
     const textContent = fixture.nativeElement.textContent as string;
     expect(fixture.nativeElement.querySelector('[data-testid="device-assignment-empty"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="device-assignment-history-empty"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="device-notes-empty"]')).not.toBeNull();
+    expect(textContent).toContain('Nessuna nota inserita');
     expect(textContent).toContain('Assegna');
     expect(textContent).not.toContain('Riassegna');
     expect(textContent).not.toContain('Restituisci');
@@ -455,6 +460,7 @@ function createDetail() {
     deviceStatus: { id: 'status-1', code: 'READY', name: 'Ready' },
     assignedTo: { id: 'employee-1', code: 'EMP001', name: 'Mario Rossi' },
     assignedAt: '2026-05-11T08:00:00Z',
+    notes: 'Device-level note',
     active: true,
     createdAt: '2026-05-10T09:00:00Z',
     updatedAt: '2026-05-15T10:00:00Z'

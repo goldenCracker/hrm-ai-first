@@ -100,6 +100,9 @@ public class Device {
 	@Column(name = "assigned_at")
 	private OffsetDateTime assignedAt;
 
+	@Column(name = "notes", columnDefinition = "TEXT")
+	private String notes;
+
 	@NotNull
 	@Column(name = "active", nullable = false)
 	private Boolean active = true;
@@ -239,6 +242,14 @@ public class Device {
 
 	public void setAssignedAt(OffsetDateTime assignedAt) {
 		this.assignedAt = assignedAt;
+	}
+
+	public String getNotes() {
+		return notes;
+	}
+
+	public void setNotes(String notes) {
+		this.notes = notes;
 	}
 
 	public Boolean getActive() {

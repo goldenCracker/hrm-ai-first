@@ -94,7 +94,8 @@ export class DeviceAdministrationFormComponent implements OnDestroy {
     warrantyEndDate: [''],
     deviceStatusId: ['', [Validators.required]],
     assignedToEmployeeId: [''],
-    assignedAt: ['']
+    assignedAt: [''],
+    notes: ['']
   }, { validators: deviceAdministrationFormValidator() });
 
   protected readonly tenantLookupOptions = signal<readonly LookupOption[]>([]);
@@ -349,7 +350,8 @@ export class DeviceAdministrationFormComponent implements OnDestroy {
       warrantyEndDate: '',
       deviceStatusId: '',
       assignedToEmployeeId: '',
-      assignedAt: ''
+      assignedAt: '',
+      notes: ''
     });
 
     if (this.platformScope()) {
@@ -375,7 +377,8 @@ export class DeviceAdministrationFormComponent implements OnDestroy {
       warrantyEndDate: this.toLocalDateInput(device.warrantyEndDate),
       deviceStatusId: device.deviceStatus.id,
       assignedToEmployeeId: device.assignedTo?.id ?? '',
-      assignedAt: this.toLocalDateTimeInput(device.assignedAt)
+      assignedAt: this.toLocalDateTimeInput(device.assignedAt),
+      notes: device.notes ?? ''
     });
 
     this.form.controls.tenantId.disable();
@@ -397,7 +400,8 @@ export class DeviceAdministrationFormComponent implements OnDestroy {
       warrantyEndDate: this.optionalValue(value.warrantyEndDate),
       deviceStatusId: value.deviceStatusId,
       assignedToEmployeeId: this.optionalValue(value.assignedToEmployeeId),
-      assignedAt: this.toOffsetDateTime(value.assignedAt)
+      assignedAt: this.toOffsetDateTime(value.assignedAt),
+      notes: this.optionalValue(value.notes)
     };
   }
 
@@ -414,7 +418,8 @@ export class DeviceAdministrationFormComponent implements OnDestroy {
       warrantyEndDate: this.optionalValue(value.warrantyEndDate),
       deviceStatusId: value.deviceStatusId,
       assignedToEmployeeId: this.optionalValue(value.assignedToEmployeeId),
-      assignedAt: this.toOffsetDateTime(value.assignedAt)
+      assignedAt: this.toOffsetDateTime(value.assignedAt),
+      notes: this.optionalValue(value.notes)
     };
   }
 

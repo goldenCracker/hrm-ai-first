@@ -38,6 +38,7 @@ export interface DeviceAdministrationDeviceListItem extends DataTableRow {
 }
 
 export interface DeviceAdministrationDeviceDetail extends DeviceAdministrationDeviceListItem {
+  readonly notes: string | null;
   readonly createdAt: string;
 }
 
@@ -78,6 +79,7 @@ export interface DeviceAdministrationCreateRequest {
   readonly deviceStatusId: string;
   readonly assignedToEmployeeId: string | null;
   readonly assignedAt: string | null;
+  readonly notes: string | null;
 }
 
 export interface DeviceAdministrationUpdateRequest {
@@ -92,6 +94,7 @@ export interface DeviceAdministrationUpdateRequest {
   readonly deviceStatusId: string;
   readonly assignedToEmployeeId: string | null;
   readonly assignedAt: string | null;
+  readonly notes: string | null;
 }
 
 export interface DeviceAdministrationAssignmentRequest {

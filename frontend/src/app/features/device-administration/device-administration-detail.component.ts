@@ -364,6 +364,15 @@ export class DeviceAdministrationDetailComponent implements OnDestroy {
     return device.assignedTo !== null;
   }
 
+  protected hasDeviceNotes(device: DeviceAdministrationDeviceDetail): boolean {
+    return !!device.notes?.trim();
+  }
+
+  protected deviceNotesValue(device: DeviceAdministrationDeviceDetail): string {
+    const notes = device.notes?.trim();
+    return notes || this.i18n.t('deviceAdministration.detail.notes.empty');
+  }
+
   protected auditFields(device: DeviceAdministrationDeviceDetail): readonly ReadOnlyField[] {
     return [
       { labelKey: 'userAdministration.detail.createdAt', value: this.dateTimeValue(device.createdAt) },

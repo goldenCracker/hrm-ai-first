@@ -108,7 +108,8 @@ describe('DeviceAdministrationService', () => {
       warrantyEndDate: '2028-05-15',
       deviceStatusId: 'status-1',
       assignedToEmployeeId: 'employee-1',
-      assignedAt: '2026-05-15T09:00:00.000Z'
+      assignedAt: '2026-05-15T09:00:00.000Z',
+      notes: 'Device level note'
     }).subscribe();
 
     const createRequest = httpTestingController.expectOne('/api/admin/devices');
@@ -125,7 +126,8 @@ describe('DeviceAdministrationService', () => {
       warrantyEndDate: '2028-05-15',
       deviceStatusId: 'status-1',
       assignedToEmployeeId: 'employee-1',
-      assignedAt: '2026-05-15T09:00:00.000Z'
+      assignedAt: '2026-05-15T09:00:00.000Z',
+      notes: 'Device level note'
     });
     createRequest.flush({ id: 'device-1' });
 
@@ -140,7 +142,8 @@ describe('DeviceAdministrationService', () => {
       warrantyEndDate: null,
       deviceStatusId: 'status-2',
       assignedToEmployeeId: null,
-      assignedAt: null
+      assignedAt: null,
+      notes: null
     }).subscribe();
 
     const updateRequest = httpTestingController.expectOne('/api/admin/devices/device-1');
@@ -156,7 +159,8 @@ describe('DeviceAdministrationService', () => {
       warrantyEndDate: null,
       deviceStatusId: 'status-2',
       assignedToEmployeeId: null,
-      assignedAt: null
+      assignedAt: null,
+      notes: null
     });
     updateRequest.flush({ id: 'device-1' });
   });

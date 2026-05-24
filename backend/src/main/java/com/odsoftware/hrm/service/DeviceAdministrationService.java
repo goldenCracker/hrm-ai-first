@@ -210,6 +210,7 @@ public class DeviceAdministrationService {
 		device.setDeviceStatus(deviceStatus);
 		device.setAssignedTo(assignedEmployee);
 		device.setAssignedAt(effectiveAssignedFrom);
+		device.setNotes(clean(request.notes()));
 		device.setActive(true);
 		Device savedDevice = deviceRepository.saveAndFlush(device);
 		if (assignedEmployee != null) {
@@ -241,6 +242,7 @@ public class DeviceAdministrationService {
 		device.setPurchaseDate(request.purchaseDate());
 		device.setWarrantyEndDate(request.warrantyEndDate());
 		device.setDeviceStatus(deviceStatus);
+		device.setNotes(clean(request.notes()));
 		if (assignedEmployee == null) {
 			clearCurrentAssignment(device);
 		} else {
@@ -641,6 +643,7 @@ public class DeviceAdministrationService {
 				toDeviceStatusReference(device.getDeviceStatus()),
 				toEmployeeReference(device.getAssignedTo()),
 				device.getAssignedAt(),
+				device.getNotes(),
 				device.getActive(),
 				device.getCreatedAt(),
 				device.getUpdatedAt());

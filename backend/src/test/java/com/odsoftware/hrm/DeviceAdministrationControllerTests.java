@@ -247,6 +247,8 @@ class DeviceAdministrationControllerTests {
 				deviceStatusRepository.findById(FOUNDATION_ASSIGNED_DEVICE_STATUS_ID).orElseThrow(),
 				employee,
 				OffsetDateTime.parse("2026-05-16T10:15:00Z"));
+		device.setNotes("Device detail note");
+		device = deviceRepository.saveAndFlush(device);
 
 		mockMvc.perform(get("/api/admin/devices/{deviceId}", device.getId()).with(deviceTenantCaller()))
 				.andExpect(status().isOk())
@@ -261,6 +263,7 @@ class DeviceAdministrationControllerTests {
 				.andExpect(jsonPath("$.deviceStatus.code").value("DS002"))
 				.andExpect(jsonPath("$.assignedTo.id").value(employee.getId().toString()))
 				.andExpect(jsonPath("$.assignedAt").value("2026-05-16T10:15:00Z"))
+				.andExpect(jsonPath("$.notes").value("Device detail note"))
 				.andExpect(jsonPath("$.active").value(true));
 	}
 
@@ -302,6 +305,7 @@ class DeviceAdministrationControllerTests {
 				.andExpect(jsonPath("$.barcodeValue").value("DEV000001"))
 				.andExpect(jsonPath("$.serialNumber").value("TASK0662-CREATE-001"))
 				.andExpect(jsonPath("$.assignedTo.id").value(employee.getId().toString()))
+				.andExpect(jsonPath("$.notes").value("Device level note"))
 				.andExpect(jsonPath("$.active").value(true))
 				.andReturn();
 
@@ -401,6 +405,7 @@ class DeviceAdministrationControllerTests {
 		request.put("deviceStatusId", FOUNDATION_ASSIGNED_DEVICE_STATUS_ID);
 		request.put("assignedToEmployeeId", employee.getId());
 		request.put("assignedAt", "2026-05-18T08:45:00Z");
+		request.put("notes", " Updated device note ");
 		request.put("active", false);
 		request.put("assetCode", "DEV999999");
 		request.put("barcodeValue", "DEV999999");
@@ -414,6 +419,7 @@ class DeviceAdministrationControllerTests {
 				.andExpect(jsonPath("$.serialNumber").value("TASK0662-UPDATE-999"))
 				.andExpect(jsonPath("$.deviceStatus.code").value("DS002"))
 				.andExpect(jsonPath("$.assignedTo.id").value(employee.getId().toString()))
+				.andExpect(jsonPath("$.notes").value("Updated device note"))
 				.andExpect(jsonPath("$.active").value(true));
 
 		Device reloadedDevice = deviceRepository.findById(device.getId()).orElseThrow();
@@ -421,6 +427,7 @@ class DeviceAdministrationControllerTests {
 		assertThat(reloadedDevice.getModel()).isEqualTo("Updated Model");
 		assertThat(reloadedDevice.getSerialNumber()).isEqualTo("TASK0662-UPDATE-999");
 		assertThat(reloadedDevice.getAssignedTo().getId()).isEqualTo(employee.getId());
+		assertThat(reloadedDevice.getNotes()).isEqualTo("Updated device note");
 		assertThat(reloadedDevice.getActive()).isTrue();
 		assertThat(reloadedDevice.getAssetCode()).isEqualTo(device.getAssetCode());
 		assertThat(reloadedDevice.getBarcodeValue()).isEqualTo(device.getBarcodeValue());
@@ -1280,6 +1287,7 @@ class DeviceAdministrationControllerTests {
 		request.put("deviceStatusId", deviceStatusId);
 		request.put("assignedToEmployeeId", assignedToEmployeeId);
 		request.put("assignedAt", assignedToEmployeeId == null ? null : "2026-05-17T10:00:00Z");
+		request.put("notes", " Device level note ");
 		request.put("active", false);
 		request.put("assetCode", "DEV777777");
 		request.put("barcodeValue", "DEV777777");

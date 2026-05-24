@@ -191,6 +191,20 @@
             [errorText]="validationMessage('warrantyEndDate')" />
         </section>
 
+        <section class="kt-card device-form-card" aria-labelledby="device-form-notes">
+          <h2 id="device-form-notes" class="device-form-card-title">
+            {{ i18n.t('deviceAdministration.form.notes.title') }}
+          </h2>
+
+          <label class="device-form-textarea-field">
+            <span>{{ i18n.t('deviceAdministration.fields.notes') }}</span>
+            <textarea
+              class="device-form-textarea"
+              formControlName="notes"
+              rows="5"></textarea>
+          </label>
+        </section>
+
         <div class="device-form-actions">
           <app-button
             variant="secondary"

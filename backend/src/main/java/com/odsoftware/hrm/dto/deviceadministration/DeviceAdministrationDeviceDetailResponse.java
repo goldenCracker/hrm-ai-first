@@ -20,6 +20,7 @@ public record DeviceAdministrationDeviceDetailResponse(
 		DeviceAdministrationReferenceResponse deviceStatus,
 		DeviceAdministrationReferenceResponse assignedTo,
 		OffsetDateTime assignedAt,
+		String notes,
 		Boolean active,
 		OffsetDateTime createdAt,
 		OffsetDateTime updatedAt) {

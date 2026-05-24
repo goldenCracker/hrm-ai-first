@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.54
-Ultimo aggiornamento: 2026-05-23
+Versione: 3.58
+Ultimo aggiornamento: 2026-05-24
 Stato: In avanzamento
 
 ---
@@ -152,10 +152,11 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - TASK-066.6 Device assignment UI
 - TASK-070.5 Frontend MFA login second step
 - TASK-070.8 Security hardening and audit
+- TASK-076.3 Document UserAccount Employee link governance
 
 ### Prossimo passo
 
-- `TASK-085` completato come task documentale: formalizzata la scelta iniziale di stampa QR asset su formato A4 con fogli adesivi idonei e registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli.
+- `TASK-086` completato come task documentale: formalizzata la scelta iniziale di stampa QR asset su formato A4 con fogli adesivi idonei e registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli.
 - TASK-066.7 completato: label print Device validata con build/test frontend e verifica manuale browser.
 - TASK-066.8 completato: `DetailActionBar` consolidato come pattern shared ufficiale delle action bar di dettaglio, applicato solo a Device, con follow-up migrazione completa demandato a `TASK-066.10`.
 - TASK-066.10 completato: `DetailActionBar` applicato a `User Detail` e `Company Profile Detail`, con fix regressivo sulle azioni `activate` / `deactivate` / `deletePhysical` di `User Detail` e adozione di `app-confirm-dialog` shared per `deactivate` e `deletePhysical`.
@@ -192,7 +193,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-070.2` completato backend-only: `ARCHITECTURE.md` aggiornata prima del codice, aggiunta config `hrm.security.mfa`, migration Flyway `V49` per `auth_mfa_challenges` e campi TOTP protetti su `user_accounts`, introdotti service/repository/entity per stato MFA, lifecycle challenge e anti-replay TOTP, con test backend mirati e suite Maven completa verdi.
 - `TASK-070.3` completato backend-only: `POST /api/auth/login` ora supporta branch `MFA_REQUIRED` per `EMAIL_OTP` senza emissione JWT finale, aggiunti `POST /api/auth/mfa/email/verify` e `POST /api/auth/mfa/email/resend`, OTP monouso hashato con scadenza/tentativi/cooldown/max resend, riuso SMTP esistente `SmtpConfiguration` (password `passwordEncrypted`) e test backend reali verdi.
 - `TASK-070.4` completato backend-only: aggiunti setup `POST /api/auth/mfa/totp/setup`, confirm `POST /api/auth/mfa/totp/confirm` e verify `POST /api/auth/mfa/totp/verify`, provisioning URI Google Authenticator `otpauth://totp/...`, challenge login `TOTP` senza JWT finale pre-verify, anti-replay persistito sul time-step accettato e test backend reali verdi senza nuove migration o librerie QR.
-- `TASK-077` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
+- `TASK-078` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
 - `TASK-070.5` completato lato frontend: login Angular riallineato al flow `MFA_REQUIRED` senza token/sessione pre-verify, secondo step integrato nella login card con verify `EMAIL_OTP` / `TOTP`, resend email OTP, stato MFA solo in memoria, i18n `it` / `fr` / `en` e test/build frontend verdi.
 - `TASK-070.6` completato cross-stack: introdotti self-service MFA `/api/my/mfa` e pagina `/my/security`, trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, permessi dedicati `USER_MFA`, card MFA nel dettaglio utente admin, policy runtime che impedisce di lasciare l utente senza metodi MFA, default/fallback `EMAIL_OTP` su create/reset e test reali backend/frontend verdi.
 - `TASK-070.6` affinato lato backend: template Email OTP MFA HTML/plain text localizzato tramite regola temporanea `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, SMTP esistente invariato, nessun placeholder demo/link fittizio/immagine remota e suite backend Maven verde (`495` test).
@@ -216,12 +217,14 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-075.3` completato cross-check RBAC menu/matrice: aggiunte nella matrice risorse `TENANT`/`PERMISSION`/`HOLIDAY_CALENDAR`, i18n modulo allineato `it/fr/en`, visibility frontend `tenants` resa platform-only e matcher backend della pagina `/admin/permissions` riallineati al modulo `PERMISSION` senza redesign del modello RBAC.
 - `TASK-075.4` completato: uniformato il componente shared `app-password-field` agli input standard (altezza, padding, border, radius, focus), risolta l'asimmetria visuale in login e mantenuto il toggle show/hide centrato senza introdurre componenti paralleli.
 - `TASK-075.5` completato frontend-only: autoselezione in apertura del form `/admin/employees/new` per `Profilo aziendale` e `Sede` quando il lookup ha un solo valore selezionabile, verifica logica CAP estero confermata coerente con `DEC-038`/`TASK-064.8` senza patch geografica runtime, fix i18n italiana `Modalit� di lavoro` e test frontend/build verdi.
-- `TASK-075.7` aggiunto come analisi RBAC/documentale per valutare l'impatto di codici ruolo autogenerati brevi; nessuna modifica runtime prevista in questa fase.
-- Prossimo passo operativo: `TASK-073.1 - Extend Detail Content Wrapper Adoption`.
+- `TASK-076.1` aggiunto come analisi RBAC/documentale ufficiale per valutare l'impatto di codici ruolo autogenerati brevi, riprendendo il precedente riferimento `TASK-075.7`; nessuna modifica runtime prevista in questa fase.
+- `TASK-076.2` completato cross-stack: aggiunto campo opzionale `notes` su Device (migration `V59`, entity/DTO/service backend), introdotta card `Note` nelle pagine Device detail/create/edit con textarea multilinea, fallback elegante a vuoto e i18n `it/fr/en`; eseguiti test backend Maven, build frontend e suite frontend focused del modulo Device.
+- `TASK-076.3` completato come task documentale: formalizzata la governance del link `UserAccount.employee` in `DECISIONS.md` e pianificato il follow-up implementativo `TASK-076.4`.
+- Prossimo passo operativo: `TASK-076.4 - User/Employee association and self-service UX`.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
 - `TASK-071.2` completato backend-only: introdotta la foundation documentale generale con migration `V54`, rename `payroll_documents -> documents`, dettaglio payroll 1:1, `payroll_document_types`, seed default, refactor JPA/repository/service e compatibilita read preservata su `/api/core-hr/payroll-documents`.
-- Sequenza backlog successiva aggiornata: `TASK-071` My Documents foundation, `TASK-072` Uniform RBAC frontend visibility and access-denied UX, `TASK-073` Standard Detail View Card Layout, `TASK-074` Password Recovery Flow, `TASK-075` Ritorni vari, `TASK-076` UI disciplinary governance, `TASK-077` LeaveRequest duration units and hourly permissions, `TASK-078` Audit UI / compliance explorer, `TASK-079` Security Admin UI completion/hardening, `TASK-080` UI Employee management enterprise, `TASK-081` Platform Operator / Super Admin governance, `TASK-082` Cross-tenant admin UI, `TASK-083` logging/monitoring/observability, `TASK-084` test integrato MVP enterprise completo, `TASK-085` documentazione scelta iniziale A4 per stampa QR asset (DONE).
+- Sequenza backlog successiva aggiornata: `TASK-071` My Documents foundation, `TASK-072` Uniform RBAC frontend visibility and access-denied UX, `TASK-073` Standard Detail View Card Layout, `TASK-074` Password Recovery Flow, `TASK-075` Ritorni vari (primo blocco), `TASK-076` Ritorni vari (nuovo contenitore incrementale), `TASK-077` UI disciplinary governance, `TASK-078` LeaveRequest duration units and hourly permissions, `TASK-079` Audit UI / compliance explorer, `TASK-080` Security Admin UI completion/hardening, `TASK-081` UI Employee management enterprise, `TASK-082` Platform Operator / Super Admin governance, `TASK-083` Cross-tenant admin UI, `TASK-084` logging/monitoring/observability, `TASK-085` test integrato MVP enterprise completo, `TASK-086` documentazione scelta iniziale A4 per stampa QR asset (DONE).
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
@@ -340,7 +343,7 @@ TASK-064.8 completed the guided foreign geography creation flow on `CompanyProfi
 TASK-064.9 completed the dedicated `CompanyProfile` phone persistence normalization by introducing `phoneDialCode` and `phoneNationalNumber` at DB/API level, keeping `phone` as a temporary compatibility bridge, applying a conservative legacy backfill strategy and formalizing the reusable standard for future contact entities in `DEC-041`.
 TASK-064.10 completed the progressive adoption of `app-lookup-select` on existing admin forms by covering `UserAdministrationForm` (`userTypeId`, `tenantId`, `companyProfileId`), `UserAdministrationDetail` (tenant and assignable role selectors) and `CompanyProfileAdministrationForm` (`tenantId`, `companyProfileTypeId`, `countryId`), while preserving API contracts/security, keeping `TenantAdministration.defaultCurrencyId` local for lack of a compatible lookup endpoint, and leaving `MasterDataAdmin` category/entity as static frontend filters.
 TASK-064.11 completed the dedicated `Region` and `Area` administrative CRUD in Master Data by extending the existing `/api/master-data/global` APIs, adding safe physical-delete constraints on references, backend-side auto-code (`RE###`/`AR###`), tenant-aware filters/lookups and Angular CRUD reuse without changes to tenant/security/RBAC or the approved geography model.
-TASK-065 completed the Core HR UI backlog reorganization by moving Employee enterprise to `TASK-080` and prioritizing smaller CRUD/UI modules first; `TASK-069` now introduces the narrower Employee detail profile foundation first.
+TASK-065 completed the Core HR UI backlog reorganization by moving Employee enterprise to `TASK-081` and prioritizing smaller CRUD/UI modules first; `TASK-069` now introduces the narrower Employee detail profile foundation first.
 TASK-066.1 completed the Device governance backlog refinement by splitting `TASK-066` into backend, frontend, asset-code/barcode, assignment-history, label-print and QA subtask slices without code changes.
 TASK-066.2 completed the backend Device administration CRUD by reusing the existing `Device` model, exposing `/api/admin/devices` list/detail/create/update/activate/deactivate/delete plus lookup form-options, enforcing tenant-scoped validations and reusing existing `DEVICE` permissions already seeded in `V18`.
 TASK-066.3 completed the backend-only Device asset identity foundation by adding tenant-scoped `assetCode` format `DEV000001`, `barcodeValue = assetCode`, vendor-specific Flyway `V35` backfill/unique constraints, admin API exposure on list/detail only and full backend test validation.
@@ -371,8 +374,8 @@ Sequenza immediata Core HR UI post-TASK-064.11:
 - TASK-067: Holiday Calendar governance raffinato in `TASK-067.1`..`TASK-067.8`, con backend operational foundation, BusinessDayService foundation, workflow `git worktree`, frontend UI foundation base, CRUD calendario frontend, gestione festivita frontend e QA;
 - TASK-068: LeaveRequest / HolidayCalendar residuo in pausa dopo PR #144;
 - TASK-069: Employee administration CRUD foundation completata con lista sintetica, dettaglio completo tenant-scoped, create/edit admin e delete fisico protetto;
-- TASK-070 -> TASK-079: blocco operativo security/UI/CRUD piu circoscritto per consolidare auth, pattern e verifiche permessi prima di Employee enterprise;
-- TASK-080: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
+- TASK-070 -> TASK-080: blocco operativo security/UI/CRUD piu circoscritto per consolidare auth, pattern e verifiche permessi prima di Employee enterprise;
+- TASK-081: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
 
 Sequenza funzionale prevista per il blocco Super Admin / permessi:
 
@@ -507,7 +510,7 @@ Profili Spring Boot configurati:
 
 ### Fase 2H - Geography / Frontend Shell / UI Admin / Operations
 
-- TASK-036 -> TASK-080
+- TASK-036 -> TASK-081
 
 Nota Holiday Calendar:
 
@@ -518,11 +521,11 @@ Nota Holiday Calendar:
 
 ### Fase 2I - Platform Operations
 
-- TASK-081 -> TASK-082
+- TASK-082 -> TASK-083
 
 ### Fase 3 - Stabilization
 
-- TASK-083 -> TASK-084
+- TASK-084 -> TASK-085
 
 ---
 
@@ -538,6 +541,10 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.58 | 2026-05-24 | Completato `TASK-076.3 - Document UserAccount Employee link governance`: aggiornata la governance in `DECISIONS.md` e inserito il follow-up implementativo `TASK-076.4 - User/Employee association and self-service UX` come prossimo passo operativo, senza modifiche runtime backend/frontend. |
+| 3.57 | 2026-05-24 | Completato `TASK-076.2 - Device notes card in view/create/edit` con estensione minima backend+frontend: migration `V59` (`devices.notes`), DTO/service Device Administration allineati, card `Note` su detail/create/edit con i18n `it/fr/en` e validazioni build/test eseguite. |
+| 3.56 | 2026-05-24 | Riallineato il riferimento operativo dell analisi codici ruolo autogenerati da `TASK-075.7` a `TASK-076.1` nel nuovo contenitore `TASK-076`, senza modifiche runtime. |
+| 3.55 | 2026-05-24 | Inserito `TASK-076 - Ritorni vari` come nuovo contenitore incrementale post-`TASK-075` e rinumerati i task top-level successivi da `TASK-076`..`TASK-085` a `TASK-077`..`TASK-086`, con riallineamento dei riferimenti attivi di sequenza backlog e range di fase. |
 | 3.54 | 2026-05-23 | Aggiunto `TASK-075.7 - Analisi impatto codici ruolo autogenerati` come analisi RBAC/backend/frontend sui codici ruolo brevi, confermando fase documentale senza modifiche runtime o migration. |
 | 3.53 | 2026-05-23 | Completato `TASK-075.5 - Fix form creazione Employee`: autoselezione lookup `Profilo aziendale`/`Sede` con singolo valore in create, verifica coerenza CAP estero con `DEC-038`/`TASK-064.8` senza cambi runtime, correzione i18n italiana `Modalit� di lavoro` e test frontend (`build` + `test`) eseguiti con esito positivo. |
 | 3.52 | 2026-05-23 | Completato `TASK-075.4 - Uniformare altezza e stile del campo password shared`: patch UI sul componente shared `app-password-field` con riallineamento a stile/altezza degli input standard, toggle show/hide centrato e test frontend (`build` + `test`) eseguiti con esito positivo. |

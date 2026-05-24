@@ -279,6 +279,33 @@
           </div>
         </section>
 
+        <section class="kt-card device-detail-card" aria-labelledby="device-detail-notes" data-testid="device-detail-card-notes">
+          <header class="device-detail-card-header">
+            <div class="device-detail-card-heading">
+              <span class="device-detail-card-icon" aria-hidden="true">
+                <i class="ki-filled ki-notepad"></i>
+              </span>
+              <h2 id="device-detail-notes" class="device-detail-card-title">
+                {{ i18n.t('deviceAdministration.detail.notes') }}
+              </h2>
+            </div>
+          </header>
+          <div class="device-detail-card-body">
+            @if (hasDeviceNotes(detail)) {
+              <p class="device-detail-notes-content">{{ deviceNotesValue(detail) }}</p>
+            } @else {
+              <div class="device-detail-empty-state" data-testid="device-notes-empty">
+                <span class="device-detail-empty-icon" aria-hidden="true">
+                  <i class="ki-filled ki-notepad"></i>
+                </span>
+                <div class="device-detail-empty-copy">
+                  <p class="device-detail-empty-description">{{ i18n.t('deviceAdministration.detail.notes.empty') }}</p>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
         <section class="kt-card device-detail-card" aria-labelledby="device-detail-label" data-testid="device-detail-card-label">
           <header class="device-detail-card-header">
             <div class="device-detail-card-heading">

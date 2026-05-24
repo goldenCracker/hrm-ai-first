@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.48
-Ultimo aggiornamento: 2026-05-23
+Versione: 3.53
+Ultimo aggiornamento: 2026-05-24
 Stato: In avanzamento
 
 ---
@@ -8058,7 +8058,10 @@ Validazione:
 
 #### TASK-075.7 - Analisi impatto codici ruolo autogenerati
 
-Stato: TODO
+Stato: PAUSED
+
+Nota:
+- non usare questa numerazione come riferimento operativo; l'analisi viene ripresa ufficialmente in `TASK-076.1`.
 
 Tipo: Analysis / Backend / Frontend / RBAC
 
@@ -8114,11 +8117,176 @@ Vincoli:
 - non fare commit;
 - non aprire PR.
 
-### TASK-076 - UI disciplinary governance
+### TASK-076 - Ritorni vari
+
+Stato: IN_PROGRESS
+
+Tipo: Backend / Frontend / QA / Fix incrementali
+
+Obiettivo:
+- raccogliere e gestire un nuovo gruppo di ritorni, correzioni e rifiniture emerse dopo il completamento del primo blocco TASK-075;
+- affrontare i fix in modo controllato e incrementale;
+- mantenere separati i ritorni gia chiusi nel TASK-075 dai nuovi fix;
+- evitare refactoring o redesign non richiesti;
+- mantenere coerenza con componenti shared, RBAC, i18n e pattern gia presenti nel repository.
+
+Scope:
+- fix puntuali backend e/o frontend da dettagliare nei sotto-task TASK-076.x;
+- correzioni UI/UX emerse da validazione manuale;
+- piccoli riallineamenti i18n;
+- eventuali correzioni documentali collegate ai fix;
+- aggiornamento test coerente con le modifiche effettive.
+
+Vincoli:
+- ogni fix deve essere analizzato prima di essere implementato;
+- non introdurre nuove funzionalita non richieste;
+- non creare componenti paralleli se esistono componenti shared riusabili;
+- non modificare security, RBAC, tenant isolation o migration fuori scope senza approvazione;
+- mantenere i18n it/fr/en quando vengono toccati testi frontend;
+- aggiornare TASKS.md e ROADMAP.md quando necessario;
+- registrare eventuali finding QA in docs/qa/QA-REPORTS.md se necessario.
+
+#### TASK-076.1 - Analisi impatto codici ruolo autogenerati
 
 Stato: TODO
 
-### TASK-077 - LeaveRequest duration units and hourly permissions
+Tipo: Analysis / Backend / Frontend / RBAC
+
+Obiettivo:
+- valutare se i codici dei ruoli possono diventare autogenerati e piu brevi;
+- capire se i codici ruolo sono usati solo come dato descrittivo oppure anche come identificativo tecnico;
+- distinguere ruoli di sistema/seed da ruoli custom creati dall'utente;
+- proporre una soluzione sicura senza rompere RBAC, seed, test o UI.
+
+Nota:
+- Questo task riprende l'analisi precedentemente prevista come TASK-075.7, ma la numerazione ufficiale ora e TASK-076.1.
+
+Domande da rispondere:
+1. Il campo `code` del ruolo e usato in logiche applicative o solo visualizzato?
+2. Esistono controlli backend che cercano ruoli per `code`?
+3. Le migration/seed usano codici ruolo hardcoded?
+4. I test usano codici ruolo specifici?
+5. Il frontend usa il codice ruolo per logiche o solo per mostrarlo?
+6. I ruoli di sistema devono mantenere codice tecnico stabile?
+7. I ruoli custom possono usare codice autogenerato?
+8. Il campo codice ruolo deve restare editabile o diventare read-only?
+9. Serve una migration di backfill per i ruoli custom esistenti?
+10. Che impatto avrebbe cambiare i codici gia esistenti?
+
+Analisi richiesta:
+- cerca tutte le occorrenze di `role.code`, `getCode`, `findByCode`, `RoleCode`, `code` nei contesti Role/User/RBAC;
+- analizza entity, repository, service, controller, DTO e frontend Role Administration;
+- analizza migration Flyway e seed iniziali;
+- analizza test backend/frontend relativi a ruoli, utenti, permessi e login;
+- verifica eventuali riferimenti in SecurityConfig o PermissionAuthorityService;
+- verifica se la matrice permessi dipende dal codice ruolo;
+- verifica se i ruoli `TENANT_ADMIN`, `PLATFORM_SUPER_ADMIN` o altri ruoli seed usano codici tecnici non modificabili.
+
+Ipotesi da valutare:
+- ruoli di sistema: mantenere codice tecnico stabile e non modificabile;
+- ruoli custom: codice autogenerato breve e non editabile;
+- formato suggerito: RO001, RO002, RO003;
+- alternativa: TR001 / PR001 se lo scope del ruolo e rilevante;
+- nome e descrizione restano editabili dall'utente.
+
+Output richiesto per questa fase:
+1. Esito analisi: modifica sicura, modifica possibile ma con vincoli, oppure modifica rischiosa/non consigliata.
+2. Elenco file e punti del codice dove il ruolo `code` e usato.
+3. Impatti backend.
+4. Impatti frontend.
+5. Impatti migration/seed.
+6. Impatti test.
+7. Proposta tecnica raccomandata.
+8. Eventuale sotto-task successivo di implementazione, se la modifica e fattibile.
+
+Vincoli:
+- non implementare la modifica in questa fase, salvo esplicita richiesta;
+- non modificare migration gia eseguite se non strettamente necessario e motivato;
+- non cambiare codici dei ruoli di sistema senza analisi esplicita;
+- non rompere RBAC, tenant isolation o seed;
+- non fare commit;
+- non aprire PR.
+
+#### TASK-076.2 - Device notes card in view/create/edit
+
+Stato: DONE
+
+Tipo: Backend + Frontend + i18n + test
+
+Obiettivo:
+- aggiungere il campo opzionale `notes` al dispositivo nel flusso amministrativo;
+- mostrare una card `Note` nelle pagine `/admin/devices/:id`, `/admin/devices/new` e `/admin/devices/:id/edit`;
+- mantenere coerenza con pattern card/UI e i18n esistenti.
+
+Implementazione:
+- backend:
+  - aggiunto campo `notes` su entity `Device`;
+  - aggiunta migration Flyway `V59__add_device_notes_column.sql` (`devices.notes` `TEXT` nullable);
+  - estesi DTO `create`/`update`/`detail` del modulo Device Administration;
+  - aggiornato mapping service create/update/detail con sanitizzazione `trim` coerente ai campi opzionali.
+- frontend:
+  - estesi modelli Device Administration (`detail`, `create`, `update`) con `notes`;
+  - aggiunta card `Note` nel form create/edit con `textarea` multilinea opzionale;
+  - aggiunta card `Note` nel dettaglio con fallback elegante quando vuoto (`Nessuna nota inserita`);
+  - aggiunte chiavi i18n `it/fr/en` per label/sezione/fallback note.
+
+Validazione:
+- backend: eseguito `cd backend && .\\mvnw.cmd test`;
+- backend focused: eseguito `cd backend && .\\mvnw.cmd -Dtest=DeviceAdministrationControllerTests test`;
+- frontend: eseguito `cd frontend && npm.cmd run build`;
+- frontend focused: eseguito `cd frontend && npm.cmd test -- --watch=false --include src/app/features/device-administration/device-administration-form.component.spec.ts --include src/app/features/device-administration/device-administration-detail.component.spec.ts --include src/app/features/device-administration/device-administration.service.spec.ts`.
+
+#### TASK-076.3 - Document UserAccount Employee link governance
+
+Stato: DONE
+
+Tipo: Documentale / governance
+
+Obiettivo:
+- formalizzare in governance la policy completa del link `UserAccount` -> `Employee`;
+- allineare decisione, backlog operativo e roadmap senza modifiche runtime;
+- chiarire comportamento self-service quando manca Employee collegato.
+
+Output:
+- `DECISIONS.md` aggiornato con decisione esplicita di governance;
+- `TASKS.md` e `ROADMAP.md` riallineati con il task implementativo successivo `TASK-076.4`.
+
+Vincoli:
+- nessuna modifica backend/frontend;
+- nessun cambiamento RBAC runtime;
+- nessuna implementazione tecnica in questo task.
+
+#### TASK-076.4 - User/Employee association and self-service UX
+
+Stato: TODO
+
+Tipo: Backend + Frontend + UX + Test
+
+Obiettivo:
+- implementare la gestione esplicita del link `UserAccount` <-> `Employee` in User Administration;
+- applicare validazione tenant obbligatoria lato backend su ogni associazione/disassociazione;
+- allineare UX self-service dipendente quando manca Employee collegato con messaggio informativo dedicato;
+- mantenere `/my/security` disponibile anche senza Employee collegato.
+
+Scope:
+- API/backend per associare e disassociare Employee da UserAccount;
+- enforcement cardinalita funzionale `Employee 1 -> 0..1 UserAccount`;
+- esposizione stato link utile al frontend (`hasEmployeeLink`/equivalente) dove necessario;
+- aggiornamento UI User Administration per gestione link esplicita;
+- aggiornamento UX pagine self-service dipendente (`Le mie richieste`, `I miei documenti`) per evitare errore tecnico generico quando il link manca;
+- aggiornamento test backend/frontend e regressione minima coerente.
+
+Vincoli:
+- non introdurre auto-link via email;
+- non allentare RBAC/security backend;
+- non introdurre redesign fuori scope;
+- mantenere coerenza i18n `it/fr/en`.
+
+### TASK-077 - UI disciplinary governance
+
+Stato: TODO
+
+### TASK-078 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -8160,17 +8328,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-077` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-078` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-078 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-079 - Security Admin UI completion/hardening
+### TASK-079 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-080 - UI Employee management enterprise
+### TASK-080 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-081 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -8185,25 +8353,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-081 - Implementare Platform Operator / Super Admin governance
+### TASK-082 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-082 - Implementare Cross-tenant admin UI
+### TASK-083 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-083 - Configurare logging, monitoring e observability enterprise
+### TASK-084 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-084 - Test integrato MVP enterprise completo
+### TASK-085 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-085 - A4 QR Asset Label Printing Initial Solution
+### TASK-086 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -8250,6 +8418,10 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.53 | 2026-05-24 | Completato `TASK-076.3 - Document UserAccount Employee link governance`: aggiunta decisione dedicata in `DECISIONS.md` e inserito il nuovo task implementativo `TASK-076.4 - User/Employee association and self-service UX` in `TASKS.md` e `ROADMAP.md`, senza modifiche runtime backend/frontend. |
+| 3.52 | 2026-05-24 | Completato `TASK-076.2 - Device notes card in view/create/edit`: aggiunta foundation `devices.notes` con migration `V59`, estesi DTO/service backend, introdotta card `Note` in dettaglio/create/edit Device con i18n `it/fr/en` e test/build eseguiti. |
+| 3.51 | 2026-05-24 | Aggiunto `TASK-076.1 - Analisi impatto codici ruolo autogenerati` come numerazione ufficiale nel nuovo contenitore `TASK-076`; `TASK-075.7` resta solo riferimento storico pausato e non operativo. |
+| 3.50 | 2026-05-24 | Creato `TASK-076 - Ritorni vari` (stato `IN_PROGRESS`) come nuovo contenitore per fix incrementali post-`TASK-075`; task top-level successivi rinumerati in `TASKS.md` da `TASK-076`..`TASK-085` a `TASK-077`..`TASK-086` con riferimenti attivi correlati riallineati. |
 | 3.49 | 2026-05-23 | Completato `TASK-075.5 - Fix form creazione Employee`: autoselezione in apertura del form create per `Profilo aziendale` e `Sede` quando esiste un solo valore selezionabile, verifica logica CAP estero confermata coerente con `DEC-038`/`TASK-064.8` senza cambi runtime, correzione i18n italiana `Modalit� di lavoro` e test frontend/build eseguiti con esito positivo. |
 | 3.48 | 2026-05-23 | Completato TASK-075.4 - Uniformare altezza e stile del campo password shared: riallineato il componente shared app-password-field agli input standard (altezza, padding, border, radius, font-size, focus), mantenendo il toggle show/hide centrato verticalmente e aggiornando i test del componente; build/test frontend eseguiti con esito positivo. |
 | 3.47 | 2026-05-23 | Completato `TASK-075.3 - Verifica coerenza menu e matrice permessi`: riallineata la matrice Ruolo/Permessi ai moduli sidebar (`TENANT`, `PERMISSION`, `HOLIDAY_CALENDAR`), aggiunte label i18n `it/fr/en`, resa platform-only la visibility frontend di `tenants` in coerenza con backend e allineato `SecurityConfig` sugli endpoint della pagina `/admin/permissions`; test backend/frontend eseguiti con esito positivo. |

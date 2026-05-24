@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.70
-Ultimo aggiornamento: 2026-05-23
+Versione: 1.71
+Ultimo aggiornamento: 2026-05-24
 Stato: Attivo
 
 ---
@@ -2611,6 +2611,44 @@ Impatto:
 
 ---
 
+### DEC-068 - UserAccount Employee link governance and self-service access policy
+
+Data: 2026-05-24
+Stato: Approvata
+
+Decisione:
+
+Si conferma e si completa la governance del link tra `UserAccount` e `Employee` con queste regole:
+
+- `UserAccount.employee` resta opzionale;
+- un account senza Employee collegato resta valido;
+- un `TENANT_ADMIN` puo essere anche collegato a un `Employee`;
+- cardinalita funzionale: `Employee 1 -> 0..1 UserAccount`;
+- il link `UserAccount` -> `Employee` deve essere esplicito e non auto-risolto via email;
+- la gestione operativa del collegamento deve stare in User Administration;
+- il backend deve validare sempre la coerenza tenant tra `UserAccount` ed `Employee`;
+- le sezioni self-service dipendente richiedono `Employee` collegato;
+- in assenza di Employee collegato, la UI deve mostrare un messaggio informativo dedicato e non un errore tecnico generico;
+- `/my/security` resta disponibile anche senza Employee collegato.
+
+Motivazione:
+
+L analisi cross-stack ha confermato che il link opzionale esiste gia, ma manca una policy completa su cardinalita, ownership del flusso di associazione e UX self-service quando il link manca. Formalizzare queste regole evita workaround impliciti, preserva il boundary identity/HR e riduce ambiguita operative.
+
+Alternative escluse:
+
+- rendere obbligatorio `employee_id` per tutti gli account;
+- associare automaticamente `UserAccount` ed `Employee` tramite email;
+- bloccare in modo assoluto il collegamento Employee per `TENANT_ADMIN`;
+- lasciare il comportamento self-service senza messaggio esplicito in caso di account non collegato;
+- spostare la gestione primaria del link fuori da User Administration.
+
+Impatto:
+
+`DEC-035` resta valida e viene estesa da questa decisione. L implementazione futura deve introdurre un task dedicato per gestione esplicita del link in User Administration, validazione tenant server-side, enforcement della cardinalita funzionale e UX self-service informativa per account senza Employee collegato, mantenendo disponibile `/my/security`.
+
+---
+
 ## 4. Cronologia versioni
 
 ### DEC-067 - Frontend RBAC UX uses hidden unauthorized menus/actions and explicit access-denied routing
@@ -2647,6 +2685,7 @@ Questa decisione supersede la parte UX/sidebar frozen di `DEC-036`, mantenendo v
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.71 | 2026-05-24 | Aggiunta `DEC-068` per completare la governance del link `UserAccount.employee`: opzionalita confermata, `TENANT_ADMIN` collegabile a `Employee`, cardinalita funzionale `Employee 1 -> 0..1 UserAccount`, associazione solo esplicita (non via email), validazione tenant obbligatoria, policy UX self-service informativa senza errore tecnico e `/my/security` sempre disponibile. |
 | 1.70 | 2026-05-23 | Aggiunta `DEC-067` per formalizzare la policy UX RBAC frontend: menu non autorizzati nascosti, route non autorizzate indirizzate a `/access-denied`, azioni senza permesso nascoste e superamento della UX frozen di `DEC-036` senza modificare l autoritativita backend. |
 | 1.69 | 2026-05-23 | Aggiunta `DEC-066` per formalizzare le colonne localizzate nullable `name_it` / `name_fr` / `name_en` sui master data tenant-scoped e tipi documento selezionati, con `name` come base autorevole e fallback UI `lingua corrente -> name -> code` senza motore generico di traduzione runtime. |
 | 1.68 | 2026-05-22 | Aggiunta `DEC-065` per separare definitivamente il permesso self-service `MY_DOCUMENT.READ` dai permessi HR/admin `PAYROLL_DOCUMENT.*`, mantenendo `/my/documents` e il download employee su resource dedicata e lasciando `/admin/documents` sull area HR/admin esistente. |
