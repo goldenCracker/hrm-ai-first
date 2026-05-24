@@ -90,7 +90,7 @@ Componenti da non creare ora:
 Responsabilita:
 - mostrare solo eventi personali dell employee autenticato;
 - supportare finestra dinamica non settimanale, ad esempio ultimi 30 giorni + prossimi 60 giorni;
-- mostrare richieste personali e festivita/non-working day personali quando disponibili;
+- mostrare richieste personali; festivita/non-working day personali restano follow-up rispetto alla prima API backend;
 - raggruppare per mese;
 - usare `AppStatusBadgeComponent` per stati richiesta.
 
@@ -310,6 +310,22 @@ Note:
 - i modelli admin possono contenere employee display name solo se il widget e autorizzato;
 - niente `remainingDays`, `annualBudget`, `availableDays`, `7 / 28`.
 
+## 7.1) Contratti backend effettivi TASK-077.3
+
+La prima foundation backend espone:
+- `GET /api/home/employee/timeline`;
+- `GET /api/home/employee/summary`;
+- `GET /api/home/admin/pending-requests`;
+- `GET /api/home/admin/absence-planning`;
+- `GET /api/home/admin/monthly-summary`.
+
+Note di integrazione:
+- la timeline Employee v1 restituisce solo item `kind = "leave-request"`;
+- festivita/non-working days non sono incluse nella response v1;
+- gli endpoint employee usano solo l'Employee collegato al caller;
+- gli endpoint admin richiedono autorizzazione backend composta su permessi esistenti LeaveRequest + Employee;
+- le response non contengono campi saldo ferie, residuo ferie, budget annuale, `availableDays` o `remainingDays`.
+
 ## 8) Strategia i18n
 
 Usare chiavi dedicate in `i18n.messages.ts`, con valori `it/fr/en`.
@@ -421,7 +437,6 @@ Vincoli mock:
 
 ## 13) Sequenza consigliata
 
-1. TASK-077.3 mock frontend: creare componenti feature-local, dati mock e test componenti.
-2. TASK-077.4 backend/API: definire contratti reali solo dopo validazione mock e privacy.
-3. TASK-077.5 integrazione frontend API: sostituire mock con service HTTP e stati reali.
-4. QA finale: privacy/RBAC, responsive, i18n, regressione shell/home/sidebar.
+1. TASK-077.3 backend/API: completato con contratti reali Home dashboard.
+2. TASK-077.4 frontend Home dashboard: creare componenti feature-local, integrazione API e test componenti.
+3. TASK-077.5 QA finale: privacy/RBAC, responsive, i18n, regressione shell/home/sidebar.

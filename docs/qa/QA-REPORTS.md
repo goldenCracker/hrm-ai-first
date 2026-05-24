@@ -1436,6 +1436,46 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Backend QA reports
 
+### TASK-077.3 - QA Backend Home Dashboard API
+
+- Data: 2026-05-24
+- Branch: `task-077-3-home-dashboard-backend-api`
+- Task: `TASK-077.3 - Backend API Home dashboard`
+- Modello consigliato nel prompt operativo: GPT-5.3 Codex (alternativa: GPT-5.4)
+- Area verificata:
+  - `backend/src/main/java/com/odsoftware/hrm/controller/HomeDashboardController.java`
+  - `backend/src/main/java/com/odsoftware/hrm/service/HomeDashboardService.java`
+  - `backend/src/main/java/com/odsoftware/hrm/dto/home/*`
+  - `backend/src/main/java/com/odsoftware/hrm/repository/leave/LeaveRequestRepository.java`
+  - `backend/src/main/java/com/odsoftware/hrm/config/SecurityConfig.java`
+  - `backend/src/test/java/com/odsoftware/hrm/HomeDashboardControllerTests.java`
+  - `TASKS.md`
+  - `ROADMAP.md`
+  - `docs/analysis/TASK-077-home-dashboard-analysis.md`
+  - `docs/analysis/TASK-077-home-dashboard-frontend-technical-design.md`
+- Verifiche QA eseguite:
+  - endpoint employee (`/api/home/employee/timeline`, `/api/home/employee/summary`) validati come personali-only: uso obbligatorio di `SelfServiceContextService.requireCurrentEmployeeContext()` e query tenant+employee;
+  - assenza di dati altri employee nelle response employee confermata da test (`employeeTimelineReturnsOnlyCurrentEmployeeRequests`);
+  - endpoint admin (`/api/home/admin/*`) protetti con RBAC composto su gruppi `LEAVE_REQUEST` + `EMPLOYEE` in `SecurityConfig`;
+  - tenant isolation confermata da filtro `tenantId` in repository query Home dedicate e test multi-tenant (`adminAbsencePlanningKeepsTenantIsolation`);
+  - assenza campi fuori scope (`remainingDays`, `availableDays`, `annualBudget`, budget/residuo ferie) confermata su DTO/service/test;
+  - nessuna migration, nessuna nuova tabella e nessuna modifica strutturale RBAC oltre il mapping endpoint in `SecurityConfig`;
+  - DTO Home verificati: nessuna esposizione di entity JPA complete e nessun campo sensibile `reason`/`note` nelle response;
+  - validazione range `from/to` verificata (`both-or-none`, `from <= to`) tramite `InvalidRequestException` e test dedicato;
+  - default range (`30 giorni passati + 60 futuri` employee, mese corrente admin) e clamp limit (`pending` 5..20, `planning` 10..50) verificati lato service;
+  - coerenza documentazione `TASKS.md` / `ROADMAP.md` confermata per stato/scope `TASK-077.3`.
+- Findings:
+  - nessun finding (`BLOCKER`/`MAJOR`/`MINOR` assenti).
+- Comandi eseguiti:
+  - `cd backend && .\mvnw.cmd -Dtest=HomeDashboardControllerTests test`
+  - `cd backend && .\mvnw.cmd test`
+- Esiti reali:
+  - suite mirata: `BUILD SUCCESS`, `7` test eseguiti, `0` failure, `0` error, `0` skipped;
+  - suite backend completa: `BUILD SUCCESS`, `559` test eseguiti, `0` failure, `0` error, `0` skipped.
+- Limiti/note:
+  - nei log Maven resta il warning ambiente noto non bloccante (`'D' n’est pas reconnu...` e warning Mockito dynamic agent).
+- Stato finale: PASS
+
 ### TASK-070.2 - Backend MFA state and challenge persistence foundation
 
 - Data: 2026-05-20

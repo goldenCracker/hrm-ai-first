@@ -2,9 +2,12 @@ package com.odsoftware.hrm.repository.leave;
 
 import com.odsoftware.hrm.entity.leave.LeaveRequest;
 import com.odsoftware.hrm.entity.leave.LeaveRequestStatus;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -30,6 +33,63 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID
 	List<LeaveRequest> findByTenant_IdAndCompanyProfile_Id(UUID tenantId, UUID companyProfileId);
 
 	boolean existsByLeaveRequestType_Id(UUID leaveRequestTypeId);
+
+	@EntityGraph(attributePaths = {
+			"leaveRequestType"
+	})
+	@Query("""
+			select leaveRequest
+			from LeaveRequest leaveRequest
+			where leaveRequest.tenant.id = :tenantId
+				and leaveRequest.employee.id = :employeeId
+				and leaveRequest.startDate is not null
+				and leaveRequest.endDate is not null
+				and leaveRequest.startDate <= :to
+				and leaveRequest.endDate >= :from
+			order by leaveRequest.startDate asc, leaveRequest.endDate asc, leaveRequest.createdAt asc, leaveRequest.id asc
+			""")
+	List<LeaveRequest> findHomeEmployeeRequestsInRange(
+			UUID tenantId,
+			UUID employeeId,
+			LocalDate from,
+			LocalDate to);
+
+	@EntityGraph(attributePaths = {
+			"employee",
+			"leaveRequestType"
+	})
+	@Query("""
+			select leaveRequest
+			from LeaveRequest leaveRequest
+			where leaveRequest.tenant.id = :tenantId
+				and leaveRequest.status = :status
+			order by leaveRequest.createdAt asc, leaveRequest.startDate asc, leaveRequest.id asc
+			""")
+	List<LeaveRequest> findHomePendingRequests(
+			UUID tenantId,
+			LeaveRequestStatus status,
+			Pageable pageable);
+
+	@EntityGraph(attributePaths = {
+			"employee",
+			"leaveRequestType"
+	})
+	@Query("""
+			select leaveRequest
+			from LeaveRequest leaveRequest
+			where leaveRequest.tenant.id = :tenantId
+				and leaveRequest.status in :statuses
+				and leaveRequest.startDate is not null
+				and leaveRequest.endDate is not null
+				and leaveRequest.startDate <= :to
+				and leaveRequest.endDate >= :from
+			order by leaveRequest.startDate asc, leaveRequest.endDate asc, leaveRequest.createdAt asc, leaveRequest.id asc
+			""")
+	List<LeaveRequest> findHomeTenantRequestsInRange(
+			UUID tenantId,
+			Collection<LeaveRequestStatus> statuses,
+			LocalDate from,
+			LocalDate to);
 
 	@EntityGraph(attributePaths = {
 			"leaveRequestType"

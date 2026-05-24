@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -218,6 +219,26 @@ public class SecurityConfig {
 								"TENANT.DEVICE.MANAGE",
 								"PLATFORM.DEVICE.DELETE",
 								"PLATFORM.DEVICE.MANAGE"))
+						.requestMatchers(HttpMethod.GET, "/api/home/employee/**")
+						.access(hasAnyAuthority(
+								"TENANT.LEAVE_REQUEST.READ",
+								"TENANT.LEAVE_REQUEST.MANAGE",
+								"PLATFORM.LEAVE_REQUEST.READ",
+								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.requestMatchers(HttpMethod.GET, "/api/home/admin/**")
+						.access(hasAnyAuthorityInEachGroup(
+								new String[] {
+										"TENANT.LEAVE_REQUEST.READ",
+										"TENANT.LEAVE_REQUEST.MANAGE",
+										"PLATFORM.LEAVE_REQUEST.READ",
+										"PLATFORM.LEAVE_REQUEST.MANAGE"
+								},
+								new String[] {
+										"TENANT.EMPLOYEE.READ",
+										"TENANT.EMPLOYEE.MANAGE",
+										"PLATFORM.EMPLOYEE.READ",
+										"PLATFORM.EMPLOYEE.MANAGE"
+								}))
 						.requestMatchers(HttpMethod.GET, "/api/admin/leave-requests/**")
 						.access(hasAnyAuthority(
 								"TENANT.LEAVE_REQUEST.READ",
@@ -528,6 +549,23 @@ public class SecurityConfig {
 
 	private AuthorizationManager<RequestAuthorizationContext> hasAnyAuthority(String... authorities) {
 		return AuthorityAuthorizationManager.hasAnyAuthority(authorities);
+	}
+
+	private AuthorizationManager<RequestAuthorizationContext> hasAnyAuthorityInEachGroup(
+			String[] firstGroup,
+			String[] secondGroup) {
+		return (authentication, context) -> {
+			Collection<? extends GrantedAuthority> authorities = authentication.get().getAuthorities();
+			boolean hasFirstGroupAuthority = hasAnyGrantedAuthority(authorities, firstGroup);
+			boolean hasSecondGroupAuthority = hasAnyGrantedAuthority(authorities, secondGroup);
+			return new AuthorizationDecision(hasFirstGroupAuthority && hasSecondGroupAuthority);
+		};
+	}
+
+	private boolean hasAnyGrantedAuthority(Collection<? extends GrantedAuthority> grantedAuthorities, String[] expectedAuthorities) {
+		return grantedAuthorities.stream()
+				.map(GrantedAuthority::getAuthority)
+				.anyMatch(actualAuthority -> List.of(expectedAuthorities).contains(actualAuthority));
 	}
 
 	private SecretKey secretKey(JwtProperties jwtProperties) {

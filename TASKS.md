@@ -8333,7 +8333,7 @@ Vincoli:
 
 #### TASK-077.1 - Design approval Home dashboard
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Analysis / UX / Product
 
@@ -8364,7 +8364,7 @@ Note privacy:
 
 #### TASK-077.2 - Frontend technical design Home dashboard components
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend analysis / UX technical design / Documentation
 
@@ -8399,19 +8399,38 @@ Output:
 
 #### TASK-077.3 - Backend API Home dashboard
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / API / Test
 
 Obiettivo:
 Implementare le API backend necessarie alla Home dashboard dopo approvazioni di design/analisi.
 
-Scope candidato:
+Modello consigliato: GPT-5.5 Thinking
+
+Motivo:
+Il task impatta backend API, privacy, RBAC, tenant isolation, LeaveRequest, Employee e contratti DTO.
+
+Scope completato:
 - timeline personale dinamica;
-- assenze/congedi employee solo per ruoli tenant autorizzati;
+- summary personale senza saldo/residuo/budget ferie;
+- assenze/congedi employee solo per ruoli tenant autorizzati tramite permessi esistenti `LEAVE_REQUEST` + `EMPLOYEE`;
 - dashboard tenant mese corrente;
 - richieste in attesa e assenze imminenti;
 - test backend mirati.
+
+Endpoint introdotti:
+- `GET /api/home/employee/timeline`;
+- `GET /api/home/employee/summary`;
+- `GET /api/home/admin/pending-requests`;
+- `GET /api/home/admin/absence-planning`;
+- `GET /api/home/admin/monthly-summary`.
+
+Note:
+- la timeline Employee v1 espone solo `LeaveRequest` personali e non include festivita/non-working days, rimandate a follow-up;
+- nessuna nuova tabella, migration, UI frontend o modifica RBAC strutturale;
+- gli endpoint admin richiedono permessi LeaveRequest e Employee esistenti;
+- test mirati `HomeDashboardControllerTests` aggiunti.
 
 #### TASK-077.4 - Frontend Home dashboard
 
@@ -8581,6 +8600,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.58 | 2026-05-24 | Completato `TASK-077.3 - Backend API Home dashboard`: introdotti endpoint `/api/home/employee/*` e `/api/home/admin/*` con DTO espliciti, service dedicato, query LeaveRequest tenant-safe, RBAC admin composto su permessi `LEAVE_REQUEST` + `EMPLOYEE`, privacy Employee solo personale, nessun saldo/residuo/budget ferie e test backend mirati. |
 | 3.57 | 2026-05-24 | Chiarito `TASK-077.2` come analisi tecnica frontend dei componenti Home dashboard e creato il documento `docs/analysis/TASK-077-home-dashboard-frontend-technical-design.md`, mantenendo fuori scope backend/API/security e il widget residuo ferie/budget ferie. |
 | 3.56 | 2026-05-24 | Inserito `TASK-077 - Home dashboard employee e tenant` con subtasks `TASK-077.1`..`TASK-077.5` (design approval -> analisi -> backend -> frontend -> QA) e rinumerati i task top-level successivi da `TASK-077`..`TASK-086` a `TASK-078`..`TASK-087` in coerenza con roadmap/backlog, senza modifiche runtime. |
 | 3.55 | 2026-05-24 | Completato `TASK-076.5 - Fix cancellazione utente senza employee associato`: hard delete utente riallineato con cleanup tecnico pre-delete (`user_roles`, `user_tenant_accesses`, challenge MFA, trusted device, password reset token), mantenendo blocco `409` su referenze storiche/funzionali con errore strutturato `USER_ADMIN_DELETE_BLOCKED` (`message` + `details`); test backend aggiornati ed eseguiti. |
