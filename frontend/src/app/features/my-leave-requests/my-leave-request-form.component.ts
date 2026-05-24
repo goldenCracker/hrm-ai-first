@@ -139,14 +139,14 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
     this.myLeaveRequestsService.findLeaveRequestTypeLookups(query, this.tenantId());
   protected readonly reasonLength = computed(() => this.form.controls.reason.value.length);
   protected readonly urgentReasonLength = computed(() => this.form.controls.urgentReason.value.length);
-  protected readonly durationMode = computed<LeaveRequestDurationMode | null>(() => {
+  protected durationMode(): LeaveRequestDurationMode | null {
     const explicitDurationMode = normalizeDurationMode(this.form.controls.durationMode.value);
     if (explicitDurationMode) {
       return explicitDurationMode;
     }
 
     return resolveDurationModeFromUnitType(this.selectedLeaveRequestTypeOption()?.metadata?.['unitType']);
-  });
+  }
 
   constructor() {
     this.form.controls.startDate.valueChanges.subscribe((startDate) => {

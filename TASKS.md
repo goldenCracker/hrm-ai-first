@@ -8480,7 +8480,7 @@ Note:
 
 #### TASK-077.5 - QA Home dashboard
 
-Stato: TODO
+Stato: DONE
 
 Tipo: QA / Regression / Security-privacy
 
@@ -8493,6 +8493,32 @@ Scope:
 - verifica responsive;
 - regressione login/sidebar/home;
 - aggiornamento `docs/qa/QA-REPORTS.md` se richiesto.
+
+Note:
+- re-test QA eseguito dopo `TASK-077.6` con blocker privacy chiuso;
+- validato che gli endpoint admin leave richiedono permessi combinati `LEAVE_REQUEST` + `EMPLOYEE`;
+- eseguiti `backend` test completi e `frontend` build/test con esito positivo.
+
+#### TASK-077.6 - Fix backend RBAC admin leave requests privacy
+
+Stato: DONE
+
+Tipo: Backend / Security / Privacy / Test
+
+Obiettivo:
+Chiudere il varco backend che permetteva a caller con soli permessi `LEAVE_REQUEST` di tentare accesso alle API amministrative leave requests e ai read model admin collegati.
+
+Scope:
+- allineare `SecurityConfig` per gli endpoint `/api/admin/leave-requests/**` al requisito combinato `LEAVE_REQUEST` + `EMPLOYEE`;
+- applicare la stessa protezione ai read endpoint admin collegati `/api/core-hr/leave-requests` e `/api/core-hr/leave-requests/{id}`;
+- aggiungere test negativi per caller self-service o admin senza `EMPLOYEE.READ`;
+- mantenere invariato il modello RBAC e non introdurre nuovi permission code.
+
+Note:
+- il backend ora richiede `TENANT/PLATFORM.LEAVE_REQUEST.*` piu `TENANT/PLATFORM.EMPLOYEE.READ|MANAGE` per tutte le API admin leave request mutative e read-only;
+- gli endpoint self-service `/api/my/leave-requests/**` restano invariati e continuano a usare solo i permessi self-service `LEAVE_REQUEST`;
+- aggiornata la suite `LeaveRequestAdministrationControllerTests` con denial esplicito senza `EMPLOYEE.READ` e successo con permessi combinati;
+- aggiornati anche i test `HrmBackendApplicationTests` per i read endpoint `core-hr` delle leave requests.
 
 ### TASK-078 - UI disciplinary governance
 
@@ -8630,6 +8656,8 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.64 | 2026-05-24 | Chiuso `TASK-077.5 - QA Home dashboard` con re-test post `TASK-077.6`: blocker privacy RBAC verificato come risolto, regressioni backend/frontend rieseguite (`.\mvnw.cmd test`, `npm.cmd run build`, `npm.cmd test -- --watch=false`) con esito positivo. |
+| 3.63 | 2026-05-24 | Completato `TASK-077.6 - Fix backend RBAC admin leave requests privacy`: `SecurityConfig` ora richiede permessi combinati `LEAVE_REQUEST` + `EMPLOYEE` per `/api/admin/leave-requests/**` e per i read endpoint admin collegati `/api/core-hr/leave-requests*`, chiudendo il varco privacy emerso in QA; test backend mirati e suite completa Maven eseguiti con esito positivo. |
 | 3.62 | 2026-05-24 | Hardening backend completato su `TASK-077.4.x`: il bootstrap dev/QA self-service non assegna piu `TENANT.MASTER_DATA.READ`, i test backend verificano che il ruolo system `EMPLOYEE_SELF_SERVICE` mantiene solo `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE` e non riceve privilegi `TENANT.EMPLOYEE.READ` o `TENANT.MASTER_DATA.READ`. |
 | 3.61 | 2026-05-24 | Completato il follow-up frontend di `TASK-077.4.x`: separata la visibility UX tra self-service e admin LeaveRequest con i moduli virtuali `my-leave-requests` e `leave-request-administration`, preservato il lookup self-service `/api/my/leave-requests/types`, test/build frontend verdi e nessuna modifica al modello RBAC backend. |
 | 3.60 | 2026-05-24 | Completato `TASK-077.4.x - Fix Employee Home permissions bootstrap`: aggiunta migration Flyway idempotente `V61` per il ruolo system tenant-scoped `EMPLOYEE_SELF_SERVICE` con permessi minimi `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE`, senza nuovo permesso dashboard e senza privilegi `TENANT.EMPLOYEE.READ`; aggiunti test backend di verifica seed/permessi. |

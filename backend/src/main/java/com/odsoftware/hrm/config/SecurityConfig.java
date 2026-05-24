@@ -240,11 +240,19 @@ public class SecurityConfig {
 										"PLATFORM.EMPLOYEE.MANAGE"
 								}))
 						.requestMatchers(HttpMethod.GET, "/api/admin/leave-requests/**")
-						.access(hasAnyAuthority(
-								"TENANT.LEAVE_REQUEST.READ",
-								"TENANT.LEAVE_REQUEST.MANAGE",
-								"PLATFORM.LEAVE_REQUEST.READ",
-								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.access(hasAnyAuthorityInEachGroup(
+								new String[] {
+										"TENANT.LEAVE_REQUEST.READ",
+										"TENANT.LEAVE_REQUEST.MANAGE",
+										"PLATFORM.LEAVE_REQUEST.READ",
+										"PLATFORM.LEAVE_REQUEST.MANAGE"
+								},
+								new String[] {
+										"TENANT.EMPLOYEE.READ",
+										"TENANT.EMPLOYEE.MANAGE",
+										"PLATFORM.EMPLOYEE.READ",
+										"PLATFORM.EMPLOYEE.MANAGE"
+								}))
 						.requestMatchers(
 								HttpMethod.GET,
 								"/api/admin/documents",
@@ -288,29 +296,61 @@ public class SecurityConfig {
 								HttpMethod.POST,
 								"/api/admin/leave-requests/*/approve",
 								"/api/admin/leave-requests/*/reject")
-						.access(hasAnyAuthority(
-								"TENANT.LEAVE_REQUEST.UPDATE",
-								"TENANT.LEAVE_REQUEST.MANAGE",
-								"PLATFORM.LEAVE_REQUEST.UPDATE",
-								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.access(hasAnyAuthorityInEachGroup(
+								new String[] {
+										"TENANT.LEAVE_REQUEST.UPDATE",
+										"TENANT.LEAVE_REQUEST.MANAGE",
+										"PLATFORM.LEAVE_REQUEST.UPDATE",
+										"PLATFORM.LEAVE_REQUEST.MANAGE"
+								},
+								new String[] {
+										"TENANT.EMPLOYEE.READ",
+										"TENANT.EMPLOYEE.MANAGE",
+										"PLATFORM.EMPLOYEE.READ",
+										"PLATFORM.EMPLOYEE.MANAGE"
+								}))
 						.requestMatchers(HttpMethod.POST, "/api/admin/leave-requests/**")
-						.access(hasAnyAuthority(
-								"TENANT.LEAVE_REQUEST.CREATE",
-								"TENANT.LEAVE_REQUEST.MANAGE",
-								"PLATFORM.LEAVE_REQUEST.CREATE",
-								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.access(hasAnyAuthorityInEachGroup(
+								new String[] {
+										"TENANT.LEAVE_REQUEST.CREATE",
+										"TENANT.LEAVE_REQUEST.MANAGE",
+										"PLATFORM.LEAVE_REQUEST.CREATE",
+										"PLATFORM.LEAVE_REQUEST.MANAGE"
+								},
+								new String[] {
+										"TENANT.EMPLOYEE.READ",
+										"TENANT.EMPLOYEE.MANAGE",
+										"PLATFORM.EMPLOYEE.READ",
+										"PLATFORM.EMPLOYEE.MANAGE"
+								}))
 						.requestMatchers(HttpMethod.PUT, "/api/admin/leave-requests/**")
-						.access(hasAnyAuthority(
-								"TENANT.LEAVE_REQUEST.UPDATE",
-								"TENANT.LEAVE_REQUEST.MANAGE",
-								"PLATFORM.LEAVE_REQUEST.UPDATE",
-								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.access(hasAnyAuthorityInEachGroup(
+								new String[] {
+										"TENANT.LEAVE_REQUEST.UPDATE",
+										"TENANT.LEAVE_REQUEST.MANAGE",
+										"PLATFORM.LEAVE_REQUEST.UPDATE",
+										"PLATFORM.LEAVE_REQUEST.MANAGE"
+								},
+								new String[] {
+										"TENANT.EMPLOYEE.READ",
+										"TENANT.EMPLOYEE.MANAGE",
+										"PLATFORM.EMPLOYEE.READ",
+										"PLATFORM.EMPLOYEE.MANAGE"
+								}))
 						.requestMatchers(HttpMethod.DELETE, "/api/admin/leave-requests/**")
-						.access(hasAnyAuthority(
-								"TENANT.LEAVE_REQUEST.DELETE",
-								"TENANT.LEAVE_REQUEST.MANAGE",
-								"PLATFORM.LEAVE_REQUEST.DELETE",
-								"PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.access(hasAnyAuthorityInEachGroup(
+								new String[] {
+										"TENANT.LEAVE_REQUEST.DELETE",
+										"TENANT.LEAVE_REQUEST.MANAGE",
+										"PLATFORM.LEAVE_REQUEST.DELETE",
+										"PLATFORM.LEAVE_REQUEST.MANAGE"
+								},
+								new String[] {
+										"TENANT.EMPLOYEE.READ",
+										"TENANT.EMPLOYEE.MANAGE",
+										"PLATFORM.EMPLOYEE.READ",
+										"PLATFORM.EMPLOYEE.MANAGE"
+								}))
 						.requestMatchers(HttpMethod.GET, "/api/my/leave-requests", "/api/my/leave-requests/*")
 						.access(hasAnyAuthority(
 								"TENANT.LEAVE_REQUEST.READ",
@@ -486,7 +526,19 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/core-hr/payroll-documents", "/api/core-hr/payroll-documents/*")
 						.access(hasAnyAuthority("TENANT.PAYROLL_DOCUMENT.READ", "TENANT.PAYROLL_DOCUMENT.MANAGE", "PLATFORM.PAYROLL_DOCUMENT.READ", "PLATFORM.PAYROLL_DOCUMENT.MANAGE"))
 						.requestMatchers(HttpMethod.GET, "/api/core-hr/leave-requests", "/api/core-hr/leave-requests/*")
-						.access(hasAnyAuthority("TENANT.LEAVE_REQUEST.READ", "TENANT.LEAVE_REQUEST.MANAGE", "PLATFORM.LEAVE_REQUEST.READ", "PLATFORM.LEAVE_REQUEST.MANAGE"))
+						.access(hasAnyAuthorityInEachGroup(
+								new String[] {
+										"TENANT.LEAVE_REQUEST.READ",
+										"TENANT.LEAVE_REQUEST.MANAGE",
+										"PLATFORM.LEAVE_REQUEST.READ",
+										"PLATFORM.LEAVE_REQUEST.MANAGE"
+								},
+								new String[] {
+										"TENANT.EMPLOYEE.READ",
+										"TENANT.EMPLOYEE.MANAGE",
+										"PLATFORM.EMPLOYEE.READ",
+										"PLATFORM.EMPLOYEE.MANAGE"
+								}))
 						.requestMatchers(HttpMethod.GET, "/api/core-hr/calendars/non-working-days")
 						.access(hasAnyAuthority("TENANT.LEAVE_REQUEST.READ", "TENANT.LEAVE_REQUEST.MANAGE", "PLATFORM.LEAVE_REQUEST.READ", "PLATFORM.LEAVE_REQUEST.MANAGE"))
 						.requestMatchers("/api/core-hr/holiday-calendars/**", "/api/core-hr/audit-logs/**", "/api/core-hr/employee-disciplinary-actions/**", "/api/foundation/**")

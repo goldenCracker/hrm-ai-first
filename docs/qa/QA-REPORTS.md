@@ -4045,6 +4045,31 @@ Nota operativa:
 - Stato finale: PASS WITH NOTES
 
 
+### TASK-077.5 - QA Home dashboard (re-test post TASK-077.6)
+
+- Data: 2026-05-24
+- Branch: `task-077-6-fix-admin-leave-rbac-privacy`
+- Task: `TASK-077.5 - QA Home dashboard` (re-test dopo fix RBAC/privacy backend)
+- Agente/Modello usato:
+  - Modello consigliato dal prompt: GPT-5.3 Codex
+  - QA/regressione: Codex nel contesto corrente
+- Comandi eseguiti:
+  - `cd backend && .\mvnw.cmd test` -> OK, `BUILD SUCCESS`
+  - `cd frontend && npm.cmd run build` -> KO iniziale per dipendenze mancanti nel worktree
+  - `cd frontend && npm.cmd install` -> OK
+  - `cd frontend && npm.cmd run build` -> OK (warning noti preesistenti)
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK (`82` file test passed, `688` test passed)
+- Verifiche QA:
+  - blocker privacy chiuso: endpoint `/api/admin/leave-requests/**` non piu accessibili con soli permessi `LEAVE_REQUEST.*`; richiesto anche `EMPLOYEE.READ/MANAGE`
+  - hardening confermato anche su `/api/core-hr/leave-requests` e `/api/core-hr/leave-requests/{id}`
+  - flussi autorizzati admin restano funzionanti con permessi combinati
+  - self-service (`/api/my/leave-requests/**`) resta operativo senza regressioni
+  - nessuna regressione emersa su Home/login/sidebar nei test frontend/backend eseguiti
+- Limiti/note:
+  - warning build frontend su budget bundle e dependency CommonJS `qrcode` restano preesistenti e non bloccanti
+  - in ambiente Maven resta il rumore noto `'D' n’est pas reconnu...` non bloccante (run con `BUILD SUCCESS`)
+- Stato finale: PASS
+
 
 ### TASK-064.9 - CompanyProfile phone persistence normalization + compatibility bridge
 
@@ -4294,5 +4319,61 @@ Nota operativa:
   - durante Maven compare ancora il rumore ambiente `'D' n’est pas reconnu...` e l avviso Mockito dynamic agent; i run terminano comunque con `BUILD SUCCESS`
   - il build Angular mantiene warning preesistenti di bundle budget e `qrcode` CommonJS
 - Stato finale: PASS WITH NOTES
+
+### TASK-077.5 - QA Home dashboard
+
+- Data: 2026-05-24
+- Branch: `task-077-5-qa-home-dashboard`
+- Task: `TASK-077.5 - QA Home dashboard`
+- Agente/Modello usato:
+  - Modello consigliato dal prompt: GPT-5.3 Codex
+  - QA/regressione: Codex nel contesto corrente
+- Aree/file verificati:
+  - frontend: `app.routes.ts`, `layout/sidebar/app-sidebar.component.ts`, `features/home/home.component.ts/.html`, `core/authorization/permission-summary.service.ts`
+  - backend: `SecurityConfig.java`, `HomeDashboardController.java`, `HomeDashboardService.java`, `LeaveRequestSelfServiceController.java`
+  - test: `HomeDashboardControllerTests`, `home.component.spec.ts`, `app-sidebar.component.spec.ts`, `permission-summary.service.spec.ts`
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch corretto
+  - `cd backend && .\mvnw.cmd test` -> OK, `BUILD SUCCESS`
+  - `cd frontend && npm.cmd run build` -> OK (warning budget/CommonJS preesistenti)
+  - `cd frontend && npm.cmd test -- --browsers=ChromeHeadless --watch=false` -> KO (runner Vitest non supporta opzione `--browsers`)
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `82` file test passed, `688` test passed
+- Esito verifiche QA:
+  - separazione frontend self-service/admin confermata:
+    - `/my/leave-requests*` governato da `my-leave-requests`
+    - `/admin/leave-requests*` e overview governati da `leave-request-administration` (composito `LEAVE_REQUEST && EMPLOYEE`)
+  - Home Employee/Admin coerente lato frontend con i moduli virtuali introdotti
+  - lookup self-service tipi richiesta confermato su `/api/my/leave-requests/types`
+- Findings:
+  - `BLOCKER` - backend RBAC non allineato alla separazione frontend: gli endpoint `/api/admin/leave-requests/**` in `SecurityConfig` richiedono solo permessi `LEAVE_REQUEST` e non anche `EMPLOYEE.READ/MANAGE`; un utente self-service con `TENANT.LEAVE_REQUEST.READ` puo tentare accesso alle API admin leave (rischio privacy/esposizione dati assenze di altri employee). Riferimento: `backend/src/main/java/com/odsoftware/hrm/config/SecurityConfig.java` (matcher admin leave GET/POST/PUT/DELETE).
+  - `NOTE` - warning build frontend su budget bundle e dependency CommonJS `qrcode` restano preesistenti e non bloccanti per TASK-077.5.
+- Raccomandazione minima:
+  - introdurre follow-up backend dedicato per rendere gli endpoint `/api/admin/leave-requests/**` coerenti con la policy UI/admin (`LEAVE_REQUEST` + `EMPLOYEE`), con test di sicurezza negativi per caller self-service.
+- Stato finale: FAIL
+
+### QA Ad-hoc - My Leave Request type switch (ferie/permessi)
+
+- Data: 2026-05-24
+- Branch: `task-077-5-qa-home-dashboard`
+- Task: verifica su `/my/leave-requests/new` del cambio tipo richiesta `ferie` (giornata) <-> `permessi` (ore)
+- Agente/Modello usato:
+  - Modello consigliato da governance: `5.3 Codex` (prima scelta), alternative `5.3 Spark` / `5.4`
+  - Esecuzione: Codex nel contesto corrente
+- Aree/file verificati:
+  - `frontend/src/app/features/my-leave-requests/my-leave-request-form.component.ts`
+  - `frontend/src/app/features/my-leave-requests/my-leave-request-form.component.html`
+  - `frontend/src/app/features/my-leave-requests/my-leave-request-form.component.spec.ts`
+- Comandi eseguiti:
+  - `cd frontend && npm.cmd test -- --watch=false --include src/app/features/my-leave-requests/my-leave-request-form.component.spec.ts`
+  - `cd frontend && npm.cmd run build`
+- Regressioni trovate:
+  - `MAJOR` (individuato e corretto): `durationMode` definito con `computed()` su `FormControl.value` (non signal), con cache che poteva impedire l'aggiornamento UI al cambio tipo `ferie` -> `permessi` e viceversa.
+- Fix applicato:
+  - patch minima in `my-leave-request-form.component.ts`: `durationMode` convertito da `computed` a metodo ricalcolato ad ogni accesso.
+  - aggiunto test unitario dedicato che verifica il passaggio `FULL_DAY` <-> `HOURLY` con aggiornamento campi giorno/ore.
+- Esito comandi:
+  - test mirato: `PASS` (`12 passed`)
+  - build frontend: `PASS` con warning noti/preesistenti su budget e `qrcode` CommonJS
+- Stato finale: PASS
 
 

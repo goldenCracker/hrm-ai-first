@@ -224,9 +224,33 @@ class LeaveRequestAdministrationControllerTests {
 				true);
 		LeaveRequest leaveRequest = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
 
-		mockMvc.perform(get("/api/core-hr/leave-requests").with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
+		mockMvc.perform(get("/api/core-hr/leave-requests").with(leaveRequestTenantCaller(
+						"TENANT.LEAVE_REQUEST.READ",
+						"TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[?(@.id=='" + leaveRequest.getId() + "')].requestedAt").isNotEmpty());
+	}
+
+	@Test
+	@WithMockUser
+	void coreHrLeaveRequestsEndpointRejectsCallerWithoutEmployeeReadPermission() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK06811_EMPLOYEE_2",
+				"List",
+				"Privacy",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK06811_LIST_TYPE_2",
+				"Task 068.11 List Privacy",
+				true);
+		saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
+
+		mockMvc.perform(get("/api/core-hr/leave-requests").with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"));
 	}
 
 	@Test
@@ -1350,7 +1374,20 @@ class LeaveRequestAdministrationControllerTests {
 
 		mockMvc.perform(get("/api/admin/leave-requests/{leaveRequestId}", leaveRequest.getId())
 						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"));
+
+		mockMvc.perform(get("/api/admin/leave-requests/{leaveRequestId}", leaveRequest.getId())
+						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ", "TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isOk());
+
+		mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
+						FOUNDATION_TENANT_ID,
+						employee.getId(),
+						leaveRequestType.getId(),
+						null))
+						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.CREATE")))
+				.andExpect(status().isForbidden());
 
 		mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
 						FOUNDATION_TENANT_ID,
@@ -1368,11 +1405,20 @@ class LeaveRequestAdministrationControllerTests {
 		LeaveRequest submittedForUpdate = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
 		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/approve", submittedForUpdate.getId())
 						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.UPDATE")))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/approve", submittedForUpdate.getId())
+						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.UPDATE", "TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("APPROVED"));
 
 		mockMvc.perform(delete("/api/admin/leave-requests/{leaveRequestId}", leaveRequest.getId())
 						.with(leaveRequestPlatformCaller("PLATFORM.LEAVE_REQUEST.DELETE")))
+				.andExpect(status().isForbidden());
+
+		LeaveRequest deleteCandidate = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.DRAFT);
+		mockMvc.perform(delete("/api/admin/leave-requests/{leaveRequestId}", deleteCandidate.getId())
+						.with(leaveRequestPlatformCaller("PLATFORM.LEAVE_REQUEST.DELETE", "PLATFORM.EMPLOYEE.READ")))
 				.andExpect(status().isNoContent());
 
 		LeaveRequest submittedForManage = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
@@ -1380,6 +1426,13 @@ class LeaveRequestAdministrationControllerTests {
 						"/api/admin/leave-requests/" + submittedForManage.getId() + "/reject",
 						rejectRequest("Managed rejection"))
 						.with(leaveRequestPlatformCaller("PLATFORM.LEAVE_REQUEST.MANAGE")))
+				.andExpect(status().isForbidden());
+
+		LeaveRequest submittedForManagedReject = saveLeaveRequest(employee, leaveRequestType, LeaveRequestStatus.SUBMITTED);
+		mockMvc.perform(postJson(
+						"/api/admin/leave-requests/" + submittedForManagedReject.getId() + "/reject",
+						rejectRequest("Managed rejection"))
+						.with(leaveRequestPlatformCaller("PLATFORM.LEAVE_REQUEST.MANAGE", "PLATFORM.EMPLOYEE.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("REJECTED"));
 	}
@@ -1401,13 +1454,15 @@ class LeaveRequestAdministrationControllerTests {
 		UserAccount userAccount = saveTenantAdminUser(
 				"task0683.leave.create@example.com",
 				VALID_PASSWORD,
-				"TENANT.LEAVE_REQUEST.CREATE");
+				"TENANT.LEAVE_REQUEST.CREATE",
+				"TENANT.EMPLOYEE.READ");
 		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(get("/api/auth/me")
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.authorities[?(@=='TENANT.LEAVE_REQUEST.CREATE')]").exists());
+				.andExpect(jsonPath("$.authorities[?(@=='TENANT.LEAVE_REQUEST.CREATE')]").exists())
+				.andExpect(jsonPath("$.authorities[?(@=='TENANT.EMPLOYEE.READ')]").exists());
 
 		mockMvc.perform(postJson("/api/admin/leave-requests", createRequest(
 						FOUNDATION_TENANT_ID,
@@ -1467,7 +1522,8 @@ class LeaveRequestAdministrationControllerTests {
 		UserAccount userAccount = saveTenantAdminUser(
 				"task0688.leave.update@example.com",
 				VALID_PASSWORD,
-				"TENANT.LEAVE_REQUEST.UPDATE");
+				"TENANT.LEAVE_REQUEST.UPDATE",
+				"TENANT.EMPLOYEE.READ");
 		String accessToken = issueToken(userAccount);
 
 		mockMvc.perform(post("/api/admin/leave-requests/{leaveRequestId}/approve", leaveRequest.getId())
@@ -1844,7 +1900,8 @@ class LeaveRequestAdministrationControllerTests {
 						"TENANT.LEAVE_REQUEST.READ",
 						"TENANT.LEAVE_REQUEST.CREATE",
 						"TENANT.LEAVE_REQUEST.UPDATE",
-						"TENANT.LEAVE_REQUEST.DELETE"
+						"TENANT.LEAVE_REQUEST.DELETE",
+						"TENANT.EMPLOYEE.READ"
 				}
 				: authorities;
 		var grantedAuthorities = Stream.concat(
@@ -1867,7 +1924,8 @@ class LeaveRequestAdministrationControllerTests {
 						"PLATFORM.LEAVE_REQUEST.READ",
 						"PLATFORM.LEAVE_REQUEST.CREATE",
 						"PLATFORM.LEAVE_REQUEST.UPDATE",
-						"PLATFORM.LEAVE_REQUEST.DELETE"
+						"PLATFORM.LEAVE_REQUEST.DELETE",
+						"PLATFORM.EMPLOYEE.READ"
 				}
 				: authorities;
 		var grantedAuthorities = Stream.concat(

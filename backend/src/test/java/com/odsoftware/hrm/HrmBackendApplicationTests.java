@@ -1443,10 +1443,12 @@ class HrmBackendApplicationTests {
 				.andExpect(jsonPath("$.storagePath").doesNotExist())
 				.andExpect(jsonPath("$.checksum").doesNotExist());
 
-		mockMvc.perform(get("/api/core-hr/leave-requests"))
+		mockMvc.perform(get("/api/core-hr/leave-requests")
+						.with(coreHrTenantCaller("TENANT.LEAVE_REQUEST.READ", "TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$").isArray());
-		mockMvc.perform(get("/api/core-hr/leave-requests/{id}", leaveRequest.getId()))
+		mockMvc.perform(get("/api/core-hr/leave-requests/{id}", leaveRequest.getId())
+						.with(coreHrTenantCaller("TENANT.LEAVE_REQUEST.READ", "TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.employee.code").value("EMP-CORE-HR-API"))
 				.andExpect(jsonPath("$.durationMode").value("FULL_DAY"))

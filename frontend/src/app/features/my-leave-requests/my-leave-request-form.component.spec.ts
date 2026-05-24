@@ -221,6 +221,61 @@ describe('MyLeaveRequestFormComponent', () => {
     expect(dateFields.map((field) => field.componentInstance.mode)).toEqual(['date', 'date']);
   });
 
+  it('switches between full-day and hourly request types updating visible fields and values', async () => {
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance as any;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.form.controls.startDate.setValue('2026-06-10');
+    component.form.controls.endDate.setValue('2026-06-12');
+    component.rememberLeaveRequestType({
+      id: 'type-days',
+      code: 'FER',
+      name: 'Ferie',
+      metadata: { unitType: 'DAYS' }
+    });
+    fixture.detectChanges();
+
+    expect(component.durationMode()).toBe('FULL_DAY');
+    expect(fixture.debugElement.queryAll(By.directive(AppDateTimeFieldComponent))).toHaveLength(2);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('input[type="time"]')).toHaveLength(0);
+
+    component.form.controls.startTime.setValue('09:00');
+    component.form.controls.endTime.setValue('11:00');
+    component.form.controls.halfDayPeriod.setValue('AM');
+    component.rememberLeaveRequestType({
+      id: 'type-hours',
+      code: 'PER',
+      name: 'Permessi',
+      metadata: { unitType: 'HOURS' }
+    });
+    fixture.detectChanges();
+
+    expect(component.durationMode()).toBe('HOURLY');
+    expect(component.form.controls.endDate.value).toBe('2026-06-10');
+    expect(component.form.controls.halfDayPeriod.value).toBe('');
+    expect(fixture.debugElement.queryAll(By.directive(AppDateTimeFieldComponent))).toHaveLength(1);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('input[type="time"]')).toHaveLength(2);
+
+    component.rememberLeaveRequestType({
+      id: 'type-days',
+      code: 'FER',
+      name: 'Ferie',
+      metadata: { unitType: 'DAYS' }
+    });
+    fixture.detectChanges();
+
+    expect(component.durationMode()).toBe('FULL_DAY');
+    expect(component.form.controls.startTime.value).toBe('');
+    expect(component.form.controls.endTime.value).toBe('');
+    expect(fixture.debugElement.queryAll(By.directive(AppDateTimeFieldComponent))).toHaveLength(2);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('input[type="time"]')).toHaveLength(0);
+  });
+
   it('creates a real draft through the self-service API', () => {
     const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
     const router = TestBed.inject(Router);
