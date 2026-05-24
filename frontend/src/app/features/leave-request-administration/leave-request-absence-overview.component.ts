@@ -306,7 +306,9 @@ export class LeaveRequestAbsenceOverviewComponent {
       .pipe(
         take(1),
         switchMap((user) => {
-          this.modulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'leave-requests'));
+          this.modulePermissions.set(
+            this.permissionSummaryService.summaryForModule(user, 'leave-request-administration')
+          );
 
           return forkJoin({
             leaveRequests: this.leaveRequestAdministrationService.findLeaveRequests(),

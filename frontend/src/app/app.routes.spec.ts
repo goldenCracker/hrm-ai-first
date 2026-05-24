@@ -90,32 +90,32 @@ describe('app routes', () => {
     const leaveRequestsDetailRoute = findRoute(adminChildren, 'leave-requests/:id');
 
     expect(leaveRequestsRoute?.data).toEqual({
-      permissionModule: 'leave-requests',
+      permissionModule: 'leave-request-administration',
       requiredAction: 'view'
     });
     expect(leaveRequestsOverviewRoute?.component).toBe(LeaveRequestAbsenceOverviewComponent);
     expect(leaveRequestsOverviewRoute?.data).toEqual({
-      permissionModule: 'leave-requests',
+      permissionModule: 'leave-request-administration',
       requiredAction: 'view'
     });
     expect(leaveRequestsCreateRoute?.data).toEqual({
-      permissionModule: 'leave-requests',
+      permissionModule: 'leave-request-administration',
       requiredAction: 'create',
       formMode: 'create'
     });
     expect(leaveRequestsEditRoute?.data).toEqual({
-      permissionModule: 'leave-requests',
+      permissionModule: 'leave-request-administration',
       requiredAction: 'update',
       formMode: 'edit'
     });
     expect(leaveRequestsDetailRoute?.component).toBe(LeaveRequestAdministrationDetailComponent);
     expect(leaveRequestsDetailRoute?.data).toEqual({
-      permissionModule: 'leave-requests',
+      permissionModule: 'leave-request-administration',
       requiredAction: 'view'
     });
   });
 
-  it('registers self-service leave request routes with leave request permissions', () => {
+  it('registers self-service leave request routes with self-service leave request permissions', () => {
     const rootChildren = findChildren(routes, '');
     const accessDeniedRoute = findRoute(rootChildren, 'access-denied');
     const myChildren = findChildren(rootChildren, 'my');
@@ -128,15 +128,15 @@ describe('app routes', () => {
     expect(accessDeniedRoute?.component).toBe(AccessDeniedComponent);
     expect(securityRoute?.data).toBeUndefined();
     expect(leaveRequestsRoute?.data).toEqual({
-      permissionModule: 'leave-requests',
+      permissionModule: 'my-leave-requests',
       requiredAction: 'view'
     });
     expect(leaveRequestsCreateRoute?.data).toEqual({
-      permissionModule: 'leave-requests',
+      permissionModule: 'my-leave-requests',
       requiredAction: 'create'
     });
     expect(leaveRequestsEditRoute?.data).toEqual({
-      permissionModule: 'leave-requests',
+      permissionModule: 'my-leave-requests',
       requiredAction: 'update',
       formMode: 'edit'
     });

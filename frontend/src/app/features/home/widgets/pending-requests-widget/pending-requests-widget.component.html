@@ -1,0 +1,51 @@
+<app-dashboard-card
+  headingId="home-admin-pending-title"
+  icon="ki-filled ki-notepad"
+  [title]="title"
+  [subtitle]="subtitle">
+  <div card-actions>
+    <app-button
+      variant="outline"
+      size="sm"
+      icon="ki-filled ki-eye"
+      [label]="openListLabel"
+      (pressed)="openList.emit()" />
+  </div>
+
+  @if (loading) {
+    <app-dashboard-skeleton [label]="loadingLabel" [rows]="4" />
+  } @else if (error) {
+    <app-dashboard-empty-state
+      tone="error"
+      icon="ki-filled ki-cross"
+      [title]="errorTitle"
+      [description]="errorDescription" />
+  } @else if (!pendingRequests || pendingRequests.items.length === 0) {
+    <app-dashboard-empty-state
+      icon="ki-filled ki-check-circle"
+      [title]="emptyTitle"
+      [description]="emptyDescription" />
+  } @else {
+    <ul class="pending-requests-widget__list">
+      @for (item of pendingRequests.items; track trackItem($index, item)) {
+        <li class="pending-requests-widget__item">
+          <div class="pending-requests-widget__main">
+            <strong>{{ item.employeeDisplayName }}</strong>
+            <span>{{ item.leaveRequestTypeName }} · {{ periodLabel(item) }}</span>
+            @if (item.departmentName) {
+              <span>{{ item.departmentName }}</span>
+            }
+          </div>
+          <div class="pending-requests-widget__side">
+            <app-status-badge [label]="statusLabel(item)" [tone]="statusTone(item)" size="sm" />
+            @if (item.urgent) {
+              <span class="pending-requests-widget__flag">{{ urgentLabel }}</span>
+            } @else if (item.imminent) {
+              <span class="pending-requests-widget__flag">{{ imminentLabel }}</span>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</app-dashboard-card>

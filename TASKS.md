@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.55
+Versione: 3.62
 Ultimo aggiornamento: 2026-05-24
 Stato: In avanzamento
 
@@ -8434,7 +8434,7 @@ Note:
 
 #### TASK-077.4 - Frontend Home dashboard
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / UX / i18n / Test
 
@@ -8447,6 +8447,36 @@ Scope:
 - componenti shared dove opportuno;
 - i18n `it/fr/en`;
 - build/test frontend.
+
+Note:
+- Home Angular integrata con API reali `/api/home/employee/*` e `/api/home/admin/*`;
+- widget Admin renderizzati solo con permessi frontend combinati `leave-requests.canView` + `employees.canView`;
+- vista Employee limitata ai dati personali restituiti dagli endpoint employee, senza campi employee admin (`employeeDisplayName`, `employeeId`, `departmentName`);
+- nessun saldo/residuo/budget ferie o calcolo ferie lato frontend;
+- test frontend e build eseguiti con esito positivo.
+
+#### TASK-077.4.1 - Fix Employee Home permissions bootstrap
+
+Stato: DONE
+
+Tipo: Backend / RBAC / Flyway / Test
+
+Obiettivo:
+Garantire un bootstrap minimo e stabile del ruolo self-service employee per evitare Home personale non visibile in assenza di permessi LeaveRequest.
+
+Scope:
+- introdurre migration Flyway idempotente per ruolo system tenant-scoped `EMPLOYEE_SELF_SERVICE`;
+- assegnare al ruolo i permessi minimi `TENANT.LEAVE_REQUEST.READ`, `TENANT.LEAVE_REQUEST.CREATE`, `TENANT.LEAVE_REQUEST.UPDATE`;
+- evitare `TENANT.LEAVE_REQUEST.DELETE` e `TENANT.EMPLOYEE.READ`;
+- mantenere invariato il modello RBAC e non introdurre permessi `HOME`/`DASHBOARD`;
+- aggiungere test backend di verifica seed ruolo/permessi.
+
+Note:
+- introdotta migration `V61__seed_employee_self_service_role.sql` con upsert idempotente del ruolo e assignment idempotente dei tre permessi LeaveRequest minimi;
+- confermato che la Home Employee continua a dipendere dal modulo `leave-requests` e non da un permesso dashboard dedicato;
+- follow-up frontend-only completato: visibilita separata tra self-service e admin tramite moduli frontend virtuali `my-leave-requests` e `leave-request-administration`, senza nuovi permission code backend;
+- bootstrap dev/QA riallineato al contratto minimo self-service: nessuna assegnazione di `TENANT.MASTER_DATA.READ` per il lookup `Tipo richiesta`, che resta servito da `/api/my/leave-requests/types`;
+- nessuna assegnazione automatica del ruolo a tutti gli utenti employee: l associazione utente-ruolo resta un azione amministrativa esplicita in `Governance > Sicurezza > Utenti`.
 
 #### TASK-077.5 - QA Home dashboard
 
@@ -8600,6 +8630,10 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.62 | 2026-05-24 | Hardening backend completato su `TASK-077.4.x`: il bootstrap dev/QA self-service non assegna piu `TENANT.MASTER_DATA.READ`, i test backend verificano che il ruolo system `EMPLOYEE_SELF_SERVICE` mantiene solo `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE` e non riceve privilegi `TENANT.EMPLOYEE.READ` o `TENANT.MASTER_DATA.READ`. |
+| 3.61 | 2026-05-24 | Completato il follow-up frontend di `TASK-077.4.x`: separata la visibility UX tra self-service e admin LeaveRequest con i moduli virtuali `my-leave-requests` e `leave-request-administration`, preservato il lookup self-service `/api/my/leave-requests/types`, test/build frontend verdi e nessuna modifica al modello RBAC backend. |
+| 3.60 | 2026-05-24 | Completato `TASK-077.4.x - Fix Employee Home permissions bootstrap`: aggiunta migration Flyway idempotente `V61` per il ruolo system tenant-scoped `EMPLOYEE_SELF_SERVICE` con permessi minimi `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE`, senza nuovo permesso dashboard e senza privilegi `TENANT.EMPLOYEE.READ`; aggiunti test backend di verifica seed/permessi. |
+| 3.59 | 2026-05-24 | Completato `TASK-077.4 - Frontend Home dashboard`: implementata Home Angular con modelli/service `/api/home/*`, componenti feature-local, widget Employee/Admin, RBAC frontend combinato su permessi `leave-requests` + `employees`, privacy Employee senza dati di altri dipendenti, i18n `it/fr/en` e test/build frontend verdi. |
 | 3.58 | 2026-05-24 | Completato `TASK-077.3 - Backend API Home dashboard`: introdotti endpoint `/api/home/employee/*` e `/api/home/admin/*` con DTO espliciti, service dedicato, query LeaveRequest tenant-safe, RBAC admin composto su permessi `LEAVE_REQUEST` + `EMPLOYEE`, privacy Employee solo personale, nessun saldo/residuo/budget ferie e test backend mirati. |
 | 3.57 | 2026-05-24 | Chiarito `TASK-077.2` come analisi tecnica frontend dei componenti Home dashboard e creato il documento `docs/analysis/TASK-077-home-dashboard-frontend-technical-design.md`, mantenendo fuori scope backend/API/security e il widget residuo ferie/budget ferie. |
 | 3.56 | 2026-05-24 | Inserito `TASK-077 - Home dashboard employee e tenant` con subtasks `TASK-077.1`..`TASK-077.5` (design approval -> analisi -> backend -> frontend -> QA) e rinumerati i task top-level successivi da `TASK-077`..`TASK-086` a `TASK-078`..`TASK-087` in coerenza con roadmap/backlog, senza modifiche runtime. |

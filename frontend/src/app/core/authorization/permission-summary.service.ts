@@ -27,6 +27,18 @@ const BACKEND_TO_FRONTEND_ACTION_MAP: Record<Exclude<PermissionCodeAction, 'MANA
 })
 export class PermissionSummaryService {
   summaryForModule(user: AuthenticatedUser | null | undefined, moduleId: PermissionModuleId): ModulePermissionSummary {
+    if (moduleId === 'leave-request-administration') {
+      return this.leaveRequestAdministrationSummary(user);
+    }
+
+    if (moduleId === 'my-leave-requests') {
+      return this.leaveRequestSummary(user);
+    }
+
+    if (moduleId === 'leave-requests') {
+      return this.leaveRequestSummary(user);
+    }
+
     const resource = MODULE_PERMISSION_RESOURCE_MAP[moduleId];
     if (!resource) {
       return FROZEN_MODULE_PERMISSION_SUMMARY;
@@ -53,6 +65,30 @@ export class PermissionSummaryService {
       }
 
       actions.add(BACKEND_TO_FRONTEND_ACTION_MAP[parsedCode.action]);
+    }
+
+    return this.createSummary(actions);
+  }
+
+  private leaveRequestAdministrationSummary(user: AuthenticatedUser | null | undefined): ModulePermissionSummary {
+    const leaveRequestSummary = this.leaveRequestSummary(user);
+    const employeeSummary = this.summaryForModule(user, 'employees');
+    const actions = new Set<PermissionAction>();
+
+    if (leaveRequestSummary.canView && employeeSummary.canView) {
+      actions.add('view');
+    }
+
+    if (leaveRequestSummary.canCreate && employeeSummary.canView) {
+      actions.add('create');
+    }
+
+    if (leaveRequestSummary.canUpdate && employeeSummary.canView) {
+      actions.add('update');
+    }
+
+    if (leaveRequestSummary.canDelete && employeeSummary.canView) {
+      actions.add('delete');
     }
 
     return this.createSummary(actions);
@@ -103,6 +139,28 @@ export class PermissionSummaryService {
       hasAnyPermission,
       isFrozen: false
     };
+  }
+
+  private leaveRequestSummary(user: AuthenticatedUser | null | undefined): ModulePermissionSummary {
+    const actions = new Set<PermissionAction>();
+    for (const code of this.permissionCodes(user)) {
+      const parsedCode = this.parsePermissionCode(code);
+      if (!parsedCode || parsedCode.resource !== 'LEAVE_REQUEST') {
+        continue;
+      }
+
+      if (parsedCode.action === 'MANAGE') {
+        actions.add('view');
+        actions.add('create');
+        actions.add('update');
+        actions.add('delete');
+        continue;
+      }
+
+      actions.add(BACKEND_TO_FRONTEND_ACTION_MAP[parsedCode.action]);
+    }
+
+    return this.createSummary(actions);
   }
 
   private permissionCodes(user: AuthenticatedUser | null | undefined): readonly string[] {

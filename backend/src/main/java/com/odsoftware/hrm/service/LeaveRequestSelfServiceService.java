@@ -4,6 +4,8 @@ import com.odsoftware.hrm.dto.leaverequestselfservice.LeaveRequestSelfServiceCre
 import com.odsoftware.hrm.dto.leaverequestselfservice.LeaveRequestSelfServiceResponse;
 import com.odsoftware.hrm.dto.leaverequestselfservice.LeaveRequestSelfServiceTypeResponse;
 import com.odsoftware.hrm.dto.leaverequestselfservice.LeaveRequestSelfServiceUpdateRequest;
+import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataResponse;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.leave.LeaveRequest;
 import com.odsoftware.hrm.entity.leave.LeaveRequestStatus;
@@ -17,6 +19,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +53,27 @@ public class LeaveRequestSelfServiceService {
 						context.employee().getId()).stream()
 				.map(this::toResponse)
 				.toList();
+	}
+
+	public MasterDataPageResponse<LeaveRequestTypeMasterDataResponse> findMyLeaveRequestTypes(
+			Integer page,
+			Integer size,
+			String search) {
+		SelfServiceContextService.SelfServiceContext context = selfServiceContextService.requireCurrentEmployeeContext();
+		Specification<LeaveRequestType> tenantSpecification = (root, query, criteriaBuilder) ->
+				criteriaBuilder.equal(root.get("tenantId"), context.tenantId());
+		Specification<LeaveRequestType> specification = MasterDataQuerySupport.and(
+				tenantSpecification,
+				MasterDataQuerySupport.activeSpecification());
+		specification = MasterDataQuerySupport.and(
+				specification,
+				MasterDataQuerySupport.searchSpecification(search, "code", "name", "nameIt", "nameFr", "nameEn"));
+		Pageable pageable = MasterDataQuerySupport.buildPageable(
+				page,
+				size,
+				Sort.by(Sort.Order.asc("code")));
+		Page<LeaveRequestType> typePage = leaveRequestTypeRepository.findAll(specification, pageable);
+		return MasterDataQuerySupport.toPageResponse(typePage, this::toLeaveRequestTypeMasterDataResponse);
 	}
 
 	public LeaveRequestSelfServiceResponse findMyLeaveRequestById(UUID leaveRequestId) {
@@ -246,6 +273,28 @@ public class LeaveRequestSelfServiceService {
 				leaveRequestType.getId(),
 				leaveRequestType.getCode(),
 				leaveRequestType.getName());
+	}
+
+	private LeaveRequestTypeMasterDataResponse toLeaveRequestTypeMasterDataResponse(LeaveRequestType leaveRequestType) {
+		return new LeaveRequestTypeMasterDataResponse(
+				leaveRequestType.getId(),
+				leaveRequestType.getTenantId(),
+				leaveRequestType.getCode(),
+				leaveRequestType.getName(),
+				leaveRequestType.getNameIt(),
+				leaveRequestType.getNameFr(),
+				leaveRequestType.getNameEn(),
+				leaveRequestType.getActive(),
+				leaveRequestType.getCalculationMode(),
+				leaveRequestType.getExcludeHolidays(),
+				leaveRequestType.getExcludeWeeklyNonWorkingDays(),
+				leaveRequestType.getAffectsBalance(),
+				leaveRequestType.getUnitType(),
+				leaveRequestType.getRequiresReason(),
+				leaveRequestType.getRequiresAttachment(),
+				leaveRequestType.getRequiresApproval(),
+				leaveRequestType.getCreatedAt(),
+				leaveRequestType.getUpdatedAt());
 	}
 
 	private String clean(String value) {

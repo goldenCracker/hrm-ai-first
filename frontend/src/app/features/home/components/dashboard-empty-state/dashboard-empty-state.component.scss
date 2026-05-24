@@ -1,0 +1,53 @@
+:host {
+  display: block;
+}
+
+.dashboard-empty-state {
+  align-items: center;
+  background: #fbfdff;
+  border: 1px dashed #d7e2f1;
+  border-radius: 0.85rem;
+  color: #5f739f;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  min-height: 9rem;
+  padding: 1.25rem;
+  text-align: center;
+}
+
+.dashboard-empty-state--error {
+  background: rgb(185 28 28 / 4%);
+  border-color: rgb(185 28 28 / 22%);
+}
+
+.dashboard-empty-state__icon {
+  align-items: center;
+  background: #edf3ff;
+  border-radius: 0.8rem;
+  color: #2f66e8;
+  display: inline-flex;
+  height: 2.5rem;
+  justify-content: center;
+  width: 2.5rem;
+}
+
+.dashboard-empty-state--error .dashboard-empty-state__icon {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.dashboard-empty-state__copy {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.dashboard-empty-state__copy strong {
+  color: #142757;
+}
+
+.dashboard-empty-state__copy p {
+  color: #657794;
+  line-height: 1.5;
+  margin: 0;
+}

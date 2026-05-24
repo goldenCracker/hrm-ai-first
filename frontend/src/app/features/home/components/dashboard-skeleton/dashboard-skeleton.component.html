@@ -1,0 +1,9 @@
+<div class="dashboard-skeleton" role="status" aria-live="polite" [attr.aria-label]="label || null">
+  @if (label) {
+    <span class="dashboard-skeleton__label">{{ label }}</span>
+  }
+  <span class="dashboard-skeleton__line dashboard-skeleton__line--title" aria-hidden="true"></span>
+  @for (row of rowIndexes.slice(0, rows); track row) {
+    <span class="dashboard-skeleton__line" aria-hidden="true"></span>
+  }
+</div>

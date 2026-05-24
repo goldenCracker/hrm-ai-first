@@ -1,0 +1,33 @@
+<ol class="timeline-list">
+  @for (group of groups(); track trackGroup($index, group)) {
+    <li class="timeline-list__group">
+      <h3 class="timeline-list__month">{{ group.label }}</h3>
+      <ol class="timeline-list__items">
+        @for (item of group.items; track trackItem($index, item)) {
+          <li class="timeline-list__item">
+            <div class="timeline-list__date-chip" aria-hidden="true">
+              <span class="timeline-list__date-month">{{ monthAbbr(item.startDate) }}</span>
+              <span class="timeline-list__date-day">{{ dayNumber(item.startDate) }}</span>
+            </div>
+            <div class="timeline-list__track" aria-hidden="true">
+              <span class="timeline-list__dot"></span>
+              <span class="timeline-list__line"></span>
+            </div>
+            <div class="timeline-list__content">
+              <div class="timeline-list__topline">
+                <strong class="timeline-list__title">{{ item.leaveRequestTypeName || item.title }}</strong>
+                <app-status-badge
+                  [label]="statusLabel(item)"
+                  [tone]="statusTone(item)"
+                  size="sm" />
+              </div>
+              <div class="timeline-list__meta">
+                {{ periodLabel(item) }} · {{ durationLabel(item) }}
+              </div>
+            </div>
+          </li>
+        }
+      </ol>
+    </li>
+  }
+</ol>

@@ -51,7 +51,7 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
         id: 'personal-my-leave-requests',
         titleKey: 'nav.myLeaveRequests',
         route: '/my/leave-requests',
-        permissionModule: 'leave-requests'
+        permissionModule: 'my-leave-requests'
       },
       {
         id: 'personal-my-documents',
@@ -76,13 +76,13 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
         id: 'hr-leave',
         titleKey: 'nav.leaveRequests',
         route: '/admin/leave-requests',
-        permissionModule: 'leave-requests'
+        permissionModule: 'leave-request-administration'
       },
       {
         id: 'hr-leave-overview',
         titleKey: 'nav.leaveRequestOverview',
         route: '/admin/leave-requests/overview',
-        permissionModule: 'leave-requests'
+        permissionModule: 'leave-request-administration'
       },
       {
         id: 'hr-holidays',
@@ -541,6 +541,8 @@ export class AppSidebarComponent {
                 'devices',
                 'holiday-calendars',
                 'leave-requests',
+                'my-leave-requests',
+                'leave-request-administration',
                 'my-documents',
                 'payroll-documents'
               ] as const)

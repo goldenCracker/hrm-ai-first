@@ -58,8 +58,7 @@ public class DevSelfServiceEmployeeBootstrap implements ApplicationRunner {
 			"TENANT.MY_DOCUMENT.READ",
 			"TENANT.LEAVE_REQUEST.READ",
 			"TENANT.LEAVE_REQUEST.CREATE",
-			"TENANT.LEAVE_REQUEST.UPDATE",
-			"TENANT.MASTER_DATA.READ");
+			"TENANT.LEAVE_REQUEST.UPDATE");
 
 	private final TenantRepository tenantRepository;
 	private final CompanyProfileRepository companyProfileRepository;

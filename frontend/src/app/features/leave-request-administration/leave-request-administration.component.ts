@@ -343,7 +343,9 @@ export class LeaveRequestAdministrationComponent {
       .pipe(
         take(1),
         switchMap((user) => {
-          this.modulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'leave-requests'));
+          this.modulePermissions.set(
+            this.permissionSummaryService.summaryForModule(user, 'leave-request-administration')
+          );
           this.typeLookupTenantId.set(user.userType.startsWith('PLATFORM_') ? null : user.tenantId);
           return this.leaveRequestAdministrationService.findLeaveRequests();
         }),

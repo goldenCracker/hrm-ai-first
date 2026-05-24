@@ -1,0 +1,26 @@
+<section class="kt-card dashboard-card" [attr.aria-labelledby]="headingId">
+  <header class="dashboard-card__header">
+    <div class="dashboard-card__heading">
+      @if (icon) {
+        <span class="dashboard-card__icon" aria-hidden="true">
+          <i [class]="icon"></i>
+        </span>
+      }
+
+      <div class="dashboard-card__title-group">
+        <h2 class="dashboard-card__title" [id]="headingId">{{ title }}</h2>
+        @if (subtitle) {
+          <p class="dashboard-card__subtitle">{{ subtitle }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="dashboard-card__actions">
+      <ng-content select="[card-actions]" />
+    </div>
+  </header>
+
+  <div class="dashboard-card__body">
+    <ng-content />
+  </div>
+</section>

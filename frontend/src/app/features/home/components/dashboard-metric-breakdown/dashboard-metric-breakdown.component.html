@@ -1,0 +1,8 @@
+<dl class="dashboard-metric-breakdown">
+  @for (item of items; track trackItem($index, item)) {
+    <div class="dashboard-metric-breakdown__item" [attr.data-tone]="item.tone">
+      <dt>{{ item.label }}</dt>
+      <dd>{{ item.value }}</dd>
+    </div>
+  }
+</dl>

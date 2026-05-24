@@ -30,6 +30,7 @@ describe('AppSidebarComponent', () => {
                 'TENANT.MASTER_DATA.READ',
                 'TENANT.DEVICE.READ',
                 'TENANT.LEAVE_REQUEST.READ',
+                'TENANT.EMPLOYEE.READ',
                 'TENANT.MY_DOCUMENT.READ',
                 'TENANT.PAYROLL_DOCUMENT.READ',
                 'TENANT.HOLIDAY_CALENDAR.READ',
@@ -278,6 +279,8 @@ describe('AppSidebarComponent', () => {
             path: 'admin',
             children: [
               { path: 'devices', component: DummyRouteComponent },
+              { path: 'leave-requests', component: DummyRouteComponent },
+              { path: 'leave-requests/overview', component: DummyRouteComponent },
               { path: 'users', component: DummyRouteComponent }
             ]
           }
@@ -294,6 +297,8 @@ describe('AppSidebarComponent', () => {
     expect(compiled.querySelector('a[href="/my/security"]')).toBeTruthy();
     expect(compiled.querySelector('a[href="/my/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector('a[href="/my/documents"]')).toBeTruthy();
+    expect(compiled.querySelector('a[href="/admin/leave-requests"]')).toBeNull();
+    expect(compiled.querySelector('a[href="/admin/leave-requests/overview"]')).toBeNull();
     expect(compiled.querySelector('a[href="/admin/devices"]')).toBeNull();
     expect(compiled.querySelector('a[href="/admin/users"]')).toBeNull();
     expect(textContent).not.toContain('Governance');

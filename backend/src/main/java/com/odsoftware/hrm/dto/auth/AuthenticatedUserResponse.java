@@ -8,6 +8,8 @@ public record AuthenticatedUserResponse(
 		UUID tenantId,
 		UUID companyProfileId,
 		String email,
+		String firstName,
+		String displayName,
 		String userType,
 		List<String> authorities,
 		List<String> permissions) {

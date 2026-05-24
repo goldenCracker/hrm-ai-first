@@ -76,7 +76,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
       service: createService({
         findLeaveRequestById: vi.fn(() => of(createDetail({ status: 'SUBMITTED' })))
       }),
-      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.LEAVE_REQUEST.DELETE']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.LEAVE_REQUEST.DELETE', 'TENANT.EMPLOYEE.READ']
     });
     submittedFixture.detectChanges();
 
@@ -109,7 +109,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
       service: createService({
         findLeaveRequestById: vi.fn(() => of(createDetail({ status: 'SUBMITTED' })))
       }),
-      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.EMPLOYEE.READ']
     });
     fixture.detectChanges();
 
@@ -126,7 +126,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
         findLeaveRequestById: vi.fn(() => of(createDetail({ status: 'SUBMITTED' })))
       }),
       permissions: [],
-      authorities: ['PLATFORM.LEAVE_REQUEST.MANAGE']
+      authorities: ['PLATFORM.LEAVE_REQUEST.MANAGE', 'PLATFORM.EMPLOYEE.READ']
     });
     fixture.detectChanges();
 
@@ -139,7 +139,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture({
-      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.EMPLOYEE.READ']
     });
     fixture.detectChanges();
 
@@ -155,7 +155,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
       service: createService({
         findLeaveRequestById: vi.fn(() => of(createDetail({ status: 'APPROVED' })))
       }),
-      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.LEAVE_REQUEST.DELETE']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.LEAVE_REQUEST.DELETE', 'TENANT.EMPLOYEE.READ']
     });
     approvedFixture.detectChanges();
     const labels = buttonLabels(approvedFixture.nativeElement);
@@ -171,7 +171,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
       service: createService({
         findLeaveRequestById: vi.fn(() => of(createDetail({ status: 'REJECTED' })))
       }),
-      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.LEAVE_REQUEST.DELETE']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.LEAVE_REQUEST.DELETE', 'TENANT.EMPLOYEE.READ']
     });
     rejectedFixture.detectChanges();
     const labels = buttonLabels(rejectedFixture.nativeElement);
@@ -228,7 +228,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
     const fixture = await createFixture({
       service,
       notifications,
-      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.EMPLOYEE.READ']
     });
     fixture.detectChanges();
 
@@ -258,7 +258,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
     });
     const fixture = await createFixture({
       service,
-      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.EMPLOYEE.READ']
     });
     fixture.detectChanges();
 
@@ -292,7 +292,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
     const fixture = await createFixture({
       service,
       notifications,
-      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.EMPLOYEE.READ']
     });
     fixture.detectChanges();
 
@@ -333,7 +333,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture({
-      permissions: ['TENANT.LEAVE_REQUEST.READ']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.EMPLOYEE.READ']
     });
     fixture.detectChanges();
 
@@ -346,7 +346,7 @@ describe('LeaveRequestAdministrationDetailComponent', () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const fixture = await createFixture({
-      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE']
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.EMPLOYEE.READ']
     });
     fixture.detectChanges();
 
@@ -444,7 +444,7 @@ async function createFixture(options: {
             tenantId: 'tenant-1',
             email: 'qa@example.com',
             userType: 'TENANT_ADMIN',
-            permissions: options.permissions ?? ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.LEAVE_REQUEST.DELETE'],
+            permissions: options.permissions ?? ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.UPDATE', 'TENANT.LEAVE_REQUEST.DELETE', 'TENANT.EMPLOYEE.READ'],
             authorities: options.authorities
           })
         }

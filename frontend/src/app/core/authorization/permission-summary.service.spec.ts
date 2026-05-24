@@ -180,6 +180,68 @@ describe('PermissionSummaryService', () => {
     expect(summary.isFrozen).toBe(false);
   });
 
+  it('maps my leave requests to the leave request self-service permissions', () => {
+    const summary = service.summaryForModule({
+      id: 'user-1',
+      tenantId: 'tenant-1',
+      email: 'employee@example.com',
+      userType: 'TENANT_USER',
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.CREATE', 'TENANT.LEAVE_REQUEST.UPDATE']
+    }, 'my-leave-requests');
+
+    expect(summary).toEqual({
+      canView: true,
+      canCreate: true,
+      canUpdate: true,
+      canDelete: false,
+      hasAnyPermission: true,
+      isFrozen: false
+    });
+  });
+
+  it('requires employee read permission for leave request administration visibility', () => {
+    const summary = service.summaryForModule({
+      id: 'user-1',
+      tenantId: 'tenant-1',
+      email: 'employee@example.com',
+      userType: 'TENANT_USER',
+      permissions: ['TENANT.LEAVE_REQUEST.READ', 'TENANT.LEAVE_REQUEST.CREATE', 'TENANT.LEAVE_REQUEST.UPDATE']
+    }, 'leave-request-administration');
+
+    expect(summary).toEqual({
+      canView: false,
+      canCreate: false,
+      canUpdate: false,
+      canDelete: false,
+      hasAnyPermission: false,
+      isFrozen: true
+    });
+  });
+
+  it('enables leave request administration only when leave request and employee permissions are both present', () => {
+    const summary = service.summaryForModule({
+      id: 'user-1',
+      tenantId: 'tenant-1',
+      email: 'admin@example.com',
+      userType: 'TENANT_ADMIN',
+      permissions: [
+        'TENANT.LEAVE_REQUEST.READ',
+        'TENANT.LEAVE_REQUEST.CREATE',
+        'TENANT.LEAVE_REQUEST.UPDATE',
+        'TENANT.EMPLOYEE.READ'
+      ]
+    }, 'leave-request-administration');
+
+    expect(summary).toEqual({
+      canView: true,
+      canCreate: true,
+      canUpdate: true,
+      canDelete: false,
+      hasAnyPermission: true,
+      isFrozen: false
+    });
+  });
+
   it('supports my document permissions for self-service document routes', () => {
     const summary = service.summaryForModule({
       id: 'user-1',

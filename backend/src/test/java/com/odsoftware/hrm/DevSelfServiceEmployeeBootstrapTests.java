@@ -158,8 +158,7 @@ class DevSelfServiceEmployeeBootstrapTests {
 				"TENANT.MY_DOCUMENT.READ",
 				"TENANT.LEAVE_REQUEST.READ",
 				"TENANT.LEAVE_REQUEST.CREATE",
-				"TENANT.LEAVE_REQUEST.UPDATE",
-				"TENANT.MASTER_DATA.READ")) {
+				"TENANT.LEAVE_REQUEST.UPDATE")) {
 			Permission permission = new Permission();
 			setId(permission, UUID.randomUUID());
 			permission.setTenantId(FOUNDATION_TENANT_ID);
@@ -196,7 +195,7 @@ class DevSelfServiceEmployeeBootstrapTests {
 		verify(roleRepository).saveAndFlush(any(Role.class));
 		verify(employeeRepository).saveAndFlush(employeeCaptor.capture());
 		verify(userAccountRepository).saveAndFlush(userAccountCaptor.capture());
-		verify(rolePermissionRepository, times(5)).save(any());
+		verify(rolePermissionRepository, times(4)).save(any());
 		verify(userTenantAccessRepository).saveAndFlush(any());
 		verify(userRoleRepository).saveAndFlush(any());
 		verify(userAccountRepository).findByEmailIgnoreCase("employee.selfservice@foundation.local");
@@ -209,6 +208,7 @@ class DevSelfServiceEmployeeBootstrapTests {
 		assertThat(userAccountCaptor.getValue().getEmailOtpEnabled()).isTrue();
 		assertThat(userAccountCaptor.getValue().getAppOtpEnabled()).isFalse();
 		verify(permissionRepository).findByTenantIdAndCode(FOUNDATION_TENANT_ID, "TENANT.MY_DOCUMENT.READ");
+		verify(permissionRepository, never()).findByTenantIdAndCode(FOUNDATION_TENANT_ID, "TENANT.MASTER_DATA.READ");
 	}
 
 	private static void setId(Object target, UUID id) throws Exception {

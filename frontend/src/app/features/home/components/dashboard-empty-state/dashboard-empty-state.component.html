@@ -1,0 +1,21 @@
+<div class="dashboard-empty-state" [class.dashboard-empty-state--error]="tone === 'error'" [attr.role]="tone === 'error' ? 'alert' : null">
+  <span class="dashboard-empty-state__icon" aria-hidden="true">
+    <i [class]="icon"></i>
+  </span>
+
+  <div class="dashboard-empty-state__copy">
+    <strong>{{ title }}</strong>
+    @if (description) {
+      <p>{{ description }}</p>
+    }
+  </div>
+
+  @if (actionLabel) {
+    <app-button
+      variant="outline"
+      size="sm"
+      [icon]="actionIcon"
+      [label]="actionLabel"
+      (pressed)="actionPressed.emit()" />
+  }
+</div>

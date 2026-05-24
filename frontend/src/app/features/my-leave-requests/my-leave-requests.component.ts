@@ -289,7 +289,7 @@ export class MyLeaveRequestsComponent {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: ({ user, requests }) => {
-          this.modulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'leave-requests'));
+          this.modulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'my-leave-requests'));
           this.requests.set(requests);
           this.applyInitialSelection();
         },

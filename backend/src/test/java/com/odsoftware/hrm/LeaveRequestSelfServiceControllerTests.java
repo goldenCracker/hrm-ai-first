@@ -161,6 +161,46 @@ class LeaveRequestSelfServiceControllerTests {
 	}
 
 	@Test
+	void leaveRequestSelfServiceListsOnlyActiveLeaveRequestTypesForCurrentTenant() throws Exception {
+		Employee callerEmployee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK0774X_EMPLOYEE_TYPES",
+				"Type",
+				"Caller",
+				true);
+		UserAccount callerUser = saveEmployeeUser(callerEmployee, "task0774x.types.self@example.com");
+		LeaveRequestType activeType = saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK0774X_TYPE_ACTIVE",
+				"Task 077.4.x Active",
+				true);
+		saveLeaveRequestType(
+				callerEmployee.getTenant(),
+				"TASK0774X_TYPE_INACTIVE",
+				"Task 077.4.x Inactive",
+				false);
+		Tenant otherTenant = saveTenant("TASK0774X_OTHER_TENANT");
+		saveLeaveRequestType(
+				otherTenant,
+				"TASK0774X_TYPE_OTHER_TENANT",
+				"Task 077.4.x Other Tenant",
+				true);
+
+		mockMvc.perform(get("/api/my/leave-requests/types")
+						.param("page", "0")
+						.param("size", "25")
+						.param("search", "Task 077.4.x")
+						.with(selfServiceCaller(callerUser, "TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content", hasSize(1)))
+				.andExpect(jsonPath("$.content[0].id").value(activeType.getId().toString()))
+				.andExpect(jsonPath("$.content[0].active").value(true))
+				.andExpect(jsonPath("$.content[0].tenantId").value(callerEmployee.getTenant().getId().toString()))
+				.andExpect(jsonPath("$.totalElements").value(1));
+	}
+
+	@Test
 	void leaveRequestSelfServiceReturnsDedicatedCodeWhenUserIsNotLinkedToEmployee() throws Exception {
 		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
 		CompanyProfile companyProfile = companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow();
@@ -1015,6 +1055,8 @@ class LeaveRequestSelfServiceControllerTests {
 				.andExpect(jsonPath("$.paths['/api/my/leave-requests']").exists())
 				.andExpect(jsonPath("$.paths['/api/my/leave-requests'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/my/leave-requests'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests/types']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/leave-requests/types'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}']").exists())
 				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/my/leave-requests/{leaveRequestId}'].put").exists())

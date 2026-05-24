@@ -417,7 +417,9 @@ export class LeaveRequestAdministrationDetailComponent implements OnDestroy {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: ({ authenticatedUser, detail }) => {
-          this.modulePermissions.set(this.permissionSummaryService.summaryForModule(authenticatedUser, 'leave-requests'));
+          this.modulePermissions.set(
+            this.permissionSummaryService.summaryForModule(authenticatedUser, 'leave-request-administration')
+          );
           this.leaveRequest.set(detail);
         },
         error: () => {

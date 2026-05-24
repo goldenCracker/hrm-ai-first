@@ -30,7 +30,7 @@ describe('EmployeeAdministrationFormComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('New employee');
     expect(fixture.nativeElement.textContent).toContain('Identity');
-    expect(fixture.nativeElement.textContent).toContain('Generated automatically by the backend after creation');
+    expect(fixture.nativeElement.textContent).toContain('The code is assigned automatically after the record is created.');
   });
 
   it('renders shared phone fields for primary and emergency contacts', async () => {

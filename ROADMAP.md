@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.60
+Versione: 3.66
 Ultimo aggiornamento: 2026-05-24
 Stato: In avanzamento
 
@@ -224,8 +224,9 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-076.3` completato come task documentale: formalizzata la governance del link `UserAccount.employee` in `DECISIONS.md` e pianificato il follow-up implementativo `TASK-076.4`.
 - `TASK-076.4` completato cross-stack: introdotta gestione esplicita del link `UserAccount` <-> `Employee` in User Administration (associate/disassociate con enforcement tenant e cardinalita `Employee 1 -> 0..1`), UX self-service dedicata quando il link manca su `Le mie richieste` e `I miei documenti`, nessun auto-link email, `/my/security` mantenuta accessibile senza Employee link.
 - `TASK-076.5` completato backend-only: cancellazione utente riallineata con cleanup tecnico pre-delete (`user_roles`, `user_tenant_accesses`, MFA challenges, trusted devices, password reset tokens), mantenendo blocco `409` sulle referenze storiche/funzionali con errore strutturato `USER_ADMIN_DELETE_BLOCKED` (`message` + `details`) e test backend aggiornati.
-- `TASK-077.3` completato backend-only: introdotta foundation API Home dashboard con endpoint employee personali e admin gestionali, DTO espliciti, service dedicato, query LeaveRequest tenant-safe, RBAC admin composto su permessi esistenti `LEAVE_REQUEST` + `EMPLOYEE`, senza saldo/residuo/budget ferie e senza UI frontend.
-- Prossimo passo operativo: `TASK-077.4 - Frontend Home dashboard`.
+- `TASK-077.4` completato frontend-only: implementata Home Angular con API reali `/api/home/*`, area Employee personale, widget Admin/Segretario/HR visibili solo con permessi combinati `leave-requests.canView` + `employees.canView`, i18n `it/fr/en`, stati loading/empty/error e test/build frontend verdi.
+- `TASK-077.4.x` completato con fix incrementali backend+frontend: aggiunta migration Flyway idempotente `V61` per il ruolo system tenant-scoped `EMPLOYEE_SELF_SERVICE` con permessi minimi `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE` necessari alla Home Employee e al flusso self-service LeaveRequest; follow-up frontend-only completato con separazione visibility tra self-service e admin tramite moduli virtuali `my-leave-requests` e `leave-request-administration`; bootstrap dev/QA riallineato senza `TENANT.MASTER_DATA.READ`, senza nuovi permessi dashboard e senza assegnare `TENANT.EMPLOYEE.READ`.
+- Prossimo passo operativo: `TASK-077.5 - QA Home dashboard`.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
 - `TASK-071.2` completato backend-only: introdotta la foundation documentale generale con migration `V54`, rename `payroll_documents -> documents`, dettaglio payroll 1:1, `payroll_document_types`, seed default, refactor JPA/repository/service e compatibilita read preservata su `/api/core-hr/payroll-documents`.
@@ -546,6 +547,10 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.66 | 2026-05-24 | Hardening backend completato su `TASK-077.4.x`: il bootstrap dev/QA self-service non assegna piu `TENANT.MASTER_DATA.READ`, il ruolo system `EMPLOYEE_SELF_SERVICE` resta limitato a `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE` e i test backend confermano assenza di privilegi `TENANT.EMPLOYEE.READ` e `TENANT.MASTER_DATA.READ`. |
+| 3.65 | 2026-05-24 | Completato il follow-up frontend di `TASK-077.4.x`: separata la visibility UX tra self-service e admin LeaveRequest con i moduli virtuali `my-leave-requests` e `leave-request-administration`, mantenuto il lookup self-service `/api/my/leave-requests/types`, test/build frontend verdi e nessuna modifica al modello RBAC backend. |
+| 3.64 | 2026-05-24 | Completato `TASK-077.4.x - Fix Employee Home permissions bootstrap`: migration Flyway idempotente `V61` introdotta per seed del ruolo system `EMPLOYEE_SELF_SERVICE` con permessi minimi `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE`, test backend aggiornati, nessun nuovo permesso `HOME/DASHBOARD` e nessun privilegio `TENANT.EMPLOYEE.READ` aggiunto al ruolo. |
+| 3.63 | 2026-05-24 | Completato `TASK-077.4 - Frontend Home dashboard`: Home Angular integrata con endpoint `/api/home/*`, componenti/widget feature-local Employee/Admin, RBAC frontend combinato su `leave-requests` + `employees`, privacy Employee senza dati di altri dipendenti, i18n `it/fr/en`, test frontend e build eseguiti con esito positivo. |
 | 3.62 | 2026-05-24 | Completato `TASK-077.3 - Backend API Home dashboard`: API `/api/home/employee/timeline`, `/summary` e `/api/home/admin/pending-requests`, `/absence-planning`, `/monthly-summary`, con privacy Employee solo personale, RBAC admin su permessi `LEAVE_REQUEST` + `EMPLOYEE`, nessun saldo ferie e test backend mirati. |
 | 3.61 | 2026-05-24 | Inserito il nuovo `TASK-077 - Home dashboard employee e tenant` con subtasks `TASK-077.1`..`TASK-077.5` (prima approvazione design, poi analisi tecnica e sviluppo incrementale) e rinumerati i task top-level successivi da `TASK-077`..`TASK-086` a `TASK-078`..`TASK-087`; aggiornati prossimo passo operativo, sequenza backlog e range di fase correlati. |
 | 3.60 | 2026-05-24 | Completato `TASK-076.5 - Fix cancellazione utente senza employee associato`: backend delete utente aggiornato con cleanup tecnico pre-delete (ruoli/accessi tenant e artefatti sicurezza transitori), blocco `409` mantenuto per referenze storiche/funzionali con errore `USER_ADMIN_DELETE_BLOCKED` e test backend aggiornati/eseguiti. |

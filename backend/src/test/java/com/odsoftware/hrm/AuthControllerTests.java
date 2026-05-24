@@ -1,12 +1,14 @@
 package com.odsoftware.hrm;
 
 import com.odsoftware.hrm.entity.audit.AuditLog;
+import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
-import com.odsoftware.hrm.entity.master.Permission;
+import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.MfaChallenge;
 import com.odsoftware.hrm.entity.identity.MfaChallengeStatus;
 import com.odsoftware.hrm.entity.identity.PasswordResetToken;
 import com.odsoftware.hrm.entity.master.AuthenticationMethod;
+import com.odsoftware.hrm.entity.master.Permission;
 import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
@@ -19,6 +21,7 @@ import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
 import com.odsoftware.hrm.repository.identity.PasswordResetTokenRepository;
 import com.odsoftware.hrm.repository.identity.TrustedDeviceRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
+import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.PermissionRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
@@ -103,6 +106,9 @@ class AuthControllerTests {
 	private UserAccountRepository userAccountRepository;
 
 	@Autowired
+	private EmployeeRepository employeeRepository;
+
+	@Autowired
 	private TenantRepository tenantRepository;
 
 	@Autowired
@@ -185,6 +191,7 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.user.id").value(userAccount.getId().toString()))
 				.andExpect(jsonPath("$.user.tenantId").value(FOUNDATION_TENANT_ID.toString()))
 				.andExpect(jsonPath("$.user.email").value("task034.valid@example.com"))
+				.andExpect(jsonPath("$.user.displayName").value("task034.valid@example.com"))
 				.andExpect(jsonPath("$.user.userType").value("EMPLOYEE"))
 				.andExpect(jsonPath("$.user.authorities[0]").value("USER_TYPE_EMPLOYEE"))
 				.andExpect(jsonPath("$.user.authorities[?(@ == '" + TENANT_USER_READ + "')]").exists())
@@ -1510,6 +1517,7 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.id").value(userAccount.getId().toString()))
 				.andExpect(jsonPath("$.tenantId").value(FOUNDATION_TENANT_ID.toString()))
 				.andExpect(jsonPath("$.email").value("task034.me@example.com"))
+				.andExpect(jsonPath("$.displayName").value("task034.me@example.com"))
 				.andExpect(jsonPath("$.userType").value("EMPLOYEE"))
 				.andExpect(jsonPath("$.authorities[0]").value("USER_TYPE_EMPLOYEE"))
 				.andExpect(jsonPath("$.authorities[?(@ == '" + TENANT_MASTER_DATA_READ + "')]").exists())
@@ -1554,6 +1562,19 @@ class AuthControllerTests {
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.companyProfileId").value(FOUNDATION_COMPANY_PROFILE_ID.toString()));
+	}
+
+	@Test
+	void meReturnsEmployeeDisplayNameWhenUserIsLinkedToEmployee() throws Exception {
+		UserAccount userAccount = saveUser("task0774x.me.display@example.com", VALID_PASSWORD, true, false, true);
+		linkEmployee(userAccount, "Mario", "Rossi", "EMP077");
+		String token = loginAndReadToken("task0774x.me.display@example.com", VALID_PASSWORD);
+
+		mockMvc.perform(get("/api/auth/me")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.firstName").value("Mario"))
+				.andExpect(jsonPath("$.displayName").value("Mario Rossi"));
 	}
 
 	@Test
@@ -1988,6 +2009,24 @@ class AuthControllerTests {
 		userAccount.setActive(active);
 		userAccount.setLocked(locked);
 		return userAccountRepository.saveAndFlush(userAccount);
+	}
+
+	private void linkEmployee(UserAccount userAccount, String firstName, String lastName, String employeeCode) {
+		CompanyProfile companyProfile = companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow();
+		Employee employee = new Employee();
+		employee.setTenant(userAccount.getTenant());
+		employee.setCompany(companyProfile);
+		employee.setEmployeeCode(employeeCode);
+		employee.setFirstName(firstName);
+		employee.setLastName(lastName);
+		employee.setEmail(userAccount.getEmail());
+		employee.setEmploymentStatus("ACTIVE");
+		employee.setActive(true);
+		employeeRepository.saveAndFlush(employee);
+
+		userAccount.setCompanyProfile(companyProfile);
+		userAccount.setEmployee(employee);
+		userAccountRepository.saveAndFlush(userAccount);
 	}
 
 	private Map<String, Object> verifyRequest(UUID challengeId, String code) {

@@ -87,7 +87,7 @@ export const routes: Routes = [
             component: MyLeaveRequestsComponent,
             canActivate: [permissionGuard],
             data: {
-              permissionModule: 'leave-requests',
+              permissionModule: 'my-leave-requests',
               requiredAction: 'view'
             }
           },
@@ -96,7 +96,7 @@ export const routes: Routes = [
             component: MyLeaveRequestFormComponent,
             canActivate: [permissionGuard],
             data: {
-              permissionModule: 'leave-requests',
+              permissionModule: 'my-leave-requests',
               requiredAction: 'create'
             }
           },
@@ -105,7 +105,7 @@ export const routes: Routes = [
             component: MyLeaveRequestFormComponent,
             canActivate: [permissionGuard],
             data: {
-              permissionModule: 'leave-requests',
+              permissionModule: 'my-leave-requests',
               requiredAction: 'update',
               formMode: 'edit'
             }
@@ -327,7 +327,7 @@ export const routes: Routes = [
             component: LeaveRequestAdministrationComponent,
             canActivate: [permissionGuard],
             data: {
-              permissionModule: 'leave-requests',
+              permissionModule: 'leave-request-administration',
               requiredAction: 'view'
             }
           },
@@ -336,7 +336,7 @@ export const routes: Routes = [
             component: LeaveRequestAbsenceOverviewComponent,
             canActivate: [permissionGuard],
             data: {
-              permissionModule: 'leave-requests',
+              permissionModule: 'leave-request-administration',
               requiredAction: 'view'
             }
           },
@@ -345,7 +345,7 @@ export const routes: Routes = [
             component: LeaveRequestAdministrationFormComponent,
             canActivate: [permissionGuard],
             data: {
-              permissionModule: 'leave-requests',
+              permissionModule: 'leave-request-administration',
               requiredAction: 'create',
               formMode: 'create'
             }
@@ -355,7 +355,7 @@ export const routes: Routes = [
             component: LeaveRequestAdministrationFormComponent,
             canActivate: [permissionGuard],
             data: {
-              permissionModule: 'leave-requests',
+              permissionModule: 'leave-request-administration',
               requiredAction: 'update',
               formMode: 'edit'
             }
@@ -365,7 +365,7 @@ export const routes: Routes = [
             component: LeaveRequestAdministrationDetailComponent,
             canActivate: [permissionGuard],
             data: {
-              permissionModule: 'leave-requests',
+              permissionModule: 'leave-request-administration',
               requiredAction: 'view'
             }
           },

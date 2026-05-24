@@ -1,0 +1,17 @@
+<app-dashboard-card
+  headingId="home-employee-summary-title"
+  icon="ki-filled ki-chart-simple"
+  [title]="title"
+  [subtitle]="subtitle">
+  @if (loading) {
+    <app-dashboard-skeleton [label]="loadingLabel" [rows]="3" />
+  } @else if (error) {
+    <app-dashboard-empty-state
+      tone="error"
+      icon="ki-filled ki-cross"
+      [title]="errorTitle"
+      [description]="errorDescription" />
+  } @else {
+    <app-dashboard-metric-breakdown [items]="metrics()" />
+  }
+</app-dashboard-card>

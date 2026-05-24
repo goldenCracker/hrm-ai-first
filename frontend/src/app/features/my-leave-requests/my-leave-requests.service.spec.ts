@@ -106,7 +106,7 @@ describe('MyLeaveRequestsService', () => {
     request.flush(leaveRequestFixture('leave-1', 'CANCELLED'));
   });
 
-  it('loads real leave request type lookups from master data', () => {
+  it('loads personal leave request type lookups from self-service endpoint', () => {
     service.findLeaveRequestTypeLookups({ page: 0, size: 25, search: 'fe' }, 'tenant-1')
       .subscribe((page) => {
         expect(page.content).toEqual([
@@ -125,7 +125,7 @@ describe('MyLeaveRequestsService', () => {
       });
 
     const request = httpTestingController.expectOne((candidate) =>
-      candidate.url === '/api/master-data/hr-business/leave-request-types'
+      candidate.url === '/api/my/leave-requests/types'
       && candidate.params.get('page') === '0'
       && candidate.params.get('size') === '25'
       && candidate.params.get('search') === 'fe');

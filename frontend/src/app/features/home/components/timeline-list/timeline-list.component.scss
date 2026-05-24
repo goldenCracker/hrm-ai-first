@@ -1,0 +1,152 @@
+:host {
+  display: block;
+}
+
+.timeline-list,
+.timeline-list__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline-list {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.timeline-list__group {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Month group header — light, non-invasive */
+.timeline-list__month {
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.timeline-list__items {
+  display: grid;
+  gap: 0;
+}
+
+/* Grid: [date-chip | track | content] */
+.timeline-list__item {
+  align-items: stretch;
+  display: grid;
+  gap: 0 0.5rem;
+  grid-template-columns: 2.25rem 0.875rem 1fr;
+  min-width: 0;
+  padding-bottom: 0.75rem;
+}
+
+.timeline-list__item:last-child {
+  padding-bottom: 0;
+}
+
+/* Date chip — abbreviated month above, day number below */
+.timeline-list__date-chip {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: 0.2rem;
+  text-align: center;
+}
+
+.timeline-list__date-month {
+  color: #2f66e8;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.timeline-list__date-day {
+  color: #142757;
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+/* Track — dot at top, line filling remaining height */
+.timeline-list__track {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline-list__dot {
+  background: #2f66e8;
+  border: 3px solid #edf3ff;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 0.625rem;
+  margin-top: 0.35rem;
+  width: 0.625rem;
+}
+
+.timeline-list__line {
+  background: linear-gradient(to bottom, #c8d8f0, #e8eff9);
+  flex: 1;
+  margin-top: 0.2rem;
+  width: 2px;
+}
+
+.timeline-list__item:last-child .timeline-list__line {
+  display: none;
+}
+
+/* Content card */
+.timeline-list__content {
+  background: #ffffff;
+  border: 1px solid #e1e9f5;
+  border-radius: 0.75rem;
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+}
+
+.timeline-list__topline {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.timeline-list__title {
+  color: #142757;
+  font-size: 0.875rem;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.timeline-list__meta {
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+@media (max-width: 480px) {
+  .timeline-list__item {
+    gap: 0 0.35rem;
+    grid-template-columns: 1.75rem 0.75rem 1fr;
+  }
+
+  .timeline-list__date-month {
+    font-size: 0.6rem;
+  }
+
+  .timeline-list__date-day {
+    font-size: 0.9rem;
+  }
+}

@@ -1,3 +1,121 @@
-<section class="kt-container-fixed py-2" aria-labelledby="home-title">
-  <h1 id="home-title" class="text-xl font-semibold text-mono">{{ i18n.t('nav.home') }}</h1>
+<section class="kt-container-fixed py-4 home-dashboard" aria-labelledby="home-title">
+  <header class="home-dashboard__header">
+    <div class="home-dashboard__heading">
+      <span class="home-dashboard__eyebrow">{{ i18n.t('home.dashboard.eyebrow') }}</span>
+      <h1 id="home-title" class="home-dashboard__title">{{ greetingTitle() }}</h1>
+      <p class="home-dashboard__subtitle">{{ i18n.t('home.dashboard.subtitle') }}</p>
+    </div>
+  </header>
+
+  @if (loadingUser()) {
+    <section class="kt-card home-dashboard__state" role="status" aria-live="polite">
+      {{ i18n.t('home.loading') }}
+    </section>
+  } @else {
+    @if (canViewAdminArea()) {
+      <section class="home-dashboard__section" aria-labelledby="home-admin-section-title">
+        <div class="home-dashboard__section-heading">
+          <h2 id="home-admin-section-title">{{ i18n.t('home.admin.title') }}</h2>
+          <p>{{ i18n.t('home.admin.subtitle') }}</p>
+        </div>
+
+        <div class="home-dashboard__grid home-dashboard__grid--admin">
+          <app-pending-requests-widget
+            [pendingRequests]="adminPendingRequests()"
+            [loading]="adminLoading()"
+            [error]="adminError()"
+            [title]="i18n.t('home.admin.pending.title')"
+            [subtitle]="i18n.t('home.admin.pending.subtitle')"
+            [loadingLabel]="i18n.t('home.admin.pending.loading')"
+            [emptyTitle]="i18n.t('home.admin.pending.empty.title')"
+            [emptyDescription]="i18n.t('home.admin.pending.empty.description')"
+            [errorTitle]="i18n.t('home.admin.pending.error.title')"
+            [errorDescription]="i18n.t('home.admin.pending.error.description')"
+            [openListLabel]="i18n.t('home.admin.pending.actions.openList')"
+            [urgentLabel]="i18n.t('home.admin.labels.urgent')"
+            [imminentLabel]="i18n.t('home.admin.labels.imminent')"
+            (openList)="openAdminLeaveRequests()" />
+
+          <app-admin-absence-planning-widget
+            [planning]="adminAbsencePlanning()"
+            [monthlySummary]="adminMonthlySummary()"
+            [loading]="adminLoading()"
+            [error]="adminError()"
+            [title]="i18n.t('home.admin.planning.title')"
+            [subtitle]="i18n.t('home.admin.planning.subtitle')"
+            [loadingLabel]="i18n.t('home.admin.planning.loading')"
+            [emptyTitle]="i18n.t('home.admin.planning.empty.title')"
+            [emptyDescription]="i18n.t('home.admin.planning.empty.description')"
+            [errorTitle]="i18n.t('home.admin.planning.error.title')"
+            [errorDescription]="i18n.t('home.admin.planning.error.description')"
+            [openOverviewLabel]="i18n.t('home.admin.planning.actions.openOverview')"
+            [totalLabel]="i18n.t('home.admin.monthly.total')"
+            [pendingLabel]="i18n.t('home.admin.monthly.pending')"
+            [approvedLabel]="i18n.t('home.admin.monthly.approved')"
+            [rejectedCancelledLabel]="i18n.t('home.admin.monthly.rejectedCancelled')"
+            [imminentLabel]="i18n.t('home.admin.monthly.imminent')"
+            (openOverview)="openAdminAbsenceOverview()" />
+        </div>
+      </section>
+    }
+
+    @if (canViewEmployeeArea()) {
+      <section class="home-dashboard__section" aria-labelledby="home-employee-section-title">
+        <div class="home-dashboard__section-heading">
+          <h2 id="home-employee-section-title">{{ i18n.t('home.employee.title') }}</h2>
+          <p>{{ i18n.t('home.employee.subtitle') }}</p>
+        </div>
+
+        @if (employeeError() && employeeMissingLink()) {
+          <app-self-service-employee-link-notice
+            [title]="i18n.t('selfService.employeeLinkMissing.title')"
+            [description]="i18n.t('home.employee.missingLink.description')"
+            [actionLabel]="i18n.t('home.retry')"
+            (retryPressed)="retryEmployee()" />
+        } @else {
+          <div class="home-dashboard__grid home-dashboard__grid--employee">
+            <app-employee-absence-timeline-widget
+              [timeline]="employeeTimeline()"
+              [loading]="employeeLoading()"
+              [error]="employeeError()"
+              [canCreateRequest]="canCreateEmployeeRequest()"
+              [title]="i18n.t('home.employee.timeline.title')"
+              [subtitle]="i18n.t('home.employee.timeline.subtitle')"
+              [loadingLabel]="i18n.t('home.employee.timeline.loading')"
+              [emptyTitle]="i18n.t('home.employee.timeline.empty.title')"
+              [emptyDescription]="i18n.t('home.employee.timeline.empty.description')"
+              [errorTitle]="i18n.t('home.employee.timeline.error.title')"
+              [errorDescription]="i18n.t('home.employee.timeline.error.description')"
+              [retryLabel]="i18n.t('home.retry')"
+              [createLabel]="i18n.t('home.employee.timeline.actions.create')"
+              [viewAllLabel]="i18n.t('home.employee.timeline.actions.viewAll')"
+              (createRequest)="openCreateRequest()"
+              (viewAll)="openMyLeaveRequests()"
+              (retry)="retryEmployee()" />
+
+            <app-employee-absence-summary-widget
+              [summary]="employeeSummary()"
+              [loading]="employeeLoading()"
+              [error]="employeeError()"
+              [title]="i18n.t('home.employee.summary.title')"
+              [subtitle]="i18n.t('home.employee.summary.subtitle')"
+              [loadingLabel]="i18n.t('home.employee.summary.loading')"
+              [errorTitle]="i18n.t('home.employee.summary.error.title')"
+              [errorDescription]="i18n.t('home.employee.summary.error.description')"
+              [takenLabel]="i18n.t('home.employee.summary.taken')"
+              [approvedFutureLabel]="i18n.t('home.employee.summary.approvedFuture')"
+              [pendingLabel]="i18n.t('home.employee.summary.pending')"
+              [rejectedCancelledLabel]="i18n.t('home.employee.summary.rejectedCancelled')"
+              [totalLabel]="i18n.t('home.employee.summary.total')" />
+          </div>
+        }
+      </section>
+    }
+
+    @if (showNoContentState()) {
+      <section class="kt-card home-dashboard__state" role="status" aria-live="polite">
+        {{ i18n.t('home.empty.noWidgets') }}
+      </section>
+    }
+  }
 </section>

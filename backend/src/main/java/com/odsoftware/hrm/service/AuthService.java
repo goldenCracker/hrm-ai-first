@@ -16,6 +16,7 @@ import com.odsoftware.hrm.dto.auth.MfaTotpConfirmResponse;
 import com.odsoftware.hrm.dto.auth.MfaTotpSetupResponse;
 import com.odsoftware.hrm.dto.auth.MfaTotpVerifyRequest;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
+import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.MfaChallenge;
 import com.odsoftware.hrm.entity.identity.MfaChallengeStatus;
 import com.odsoftware.hrm.entity.identity.MfaChallengeType;
@@ -603,18 +604,51 @@ public class AuthService {
 		List<String> grantedPermissionCodes = resolveGrantedPermissionCodes(userId, tenantId);
 		List<String> authorities = buildAuthorities(userType, grantedPermissionCodes);
 		List<String> permissions = buildFrontendPermissions(grantedPermissionCodes);
-		UUID companyProfileId = userAccountRepository.findByIdAndTenant_Id(userId, tenantId)
-				.map(UserAccount::getCompanyProfile)
-				.map(CompanyProfile::getId)
-				.orElse(null);
+		UserAccount userAccount = userAccountRepository.findByIdAndTenant_Id(userId, tenantId).orElse(null);
+		UUID companyProfileId = userAccount == null
+				? null
+				: java.util.Optional.ofNullable(userAccount.getCompanyProfile())
+						.map(CompanyProfile::getId)
+						.orElse(null);
+		String firstName = firstName(userAccount);
+		String displayName = displayName(userAccount, email);
 		return new AuthenticatedUserResponse(
 				userId,
 				tenantId,
 				companyProfileId,
 				email,
+				firstName,
+				displayName,
 				userType,
 				authorities,
 				permissions);
+	}
+
+	private String firstName(UserAccount userAccount) {
+		if (userAccount == null || userAccount.getEmployee() == null) {
+			return null;
+		}
+
+		String firstName = safe(userAccount.getEmployee().getFirstName());
+		return firstName.isEmpty() ? null : firstName;
+	}
+
+	private String displayName(UserAccount userAccount, String fallbackEmail) {
+		if (userAccount == null) {
+			return fallbackEmail;
+		}
+
+		Employee employee = userAccount.getEmployee();
+		if (employee == null) {
+			return fallbackEmail;
+		}
+
+		String displayName = (safe(employee.getFirstName()) + " " + safe(employee.getLastName())).trim();
+		return displayName.isEmpty() ? fallbackEmail : displayName;
+	}
+
+	private String safe(String value) {
+		return value == null ? "" : value.trim();
 	}
 
 	private List<String> resolveGrantedPermissionCodes(UUID userId, UUID tenantId) {

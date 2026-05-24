@@ -1,0 +1,50 @@
+:host {
+  display: block;
+}
+
+.dashboard-metric-breakdown {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  margin: 0;
+}
+
+.dashboard-metric-breakdown__item {
+  background: #f8fbff;
+  border: 1px solid #dde8f6;
+  border-radius: 0.8rem;
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.85rem;
+}
+
+.dashboard-metric-breakdown__item[data-tone='success'] {
+  background: #f4fbf6;
+  border-color: #cfead6;
+}
+
+.dashboard-metric-breakdown__item[data-tone='warning'] {
+  background: #fff9ed;
+  border-color: #f3dfb8;
+}
+
+.dashboard-metric-breakdown__item[data-tone='danger'] {
+  background: #fff5f5;
+  border-color: #f4cccc;
+}
+
+.dashboard-metric-breakdown__item dt {
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.dashboard-metric-breakdown__item dd {
+  color: #142757;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1;
+  margin: 0;
+}

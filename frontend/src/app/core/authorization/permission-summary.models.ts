@@ -12,6 +12,8 @@ export type PermissionModuleId =
   | 'devices'
   | 'holiday-calendars'
   | 'leave-requests'
+  | 'my-leave-requests'
+  | 'leave-request-administration'
   | 'my-documents'
   | 'payroll-documents';
 
@@ -61,6 +63,8 @@ export const MODULE_PERMISSION_RESOURCE_MAP: Record<PermissionModuleId, Permissi
   devices: 'DEVICE',
   'holiday-calendars': 'HOLIDAY_CALENDAR',
   'leave-requests': 'LEAVE_REQUEST',
+  'my-leave-requests': 'LEAVE_REQUEST',
+  'leave-request-administration': 'LEAVE_REQUEST',
   'my-documents': 'MY_DOCUMENT',
   'payroll-documents': 'PAYROLL_DOCUMENT'
 };
@@ -90,6 +94,8 @@ export function isPermissionModuleId(value: unknown): value is PermissionModuleI
     || value === 'devices'
     || value === 'holiday-calendars'
     || value === 'leave-requests'
+    || value === 'my-leave-requests'
+    || value === 'leave-request-administration'
     || value === 'my-documents'
     || value === 'payroll-documents';
 }

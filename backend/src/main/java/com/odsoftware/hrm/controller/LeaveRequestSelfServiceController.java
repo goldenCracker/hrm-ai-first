@@ -3,6 +3,8 @@ package com.odsoftware.hrm.controller;
 import com.odsoftware.hrm.dto.leaverequestselfservice.LeaveRequestSelfServiceCreateRequest;
 import com.odsoftware.hrm.dto.leaverequestselfservice.LeaveRequestSelfServiceResponse;
 import com.odsoftware.hrm.dto.leaverequestselfservice.LeaveRequestSelfServiceUpdateRequest;
+import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataResponse;
 import com.odsoftware.hrm.service.LeaveRequestSelfServiceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -36,6 +39,15 @@ public class LeaveRequestSelfServiceController {
 	@Operation(summary = "List current employee leave requests")
 	public List<LeaveRequestSelfServiceResponse> findMyLeaveRequests() {
 		return leaveRequestSelfServiceService.findMyLeaveRequests();
+	}
+
+	@GetMapping("/types")
+	@Operation(summary = "List active leave request types available to current employee")
+	public MasterDataPageResponse<LeaveRequestTypeMasterDataResponse> findMyLeaveRequestTypes(
+			@RequestParam(required = false) Integer page,
+			@RequestParam(required = false) Integer size,
+			@RequestParam(required = false) String search) {
+		return leaveRequestSelfServiceService.findMyLeaveRequestTypes(page, size, search);
 	}
 
 	@GetMapping("/{leaveRequestId}")

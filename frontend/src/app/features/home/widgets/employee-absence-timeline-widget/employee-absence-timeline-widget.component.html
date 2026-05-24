@@ -1,0 +1,45 @@
+<app-dashboard-card
+  headingId="home-employee-timeline-title"
+  icon="ki-filled ki-calendar"
+  [title]="title"
+  [subtitle]="subtitle">
+  <div card-actions class="employee-absence-timeline-widget__actions">
+    <app-button
+      variant="outline"
+      size="sm"
+      icon="ki-filled ki-eye"
+      [label]="viewAllLabel"
+      (pressed)="viewAll.emit()" />
+    @if (canCreateRequest) {
+      <app-button
+        variant="primary"
+        size="sm"
+        icon="ki-filled ki-plus"
+        [label]="createLabel"
+        (pressed)="createRequest.emit()" />
+    }
+  </div>
+
+  @if (loading) {
+    <app-dashboard-skeleton [label]="loadingLabel" [rows]="4" />
+  } @else if (error) {
+    <app-dashboard-empty-state
+      tone="error"
+      icon="ki-filled ki-cross"
+      [title]="errorTitle"
+      [description]="errorDescription"
+      [actionLabel]="retryLabel"
+      actionIcon="ki-filled ki-arrows-circle"
+      (actionPressed)="retry.emit()" />
+  } @else if (!timeline || timeline.items.length === 0) {
+    <app-dashboard-empty-state
+      icon="ki-filled ki-calendar"
+      [title]="emptyTitle"
+      [description]="emptyDescription"
+      [actionLabel]="canCreateRequest ? createLabel : null"
+      actionIcon="ki-filled ki-plus"
+      (actionPressed)="createRequest.emit()" />
+  } @else {
+    <app-timeline-list [items]="timeline.items" />
+  }
+</app-dashboard-card>

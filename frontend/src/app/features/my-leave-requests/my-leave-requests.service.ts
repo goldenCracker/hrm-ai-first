@@ -54,7 +54,7 @@ export class MyLeaveRequestsService {
       params = params.set('search', query.search.trim());
     }
 
-    return this.http.get<TenantMasterDataPageResponse>('/api/master-data/hr-business/leave-request-types', { params })
+    return this.http.get<TenantMasterDataPageResponse>('/api/my/leave-requests/types', { params })
       .pipe(
         map((page) => {
           const content = page.content

@@ -38,6 +38,7 @@ import com.odsoftware.hrm.entity.master.LeaveRequestType;
 import com.odsoftware.hrm.entity.master.JobTitle;
 import com.odsoftware.hrm.entity.master.NationalIdentifierType;
 import com.odsoftware.hrm.entity.master.Permission;
+import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.entity.master.Region;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
 import com.odsoftware.hrm.entity.rbac.UserRole;
@@ -308,6 +309,7 @@ class HrmBackendApplicationTests {
 	private static final UUID FOUNDATION_BRANCH_OFFICE_LOCATION_TYPE_ID = UUID.fromString("78000000-0000-0000-0000-000000000002");
 	private static final UUID FOUNDATION_REMOTE_HUB_OFFICE_LOCATION_TYPE_ID = UUID.fromString("78000000-0000-0000-0000-000000000003");
 	private static final UUID TENANT_ADMIN_ROLE_ID = UUID.fromString("75000000-0000-0000-0000-000000000001");
+	private static final UUID EMPLOYEE_SELF_SERVICE_ROLE_ID = UUID.fromString("75000000-0000-0000-0000-000000000004");
 	private static final UUID EMPLOYEE_READ_PERMISSION_ID = UUID.fromString("76000000-0000-0000-0000-000000000001");
 	private static final UUID EMPLOYEE_WRITE_PERMISSION_ID = UUID.fromString("76000000-0000-0000-0000-000000000002");
 	private static final UUID PLATFORM_TENANT_READ_PERMISSION_ID = UUID.fromString("76100000-0000-0000-0000-000000000001");
@@ -485,6 +487,20 @@ class HrmBackendApplicationTests {
 		assertThat(permissionRepository.findAll())
 				.extracting(Permission::getCode)
 				.contains("TENANT.MASTER_DATA.READ", "TENANT.MASTER_DATA.CREATE", "TENANT.MASTER_DATA.UPDATE", "TENANT.MASTER_DATA.DELETE");
+	}
+
+	@Test
+	void flywayMigrationSeedsEmployeeSelfServiceRoleWithLeaveRequestMinimumPermissions() {
+		Role employeeSelfServiceRole = roleRepository.findById(EMPLOYEE_SELF_SERVICE_ROLE_ID).orElseThrow();
+		assertThat(employeeSelfServiceRole.getTenantId()).isEqualTo(FOUNDATION_TENANT_ID);
+		assertThat(employeeSelfServiceRole.getCode()).isEqualTo("EMPLOYEE_SELF_SERVICE");
+		assertThat(employeeSelfServiceRole.getName()).isEqualTo("Employee self-service");
+		assertThat(employeeSelfServiceRole.getSystemRole()).isTrue();
+		assertThat(employeeSelfServiceRole.getActive()).isTrue();
+
+		assertThat(rolePermissionRepository.findPermissionCodesByTenantIdAndRoleId(FOUNDATION_TENANT_ID, EMPLOYEE_SELF_SERVICE_ROLE_ID))
+				.contains("TENANT.LEAVE_REQUEST.READ", "TENANT.LEAVE_REQUEST.CREATE", "TENANT.LEAVE_REQUEST.UPDATE")
+				.doesNotContain("TENANT.LEAVE_REQUEST.DELETE", "TENANT.EMPLOYEE.READ", "TENANT.MASTER_DATA.READ");
 	}
 
 	@Test

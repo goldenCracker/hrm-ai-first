@@ -252,7 +252,8 @@ async function createFixture(
             permissions: [
               'TENANT.LEAVE_REQUEST.READ',
               'TENANT.LEAVE_REQUEST.CREATE',
-              'TENANT.LEAVE_REQUEST.UPDATE'
+              'TENANT.LEAVE_REQUEST.UPDATE',
+              'TENANT.EMPLOYEE.READ'
             ]
           })
         }

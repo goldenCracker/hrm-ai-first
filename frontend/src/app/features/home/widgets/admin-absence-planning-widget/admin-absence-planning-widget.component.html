@@ -1,0 +1,50 @@
+<app-dashboard-card
+  headingId="home-admin-planning-title"
+  icon="ki-filled ki-calendar-2"
+  [title]="title"
+  [subtitle]="subtitle">
+  <div card-actions>
+    <app-button
+      variant="outline"
+      size="sm"
+      icon="ki-filled ki-calendar"
+      [label]="openOverviewLabel"
+      (pressed)="openOverview.emit()" />
+  </div>
+
+  @if (loading) {
+    <app-dashboard-skeleton [label]="loadingLabel" [rows]="5" />
+  } @else if (error) {
+    <app-dashboard-empty-state
+      tone="error"
+      icon="ki-filled ki-cross"
+      [title]="errorTitle"
+      [description]="errorDescription" />
+  } @else {
+    @if (monthlySummary) {
+      <app-dashboard-metric-breakdown [items]="summaryMetrics()" />
+    }
+
+    @if (!planning || planning.items.length === 0) {
+      <app-dashboard-empty-state
+        icon="ki-filled ki-check-circle"
+        [title]="emptyTitle"
+        [description]="emptyDescription" />
+    } @else {
+      <ul class="admin-absence-planning-widget__list">
+        @for (item of planning.items; track trackItem($index, item)) {
+          <li class="admin-absence-planning-widget__item">
+            <div class="admin-absence-planning-widget__main">
+              <strong>{{ item.employeeDisplayName }}</strong>
+              <span>{{ item.leaveRequestTypeName }} · {{ periodLabel(item) }}</span>
+              @if (item.departmentName) {
+                <span>{{ item.departmentName }}</span>
+              }
+            </div>
+            <app-status-badge [label]="statusLabel(item)" [tone]="statusTone(item)" size="sm" />
+          </li>
+        }
+      </ul>
+    }
+  }
+</app-dashboard-card>

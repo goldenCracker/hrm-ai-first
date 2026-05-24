@@ -212,7 +212,8 @@ describe('LeaveRequestAdministrationComponent', () => {
     const fixture = await createFixture(createService(), undefined, [
       'TENANT.LEAVE_REQUEST.READ',
       'TENANT.LEAVE_REQUEST.CREATE',
-      'TENANT.LEAVE_REQUEST.UPDATE'
+      'TENANT.LEAVE_REQUEST.UPDATE',
+      'TENANT.EMPLOYEE.READ'
     ]);
     fixture.detectChanges();
 
@@ -266,7 +267,8 @@ async function createFixture(
     'TENANT.LEAVE_REQUEST.READ',
     'TENANT.LEAVE_REQUEST.CREATE',
     'TENANT.LEAVE_REQUEST.UPDATE',
-    'TENANT.LEAVE_REQUEST.DELETE'
+    'TENANT.LEAVE_REQUEST.DELETE',
+    'TENANT.EMPLOYEE.READ'
   ],
   router: { navigate: ReturnType<typeof vi.fn> } = {
     navigate: vi.fn(() => Promise.resolve(true))
