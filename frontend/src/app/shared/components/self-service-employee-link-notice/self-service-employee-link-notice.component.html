@@ -1,0 +1,21 @@
+<section class="kt-card self-service-employee-link-notice" role="status" aria-live="polite">
+  <span class="self-service-employee-link-notice__icon" aria-hidden="true">
+    <i [class]="iconClass"></i>
+  </span>
+
+  <div class="self-service-employee-link-notice__copy">
+    <h2 class="self-service-employee-link-notice__title">{{ title }}</h2>
+    <p class="self-service-employee-link-notice__description">{{ description }}</p>
+
+    @if (showAction()) {
+      <div class="self-service-employee-link-notice__action">
+        <app-button
+          variant="secondary"
+          size="sm"
+          icon="ki-filled ki-arrows-circle"
+          [label]="actionLabel"
+          (pressed)="emitRetry($event)" />
+      </div>
+    }
+  </div>
+</section>

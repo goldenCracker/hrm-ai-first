@@ -1,7 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, Subscription, forkJoin, finalize, take } from 'rxjs';
+import { Observable, Subscription, forkJoin, finalize, of, take } from 'rxjs';
 
 import { MfaStatusResponse } from '../../core/auth/auth.models';
 import { FROZEN_MODULE_PERMISSION_SUMMARY, ModulePermissionSummary } from '../../core/authorization/permission-summary.models';
@@ -22,7 +23,7 @@ import {
 import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
 import { PasswordFieldComponent } from '../../shared/form-fields/password-field.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
-import { LookupOption } from '../../shared/lookup/lookup.models';
+import { LookupOption, LookupPage, LookupQuery } from '../../shared/lookup/lookup.models';
 import {
   UserAdministrationRole,
   UserPasswordResetResponse,
@@ -43,7 +44,17 @@ interface SecurityStatusField extends ReadOnlyField {
 }
 
 type UserLifecycleAction = 'activate' | 'deactivate' | 'lock' | 'unlock';
-type UserHeaderPendingAction = 'deactivate' | 'deletePhysical' | 'resetMfa';
+type UserHeaderPendingAction = 'deactivate' | 'deletePhysical' | 'resetMfa' | 'employeeAlreadyLinked';
+
+interface EmployeeAlreadyLinkedErrorDetails {
+  readonly linkedUserDisplayName?: string | null;
+  readonly linkedUserEmail?: string | null;
+}
+
+interface EmployeeAlreadyLinkedErrorPayload {
+  readonly code?: string | null;
+  readonly details?: EmployeeAlreadyLinkedErrorDetails | null;
+}
 
 interface PendingUserConfirmation {
   readonly action: UserHeaderPendingAction;
@@ -99,6 +110,8 @@ export class UserAdministrationDetailComponent implements OnDestroy {
   protected readonly mfaLoading = signal(false);
   protected readonly mfaSaving = signal(false);
   protected readonly mfaLoadError = signal(false);
+  protected readonly employeeLinkSaving = signal(false);
+  protected readonly employeeLinkSelectedId = signal('');
   protected readonly pendingLifecycleAction = signal<UserLifecycleAction | null>(null);
   protected readonly pendingConfirmation = signal<PendingUserConfirmation | null>(null);
   protected readonly assignedRoles = signal<readonly UserAdministrationRole[]>([]);
@@ -141,6 +154,29 @@ export class UserAdministrationDetailComponent implements OnDestroy {
   );
   protected readonly canResetMfa = computed(() => this.mfaModulePermissions().canUpdate && !this.mfaSaving());
   protected readonly hasPendingLifecycleAction = computed(() => this.pendingLifecycleAction() !== null);
+  protected readonly canManageEmployeeLink = computed(() => this.modulePermissions().canUpdate);
+  protected readonly canAssociateEmployeeLink = computed(() => {
+    return this.canManageEmployeeLink() && this.employeeLinkSelectedId().trim().length > 0 && !this.employeeLinkSaving();
+  });
+  protected readonly canDisassociateEmployeeLink = computed(() => {
+    return this.canManageEmployeeLink() && Boolean(this.user()?.hasEmployeeLink) && !this.employeeLinkSaving();
+  });
+  protected readonly employeeLookupInitialOption = computed<LookupOption | null>(() => {
+    const user = this.user();
+    if (!user || !user.hasEmployeeLink || !user.employee) {
+      return null;
+    }
+
+    const displayName = user.employeeDisplayName?.trim()
+      || `${user.employee.firstName} ${user.employee.lastName}`.trim()
+      || user.employee.employeeCode;
+
+    return {
+      id: user.employee.id,
+      code: user.employee.employeeCode,
+      name: displayName
+    };
+  });
 
   protected detailTitle(user: UserAdministrationUserDetail | null): string {
     const displayName = user?.displayName?.trim();
@@ -458,6 +494,8 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     this.pendingConfirmation.set(null);
 
     switch (pending.action) {
+      case 'employeeAlreadyLinked':
+        return;
       case 'resetMfa':
         this.executeMfaReset();
         return;
@@ -683,6 +721,85 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     return Boolean(user.hasEmployeeLink && user.employee && this.employeeModulePermissions().canView);
   }
 
+  protected employeeLinkLookup = (query: LookupQuery): Observable<LookupPage<LookupOption>> => {
+    const user = this.user();
+    if (!user) {
+      return of({
+        content: [],
+        page: query.page,
+        size: query.size,
+        totalElements: 0,
+        totalPages: 0,
+        first: true,
+        last: true
+      });
+    }
+
+    return this.userAdministrationService.findEmployeeLinkOptions(user.id, query);
+  };
+
+  protected selectEmployeeLink(value: string | Event | LookupOption | null): void {
+    this.employeeLinkSelectedId.set(this.lookupValue(value));
+  }
+
+  protected associateEmployeeLink(): void {
+    const user = this.user();
+    const employeeId = this.employeeLinkSelectedId().trim();
+    if (!user || !employeeId || !this.canManageEmployeeLink()) {
+      return;
+    }
+
+    this.employeeLinkSaving.set(true);
+    this.userAdministrationService.associateEmployee(user.id, { employeeId })
+      .pipe(finalize(() => this.employeeLinkSaving.set(false)))
+      .subscribe({
+        next: (updatedUser) => {
+          this.user.set(updatedUser);
+          this.employeeLinkSelectedId.set('');
+          this.notificationService.success(this.i18n.t('userAdministration.employeeLink.feedback.associateSuccess'), {
+            titleKey: 'alert.title.success'
+          });
+        },
+        error: (error) => {
+          if (this.isEmployeeAlreadyLinkedConflict(error)) {
+            this.pendingConfirmation.set(this.employeeAlreadyLinkedDialog(error));
+            return;
+          }
+
+          this.notificationService.error(this.resolveApiMessage(error, 'userAdministration.employeeLink.errors.associate'), {
+            titleKey: 'alert.title.danger',
+            dismissible: true
+          });
+        }
+      });
+  }
+
+  protected disassociateEmployeeLink(): void {
+    const user = this.user();
+    if (!user || !this.canManageEmployeeLink() || !user.hasEmployeeLink) {
+      return;
+    }
+
+    this.employeeLinkSaving.set(true);
+    this.userAdministrationService.disassociateEmployee(user.id)
+      .pipe(finalize(() => this.employeeLinkSaving.set(false)))
+      .subscribe({
+        next: (updatedUser) => {
+          this.user.set(updatedUser);
+          this.employeeLinkSelectedId.set('');
+          this.notificationService.success(this.i18n.t('userAdministration.employeeLink.feedback.disassociateSuccess'), {
+            titleKey: 'alert.title.success'
+          });
+        },
+        error: (error) => {
+          this.notificationService.error(this.resolveApiMessage(error, 'userAdministration.employeeLink.errors.disassociate'), {
+            titleKey: 'alert.title.danger',
+            dismissible: true
+          });
+        }
+      });
+  }
+
   protected openLinkedEmployeeProfile(user: UserAdministrationUserDetail): void {
     if (!this.canOpenLinkedEmployee(user) || !user.employee) {
       return;
@@ -708,6 +825,7 @@ export class UserAdministrationDetailComponent implements OnDestroy {
       .subscribe({
         next: (user) => {
           this.user.set(user);
+          this.employeeLinkSelectedId.set('');
           this.selectedTenantId.set(this.defaultRoleTenantId(user));
           this.loadRoleManagement();
           this.loadUserMfaStatus(user.id);
@@ -1010,6 +1128,21 @@ export class UserAdministrationDetailComponent implements OnDestroy {
     }
   }
 
+  private employeeAlreadyLinkedDialog(error: unknown): PendingUserConfirmation {
+    return {
+      action: 'employeeAlreadyLinked',
+      config: {
+        titleKey: 'userAdministration.employeeLink.conflict.title',
+        messageKey: 'userAdministration.employeeLink.conflict.message',
+        confirmLabelKey: 'confirmDialog.actions.close',
+        severity: 'info',
+        mode: 'message',
+        targetLabelKey: 'userAdministration.employeeLink.conflict.targetLabel',
+        targetValue: this.linkedUserConflictTargetValue(error)
+      }
+    };
+  }
+
   private lifecycleKey(
     action: UserLifecycleAction,
     suffix: 'confirmAction' | 'confirmMessage' | 'confirmTitle' | 'error' | 'processing' | 'success'
@@ -1019,6 +1152,42 @@ export class UserAdministrationDetailComponent implements OnDestroy {
 
   private resolveApiMessage(error: unknown, fallbackKey: I18nKey, statusKeys?: Partial<Record<number, I18nKey>>): string {
     return resolveApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
+  }
+
+  private isEmployeeAlreadyLinkedConflict(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+      return false;
+    }
+
+    return this.employeeAlreadyLinkedPayload(error)?.code === 'USER_ADMIN_EMPLOYEE_ALREADY_LINKED';
+  }
+
+  private linkedUserConflictTargetValue(error: unknown): string | null {
+    if (!(error instanceof HttpErrorResponse)) {
+      return null;
+    }
+
+    const details = this.employeeAlreadyLinkedPayload(error)?.details;
+    if (!details) {
+      return null;
+    }
+
+    const displayName = details.linkedUserDisplayName?.trim();
+    const email = details.linkedUserEmail?.trim();
+    if (displayName && email && displayName.toLocaleLowerCase() !== email.toLocaleLowerCase()) {
+      return `${displayName} (${email})`;
+    }
+
+    return displayName || email || null;
+  }
+
+  private employeeAlreadyLinkedPayload(error: HttpErrorResponse): EmployeeAlreadyLinkedErrorPayload | null {
+    const payload = error.error;
+    if (!payload || typeof payload !== 'object') {
+      return null;
+    }
+
+    return payload as EmployeeAlreadyLinkedErrorPayload;
   }
 
   private userTypeValue(reference: { code: string; name: string } | null): string {

@@ -21,9 +21,17 @@
       <section class="kt-card my-leave-request-form-state" role="status" aria-live="polite">
         {{ i18n.t('myLeaveRequests.form.loading') }}
       </section>
+    } @else if (hasError() && missingEmployeeLink()) {
+      <app-self-service-employee-link-notice
+        [title]="i18n.t('selfService.employeeLinkMissing.title')"
+        [description]="i18n.t('myLeaveRequests.employeeLinkMissing.description')"
+        [actionLabel]="i18n.t('myLeaveRequests.actions.retry')"
+        (retryPressed)="retry()" />
     } @else if (hasError()) {
       <section class="kt-card my-leave-request-form-state my-leave-request-form-state-error" role="alert">
-        <p>{{ i18n.t('myLeaveRequests.form.errors.load') }}</p>
+        <p>
+          {{ i18n.t('myLeaveRequests.form.errors.load') }}
+        </p>
         <app-button
           variant="secondary"
           size="sm"

@@ -125,6 +125,24 @@
   flex-wrap: wrap;
 }
 
+.user-detail-employee-link-management {
+  border-top: 1px solid #e5e7eb;
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.85rem;
+}
+
+.user-detail-employee-link-lookup {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.user-detail-employee-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
 .user-detail-field {
   display: grid;
   gap: 0.2rem;

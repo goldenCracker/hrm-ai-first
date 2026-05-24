@@ -8258,7 +8258,7 @@ Vincoli:
 
 #### TASK-076.4 - User/Employee association and self-service UX
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend + Frontend + UX + Test
 
@@ -8418,6 +8418,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.54 | 2026-05-24 | Completato `TASK-076.4 - User/Employee association and self-service UX` con gestione esplicita link `UserAccount` <-> `Employee` in User Administration (associate/disassociate tenant-safe, cardinalita `Employee 1 -> 0..1`, nessun auto-link email), UX self-service dedicata in assenza di link (`Le mie richieste`, `I miei documenti`), `/my/security` invariata e accessibile senza link, i18n `it/fr/en` aggiornata e test backend/frontend eseguiti con nota di un failure frontend preesistente non legato allo scope (`employee-administration-form` help text). |
 | 3.53 | 2026-05-24 | Completato `TASK-076.3 - Document UserAccount Employee link governance`: aggiunta decisione dedicata in `DECISIONS.md` e inserito il nuovo task implementativo `TASK-076.4 - User/Employee association and self-service UX` in `TASKS.md` e `ROADMAP.md`, senza modifiche runtime backend/frontend. |
 | 3.52 | 2026-05-24 | Completato `TASK-076.2 - Device notes card in view/create/edit`: aggiunta foundation `devices.notes` con migration `V59`, estesi DTO/service backend, introdotta card `Note` in dettaglio/create/edit Device con i18n `it/fr/en` e test/build eseguiti. |
 | 3.51 | 2026-05-24 | Aggiunto `TASK-076.1 - Analisi impatto codici ruolo autogenerati` come numerazione ufficiale nel nuovo contenitore `TASK-076`; `TASK-075.7` resta solo riferimento storico pausato e non operativo. |

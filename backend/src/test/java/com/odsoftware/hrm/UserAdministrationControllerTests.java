@@ -346,6 +346,87 @@ class UserAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void userAdministrationListsEmployeeLinkOptionsForTargetUserTenant() throws Exception {
+		Employee employeeOne = saveEmployee("TASK0764_EMPLOYEE_OPT_1", "Link", "One");
+		Employee employeeTwo = saveEmployee("TASK0764_EMPLOYEE_OPT_2", "Link", "Two");
+		UserAccount user = saveUser("task0764.options@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+
+		mockMvc.perform(get("/api/admin/users/{userId}/employee-options", user.getId())
+						.with(userAdminCaller())
+						.param("search", "TASK0764_EMPLOYEE_OPT"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(2))
+				.andExpect(jsonPath("$.content[?(@.id=='" + employeeOne.getId() + "')].code").value("TASK0764_EMPLOYEE_OPT_1"))
+				.andExpect(jsonPath("$.content[?(@.id=='" + employeeTwo.getId() + "')].code").value("TASK0764_EMPLOYEE_OPT_2"));
+	}
+
+	@Test
+	@WithMockUser
+	void userAdministrationAssociatesAndDisassociatesEmployeeLink() throws Exception {
+		Employee firstEmployee = saveEmployee("TASK0764_EMPLOYEE_ASSOC_1", "First", "Employee");
+		Employee secondEmployee = saveEmployee("TASK0764_EMPLOYEE_ASSOC_2", "Second", "Employee");
+		UserAccount user = saveUser("task0764.associate@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+
+		mockMvc.perform(putJson("/api/admin/users/" + user.getId() + "/employee", userEmployeeAssociateRequest(firstEmployee.getId()))
+						.with(userAdminCaller()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(user.getId().toString()))
+				.andExpect(jsonPath("$.employee.id").value(firstEmployee.getId().toString()))
+				.andExpect(jsonPath("$.employeeId").value(firstEmployee.getId().toString()))
+				.andExpect(jsonPath("$.employeeDisplayName").value("First Employee"))
+				.andExpect(jsonPath("$.hasEmployeeLink").value(true));
+
+		mockMvc.perform(putJson("/api/admin/users/" + user.getId() + "/employee", userEmployeeAssociateRequest(secondEmployee.getId()))
+						.with(userAdminCaller()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.employee.id").value(secondEmployee.getId().toString()))
+				.andExpect(jsonPath("$.employeeId").value(secondEmployee.getId().toString()))
+				.andExpect(jsonPath("$.employeeDisplayName").value("Second Employee"))
+				.andExpect(jsonPath("$.hasEmployeeLink").value(true));
+
+		mockMvc.perform(patch("/api/admin/users/{userId}/employee/disassociate", user.getId()).with(userAdminCaller()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.employee").doesNotExist())
+				.andExpect(jsonPath("$.employeeId").doesNotExist())
+				.andExpect(jsonPath("$.employeeDisplayName").doesNotExist())
+				.andExpect(jsonPath("$.hasEmployeeLink").value(false));
+
+		UserAccount reloadedUser = userAccountRepository.findById(user.getId()).orElseThrow();
+		assertThat(reloadedUser.getEmployee()).isNull();
+	}
+
+	@Test
+	@WithMockUser
+	void userAdministrationRejectsEmployeeAssociationAcrossTenant() throws Exception {
+		UserAccount user = saveUser("task0764.cross-tenant@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+		Tenant otherTenant = saveTenant("TASK0764_EMPLOYEE_ASSOC_OTHER_TENANT");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK0764_EMPLOYEE_ASSOC_OTHER_COMPANY");
+		Employee otherTenantEmployee = saveEmployee(otherTenant, otherCompanyProfile, "TASK0764_EMPLOYEE_ASSOC_OTHER", "Other", "Tenant", true);
+
+		mockMvc.perform(putJson("/api/admin/users/" + user.getId() + "/employee", userEmployeeAssociateRequest(otherTenantEmployee.getId()))
+						.with(userAdminCaller()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Employee does not belong to user tenant: " + otherTenantEmployee.getId()));
+	}
+
+	@Test
+	@WithMockUser
+	void userAdministrationRejectsEmployeeAssociationWhenAlreadyLinkedToAnotherUser() throws Exception {
+		Employee employee = saveEmployee("TASK0764_EMPLOYEE_CONFLICT", "Already", "Linked");
+		saveUser("task0764.conflict.first@example.com", EMPLOYEE_USER_TYPE_ID, employee);
+		UserAccount secondUser = saveUser("task0764.conflict.second@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+
+		mockMvc.perform(putJson("/api/admin/users/" + secondUser.getId() + "/employee", userEmployeeAssociateRequest(employee.getId()))
+						.with(userAdminCaller()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("Employee is already linked to another user account: " + employee.getId()))
+				.andExpect(jsonPath("$.code").value("USER_ADMIN_EMPLOYEE_ALREADY_LINKED"))
+				.andExpect(jsonPath("$.details.linkedUserDisplayName").value("Already Linked"))
+				.andExpect(jsonPath("$.details.linkedUserEmail").value("task0764.conflict.first@example.com"));
+	}
+
+	@Test
+	@WithMockUser
 	void userAdministrationActivatesAndDeactivatesUserIdempotently() throws Exception {
 		UserAccount user = saveUser("task0538.active@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
 
@@ -701,6 +782,22 @@ class UserAdministrationControllerTests {
 	}
 
 	@Test
+	void userAdministrationRejectsEmployeeLinkMutationsWithoutUpdatePermission() throws Exception {
+		UserAccount user = saveUser("task0764.permission.link@example.com", EMPLOYEE_USER_TYPE_ID, null);
+		Employee employee = saveEmployee("TASK0764_EMPLOYEE_PERMISSION", "Permission", "Only");
+
+		mockMvc.perform(putJson("/api/admin/users/" + user.getId() + "/employee", userEmployeeAssociateRequest(employee.getId()))
+						.with(userAdminCaller("TENANT.USER.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"));
+
+		mockMvc.perform(patch("/api/admin/users/{userId}/employee/disassociate", user.getId())
+						.with(userAdminCaller("TENANT.USER.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"));
+	}
+
+	@Test
 	void userAdministrationRejectsDeleteWithoutToken() throws Exception {
 		UserAccount user = saveUser("task055.delete.without-token@example.com", EMPLOYEE_USER_TYPE_ID, null);
 
@@ -847,6 +944,12 @@ class UserAdministrationControllerTests {
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}']").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}'].put").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/employee-options']").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/employee-options'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/employee']").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/employee'].put").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/employee/disassociate']").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/employee/disassociate'].patch").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/activate']").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/activate'].put").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/users/{userId}/deactivate']").exists())
@@ -901,6 +1004,16 @@ class UserAdministrationControllerTests {
 	private Employee saveEmployee(String employeeCode, String firstName, String lastName) {
 		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
 		CompanyProfile companyProfile = companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow();
+		return saveEmployee(tenant, companyProfile, employeeCode, firstName, lastName, true);
+	}
+
+	private Employee saveEmployee(
+			Tenant tenant,
+			CompanyProfile companyProfile,
+			String employeeCode,
+			String firstName,
+			String lastName,
+			boolean active) {
 		Employee employee = new Employee();
 		employee.setTenant(tenant);
 		employee.setCompany(companyProfile);
@@ -909,7 +1022,7 @@ class UserAdministrationControllerTests {
 		employee.setLastName(lastName);
 		employee.setEmail(employeeCode.toLowerCase() + "@example.com");
 		employee.setEmploymentStatus("ACTIVE");
-		employee.setActive(true);
+		employee.setActive(active);
 		return employeeRepository.saveAndFlush(employee);
 	}
 
@@ -1010,6 +1123,12 @@ class UserAdministrationControllerTests {
 		java.util.Map<String, Object> request = new java.util.LinkedHashMap<>();
 		request.put("email", email);
 		request.put("companyProfileId", companyProfileId);
+		return request;
+	}
+
+	private java.util.Map<String, Object> userEmployeeAssociateRequest(UUID employeeId) {
+		java.util.Map<String, Object> request = new java.util.LinkedHashMap<>();
+		request.put("employeeId", employeeId);
 		return request;
 	}
 

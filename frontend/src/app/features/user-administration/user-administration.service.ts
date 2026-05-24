@@ -4,6 +4,9 @@ import { Observable } from 'rxjs';
 
 import { MfaStatusResponse } from '../../core/auth/auth.models';
 import {
+  UserAdministrationEmployeeLookupPage,
+  UserAdministrationEmployeeLookupQuery,
+  UserAdministrationUserEmployeeAssociateRequest,
   UserAdministrationFormOptions,
   UserAdministrationMfaStatus,
   UserAdministrationPage,
@@ -59,6 +62,32 @@ export class UserAdministrationService {
 
   updateUser(userId: string, payload: UserAdministrationUserUpdateRequest): Observable<UserAdministrationUserDetail> {
     return this.http.put<UserAdministrationUserDetail>(`/api/admin/users/${userId}`, payload);
+  }
+
+  findEmployeeLinkOptions(
+    userId: string,
+    query: UserAdministrationEmployeeLookupQuery
+  ): Observable<UserAdministrationEmployeeLookupPage> {
+    let params = new HttpParams()
+      .set('page', String(query.page))
+      .set('size', String(query.size));
+
+    if (query.search?.trim()) {
+      params = params.set('search', query.search.trim());
+    }
+
+    return this.http.get<UserAdministrationEmployeeLookupPage>(`/api/admin/users/${userId}/employee-options`, { params });
+  }
+
+  associateEmployee(
+    userId: string,
+    payload: UserAdministrationUserEmployeeAssociateRequest
+  ): Observable<UserAdministrationUserDetail> {
+    return this.http.put<UserAdministrationUserDetail>(`/api/admin/users/${userId}/employee`, payload);
+  }
+
+  disassociateEmployee(userId: string): Observable<UserAdministrationUserDetail> {
+    return this.http.patch<UserAdministrationUserDetail>(`/api/admin/users/${userId}/employee/disassociate`, {});
   }
 
   deleteUser(userId: string): Observable<void> {

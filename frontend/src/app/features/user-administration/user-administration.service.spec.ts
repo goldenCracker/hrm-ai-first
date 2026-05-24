@@ -131,6 +131,44 @@ describe('UserAdministrationService', () => {
     updateRequest.flush({ id: 'user-2' });
   });
 
+  it('loads employee link options for a user', () => {
+    service.findEmployeeLinkOptions('user-2', { page: 0, size: 25, search: 'ada' }).subscribe();
+
+    const request = httpTestingController.expectOne((httpRequest) =>
+      httpRequest.url === '/api/admin/users/user-2/employee-options' &&
+      httpRequest.params.get('page') === '0' &&
+      httpRequest.params.get('size') === '25' &&
+      httpRequest.params.get('search') === 'ada'
+    );
+
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      content: [],
+      page: 0,
+      size: 25,
+      totalElements: 0,
+      totalPages: 0,
+      first: true,
+      last: true
+    });
+  });
+
+  it('associates and disassociates employee links', () => {
+    service.associateEmployee('user-2', { employeeId: 'employee-1' }).subscribe();
+
+    const associateRequest = httpTestingController.expectOne('/api/admin/users/user-2/employee');
+    expect(associateRequest.request.method).toBe('PUT');
+    expect(associateRequest.request.body).toEqual({ employeeId: 'employee-1' });
+    associateRequest.flush({ id: 'user-2', employeeId: 'employee-1', hasEmployeeLink: true });
+
+    service.disassociateEmployee('user-2').subscribe();
+
+    const disassociateRequest = httpTestingController.expectOne('/api/admin/users/user-2/employee/disassociate');
+    expect(disassociateRequest.request.method).toBe('PATCH');
+    expect(disassociateRequest.request.body).toEqual({});
+    disassociateRequest.flush({ id: 'user-2', employeeId: null, hasEmployeeLink: false });
+  });
+
   it('updates user lifecycle endpoints', () => {
     service.activateUser('user-1').subscribe();
     service.deactivateUser('user-1').subscribe();

@@ -327,6 +327,96 @@ describe('UserAdministrationDetailComponent', () => {
     );
   });
 
+  it('associates an employee link explicitly from user administration', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService();
+    const fixture = await createFixture(service, ['TENANT.USER.READ', 'TENANT.USER.UPDATE']);
+    fixture.detectChanges();
+    const notificationService = TestBed.inject(NotificationService);
+    const successSpy = vi.spyOn(notificationService, 'success');
+    const component = fixture.componentInstance as unknown as {
+      selectEmployeeLink: (value: string) => void;
+      associateEmployeeLink: () => void;
+    };
+
+    component.selectEmployeeLink('employee-2');
+    component.associateEmployeeLink();
+    fixture.detectChanges();
+
+    expect(service.associateEmployee).toHaveBeenCalledWith('user-1', { employeeId: 'employee-2' });
+    expect(successSpy).toHaveBeenCalledWith(
+      'Dipendente collegato correttamente.',
+      expect.objectContaining({ titleKey: 'alert.title.success' })
+    );
+  });
+
+  it('shows an informational dialog when the selected employee is already linked to another user', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService({
+      associateEmployee: vi.fn(() => throwError(() => new HttpErrorResponse({
+        status: 409,
+        error: {
+          code: 'USER_ADMIN_EMPLOYEE_ALREADY_LINKED',
+          details: {
+            linkedUserDisplayName: 'Grace Hopper',
+            linkedUserEmail: 'grace.hopper@example.com'
+          }
+        }
+      })))
+    });
+    const fixture = await createFixture(service, ['TENANT.USER.READ', 'TENANT.USER.UPDATE']);
+    fixture.detectChanges();
+    const notificationService = TestBed.inject(NotificationService);
+    const errorSpy = vi.spyOn(notificationService, 'error');
+    const component = fixture.componentInstance as unknown as {
+      selectEmployeeLink: (value: string) => void;
+      associateEmployeeLink: () => void;
+    };
+
+    component.selectEmployeeLink('employee-2');
+    component.associateEmployeeLink();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('app-confirm-dialog') as HTMLElement;
+    expect(service.associateEmployee).toHaveBeenCalledWith('user-1', { employeeId: 'employee-2' });
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).toContain('Employee già associato');
+    expect(dialog.textContent).toContain('Il dipendente selezionato è già collegato a un altro account utente.');
+    expect(dialog.textContent).toContain('Account collegato');
+    expect(dialog.textContent).toContain('Grace Hopper (grace.hopper@example.com)');
+    expect(dialog.textContent).toContain('Chiudi');
+    expect(errorSpy).not.toHaveBeenCalled();
+
+    clickButtonByExactText(dialog, 'Chiudi');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-confirm-dialog')).toBeNull();
+  });
+
+  it('disassociates an employee link explicitly from user administration', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService();
+    const fixture = await createFixture(service, ['TENANT.USER.READ', 'TENANT.USER.UPDATE']);
+    fixture.detectChanges();
+    const notificationService = TestBed.inject(NotificationService);
+    const successSpy = vi.spyOn(notificationService, 'success');
+    const component = fixture.componentInstance as unknown as {
+      disassociateEmployeeLink: () => void;
+    };
+
+    component.disassociateEmployeeLink();
+    fixture.detectChanges();
+
+    expect(service.disassociateEmployee).toHaveBeenCalledWith('user-1');
+    expect(successSpy).toHaveBeenCalledWith(
+      'Dipendente scollegato correttamente.',
+      expect.objectContaining({ titleKey: 'alert.title.success' })
+    );
+  });
+
   it('removes an assigned role and refreshes available roles', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
@@ -764,6 +854,22 @@ function createService(overrides: Partial<UserAdministrationService> = {}): User
       active: false
     })),
     findAssignedRoles: vi.fn(() => of(user.roles)),
+    findEmployeeLinkOptions: vi.fn(() => of({
+      content: [
+        {
+          id: 'employee-2',
+          code: 'EMP-002',
+          name: 'Grace Hopper',
+          extraLabel: 'grace@example.com'
+        }
+      ],
+      page: 0,
+      size: 25,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true
+    })),
     findAvailableRoles: vi.fn(() => of([
       {
         id: 'role-2',
@@ -821,6 +927,26 @@ function createService(overrides: Partial<UserAdministrationService> = {}): User
     lockUser: vi.fn(() => of({
       ...user,
       locked: true
+    })),
+    associateEmployee: vi.fn(() => of({
+      ...user,
+      employeeId: 'employee-2',
+      employeeDisplayName: 'Grace Hopper',
+      hasEmployeeLink: true,
+      employee: {
+        id: 'employee-2',
+        employeeCode: 'EMP-002',
+        firstName: 'Grace',
+        lastName: 'Hopper',
+        email: 'grace@example.com'
+      }
+    })),
+    disassociateEmployee: vi.fn(() => of({
+      ...user,
+      employeeId: null,
+      employeeDisplayName: null,
+      hasEmployeeLink: false,
+      employee: null
     })),
     removeRole: vi.fn(() => of(void 0)),
     unlockUser: vi.fn(() => of({

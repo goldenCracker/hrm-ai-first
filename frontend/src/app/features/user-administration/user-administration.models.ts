@@ -5,6 +5,7 @@ import {
   DataTableRowActionEvent
 } from '../../shared/components/data-table/data-table.models';
 import { MfaStatusResponse } from '../../core/auth/auth.models';
+import { LookupOption, LookupPage, LookupQuery } from '../../shared/lookup/lookup.models';
 
 export const DEFAULT_USER_ADMIN_PAGE_SIZE = 20;
 
@@ -119,6 +120,10 @@ export interface UserAdministrationUserUpdateRequest {
   readonly companyProfileId: string | null;
 }
 
+export interface UserAdministrationUserEmployeeAssociateRequest {
+  readonly employeeId: string;
+}
+
 export interface UserAdministrationFormOptions {
   readonly tenants: readonly UserAdministrationReference[];
   readonly userTypes: readonly UserAdministrationReference[];
@@ -143,6 +148,9 @@ export interface UserAdministrationPage<T> {
   readonly first: boolean;
   readonly last: boolean;
 }
+
+export type UserAdministrationEmployeeLookupQuery = LookupQuery;
+export type UserAdministrationEmployeeLookupPage = LookupPage<LookupOption>;
 
 export type UserAdministrationMfaStatus = MfaStatusResponse;
 

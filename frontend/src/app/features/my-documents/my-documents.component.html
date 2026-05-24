@@ -12,9 +12,17 @@
       <section class="kt-card my-documents-state" role="status" aria-live="polite">
         <strong>{{ i18n.t('myDocuments.loading') }}</strong>
       </section>
+    } @else if (loadError() && missingEmployeeLink()) {
+      <app-self-service-employee-link-notice
+        [title]="i18n.t('selfService.employeeLinkMissing.title')"
+        [description]="i18n.t('myDocuments.employeeLinkMissing.description')"
+        [actionLabel]="i18n.t('myDocuments.actions.retry')"
+        (retryPressed)="retry()" />
     } @else if (loadError()) {
       <section class="kt-card my-documents-state my-documents-state--error" role="alert">
-        <strong>{{ i18n.t('myDocuments.errors.load') }}</strong>
+        <strong>
+          {{ i18n.t('myDocuments.errors.load') }}
+        </strong>
         <app-button
           variant="secondary"
           size="sm"

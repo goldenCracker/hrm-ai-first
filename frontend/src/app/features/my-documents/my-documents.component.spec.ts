@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 
 import { NotificationService } from '../../shared/feedback/notification.service';
@@ -253,6 +254,36 @@ describe('MyDocumentsComponent', () => {
 
     expect(service.findMyDocuments).toHaveBeenCalledTimes(2);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Documenti disponibili');
+  });
+
+  it('shows dedicated message when employee link is missing', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+    const service = {
+      findMyDocuments: vi.fn(() => throwError(() => new HttpErrorResponse({
+        status: 403,
+        error: { code: 'SELF_SERVICE_EMPLOYEE_LINK_REQUIRED' }
+      }))),
+      downloadMyDocument: vi.fn()
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [MyDocumentsComponent],
+      providers: [
+        { provide: MyDocumentsService, useValue: service },
+        { provide: NotificationService, useValue: { error: vi.fn() } }
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(MyDocumentsComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Profilo dipendente non collegato');
+    expect(compiled.textContent).toContain(
+      'Il tuo account non è ancora associato a un profilo dipendente. Per visualizzare i tuoi documenti, chiedi a un amministratore di completare l’associazione.'
+    );
+    expect(compiled.textContent).toContain('Riprova');
+    expect(compiled.querySelector('.ki-profile-circle')).not.toBeNull();
   });
 });
 

@@ -56,6 +56,43 @@
                   </div>
                 }
               </dl>
+              @if (canManageEmployeeLink()) {
+                <div class="user-detail-employee-link-management">
+                  <app-lookup-select
+                    class="user-detail-employee-link-lookup"
+                    [label]="i18n.t('userAdministration.employeeLink.associateLabel')"
+                    [placeholder]="i18n.t('userAdministration.employeeLink.associatePlaceholder')"
+                    [loadPage]="employeeLinkLookup"
+                    [initialOption]="employeeLookupInitialOption()"
+                    [value]="employeeLinkSelectedId()"
+                    [disabled]="employeeLinkSaving()"
+                    [clearable]="true"
+                    [closedLabelBuilder]="roleLookupClosedLabelBuilder"
+                    [optionLabelBuilder]="roleLookupOptionLabelBuilder"
+                    (valueChange)="selectEmployeeLink($event)" />
+
+                  <div class="user-detail-employee-link-actions">
+                    <app-button
+                      variant="primary"
+                      size="sm"
+                      icon="ki-filled ki-plus"
+                      [label]="i18n.t('userAdministration.employeeLink.actions.associate')"
+                      [loadingLabel]="i18n.t('userAdministration.employeeLink.actions.associating')"
+                      [loading]="employeeLinkSaving()"
+                      [disabled]="!canAssociateEmployeeLink()"
+                      (pressed)="associateEmployeeLink()" />
+                    <app-button
+                      variant="outline"
+                      size="sm"
+                      icon="ki-filled ki-cross"
+                      [label]="i18n.t('userAdministration.employeeLink.actions.disassociate')"
+                      [loadingLabel]="i18n.t('userAdministration.employeeLink.actions.disassociating')"
+                      [loading]="employeeLinkSaving()"
+                      [disabled]="!canDisassociateEmployeeLink()"
+                      (pressed)="disassociateEmployeeLink()" />
+                  </div>
+                </div>
+              }
               @if (canOpenLinkedEmployee(currentUser)) {
                 <div class="user-detail-link-actions">
                   <app-button

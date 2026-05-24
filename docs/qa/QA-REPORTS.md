@@ -51,6 +51,41 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
   - nei log backend restano warning ambiente non bloccanti gia noti (`'D' n est pas reconnu...`, Mockito/ByteBuddy dynamic agent, warning Flyway su H2 piu recente della versione verificata).
 - Stato finale: PASS WITH NOTES
 
+### TASK-076.4 - User/Employee association and self-service UX
+
+- Data: 2026-05-24
+- Branch: `task-076-4-user-employee-association-self-service-ux`
+- Task: `TASK-076.4 - User/Employee association and self-service UX`
+- Agente/Modello usato:
+  - Analisi/planning: GPT-5.5 Thinking
+  - Sviluppo: Codex nel contesto corrente con skill locali `spring-backend-developer` e `angular-developer`
+  - QA/regressione: validazione reale backend/frontend
+- Aree/file verificati:
+  - backend user administration/self-service/error handling: link esplicito `UserAccount` <-> `Employee`, tenant enforcement, DTO/API admin, gestione errore `SELF_SERVICE_EMPLOYEE_LINK_REQUIRED`
+  - migration Flyway: vincolo univoco su `user_accounts.employee_id` (`V60`)
+  - frontend user administration + self-service leave/documents + i18n `it/fr/en`
+  - test backend/frontend correlati
+- Comandi eseguiti:
+  - `cd backend && .\mvnw.cmd test` -> KO al primo run per failure intermittente preesistente in `MasterDataGlobalControllerTests.masterDataGlobalListsNewestRecordsFirstByDefault` (ordinamento atteso `Z2` vs `Z1`)
+  - `cd backend && .\mvnw.cmd -Dtest=MasterDataGlobalControllerTests test` -> OK
+  - `cd backend && .\mvnw.cmd test` -> OK finale (`BUILD SUCCESS`)
+  - `cd frontend && npm.cmd run build` -> OK con warning noti preesistenti (budget iniziale + `qrcode` CommonJS)
+  - `cd frontend && npm.cmd test` -> KO iniziale per compile error introdotto nella nuova spec (`throwError` non importato)
+  - patch minima applicata: import `throwError` in `my-leave-request-form.component.spec.ts`
+  - `cd frontend && npm.cmd test` -> KO finale per failure preesistente non legata al task in `employee-administration-form.component.spec.ts` (attesa testo help obsolete)
+  - `cd frontend && npm.cmd test -- --include src/app/features/user-administration/user-administration-detail.component.spec.ts --include src/app/features/user-administration/user-administration.service.spec.ts --include src/app/features/my-leave-requests/my-leave-requests.component.spec.ts --include src/app/features/my-leave-requests/my-leave-request-form.component.spec.ts --include src/app/features/my-documents/my-documents.component.spec.ts --watch=false` -> OK (`5` file test, `70` test passed)
+- Verifiche funzionali:
+  - associate/disassociate Employee da User Administration con permessi admin esistenti (senza nuovi permission code)
+  - blocco cross-tenant in associazione/disassociazione
+  - blocco associazione di Employee gia collegato ad altro UserAccount
+  - esposizione stato link nel payload utente admin usato dalla UI
+  - UX self-service con messaggio informativo dedicato quando manca il link Employee su `Le mie richieste` e `I miei documenti`
+  - `/my/security` resta accessibile anche senza Employee collegato
+- Limiti/note:
+  - presente failure frontend preesistente fuori scope nel test `employee-administration-form.component.spec.ts` (stringa help text non allineata al copy corrente)
+  - warning ambiente backend noti e non bloccanti (`'D' n’est pas reconnu...`, warning Mockito dynamic agent)
+- Stato finale: PASS WITH NOTES
+
 ### TASK-068.20 - QA mirata HolidayCalendar non escluso nel calcolo durata LeaveRequest
 
 - Data: 2026-05-19

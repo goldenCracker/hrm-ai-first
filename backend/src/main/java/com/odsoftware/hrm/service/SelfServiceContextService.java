@@ -2,6 +2,7 @@ package com.odsoftware.hrm.service;
 
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
+import com.odsoftware.hrm.exception.SelfServiceEmployeeLinkRequiredException;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.security.CurrentCaller;
 import com.odsoftware.hrm.security.CurrentCallerService;
@@ -30,7 +31,7 @@ public class SelfServiceContextService {
 				.orElseThrow(() -> new AccessDeniedException("Current caller user account is not available for self-service context"));
 		Employee employee = userAccount.getEmployee();
 		if (employee == null) {
-			throw new AccessDeniedException("Current caller is not linked to an employee");
+			throw new SelfServiceEmployeeLinkRequiredException();
 		}
 		if (!caller.tenantId().equals(employee.getTenant().getId())) {
 			throw new AccessDeniedException("Current caller employee does not belong to caller tenant");

@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
@@ -243,6 +244,24 @@ describe('MyLeaveRequestsComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Impossibile caricare le tue richieste');
+  });
+
+  it('shows dedicated message when employee link is missing', async () => {
+    service.findMyLeaveRequests.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 403,
+      error: { code: 'SELF_SERVICE_EMPLOYEE_LINK_REQUIRED' }
+    })));
+
+    const fixture = TestBed.createComponent(MyLeaveRequestsComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Profilo dipendente non collegato');
+    expect(compiled.textContent).toContain(
+      'Il tuo account non è ancora associato a un profilo dipendente. Per visualizzare o creare richieste, chiedi a un amministratore di completare l’associazione.'
+    );
+    expect(compiled.textContent).toContain('Riprova');
+    expect(compiled.querySelector('.ki-profile-circle')).not.toBeNull();
   });
 
   it('renders a three-step workflow timeline with a dynamic outcome label', () => {

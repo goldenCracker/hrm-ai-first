@@ -1,0 +1,62 @@
+:host {
+  align-self: start;
+  display: block;
+  max-width: 48rem;
+  width: 100%;
+}
+
+.self-service-employee-link-notice {
+  align-items: flex-start;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+  border: 1px solid #dbe4f0;
+  border-radius: 1rem;
+  box-shadow: 0 12px 30px rgb(15 23 42 / 6%);
+  display: flex;
+  gap: 0.85rem;
+  justify-content: flex-start;
+  padding: 0.875rem 1rem;
+}
+
+.self-service-employee-link-notice__icon {
+  align-items: center;
+  background: #edf3ff;
+  border-radius: 0.9rem;
+  color: #2f66e8;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 1.05rem;
+  height: 2.75rem;
+  justify-content: center;
+  width: 2.75rem;
+}
+
+.self-service-employee-link-notice__copy {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.self-service-employee-link-notice__title {
+  color: #142757;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.self-service-employee-link-notice__description {
+  color: #5f739f;
+  line-height: 1.6;
+  margin: 0;
+  max-width: 38rem;
+}
+
+.self-service-employee-link-notice__action {
+  margin-top: 0.35rem;
+}
+
+@media (max-width: 768px) {
+  .self-service-employee-link-notice {
+    padding: 0.8rem 0.9rem;
+  }
+}

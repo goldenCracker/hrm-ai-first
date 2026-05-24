@@ -17,13 +17,21 @@
           <strong>{{ i18n.t('myLeaveRequests.loading') }}</strong>
         </div>
       </section>
+    } @else if (loadError() && missingEmployeeLink()) {
+      <app-self-service-employee-link-notice
+        [title]="i18n.t('selfService.employeeLinkMissing.title')"
+        [description]="i18n.t('myLeaveRequests.employeeLinkMissing.description')"
+        [actionLabel]="i18n.t('myLeaveRequests.actions.retry')"
+        (retryPressed)="retry()" />
     } @else if (loadError()) {
       <section class="kt-card my-leave-requests__error-state" role="alert">
         <span class="my-leave-requests__state-icon my-leave-requests__state-icon--error" aria-hidden="true">
           <i class="ki-filled ki-cross"></i>
         </span>
         <div class="my-leave-requests__state-copy">
-          <strong>{{ i18n.t('myLeaveRequests.errors.load') }}</strong>
+          <strong>
+            {{ i18n.t('myLeaveRequests.errors.load') }}
+          </strong>
         </div>
         <app-button
           variant="secondary"

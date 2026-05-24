@@ -153,6 +153,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - TASK-070.5 Frontend MFA login second step
 - TASK-070.8 Security hardening and audit
 - TASK-076.3 Document UserAccount Employee link governance
+- TASK-076.4 User/Employee association and self-service UX
 
 ### Prossimo passo
 
@@ -220,7 +221,8 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-076.1` aggiunto come analisi RBAC/documentale ufficiale per valutare l'impatto di codici ruolo autogenerati brevi, riprendendo il precedente riferimento `TASK-075.7`; nessuna modifica runtime prevista in questa fase.
 - `TASK-076.2` completato cross-stack: aggiunto campo opzionale `notes` su Device (migration `V59`, entity/DTO/service backend), introdotta card `Note` nelle pagine Device detail/create/edit con textarea multilinea, fallback elegante a vuoto e i18n `it/fr/en`; eseguiti test backend Maven, build frontend e suite frontend focused del modulo Device.
 - `TASK-076.3` completato come task documentale: formalizzata la governance del link `UserAccount.employee` in `DECISIONS.md` e pianificato il follow-up implementativo `TASK-076.4`.
-- Prossimo passo operativo: `TASK-076.4 - User/Employee association and self-service UX`.
+- `TASK-076.4` completato cross-stack: introdotta gestione esplicita del link `UserAccount` <-> `Employee` in User Administration (associate/disassociate con enforcement tenant e cardinalita `Employee 1 -> 0..1`), UX self-service dedicata quando il link manca su `Le mie richieste` e `I miei documenti`, nessun auto-link email, `/my/security` mantenuta accessibile senza Employee link.
+- Prossimo passo operativo: `TASK-077 - UI disciplinary governance`.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
 - `TASK-071.2` completato backend-only: introdotta la foundation documentale generale con migration `V54`, rename `payroll_documents -> documents`, dettaglio payroll 1:1, `payroll_document_types`, seed default, refactor JPA/repository/service e compatibilita read preservata su `/api/core-hr/payroll-documents`.
@@ -541,6 +543,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.59 | 2026-05-24 | Completato `TASK-076.4 - User/Employee association and self-service UX` con delivery cross-stack: API admin associate/disassociate `UserAccount`-`Employee` con enforcement tenant isolation e cardinalita `Employee 1 -> 0..1`, UX self-service dedicata quando il link manca (`Le mie richieste`, `I miei documenti`), `/my/security` invariata e accessibile anche senza link, i18n `it/fr/en` aggiornata e test backend/frontend eseguiti (con nota di un failure frontend preesistente non legato allo scope su `employee-administration-form`). |
 | 3.58 | 2026-05-24 | Completato `TASK-076.3 - Document UserAccount Employee link governance`: aggiornata la governance in `DECISIONS.md` e inserito il follow-up implementativo `TASK-076.4 - User/Employee association and self-service UX` come prossimo passo operativo, senza modifiche runtime backend/frontend. |
 | 3.57 | 2026-05-24 | Completato `TASK-076.2 - Device notes card in view/create/edit` con estensione minima backend+frontend: migration `V59` (`devices.notes`), DTO/service Device Administration allineati, card `Note` su detail/create/edit con i18n `it/fr/en` e validazioni build/test eseguite. |
 | 3.56 | 2026-05-24 | Riallineato il riferimento operativo dell analisi codici ruolo autogenerati da `TASK-075.7` a `TASK-076.1` nel nuovo contenitore `TASK-076`, senza modifiche runtime. |

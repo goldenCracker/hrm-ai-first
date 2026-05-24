@@ -9,6 +9,7 @@ import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
+import { SelfServiceEmployeeLinkNoticeComponent } from '../../shared/components/self-service-employee-link-notice/self-service-employee-link-notice.component';
 import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import {
@@ -43,7 +44,7 @@ interface WorkflowTimelineStep {
 
 @Component({
   selector: 'app-my-leave-requests',
-  imports: [AppButtonComponent, AppStatusBadgeComponent],
+  imports: [AppButtonComponent, AppStatusBadgeComponent, SelfServiceEmployeeLinkNoticeComponent],
   templateUrl: './my-leave-requests.component.html',
   styleUrl: './my-leave-requests.component.scss'
 })
@@ -57,6 +58,7 @@ export class MyLeaveRequestsComponent {
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
+  protected readonly missingEmployeeLink = signal(false);
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly requests = signal<readonly MyLeaveRequest[]>([]);
   protected readonly selectedRequestId = signal<string | null>(null);
@@ -278,6 +280,7 @@ export class MyLeaveRequestsComponent {
   private load(): void {
     this.loading.set(true);
     this.loadError.set(false);
+    this.missingEmployeeLink.set(false);
 
     forkJoin({
       user: this.authService.loadAuthenticatedUser().pipe(take(1)),
@@ -290,10 +293,11 @@ export class MyLeaveRequestsComponent {
           this.requests.set(requests);
           this.applyInitialSelection();
         },
-        error: () => {
+        error: (error) => {
           this.modulePermissions.set(FROZEN_MODULE_PERMISSION_SUMMARY);
           this.requests.set([]);
           this.selectedRequestId.set(null);
+          this.missingEmployeeLink.set(this.isMissingEmployeeLinkError(error));
           this.loadError.set(true);
         }
       });
@@ -394,6 +398,9 @@ export class MyLeaveRequestsComponent {
   private notifyApiError(error: unknown, fallbackKey: I18nKey): void {
     this.notificationService.error(resolveApiErrorMessage(this.i18n, error, {
       fallbackKey,
+      codeKeys: {
+        SELF_SERVICE_EMPLOYEE_LINK_REQUIRED: 'myLeaveRequests.errors.missingEmployeeLink'
+      },
       statusKeys: {
         400: fallbackKey,
         404: fallbackKey,
@@ -426,5 +433,12 @@ export class MyLeaveRequestsComponent {
 
   private pad(value: number): string {
     return String(value).padStart(2, '0');
+  }
+
+  private isMissingEmployeeLinkError(error: unknown): boolean {
+    const code = String((error as { error?: { code?: unknown }; code?: unknown })?.error?.code
+      ?? (error as { code?: unknown })?.code
+      ?? '').trim();
+    return code === 'SELF_SERVICE_EMPLOYEE_LINK_REQUIRED';
   }
 }

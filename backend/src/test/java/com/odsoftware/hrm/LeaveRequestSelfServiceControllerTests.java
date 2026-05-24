@@ -161,6 +161,19 @@ class LeaveRequestSelfServiceControllerTests {
 	}
 
 	@Test
+	void leaveRequestSelfServiceReturnsDedicatedCodeWhenUserIsNotLinkedToEmployee() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfile companyProfile = companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow();
+		UserAccount unlinkedUser = saveUser(tenant, companyProfile, null, "task0764.unlinked.leave@example.com");
+
+		mockMvc.perform(get("/api/my/leave-requests")
+						.with(selfServiceCaller(unlinkedUser, "TENANT.LEAVE_REQUEST.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("SELF_SERVICE_EMPLOYEE_LINK_REQUIRED"))
+				.andExpect(jsonPath("$.message").value("Current caller is not linked to an employee"));
+	}
+
+	@Test
 	void leaveRequestSelfServiceReturnsOwnDetailWithoutAdminFieldsAndWithRejectionNote() throws Exception {
 		Employee callerEmployee = saveEmployee(
 				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),

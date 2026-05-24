@@ -28,6 +28,10 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID>,
 
 	boolean existsByTenant_IdAndEmployee_Id(UUID tenantId, UUID employeeId);
 
+	boolean existsByTenant_IdAndEmployee_IdAndIdNot(UUID tenantId, UUID employeeId, UUID excludedUserId);
+
+	Optional<UserAccount> findByTenant_IdAndEmployee_IdAndIdNot(UUID tenantId, UUID employeeId, UUID excludedUserId);
+
 	boolean existsByCreatedBy_IdOrUpdatedBy_Id(UUID createdById, UUID updatedById);
 
 	@Override
@@ -52,4 +56,17 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID>,
 			"timeZone"
 	})
 	Optional<UserAccount> findWithAdministrationGraphById(UUID id);
+
+	@Lock(PESSIMISTIC_WRITE)
+	@EntityGraph(attributePaths = {
+			"tenant",
+			"primaryTenant",
+			"companyProfile",
+			"employee",
+			"userType",
+			"authenticationMethod",
+			"timeZone"
+	})
+	@Query("select userAccount from UserAccount userAccount where userAccount.id = :id")
+	Optional<UserAccount> findWithAdministrationGraphByIdForUpdate(UUID id);
 }

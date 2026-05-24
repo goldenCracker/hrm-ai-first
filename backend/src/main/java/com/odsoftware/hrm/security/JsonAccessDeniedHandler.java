@@ -32,6 +32,7 @@ public class JsonAccessDeniedHandler implements AccessDeniedHandler {
 				"Access denied",
 				request.getRequestURI(),
 				null,
+				null,
 				null));
 	}
 }

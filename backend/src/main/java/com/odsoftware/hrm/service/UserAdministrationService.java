@@ -1,6 +1,7 @@
 package com.odsoftware.hrm.service;
 
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
+import com.odsoftware.hrm.dto.lookup.LookupOptionResponse;
 import com.odsoftware.hrm.dto.auth.MfaStatusResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationCompanyProfileOptionResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationCompanyProfileResponse;
@@ -13,6 +14,7 @@ import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserCreateReq
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserDetailResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserListItemResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserUpdateRequest;
+import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserEmployeeAssociateRequest;
 import com.odsoftware.hrm.dto.useradministration.UserPasswordResetRequest;
 import com.odsoftware.hrm.dto.useradministration.UserPasswordResetResponse;
 import com.odsoftware.hrm.dto.useradministration.UserRoleAssignmentRequest;
@@ -34,6 +36,7 @@ import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
+import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
@@ -52,6 +55,7 @@ import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
@@ -67,6 +71,7 @@ import com.odsoftware.hrm.security.PasswordPolicy;
 public class UserAdministrationService {
 
 	private static final String EMAIL_OTP_AUTHENTICATION_METHOD_CODE = "EMAIL_OTP";
+	private static final String EMPLOYEE_ALREADY_LINKED_CONFLICT_CODE = "USER_ADMIN_EMPLOYEE_ALREADY_LINKED";
 	private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
 	private final UserAccountRepository userAccountRepository;
@@ -80,6 +85,7 @@ public class UserAdministrationService {
 	private final AuditLogRepository auditLogRepository;
 	private final EmployeeDocumentRepository employeeDocumentRepository;
 	private final EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository;
+	private final EmployeeRepository employeeRepository;
 	private final PasswordPolicy passwordPolicy;
 	private final PasswordEncoder passwordEncoder;
 	private final CurrentCallerService currentCallerService;
@@ -99,6 +105,7 @@ public class UserAdministrationService {
 			AuditLogRepository auditLogRepository,
 			EmployeeDocumentRepository employeeDocumentRepository,
 			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
+			EmployeeRepository employeeRepository,
 			PasswordPolicy passwordPolicy,
 			PasswordEncoder passwordEncoder,
 			CurrentCallerService currentCallerService,
@@ -116,6 +123,7 @@ public class UserAdministrationService {
 		this.auditLogRepository = auditLogRepository;
 		this.employeeDocumentRepository = employeeDocumentRepository;
 		this.employeeDisciplinaryActionRepository = employeeDisciplinaryActionRepository;
+		this.employeeRepository = employeeRepository;
 		this.passwordPolicy = passwordPolicy;
 		this.passwordEncoder = passwordEncoder;
 		this.currentCallerService = currentCallerService;
@@ -181,9 +189,48 @@ public class UserAdministrationService {
 		return toDetailResponse(user, roles, tenantAccesses);
 	}
 
+	public MasterDataPageResponse<LookupOptionResponse> findEmployeeLinkOptions(UUID userId, Integer page, Integer size, String search) {
+		UserAccount user = findUserForAdministration(userId);
+		Pageable pageable = MasterDataQuerySupport.buildPageable(
+				page,
+				size,
+				Sort.by(Sort.Order.asc("employeeCode"), Sort.Order.asc("lastName"), Sort.Order.asc("firstName")));
+		Page<Employee> employeePage = employeeRepository.findAll(
+				employeeLinkOptionSpecification(user.getTenant().getId(), search),
+				pageable);
+		return MasterDataQuerySupport.toPageResponse(employeePage, this::toEmployeeLinkOption);
+	}
+
 	public MfaStatusResponse findUserMfaStatus(UUID userId) {
 		UserAccount user = findUserForAdministration(userId);
 		return mfaManagementService.toStatusResponse(user);
+	}
+
+	@Transactional
+	public UserAdministrationUserDetailResponse associateEmployee(
+			UUID userId,
+			UserAdministrationUserEmployeeAssociateRequest request) {
+		UserAccount user = findUserForAdministrationForUpdate(userId);
+		assertUserNotDeleted(user);
+		Employee employee = findEmployeeForUserTenant(request.employeeId(), user.getTenant().getId());
+		if (userAccountRepository.existsByTenant_IdAndEmployee_IdAndIdNot(user.getTenant().getId(), employee.getId(), user.getId())) {
+			throw employeeAlreadyLinkedConflict(user, employee);
+		}
+		user.setEmployee(employee);
+		userAccountRepository.saveAndFlush(user);
+		return findUserById(user.getId());
+	}
+
+	@Transactional
+	public UserAdministrationUserDetailResponse disassociateEmployee(UUID userId) {
+		UserAccount user = findUserForAdministrationForUpdate(userId);
+		assertUserNotDeleted(user);
+		if (user.getEmployee() == null) {
+			return findUserById(user.getId());
+		}
+		user.setEmployee(null);
+		userAccountRepository.saveAndFlush(user);
+		return findUserById(user.getId());
 	}
 
 	@Transactional
@@ -413,6 +460,25 @@ public class UserAdministrationService {
 		};
 	}
 
+	private Specification<Employee> employeeLinkOptionSpecification(UUID tenantId, String search) {
+		Specification<Employee> searchSpecification = MasterDataQuerySupport.searchSpecification(
+				search,
+				"employeeCode",
+				"firstName",
+				"lastName",
+				"email");
+		return (root, query, criteriaBuilder) -> {
+			Predicate predicate = criteriaBuilder.conjunction();
+			predicate = criteriaBuilder.and(predicate, criteriaBuilder.equal(root.get("tenant").get("id"), tenantId));
+			predicate = criteriaBuilder.and(predicate, criteriaBuilder.isTrue(root.get("active")));
+			if (searchSpecification == null) {
+				return predicate;
+			}
+			Predicate searchPredicate = searchSpecification.toPredicate(root, query, criteriaBuilder);
+			return searchPredicate == null ? predicate : criteriaBuilder.and(predicate, searchPredicate);
+		};
+	}
+
 	private Map<UUID, List<UserAdministrationRoleResponse>> rolesByUserId(Collection<UUID> userIds) {
 		if (userIds.isEmpty()) {
 			return Map.of();
@@ -529,6 +595,13 @@ public class UserAdministrationService {
 		return user;
 	}
 
+	private UserAccount findUserForAdministrationForUpdate(UUID userId) {
+		UserAccount user = userAccountRepository.findWithAdministrationGraphByIdForUpdate(userId)
+				.orElseThrow(() -> new ResourceNotFoundException("User account not found: " + userId));
+		assertCallerCanManageTargetUser(user);
+		return user;
+	}
+
 	private Tenant findTenant(UUID tenantId) {
 		return tenantRepository.findById(tenantId)
 				.orElseThrow(() -> new ResourceNotFoundException("Tenant not found: " + tenantId));
@@ -565,6 +638,15 @@ public class UserAdministrationService {
 		return companyProfile;
 	}
 
+	private Employee findEmployeeForUserTenant(UUID employeeId, UUID tenantId) {
+		Employee employee = employeeRepository.findById(employeeId)
+				.orElseThrow(() -> new ResourceNotFoundException("Employee not found: " + employeeId));
+		if (!tenantId.equals(employee.getTenant().getId())) {
+			throw new InvalidRequestException("Employee does not belong to user tenant: " + employeeId);
+		}
+		return employee;
+	}
+
 	private Role findRole(UUID roleId) {
 		return roleRepository.findById(roleId)
 				.orElseThrow(() -> new ResourceNotFoundException("Role not found: " + roleId));
@@ -585,6 +667,17 @@ public class UserAdministrationService {
 				.ifPresent(existingUser -> {
 					throw new ResourceConflictException("User email already exists: " + email);
 				});
+	}
+
+	private ResourceConflictException employeeAlreadyLinkedConflict(UserAccount user, Employee employee) {
+		Map<String, String> details = userAccountRepository
+				.findByTenant_IdAndEmployee_IdAndIdNot(user.getTenant().getId(), employee.getId(), user.getId())
+				.map(this::employeeLinkConflictDetails)
+				.orElse(Map.of());
+		return new ResourceConflictException(
+				"Employee is already linked to another user account: " + employee.getId(),
+				EMPLOYEE_ALREADY_LINKED_CONFLICT_CODE,
+				details);
 	}
 
 	private UserAdministrationUserDetailResponse updateUserActive(UUID userId, boolean active) {
@@ -703,6 +796,28 @@ public class UserAdministrationService {
 						employee.getEmail());
 	}
 
+	private LookupOptionResponse toEmployeeLinkOption(Employee employee) {
+		return new LookupOptionResponse(
+				employee.getId(),
+				employee.getEmployeeCode(),
+				firstNonBlank(employeeDisplayName(employee), employee.getEmployeeCode(), employee.getId().toString()),
+				safe(employee.getEmail()).isBlank() ? null : employee.getEmail().trim(),
+				Map.of());
+	}
+
+	private Map<String, String> employeeLinkConflictDetails(UserAccount linkedUser) {
+		String linkedUserDisplayName = employeeDisplayName(linkedUser.getEmployee());
+		String linkedUserEmail = safe(linkedUser.getEmail()).trim();
+		Map<String, String> details = new java.util.LinkedHashMap<>();
+		if (!linkedUserDisplayName.isBlank()) {
+			details.put("linkedUserDisplayName", linkedUserDisplayName);
+		}
+		if (!linkedUserEmail.isBlank()) {
+			details.put("linkedUserEmail", linkedUserEmail);
+		}
+		return details;
+	}
+
 	private String displayName(UserAccount user) {
 		Employee employee = user.getEmployee();
 		if (employee == null) {
@@ -736,6 +851,15 @@ public class UserAdministrationService {
 
 	private String safe(String value) {
 		return value == null ? "" : value;
+	}
+
+	private String firstNonBlank(String... values) {
+		for (String value : values) {
+			if (value != null && !value.isBlank()) {
+				return value;
+			}
+		}
+		return null;
 	}
 
 	private UUID resolveAuthorizedTenantFilter(UUID tenantId) {

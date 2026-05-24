@@ -1611,6 +1611,19 @@ class AuthControllerTests {
 	}
 
 	@Test
+	void myMfaStatusIsAccessibleWithoutEmployeeLink() throws Exception {
+		UserAccount userAccount = saveUser("task0764.my.mfa.no.employee@example.com", VALID_PASSWORD, true, false, true);
+		userAccount.setEmployee(null);
+		userAccountRepository.saveAndFlush(userAccount);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(get("/api/my/mfa")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.authenticationMethodCode").isString());
+	}
+
+	@Test
 	void myMfaStatusReturnsCurrentUserConfiguration() throws Exception {
 		UserAccount userAccount = saveUser(
 				"task0706.my.status@example.com",

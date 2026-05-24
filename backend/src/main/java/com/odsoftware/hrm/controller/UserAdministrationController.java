@@ -2,10 +2,12 @@ package com.odsoftware.hrm.controller;
 
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
 import com.odsoftware.hrm.dto.auth.MfaStatusResponse;
+import com.odsoftware.hrm.dto.lookup.LookupOptionResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationFormOptionsResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationRoleResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserCreateRequest;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserDetailResponse;
+import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserEmployeeAssociateRequest;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserListItemResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserUpdateRequest;
 import com.odsoftware.hrm.dto.useradministration.UserPasswordResetRequest;
@@ -72,6 +74,16 @@ public class UserAdministrationController {
 		return userAdministrationService.findUserById(userId);
 	}
 
+	@GetMapping("/{userId}/employee-options")
+	@Operation(summary = "List employee lookup options for user employee-link association")
+	public MasterDataPageResponse<LookupOptionResponse> findEmployeeLinkOptions(
+			@PathVariable UUID userId,
+			@RequestParam(defaultValue = "0") Integer page,
+			@RequestParam(defaultValue = "25") Integer size,
+			@RequestParam(required = false) String search) {
+		return userAdministrationService.findEmployeeLinkOptions(userId, page, size, search);
+	}
+
 	@GetMapping("/{userId}/mfa")
 	@Operation(summary = "Get user MFA administration detail")
 	public MfaStatusResponse findUserMfaById(@PathVariable UUID userId) {
@@ -84,6 +96,20 @@ public class UserAdministrationController {
 			@PathVariable UUID userId,
 			@Valid @RequestBody UserAdministrationUserUpdateRequest request) {
 		return userAdministrationService.updateUser(userId, request);
+	}
+
+	@PutMapping("/{userId}/employee")
+	@Operation(summary = "Associate an employee to a user account")
+	public UserAdministrationUserDetailResponse associateEmployee(
+			@PathVariable UUID userId,
+			@Valid @RequestBody UserAdministrationUserEmployeeAssociateRequest request) {
+		return userAdministrationService.associateEmployee(userId, request);
+	}
+
+	@PatchMapping("/{userId}/employee/disassociate")
+	@Operation(summary = "Disassociate linked employee from a user account")
+	public UserAdministrationUserDetailResponse disassociateEmployee(@PathVariable UUID userId) {
+		return userAdministrationService.disassociateEmployee(userId);
 	}
 
 	@PutMapping("/{userId}/activate")

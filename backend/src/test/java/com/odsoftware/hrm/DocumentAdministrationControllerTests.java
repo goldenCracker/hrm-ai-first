@@ -722,6 +722,18 @@ class DocumentAdministrationControllerTests {
 				.andExpect(jsonPath("$.message").value("Document download is not allowed"));
 	}
 
+	@Test
+	@WithMockUser
+	void myDocumentsReturnsDedicatedCodeWhenUserIsNotLinkedToEmployee() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		UserAccount unlinkedCaller = saveUserAccount(tenant, null, "task0764.unlinked.documents@example.com");
+
+		mockMvc.perform(get("/api/my/documents").with(employeeSelfServiceCaller(unlinkedCaller)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("SELF_SERVICE_EMPLOYEE_LINK_REQUIRED"))
+				.andExpect(jsonPath("$.message").value("Current caller is not linked to an employee"));
+	}
+
 	private Employee saveEmployee(
 			Tenant tenant,
 			CompanyProfile companyProfile,

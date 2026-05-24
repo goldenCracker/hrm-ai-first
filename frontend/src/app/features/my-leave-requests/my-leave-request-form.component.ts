@@ -12,6 +12,7 @@ import { AppCheckboxComponent } from '../../shared/components/checkbox/app-check
 import { AppDateTimeFieldComponent } from '../../shared/components/date-time-field/app-date-time-field.component';
 import { AppInputComponent } from '../../shared/components/input/app-input.component';
 import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
+import { SelfServiceEmployeeLinkNoticeComponent } from '../../shared/components/self-service-employee-link-notice/self-service-employee-link-notice.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LookupOption } from '../../shared/lookup/lookup.models';
 import { LeaveRequestCalendarService } from '../leave-request/shared/leave-request-calendar.service';
@@ -85,6 +86,7 @@ function myLeaveRequestFormValidator(): ValidatorFn {
     AppDateTimeFieldComponent,
     AppInputComponent,
     LookupSelectComponent,
+    SelfServiceEmployeeLinkNoticeComponent,
     ReactiveFormsModule
   ],
   templateUrl: './my-leave-request-form.component.html',
@@ -108,6 +110,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly hasError = signal(false);
+  protected readonly missingEmployeeLink = signal(false);
   protected readonly nonDraftEdit = signal(false);
   protected readonly previewLoading = signal(false);
   protected readonly previewError = signal(false);
@@ -394,6 +397,7 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
     const leaveRequestId = this.route.snapshot.paramMap.get('id');
     this.loading.set(true);
     this.hasError.set(false);
+    this.missingEmployeeLink.set(false);
     this.nonDraftEdit.set(false);
     this.submitted.set(false);
     this.leaveRequest.set(null);
@@ -413,7 +417,10 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
             this.leaveRequest.set(leaveRequest);
             this.populateEditForm(leaveRequest);
           },
-          error: () => this.hasError.set(true)
+          error: (error) => {
+            this.missingEmployeeLink.set(this.isMissingEmployeeLinkError(error));
+            this.hasError.set(true);
+          }
         });
       return;
     }
@@ -429,7 +436,10 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
           this.companyProfileId.set(user.companyProfileId?.trim() || null);
           this.populateCreateForm();
         },
-        error: () => this.hasError.set(true)
+        error: (error) => {
+          this.missingEmployeeLink.set(this.isMissingEmployeeLinkError(error));
+          this.hasError.set(true);
+        }
       });
   }
 
@@ -512,6 +522,9 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
   private notifyApiError(error: unknown, fallbackKey: I18nKey): void {
     this.notificationService.error(resolveApiErrorMessage(this.i18n, error, {
       fallbackKey,
+      codeKeys: {
+        SELF_SERVICE_EMPLOYEE_LINK_REQUIRED: 'myLeaveRequests.errors.missingEmployeeLink'
+      },
       statusKeys: {
         400: fallbackKey,
         404: fallbackKey,
@@ -601,6 +614,13 @@ export class MyLeaveRequestFormComponent implements OnDestroy {
     }
 
     return this.route.snapshot.paramMap.get('id') ? 'edit' : 'create';
+  }
+
+  private isMissingEmployeeLinkError(error: unknown): boolean {
+    const code = String((error as { error?: { code?: unknown }; code?: unknown })?.error?.code
+      ?? (error as { code?: unknown })?.code
+      ?? '').trim();
+    return code === 'SELF_SERVICE_EMPLOYEE_LINK_REQUIRED';
   }
 }
 

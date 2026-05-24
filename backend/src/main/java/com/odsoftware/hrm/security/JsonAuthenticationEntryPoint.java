@@ -36,6 +36,7 @@ public class JsonAuthenticationEntryPoint implements AuthenticationEntryPoint {
 				message,
 				path,
 				null,
+				null,
 				null));
 	}
 }

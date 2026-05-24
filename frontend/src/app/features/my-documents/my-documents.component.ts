@@ -1,10 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 
+import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
+import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { FilterPanelComponent } from '../../shared/components/filter-panel/filter-panel.component';
+import { SelfServiceEmployeeLinkNoticeComponent } from '../../shared/components/self-service-employee-link-notice/self-service-employee-link-notice.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { MyDocument } from './my-documents.models';
 import { MyDocumentsService } from './my-documents.service';
@@ -18,7 +21,7 @@ interface DocumentTypeFilterOption {
 
 @Component({
   selector: 'app-my-documents',
-  imports: [AppButtonComponent, FilterPanelComponent],
+  imports: [AppButtonComponent, FilterPanelComponent, SelfServiceEmployeeLinkNoticeComponent],
   templateUrl: './my-documents.component.html',
   styleUrl: './my-documents.component.scss'
 })
@@ -29,6 +32,7 @@ export class MyDocumentsComponent {
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
+  protected readonly missingEmployeeLink = signal(false);
   protected readonly openingDocumentId = signal<string | null>(null);
   protected readonly documents = signal<readonly MyDocument[]>([]);
   protected readonly textFilter = signal('');
@@ -208,8 +212,8 @@ export class MyDocumentsComponent {
           }
           URL.revokeObjectURL(url);
         },
-        error: () => {
-          this.notificationService.error(this.i18n.t('myDocuments.errors.download'), {
+        error: (error) => {
+          this.notificationService.error(this.resolveApiMessage(error, 'myDocuments.errors.download'), {
             titleKey: 'alert.title.danger',
             dismissible: true
           });
@@ -248,6 +252,7 @@ export class MyDocumentsComponent {
   private load(): void {
     this.loading.set(true);
     this.loadError.set(false);
+    this.missingEmployeeLink.set(false);
 
     this.myDocumentsService.findMyDocuments()
       .pipe(finalize(() => this.loading.set(false)))
@@ -256,12 +261,13 @@ export class MyDocumentsComponent {
           this.documents.set(documents);
           this.ensureSelectedFiltersAreValid();
         },
-        error: () => {
+        error: (error) => {
           this.documents.set([]);
           this.textFilter.set('');
           this.selectedYear.set('');
           this.selectedMonth.set('');
           this.selectedType.set('');
+          this.missingEmployeeLink.set(this.isMissingEmployeeLinkError(error));
           this.loadError.set(true);
         }
       });
@@ -298,5 +304,21 @@ export class MyDocumentsComponent {
       dateStyle: 'short',
       timeStyle: 'short'
     }).format(parsedDate);
+  }
+
+  private isMissingEmployeeLinkError(error: unknown): boolean {
+    const code = String((error as { error?: { code?: unknown }; code?: unknown })?.error?.code
+      ?? (error as { code?: unknown })?.code
+      ?? '').trim();
+    return code === 'SELF_SERVICE_EMPLOYEE_LINK_REQUIRED';
+  }
+
+  private resolveApiMessage(error: unknown, fallbackKey: I18nKey): string {
+    return resolveApiErrorMessage(this.i18n, error, {
+      fallbackKey,
+      codeKeys: {
+        SELF_SERVICE_EMPLOYEE_LINK_REQUIRED: 'myDocuments.errors.missingEmployeeLink'
+      }
+    });
   }
 }

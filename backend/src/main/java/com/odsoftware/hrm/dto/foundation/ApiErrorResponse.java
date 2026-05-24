@@ -10,5 +10,6 @@ public record ApiErrorResponse(
 		String message,
 		String path,
 		String code,
-		Map<String, String> validationErrors) {
+		Map<String, String> validationErrors,
+		Map<String, String> details) {
 }

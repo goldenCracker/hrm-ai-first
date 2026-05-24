@@ -1,8 +1,9 @@
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { AppDateTimeFieldComponent } from '../../shared/components/date-time-field/app-date-time-field.component';
@@ -310,6 +311,32 @@ describe('MyLeaveRequestFormComponent', () => {
     expect(component.nonDraftEdit()).toBe(true);
     component.submit();
     expect(service.updateLeaveRequest).not.toHaveBeenCalled();
+  });
+
+  it('shows dedicated message when employee link is missing on edit load', async () => {
+    TestBed.resetTestingModule();
+    window.localStorage.setItem('hrflow.language', 'it');
+    service.findMyLeaveRequestById.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 403,
+      error: { code: 'SELF_SERVICE_EMPLOYEE_LINK_REQUIRED' }
+    })));
+    await configureTestingModule({
+      snapshot: {
+        data: { formMode: 'edit' },
+        paramMap: convertToParamMap({ id: 'leave-1' })
+      }
+    });
+
+    const fixture = TestBed.createComponent(MyLeaveRequestFormComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Profilo dipendente non collegato');
+    expect(compiled.textContent).toContain(
+      'Il tuo account non è ancora associato a un profilo dipendente. Per visualizzare o creare richieste, chiedi a un amministratore di completare l’associazione.'
+    );
+    expect(compiled.textContent).toContain('Riprova');
+    expect(compiled.querySelector('.ki-profile-circle')).not.toBeNull();
   });
 
   async function configureTestingModule(route: Record<string, unknown> = {}) {
