@@ -3,7 +3,10 @@ package com.odsoftware.hrm;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.employee.Employee;
+import com.odsoftware.hrm.entity.identity.MfaChallenge;
+import com.odsoftware.hrm.entity.identity.MfaChallengeStatus;
 import com.odsoftware.hrm.entity.identity.MfaChallengeType;
+import com.odsoftware.hrm.entity.identity.PasswordResetToken;
 import com.odsoftware.hrm.entity.identity.TrustedDevice;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.master.AuthenticationMethod;
@@ -15,6 +18,7 @@ import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
+import com.odsoftware.hrm.repository.identity.PasswordResetTokenRepository;
 import com.odsoftware.hrm.repository.identity.TrustedDeviceRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
@@ -24,6 +28,7 @@ import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
 import com.odsoftware.hrm.service.MfaFoundationService;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -105,6 +110,9 @@ class UserAdministrationControllerTests {
 
 	@Autowired
 	private MfaChallengeRepository mfaChallengeRepository;
+
+	@Autowired
+	private PasswordResetTokenRepository passwordResetTokenRepository;
 
 	@Autowired
 	private MfaFoundationService mfaFoundationService;
@@ -903,19 +911,77 @@ class UserAdministrationControllerTests {
 	}
 
 	@Test
-	void userAdministrationReturnsConflictWhenDeletingReferencedUser() throws Exception {
-		UserAccount user = saveUser("task055.delete.referenced@example.com", EMPLOYEE_USER_TYPE_ID, null);
+	void userAdministrationDeletesUserWithRoleAndTenantAccessAfterTechnicalCleanup() throws Exception {
+		UserAccount user = saveUser("task0765.delete.role-access@example.com", EMPLOYEE_USER_TYPE_ID, null);
 		Role role = saveRole("TASK055_DELETE_REFERENCED_ROLE", "Task 055 Delete Referenced Role");
 		saveUserRole(role, user);
+		saveUserTenantAccess(user, "TENANT_ADMIN");
+
+		mockMvc.perform(delete("/api/admin/users/{userId}", user.getId())
+						.with(userAdminCaller()))
+				.andExpect(status().isNoContent());
+
+		assertThat(userAccountRepository.findById(user.getId())).isEmpty();
+		assertThat(userRoleRepository.existsByUserAccount_Id(user.getId())).isFalse();
+		assertThat(userTenantAccessRepository.existsByUserAccount_Id(user.getId())).isFalse();
+	}
+
+	@Test
+	void userAdministrationReturnsConflictWhenDeletingUserWithEmployeeLink() throws Exception {
+		Employee employee = saveEmployee("TASK0765_EMPLOYEE_DELETE_CONFLICT", "Delete", "Conflict");
+		UserAccount user = saveUser("task0765.delete.employee@example.com", EMPLOYEE_USER_TYPE_ID, employee);
 
 		mockMvc.perform(delete("/api/admin/users/{userId}", user.getId())
 						.with(userAdminCaller()))
 				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.message").value("Utente non cancellabile perche gia referenziato."));
+				.andExpect(jsonPath("$.message").value("User account cannot be deleted because it is referenced by historical or functional records."))
+				.andExpect(jsonPath("$.code").value("USER_ADMIN_DELETE_BLOCKED"))
+				.andExpect(jsonPath("$.details.employee").value("true"));
+
+		assertThat(userAccountRepository.findById(user.getId())).isPresent();
+	}
+
+	@Test
+	void userAdministrationDeletesUserWithOnlyTechnicalMfaTrustedAndPasswordResetReferences() throws Exception {
+		UserAccount user = saveUser("task0765.delete.technical@example.com", EMPLOYEE_USER_TYPE_ID, null);
+		saveMfaChallenge(user);
+		saveTrustedDevice(user);
+		savePasswordResetToken(user);
+
+		mockMvc.perform(delete("/api/admin/users/{userId}", user.getId())
+						.with(userAdminCaller()))
+				.andExpect(status().isNoContent());
+
+		assertThat(userAccountRepository.findById(user.getId())).isEmpty();
+		assertThat(mfaChallengeRepository.findByUserAccount_IdAndStatusIn(
+				user.getId(),
+				List.of(
+						MfaChallengeStatus.PENDING,
+						MfaChallengeStatus.VERIFIED,
+						MfaChallengeStatus.CONSUMED,
+						MfaChallengeStatus.EXPIRED,
+						MfaChallengeStatus.CANCELLED))).isEmpty();
+		assertThat(trustedDeviceRepository.findByUserAccount_IdAndRevokedAtIsNull(user.getId())).isEmpty();
+		assertThat(passwordResetTokenRepository.findByUserAccount_IdAndConsumedAtIsNullAndInvalidatedAtIsNull(user.getId())).isEmpty();
+	}
+
+	@Test
+	void userAdministrationReturnsConflictWhenDeletingUserWithHistoricalReferences() throws Exception {
+		UserAccount user = saveUser("task0765.delete.historical@example.com", EMPLOYEE_USER_TYPE_ID, null);
+		UserAccount createdRecord = baseUser(user.getTenant(), "task0765.delete.historical.child@example.com", EMPLOYEE_USER_TYPE_ID);
+		createdRecord.setCreatedBy(user);
+		userAccountRepository.saveAndFlush(createdRecord);
+
+		mockMvc.perform(delete("/api/admin/users/{userId}", user.getId())
+						.with(userAdminCaller()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("User account cannot be deleted because it is referenced by historical or functional records."))
+				.andExpect(jsonPath("$.code").value("USER_ADMIN_DELETE_BLOCKED"))
+				.andExpect(jsonPath("$.details.createdOrUpdatedRecords").value("true"));
 
 		UserAccount reloadedUser = userAccountRepository.findById(user.getId()).orElseThrow();
 		assertThat(reloadedUser.getActive()).isTrue();
-		assertThat(userRoleRepository.existsByUserAccount_Id(user.getId())).isTrue();
+		assertThat(userAccountRepository.findById(createdRecord.getId())).isPresent();
 	}
 
 	@Test
@@ -1058,6 +1124,26 @@ class UserAdministrationControllerTests {
 		trustedDevice.setTokenHash("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
 		trustedDevice.setExpiresAt(OffsetDateTime.now().plusDays(30));
 		return trustedDeviceRepository.saveAndFlush(trustedDevice);
+	}
+
+	private MfaChallenge saveMfaChallenge(UserAccount userAccount) {
+		MfaChallenge challenge = new MfaChallenge();
+		challenge.setTenant(userAccount.getTenant());
+		challenge.setUserAccount(userAccount);
+		challenge.setChallengeType(MfaChallengeType.EMAIL_OTP);
+		challenge.setMaxAttempts(3);
+		challenge.setExpiresAt(OffsetDateTime.now().plusMinutes(5));
+		return mfaChallengeRepository.saveAndFlush(challenge);
+	}
+
+	private PasswordResetToken savePasswordResetToken(UserAccount userAccount) {
+		PasswordResetToken token = new PasswordResetToken();
+		token.setTenant(userAccount.getTenant());
+		token.setUserAccount(userAccount);
+		String tokenHashSource = userAccount.getId().toString().replace("-", "") + "0123456789abcdef0123456789abcdef";
+		token.setTokenHash(tokenHashSource.substring(0, 64));
+		token.setExpiresAt(OffsetDateTime.now().plusMinutes(15));
+		return passwordResetTokenRepository.saveAndFlush(token);
 	}
 
 	private Role saveRole(String code, String name) {

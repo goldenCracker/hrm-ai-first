@@ -34,6 +34,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID>,
 
 	boolean existsByCreatedBy_IdOrUpdatedBy_Id(UUID createdById, UUID updatedById);
 
+	boolean existsByMfaResetBy_Id(UUID mfaResetByUserId);
+
 	@Override
 	@EntityGraph(attributePaths = {
 			"tenant",

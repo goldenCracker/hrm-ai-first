@@ -15,6 +15,8 @@ public interface TrustedDeviceRepository extends JpaRepository<TrustedDevice, UU
 
 	List<TrustedDevice> findByUserAccount_IdAndRevokedAtIsNull(UUID userAccountId);
 
+	long deleteByUserAccount_Id(UUID userAccountId);
+
 	List<TrustedDevice> findByUserAccount_IdAndRevokedAtIsNullAndExpiresAtAfter(UUID userAccountId, OffsetDateTime expiresAt);
 
 	@Lock(PESSIMISTIC_WRITE)

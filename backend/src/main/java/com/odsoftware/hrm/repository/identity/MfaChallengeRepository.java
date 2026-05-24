@@ -17,6 +17,8 @@ public interface MfaChallengeRepository extends JpaRepository<MfaChallenge, UUID
 
 	List<MfaChallenge> findByUserAccount_IdAndStatusIn(UUID userAccountId, Collection<MfaChallengeStatus> statuses);
 
+	long deleteByUserAccount_Id(UUID userAccountId);
+
 	List<MfaChallenge> findByStatusInAndExpiresAtLessThanEqual(Collection<MfaChallengeStatus> statuses, OffsetDateTime expiresAt);
 
 	@Lock(PESSIMISTIC_WRITE)

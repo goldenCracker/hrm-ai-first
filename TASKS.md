@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.53
+Versione: 3.55
 Ultimo aggiornamento: 2026-05-24
 Stato: In avanzamento
 
@@ -8282,6 +8282,39 @@ Vincoli:
 - non introdurre redesign fuori scope;
 - mantenere coerenza i18n `it/fr/en`.
 
+#### TASK-076.5 - Fix cancellazione utente senza employee associato
+
+Stato: DONE
+
+Tipo: Backend + Test + Documentazione
+
+Obiettivo:
+- correggere la cancellazione fisica utente quando non esiste un link `Employee`, evitando blocchi causati da sole relazioni tecniche;
+- mantenere il blocco `409 Conflict` per relazioni storiche/funzionali reali;
+- restituire un errore leggibile dalla UI con `code` e `details` espliciti.
+
+Scope:
+- aggiornamento `UserAdministrationService.deleteUser()` con cleanup tecnico pre-delete di:
+  - `user_roles`;
+  - `user_tenant_accesses`;
+  - `auth_mfa_challenges`;
+  - `auth_trusted_devices`;
+  - `auth_password_reset_tokens`;
+- mantenimento del blocco delete su referenze storiche/funzionali (`employee`, audit, documenti caricati, azioni disciplinari, riferimenti created/updated, riferimenti `mfa_reset_by`);
+- introduzione errore `409` con:
+  - `code`: `USER_ADMIN_DELETE_BLOCKED`;
+  - `message`: causa sintetica leggibile;
+  - `details`: cause specifiche.
+
+Validazione:
+- eseguito `cd backend && .\\mvnw.cmd test`.
+
+Vincoli applicati:
+- nessun cascade delete pericoloso;
+- nessuna modifica RBAC fuori scope;
+- nessuna modifica frontend necessaria;
+- nessuna regola nuova su "ultimo TENANT_ADMIN non cancellabile" (rimane follow-up).
+
 ### TASK-077 - UI disciplinary governance
 
 Stato: TODO
@@ -8418,6 +8451,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.55 | 2026-05-24 | Completato `TASK-076.5 - Fix cancellazione utente senza employee associato`: hard delete utente riallineato con cleanup tecnico pre-delete (`user_roles`, `user_tenant_accesses`, challenge MFA, trusted device, password reset token), mantenendo blocco `409` su referenze storiche/funzionali con errore strutturato `USER_ADMIN_DELETE_BLOCKED` (`message` + `details`); test backend aggiornati ed eseguiti. |
 | 3.54 | 2026-05-24 | Completato `TASK-076.4 - User/Employee association and self-service UX` con gestione esplicita link `UserAccount` <-> `Employee` in User Administration (associate/disassociate tenant-safe, cardinalita `Employee 1 -> 0..1`, nessun auto-link email), UX self-service dedicata in assenza di link (`Le mie richieste`, `I miei documenti`), `/my/security` invariata e accessibile senza link, i18n `it/fr/en` aggiornata e test backend/frontend eseguiti con nota di un failure frontend preesistente non legato allo scope (`employee-administration-form` help text). |
 | 3.53 | 2026-05-24 | Completato `TASK-076.3 - Document UserAccount Employee link governance`: aggiunta decisione dedicata in `DECISIONS.md` e inserito il nuovo task implementativo `TASK-076.4 - User/Employee association and self-service UX` in `TASKS.md` e `ROADMAP.md`, senza modifiche runtime backend/frontend. |
 | 3.52 | 2026-05-24 | Completato `TASK-076.2 - Device notes card in view/create/edit`: aggiunta foundation `devices.notes` con migration `V59`, estesi DTO/service backend, introdotta card `Note` in dettaglio/create/edit Device con i18n `it/fr/en` e test/build eseguiti. |

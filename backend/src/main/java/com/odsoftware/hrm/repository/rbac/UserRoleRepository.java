@@ -21,6 +21,8 @@ public interface UserRoleRepository extends JpaRepository<UserRole, UUID> {
 
 	Optional<UserRole> findByTenant_IdAndUserAccount_IdAndRole_Id(UUID tenantId, UUID userAccountId, UUID roleId);
 
+	long deleteByUserAccount_Id(UUID userAccountId);
+
 	@Query("""
 			select userRole
 			from UserRole userRole

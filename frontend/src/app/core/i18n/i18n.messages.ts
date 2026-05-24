@@ -1391,7 +1391,7 @@ export const IT_MESSAGES = {
   'userAdministration.deletePhysical.confirmAction': 'Cancella definitivamente',
   'userAdministration.deletePhysical.confirmMessage': 'Vuoi cancellare definitivamente questo utente? L operazione riuscira solo se non esistono riferimenti collegati.',
   'userAdministration.deletePhysical.confirmTitle': 'Conferma cancellazione definitiva utente',
-  'userAdministration.deletePhysical.error.conflict': 'Utente non cancellabile perche gia referenziato. Puoi disattivarlo.',
+  'userAdministration.deletePhysical.error.conflict': "Non è possibile cancellare definitivamente l'utente perché utilizzato in precedenza. Se lo desideri, puoi disattivarlo",
   'userAdministration.deletePhysical.error.forbidden': 'Non sei autorizzato a cancellare definitivamente questo utente.',
   'userAdministration.deletePhysical.error.generic': 'Impossibile cancellare definitivamente l utente.',
   'userAdministration.deletePhysical.error.notFound': 'L utente selezionato non esiste piu.',

@@ -291,7 +291,7 @@ describe('UserAdministrationComponent', () => {
     confirmButton.click();
 
     expect(errorSpy).toHaveBeenCalledWith(
-      'Utente non cancellabile perche gia referenziato. Puoi disattivarlo.',
+      "Non è possibile cancellare definitivamente l'utente perché utilizzato in precedenza. Se lo desideri, puoi disattivarlo",
       expect.objectContaining({ titleKey: 'alert.title.danger' })
     );
   });

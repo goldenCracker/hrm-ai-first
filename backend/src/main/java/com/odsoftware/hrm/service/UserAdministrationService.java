@@ -37,6 +37,9 @@ import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
+import com.odsoftware.hrm.repository.identity.MfaChallengeRepository;
+import com.odsoftware.hrm.repository.identity.PasswordResetTokenRepository;
+import com.odsoftware.hrm.repository.identity.TrustedDeviceRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
@@ -47,6 +50,7 @@ import jakarta.persistence.criteria.Predicate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -72,6 +76,7 @@ public class UserAdministrationService {
 
 	private static final String EMAIL_OTP_AUTHENTICATION_METHOD_CODE = "EMAIL_OTP";
 	private static final String EMPLOYEE_ALREADY_LINKED_CONFLICT_CODE = "USER_ADMIN_EMPLOYEE_ALREADY_LINKED";
+	private static final String USER_DELETE_BLOCKED_CONFLICT_CODE = "USER_ADMIN_DELETE_BLOCKED";
 	private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
 	private final UserAccountRepository userAccountRepository;
@@ -86,6 +91,9 @@ public class UserAdministrationService {
 	private final EmployeeDocumentRepository employeeDocumentRepository;
 	private final EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository;
 	private final EmployeeRepository employeeRepository;
+	private final MfaChallengeRepository mfaChallengeRepository;
+	private final TrustedDeviceRepository trustedDeviceRepository;
+	private final PasswordResetTokenRepository passwordResetTokenRepository;
 	private final PasswordPolicy passwordPolicy;
 	private final PasswordEncoder passwordEncoder;
 	private final CurrentCallerService currentCallerService;
@@ -106,6 +114,9 @@ public class UserAdministrationService {
 			EmployeeDocumentRepository employeeDocumentRepository,
 			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
 			EmployeeRepository employeeRepository,
+			MfaChallengeRepository mfaChallengeRepository,
+			TrustedDeviceRepository trustedDeviceRepository,
+			PasswordResetTokenRepository passwordResetTokenRepository,
 			PasswordPolicy passwordPolicy,
 			PasswordEncoder passwordEncoder,
 			CurrentCallerService currentCallerService,
@@ -124,6 +135,9 @@ public class UserAdministrationService {
 		this.employeeDocumentRepository = employeeDocumentRepository;
 		this.employeeDisciplinaryActionRepository = employeeDisciplinaryActionRepository;
 		this.employeeRepository = employeeRepository;
+		this.mfaChallengeRepository = mfaChallengeRepository;
+		this.trustedDeviceRepository = trustedDeviceRepository;
+		this.passwordResetTokenRepository = passwordResetTokenRepository;
 		this.passwordPolicy = passwordPolicy;
 		this.passwordEncoder = passwordEncoder;
 		this.currentCallerService = currentCallerService;
@@ -419,15 +433,22 @@ public class UserAdministrationService {
 		if (caller.userId().equals(user.getId())) {
 			throw new AccessDeniedException("Caller cannot delete its own user account");
 		}
-		if (isUserReferenced(user)) {
-			throw userDeleteConflict();
+		deleteUserTechnicalReferences(user.getId());
+		Map<String, String> blockingReferences = userDeleteBlockingReferences(user);
+		if (!blockingReferences.isEmpty()) {
+			throw userDeleteConflict(blockingReferences);
 		}
 		try {
 			userAccountRepository.delete(user);
 			userAccountRepository.flush();
 		}
 		catch (DataIntegrityViolationException exception) {
-			throw userDeleteConflict();
+			Map<String, String> fallbackBlockingReferences = userDeleteBlockingReferences(user);
+			if (fallbackBlockingReferences.isEmpty()) {
+				fallbackBlockingReferences = new LinkedHashMap<>();
+				fallbackBlockingReferences.put("otherReferences", "true");
+			}
+			throw userDeleteConflict(fallbackBlockingReferences);
 		}
 	}
 
@@ -687,15 +708,36 @@ public class UserAdministrationService {
 		return findUserById(savedUser.getId());
 	}
 
-	private boolean isUserReferenced(UserAccount user) {
+	private Map<String, String> userDeleteBlockingReferences(UserAccount user) {
 		UUID userId = user.getId();
-		return user.getEmployee() != null
-				|| userRoleRepository.existsByUserAccount_Id(userId)
-				|| userTenantAccessRepository.existsByUserAccount_Id(userId)
-				|| auditLogRepository.existsByUserAccount_Id(userId)
-				|| employeeDocumentRepository.existsByUploadedBy_Id(userId)
-				|| employeeDisciplinaryActionRepository.existsByIssuedBy_Id(userId)
-				|| userAccountRepository.existsByCreatedBy_IdOrUpdatedBy_Id(userId, userId);
+		Map<String, String> details = new LinkedHashMap<>();
+		if (user.getEmployee() != null) {
+			details.put("employee", "true");
+		}
+		if (auditLogRepository.existsByUserAccount_Id(userId)) {
+			details.put("auditLogs", "true");
+		}
+		if (employeeDocumentRepository.existsByUploadedBy_Id(userId)) {
+			details.put("uploadedDocuments", "true");
+		}
+		if (employeeDisciplinaryActionRepository.existsByIssuedBy_Id(userId)) {
+			details.put("issuedDisciplinaryActions", "true");
+		}
+		if (userAccountRepository.existsByCreatedBy_IdOrUpdatedBy_Id(userId, userId)) {
+			details.put("createdOrUpdatedRecords", "true");
+		}
+		if (userAccountRepository.existsByMfaResetBy_Id(userId)) {
+			details.put("mfaResetReferences", "true");
+		}
+		return details;
+	}
+
+	private void deleteUserTechnicalReferences(UUID userId) {
+		userRoleRepository.deleteByUserAccount_Id(userId);
+		userTenantAccessRepository.deleteByUserAccount_Id(userId);
+		mfaChallengeRepository.deleteByUserAccount_Id(userId);
+		trustedDeviceRepository.deleteByUserAccount_Id(userId);
+		passwordResetTokenRepository.deleteByUserAccount_Id(userId);
 	}
 
 	private UserAdministrationUserDetailResponse updateUserLocked(UUID userId, boolean locked) {
@@ -896,8 +938,11 @@ public class UserAdministrationService {
 		}
 	}
 
-	private ResourceConflictException userDeleteConflict() {
-		return new ResourceConflictException("Utente non cancellabile perche gia referenziato.");
+	private ResourceConflictException userDeleteConflict(Map<String, String> details) {
+		return new ResourceConflictException(
+				"User account cannot be deleted because it is referenced by historical or functional records.",
+				USER_DELETE_BLOCKED_CONFLICT_CODE,
+				details);
 	}
 
 	private CurrentCaller currentCaller() {

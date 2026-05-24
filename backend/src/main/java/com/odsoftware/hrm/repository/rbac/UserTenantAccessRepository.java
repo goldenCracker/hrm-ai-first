@@ -17,6 +17,8 @@ public interface UserTenantAccessRepository extends JpaRepository<UserTenantAcce
 
 	boolean existsByUserAccount_IdAndTenant_IdAndActiveTrue(UUID userAccountId, UUID tenantId);
 
+	long deleteByUserAccount_Id(UUID userAccountId);
+
 	@Query("""
 			select access
 			from UserTenantAccess access

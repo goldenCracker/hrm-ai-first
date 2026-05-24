@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.58
+Versione: 3.60
 Ultimo aggiornamento: 2026-05-24
 Stato: In avanzamento
 
@@ -154,6 +154,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - TASK-070.8 Security hardening and audit
 - TASK-076.3 Document UserAccount Employee link governance
 - TASK-076.4 User/Employee association and self-service UX
+- TASK-076.5 Fix cancellazione utente senza employee associato
 
 ### Prossimo passo
 
@@ -222,6 +223,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-076.2` completato cross-stack: aggiunto campo opzionale `notes` su Device (migration `V59`, entity/DTO/service backend), introdotta card `Note` nelle pagine Device detail/create/edit con textarea multilinea, fallback elegante a vuoto e i18n `it/fr/en`; eseguiti test backend Maven, build frontend e suite frontend focused del modulo Device.
 - `TASK-076.3` completato come task documentale: formalizzata la governance del link `UserAccount.employee` in `DECISIONS.md` e pianificato il follow-up implementativo `TASK-076.4`.
 - `TASK-076.4` completato cross-stack: introdotta gestione esplicita del link `UserAccount` <-> `Employee` in User Administration (associate/disassociate con enforcement tenant e cardinalita `Employee 1 -> 0..1`), UX self-service dedicata quando il link manca su `Le mie richieste` e `I miei documenti`, nessun auto-link email, `/my/security` mantenuta accessibile senza Employee link.
+- `TASK-076.5` completato backend-only: cancellazione utente riallineata con cleanup tecnico pre-delete (`user_roles`, `user_tenant_accesses`, MFA challenges, trusted devices, password reset tokens), mantenendo blocco `409` sulle referenze storiche/funzionali con errore strutturato `USER_ADMIN_DELETE_BLOCKED` (`message` + `details`) e test backend aggiornati.
 - Prossimo passo operativo: `TASK-077 - UI disciplinary governance`.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
@@ -543,6 +545,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.60 | 2026-05-24 | Completato `TASK-076.5 - Fix cancellazione utente senza employee associato`: backend delete utente aggiornato con cleanup tecnico pre-delete (ruoli/accessi tenant e artefatti sicurezza transitori), blocco `409` mantenuto per referenze storiche/funzionali con errore `USER_ADMIN_DELETE_BLOCKED` e test backend aggiornati/eseguiti. |
 | 3.59 | 2026-05-24 | Completato `TASK-076.4 - User/Employee association and self-service UX` con delivery cross-stack: API admin associate/disassociate `UserAccount`-`Employee` con enforcement tenant isolation e cardinalita `Employee 1 -> 0..1`, UX self-service dedicata quando il link manca (`Le mie richieste`, `I miei documenti`), `/my/security` invariata e accessibile anche senza link, i18n `it/fr/en` aggiornata e test backend/frontend eseguiti (con nota di un failure frontend preesistente non legato allo scope su `employee-administration-form`). |
 | 3.58 | 2026-05-24 | Completato `TASK-076.3 - Document UserAccount Employee link governance`: aggiornata la governance in `DECISIONS.md` e inserito il follow-up implementativo `TASK-076.4 - User/Employee association and self-service UX` come prossimo passo operativo, senza modifiche runtime backend/frontend. |
 | 3.57 | 2026-05-24 | Completato `TASK-076.2 - Device notes card in view/create/edit` con estensione minima backend+frontend: migration `V59` (`devices.notes`), DTO/service Device Administration allineati, card `Note` su detail/create/edit con i18n `it/fr/en` e validazioni build/test eseguite. |
