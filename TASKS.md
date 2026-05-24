@@ -8315,11 +8315,141 @@ Vincoli applicati:
 - nessuna modifica frontend necessaria;
 - nessuna regola nuova su "ultimo TENANT_ADMIN non cancellabile" (rimane follow-up).
 
-### TASK-077 - UI disciplinary governance
+### TASK-077 - Home dashboard employee e tenant
 
 Stato: TODO
 
-### TASK-078 - LeaveRequest duration units and hourly permissions
+Tipo: Analysis / UX / Product alignment
+
+Obiettivo:
+Definire la nuova Home dashboard con contenuti differenziati per Employee e Tenant Admin/Segretario, partendo da approvazione design del Product Owner prima di analisi tecnica o sviluppo.
+
+Vincoli:
+- nessuno sviluppo backend/frontend in questo task contenitore;
+- timeline Employee dinamica e non limitata alla settimana;
+- Home Employee limitata a dati personali dell employee;
+- visibilita assenze employee di altri dipendenti ammessa solo per ruoli tenant autorizzati e governata da RBAC/permessi;
+- mantenere coerenza con shell, card, header e pattern UI gia presenti.
+
+#### TASK-077.1 - Design approval Home dashboard
+
+Stato: TODO
+
+Tipo: Analysis / UX / Product
+
+Obiettivo:
+Definire una proposta di design approvabile dal Product Owner prima di analizzare API o sviluppare codice.
+
+Output atteso:
+- elenco widget Home Employee (solo dati personali):
+  - timeline personale ferie/congedi/permessi;
+  - richieste inviate;
+  - richieste approvate;
+  - richieste rifiutate/annullate;
+  - storico personale recente;
+  - eventi futuri personali;
+- elenco widget Home Tenant Admin/Segretario/HR (widget gestionali):
+  - assenze del mese;
+  - assenze imminenti;
+  - richieste in attesa;
+  - lista/calendario assenze employee;
+  - riepilogo per reparto/team, se autorizzato;
+- priorita visiva dei widget e layout responsive;
+- proposta timeline dinamica (passato recente + futuro) non vincolata alla settimana;
+- punti aperti da validare con Product Owner.
+
+Note privacy:
+- La Home Employee non deve esporre informazioni su ferie, congedi, permessi o assenze di altri dipendenti.
+- La visibilita aggregata o dettagliata delle assenze employee e riservata a ruoli tenant autorizzati per finalita gestionali.
+
+#### TASK-077.2 - Frontend technical design Home dashboard components
+
+Stato: TODO
+
+Tipo: Frontend analysis / UX technical design / Documentation
+
+Obiettivo:
+Dopo approvazione design, analizzare il frontend esistente e definire la struttura tecnica dei componenti Angular necessari per implementare la Home dashboard, senza sviluppare la dashboard completa e senza collegare API reali.
+
+Scope:
+- inventario componenti/pattern frontend riusabili;
+- distinzione tra componenti generici feature-local e widget specifici Home;
+- proposta struttura file Angular;
+- input/output dei componenti;
+- modelli TypeScript frontend mockabili;
+- strategia i18n `it/fr/en`;
+- regole responsive;
+- integrazione RBAC/visibilita frontend senza duplicare la sicurezza backend;
+- mock data da usare nel task frontend successivo;
+- conferma dei limiti privacy:
+  - Home Employee solo dati personali;
+  - nessuna esposizione Employee di assenze/ferie/congedi/permessi di altri dipendenti;
+  - visibilita assenze employee ammessa solo in widget gestionali per ruoli tenant autorizzati.
+
+Fuori scope:
+- sviluppo dashboard completa;
+- API reali;
+- backend;
+- endpoint;
+- modifiche security/RBAC runtime;
+- widget residuo ferie/budget ferie.
+
+Output:
+- analisi tecnica documentata in `docs/analysis/TASK-077-home-dashboard-frontend-technical-design.md`.
+
+#### TASK-077.3 - Backend API Home dashboard
+
+Stato: TODO
+
+Tipo: Backend / API / Test
+
+Obiettivo:
+Implementare le API backend necessarie alla Home dashboard dopo approvazioni di design/analisi.
+
+Scope candidato:
+- timeline personale dinamica;
+- assenze/congedi employee solo per ruoli tenant autorizzati;
+- dashboard tenant mese corrente;
+- richieste in attesa e assenze imminenti;
+- test backend mirati.
+
+#### TASK-077.4 - Frontend Home dashboard
+
+Stato: TODO
+
+Tipo: Frontend / UX / i18n / Test
+
+Obiettivo:
+Implementare la Home UI per Employee e Tenant Admin/Segretario in coerenza con design approvato e API disponibili.
+
+Scope:
+- timeline dinamica Employee;
+- card dashboard Admin/Segretario;
+- componenti shared dove opportuno;
+- i18n `it/fr/en`;
+- build/test frontend.
+
+#### TASK-077.5 - QA Home dashboard
+
+Stato: TODO
+
+Tipo: QA / Regression / Security-privacy
+
+Obiettivo:
+Validare coerenza UX, permessi, privacy e regressioni del flusso Home.
+
+Scope:
+- verifica rispetto al design approvato;
+- verifica RBAC e privacy vista assenze employee riservata ai ruoli tenant autorizzati;
+- verifica responsive;
+- regressione login/sidebar/home;
+- aggiornamento `docs/qa/QA-REPORTS.md` se richiesto.
+
+### TASK-078 - UI disciplinary governance
+
+Stato: TODO
+
+### TASK-079 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -8361,17 +8491,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-078` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-079` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-079 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-080 - Security Admin UI completion/hardening
+### TASK-080 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-081 - UI Employee management enterprise
+### TASK-081 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-082 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -8386,25 +8516,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-082 - Implementare Platform Operator / Super Admin governance
+### TASK-083 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-083 - Implementare Cross-tenant admin UI
+### TASK-084 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-084 - Configurare logging, monitoring e observability enterprise
+### TASK-085 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-085 - Test integrato MVP enterprise completo
+### TASK-086 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-086 - A4 QR Asset Label Printing Initial Solution
+### TASK-087 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -8451,6 +8581,8 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.57 | 2026-05-24 | Chiarito `TASK-077.2` come analisi tecnica frontend dei componenti Home dashboard e creato il documento `docs/analysis/TASK-077-home-dashboard-frontend-technical-design.md`, mantenendo fuori scope backend/API/security e il widget residuo ferie/budget ferie. |
+| 3.56 | 2026-05-24 | Inserito `TASK-077 - Home dashboard employee e tenant` con subtasks `TASK-077.1`..`TASK-077.5` (design approval -> analisi -> backend -> frontend -> QA) e rinumerati i task top-level successivi da `TASK-077`..`TASK-086` a `TASK-078`..`TASK-087` in coerenza con roadmap/backlog, senza modifiche runtime. |
 | 3.55 | 2026-05-24 | Completato `TASK-076.5 - Fix cancellazione utente senza employee associato`: hard delete utente riallineato con cleanup tecnico pre-delete (`user_roles`, `user_tenant_accesses`, challenge MFA, trusted device, password reset token), mantenendo blocco `409` su referenze storiche/funzionali con errore strutturato `USER_ADMIN_DELETE_BLOCKED` (`message` + `details`); test backend aggiornati ed eseguiti. |
 | 3.54 | 2026-05-24 | Completato `TASK-076.4 - User/Employee association and self-service UX` con gestione esplicita link `UserAccount` <-> `Employee` in User Administration (associate/disassociate tenant-safe, cardinalita `Employee 1 -> 0..1`, nessun auto-link email), UX self-service dedicata in assenza di link (`Le mie richieste`, `I miei documenti`), `/my/security` invariata e accessibile senza link, i18n `it/fr/en` aggiornata e test backend/frontend eseguiti con nota di un failure frontend preesistente non legato allo scope (`employee-administration-form` help text). |
 | 3.53 | 2026-05-24 | Completato `TASK-076.3 - Document UserAccount Employee link governance`: aggiunta decisione dedicata in `DECISIONS.md` e inserito il nuovo task implementativo `TASK-076.4 - User/Employee association and self-service UX` in `TASKS.md` e `ROADMAP.md`, senza modifiche runtime backend/frontend. |
