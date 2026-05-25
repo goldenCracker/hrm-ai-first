@@ -8,6 +8,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ConfirmDialogConfig } from '../../shared/components/confirm-dialog/confirm-dialog.models';
 import {
@@ -332,9 +333,16 @@ export class EmployeeAdministrationDetailComponent implements OnDestroy {
   }
 
   private personalDataFields(employee: EmployeeAdministrationDetail): readonly ReadOnlyField[] {
+    const opts = this.detailFormOptions();
     return [
-      { labelKey: 'employeeAdministration.fields.gender', value: this.valueOrDash(employee.gender) },
-      { labelKey: 'employeeAdministration.fields.maritalStatus', value: this.valueOrDash(employee.maritalStatus) },
+      {
+        labelKey: 'employeeAdministration.fields.gender',
+        value: this.resolveCodeLabel(employee.gender, opts?.genders ?? [])
+      },
+      {
+        labelKey: 'employeeAdministration.fields.maritalStatus',
+        value: this.resolveCodeLabel(employee.maritalStatus, opts?.maritalStatuses ?? [])
+      },
       { labelKey: 'employeeAdministration.fields.hasChildren', value: this.booleanValue(employee.hasChildren) },
       { labelKey: 'employeeAdministration.fields.childrenCount', value: this.numberValue(employee.childrenCount) }
     ];
@@ -585,12 +593,16 @@ export class EmployeeAdministrationDetailComponent implements OnDestroy {
 
   private resolveCodeLabel(
     code: string | null | undefined,
-    references: readonly { code: string; name: string }[]
+    references: readonly EmployeeAdministrationReference[]
   ): string {
     const normalized = code?.trim();
     if (!normalized) return this.i18n.t('employeeAdministration.values.none');
     const match = references.find((r) => r.code === normalized);
-    return match ? `${match.name} (${match.code})` : normalized;
+    if (!match) {
+      return normalized;
+    }
+
+    return `${resolveLocalizedLabel(match, this.i18n.language())} (${match.code})`;
   }
 
   private valueOrDash(value: string | null | undefined): string {

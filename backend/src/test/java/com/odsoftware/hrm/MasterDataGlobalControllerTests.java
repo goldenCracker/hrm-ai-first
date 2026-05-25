@@ -173,24 +173,36 @@ class MasterDataGlobalControllerTests {
 		UUID genderId = createGender("TASK030_GENDER", "Task 030 Gender");
 		mockMvc.perform(get("/api/master-data/global/genders"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.content").isArray());
+				.andExpect(jsonPath("$.content").isArray())
+				.andExpect(jsonPath("$.content[?(@.code=='MALE')].nameIt").value(hasItem("Maschile")))
+				.andExpect(jsonPath("$.content[?(@.code=='FEMALE')].nameFr").value(hasItem("Féminin")));
 		mockMvc.perform(get("/api/master-data/global/genders/{id}", genderId))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.code").value("TASK030_GENDER"));
-		mockMvc.perform(putJson("/api/master-data/global/genders/" + genderId, codeNameRequest("TASK030_GENDER", "Task 030 Gender Updated")))
+		mockMvc.perform(putJson("/api/master-data/global/genders/" + genderId,
+				codeNameLocalizedRequest("TASK030_GENDER", "Task 030 Gender Updated", "Genere task", "Genre task", "Task gender")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.name").value("Task 030 Gender Updated"));
+				.andExpect(jsonPath("$.name").value("Task 030 Gender Updated"))
+				.andExpect(jsonPath("$.nameIt").value("Genere task"))
+				.andExpect(jsonPath("$.nameFr").value("Genre task"))
+				.andExpect(jsonPath("$.nameEn").value("Task gender"));
 
 		UUID maritalStatusId = createMaritalStatus("TASK030_STATUS", "Task 030 Status");
 		mockMvc.perform(get("/api/master-data/global/marital-statuses"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.content").isArray());
+				.andExpect(jsonPath("$.content").isArray())
+				.andExpect(jsonPath("$.content[?(@.code=='SINGLE')].nameFr").value(hasItem("Célibataire")))
+				.andExpect(jsonPath("$.content[?(@.code=='WIDOWED')].nameIt").value(hasItem("Vedovo/a")));
 		mockMvc.perform(get("/api/master-data/global/marital-statuses/{id}", maritalStatusId))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.code").value("TASK030_STATUS"));
-		mockMvc.perform(putJson("/api/master-data/global/marital-statuses/" + maritalStatusId, codeNameRequest("TASK030_STATUS", "Task 030 Status Updated")))
+		mockMvc.perform(putJson("/api/master-data/global/marital-statuses/" + maritalStatusId,
+				codeNameLocalizedRequest("TASK030_STATUS", "Task 030 Status Updated", "Stato civile task", "Etat civil task", "Task marital status")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.name").value("Task 030 Status Updated"));
+				.andExpect(jsonPath("$.name").value("Task 030 Status Updated"))
+				.andExpect(jsonPath("$.nameIt").value("Stato civile task"))
+				.andExpect(jsonPath("$.nameFr").value("Etat civil task"))
+				.andExpect(jsonPath("$.nameEn").value("Task marital status"));
 
 		MvcResult nationalIdentifierTypeResult = mockMvc.perform(
 				postJson("/api/master-data/global/national-identifier-types", nationalIdentifierTypeRequest("Task 030 NID")))
@@ -924,6 +936,19 @@ class MasterDataGlobalControllerTests {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("code", code);
 		request.put("name", name);
+		return request;
+	}
+
+	private Map<String, Object> codeNameLocalizedRequest(
+			String code,
+			String name,
+			String nameIt,
+			String nameFr,
+			String nameEn) {
+		Map<String, Object> request = codeNameRequest(code, name);
+		request.put("nameIt", nameIt);
+		request.put("nameFr", nameFr);
+		request.put("nameEn", nameEn);
 		return request;
 	}
 

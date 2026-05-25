@@ -13,6 +13,7 @@ import { EmployeeAdministrationService } from './employee-administration.service
 
 describe('EmployeeAdministrationDetailComponent', () => {
   afterEach(() => {
+    window.localStorage.removeItem('hrflow.language');
     TestBed.resetTestingModule();
   });
 
@@ -56,6 +57,26 @@ describe('EmployeeAdministrationDetailComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Not available');
+  });
+
+  it('shows localized gender and marital status labels in the active language', async () => {
+    window.localStorage.setItem('hrflow.language', 'fr');
+
+    const fixture = await createFixture({
+      findEmployeeById: vi.fn(() => of(createEmployee({
+        gender: 'FEMALE',
+        maritalStatus: 'SINGLE'
+      }))),
+      findFormOptions: vi.fn(() => of(createFormOptions()))
+    });
+    fixture.detectChanges();
+    const component = fixture.componentInstance as any;
+
+    component.selectTab('personal');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Féminin (FEMALE)');
+    expect(fixture.nativeElement.textContent).toContain('Célibataire (SINGLE)');
   });
 
   it('navigates to edit when the edit action is triggered', async () => {
@@ -252,8 +273,12 @@ function createFormOptions() {
     contractTypes: [],
     employmentStatuses: [],
     workModes: [],
-    genders: [],
-    maritalStatuses: [],
+    genders: [
+      { id: 'gender-1', code: 'FEMALE', name: 'Female', nameIt: 'Femminile', nameFr: 'Féminin', nameEn: 'Female' }
+    ],
+    maritalStatuses: [
+      { id: 'marital-status-1', code: 'SINGLE', name: 'Single', nameIt: 'Non coniugato/a', nameFr: 'Célibataire', nameEn: 'Single' }
+    ],
     nationalIdentifierTypes: []
   };
 }

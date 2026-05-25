@@ -21,6 +21,8 @@ import com.odsoftware.hrm.dto.masterdata.global.RegionResponse;
 import com.odsoftware.hrm.entity.common.BaseTenantMasterEntity;
 import com.odsoftware.hrm.dto.lookup.LookupOptionResponse;
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
+import com.odsoftware.hrm.dto.common.LocalizedNameCarrier;
+import com.odsoftware.hrm.entity.common.LocalizedGlobalMasterEntity;
 import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.OfficeLocationRepository;
@@ -494,7 +496,7 @@ public class MasterDataGlobalService {
 				size,
 				search,
 				MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("code")),
-				MasterDataQuerySupport.searchSpecification(search, "code", "name"),
+				MasterDataQuerySupport.searchSpecification(search, "code", "name", "nameIt", "nameFr", "nameEn"),
 				this::toGenderResponse);
 	}
 
@@ -538,7 +540,7 @@ public class MasterDataGlobalService {
 				size,
 				search,
 				MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("code")),
-				MasterDataQuerySupport.searchSpecification(search, "code", "name"),
+				MasterDataQuerySupport.searchSpecification(search, "code", "name", "nameIt", "nameFr", "nameEn"),
 				this::toMaritalStatusResponse);
 	}
 
@@ -677,13 +679,21 @@ public class MasterDataGlobalService {
 	private void applyGender(Gender gender, GenderRequest request, String code) {
 		gender.setCode(code);
 		gender.setName(clean(request.name()));
+		applyLocalizedNames(gender, request);
 		gender.setActive(activeOrDefault(request.active()));
 	}
 
 	private void applyMaritalStatus(MaritalStatus maritalStatus, MaritalStatusRequest request, String code) {
 		maritalStatus.setCode(code);
 		maritalStatus.setName(clean(request.name()));
+		applyLocalizedNames(maritalStatus, request);
 		maritalStatus.setActive(activeOrDefault(request.active()));
+	}
+
+	private void applyLocalizedNames(LocalizedGlobalMasterEntity entity, LocalizedNameCarrier localizedNameCarrier) {
+		entity.setNameIt(clean(localizedNameCarrier.nameIt()));
+		entity.setNameFr(clean(localizedNameCarrier.nameFr()));
+		entity.setNameEn(clean(localizedNameCarrier.nameEn()));
 	}
 
 	private void applyNationalIdentifierType(NationalIdentifierType nationalIdentifierType, NationalIdentifierTypeRequest request, Country country, String code) {
@@ -936,6 +946,9 @@ public class MasterDataGlobalService {
 				gender.getId(),
 				gender.getCode(),
 				gender.getName(),
+				gender.getNameIt(),
+				gender.getNameFr(),
+				gender.getNameEn(),
 				gender.getActive(),
 				gender.getCreatedAt(),
 				gender.getUpdatedAt());
@@ -946,6 +959,9 @@ public class MasterDataGlobalService {
 				maritalStatus.getId(),
 				maritalStatus.getCode(),
 				maritalStatus.getName(),
+				maritalStatus.getNameIt(),
+				maritalStatus.getNameFr(),
+				maritalStatus.getNameEn(),
 				maritalStatus.getActive(),
 				maritalStatus.getCreatedAt(),
 				maritalStatus.getUpdatedAt());

@@ -43,6 +43,8 @@ import { LookupOption } from '../../shared/lookup/lookup.models';
 })
 export class MasterDataAdminComponent implements OnDestroy {
   private static readonly LOCALIZED_RESOURCE_IDS = new Set([
+    'genders',
+    'marital-statuses',
     'departments',
     'job-titles',
     'contract-types',

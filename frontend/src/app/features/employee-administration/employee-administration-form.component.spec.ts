@@ -87,6 +87,17 @@ describe('EmployeeAdministrationFormComponent', () => {
     expect(component.form.controls.officeId.getRawValue()).toBe('office-1');
   });
 
+  it('localizes gender and marital status lookup labels with the current language', async () => {
+    window.localStorage.setItem('hrflow.language', 'fr');
+
+    const fixture = await createFixture(createService());
+    fixture.detectChanges();
+    const component = fixture.componentInstance as any;
+
+    expect(component.genderLookupOptions().map((option: { name: string }) => option.name)).toEqual(['Féminin']);
+    expect(component.maritalStatusLookupOptions().map((option: { name: string }) => option.name)).toEqual(['Célibataire']);
+  });
+
   it('disables children count when hasChildren is false and enables it when true', async () => {
     const fixture = await createFixture(createService());
     fixture.detectChanges();
@@ -460,10 +471,10 @@ function createService(overrides: Partial<EmployeeAdministrationService> = {}): 
         { id: 'work-mode-1', code: 'HYBRID', name: 'Hybrid' }
       ],
       genders: [
-        { id: 'gender-1', code: 'FEMALE', name: 'Female' }
+        { id: 'gender-1', code: 'FEMALE', name: 'Female', nameIt: 'Femminile', nameFr: 'Féminin', nameEn: 'Female' }
       ],
       maritalStatuses: [
-        { id: 'marital-status-1', code: 'SINGLE', name: 'Single' }
+        { id: 'marital-status-1', code: 'SINGLE', name: 'Single', nameIt: 'Non coniugato/a', nameFr: 'Célibataire', nameEn: 'Single' }
       ],
       nationalIdentifierTypes: [
         { id: 'identifier-type-1', code: 'CARD', name: 'Identity card', countryCode: 'IT', countryName: 'Italy' },

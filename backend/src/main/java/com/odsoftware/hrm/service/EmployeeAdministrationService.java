@@ -8,6 +8,7 @@ import com.odsoftware.hrm.dto.employeeadministration.EmployeeAdministrationFormO
 import com.odsoftware.hrm.dto.employeeadministration.EmployeeAdministrationNationalIdentifierTypeOptionResponse;
 import com.odsoftware.hrm.dto.employeeadministration.EmployeeAdministrationOfficeOptionResponse;
 import com.odsoftware.hrm.dto.employeeadministration.EmployeeAdministrationReferenceResponse;
+import com.odsoftware.hrm.entity.common.LocalizedTenantMasterEntity;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.OfficeLocation;
 import com.odsoftware.hrm.entity.employee.Employee;
@@ -137,7 +138,7 @@ public class EmployeeAdministrationService {
 		List<EmployeeAdministrationReferenceResponse> countries = countryRepository.findAll().stream()
 				.filter(country -> Boolean.TRUE.equals(country.getActive()))
 				.sorted(Comparator.comparing(Country::getIsoCode))
-				.map(country -> new EmployeeAdministrationReferenceResponse(country.getId(), country.getIsoCode(), country.getName()))
+				.map(country -> new EmployeeAdministrationReferenceResponse(country.getId(), country.getIsoCode(), country.getName(), null, null, null))
 				.toList();
 		List<EmployeeAdministrationReferenceResponse> departments = departmentRepository.findAll().stream()
 				.filter(department -> Boolean.TRUE.equals(department.getActive()) && tenantId.equals(department.getTenantId()))
@@ -167,7 +168,13 @@ public class EmployeeAdministrationService {
 		List<EmployeeAdministrationReferenceResponse> genders = genderRepository.findAll().stream()
 				.filter(gender -> Boolean.TRUE.equals(gender.getActive()))
 				.sorted(Comparator.comparing(Gender::getCode))
-				.map(gender -> new EmployeeAdministrationReferenceResponse(gender.getId(), gender.getCode(), gender.getName()))
+				.map(gender -> new EmployeeAdministrationReferenceResponse(
+						gender.getId(),
+						gender.getCode(),
+						gender.getName(),
+						gender.getNameIt(),
+						gender.getNameFr(),
+						gender.getNameEn()))
 				.toList();
 		List<EmployeeAdministrationReferenceResponse> maritalStatuses = maritalStatusRepository.findAll().stream()
 				.filter(maritalStatus -> Boolean.TRUE.equals(maritalStatus.getActive()))
@@ -175,7 +182,10 @@ public class EmployeeAdministrationService {
 				.map(maritalStatus -> new EmployeeAdministrationReferenceResponse(
 						maritalStatus.getId(),
 						maritalStatus.getCode(),
-						maritalStatus.getName()))
+						maritalStatus.getName(),
+						maritalStatus.getNameIt(),
+						maritalStatus.getNameFr(),
+						maritalStatus.getNameEn()))
 				.toList();
 		List<EmployeeAdministrationNationalIdentifierTypeOptionResponse> nationalIdentifierTypes =
 				nationalIdentifierTypeRepository.findAll().stream()
@@ -544,7 +554,10 @@ public class EmployeeAdministrationService {
 		return new EmployeeAdministrationReferenceResponse(
 				companyProfile.getId(),
 				companyProfile.getCode(),
-				companyProfile.getLegalName());
+				companyProfile.getLegalName(),
+				null,
+				null,
+				null);
 	}
 
 	private EmployeeAdministrationOfficeOptionResponse toOfficeOption(OfficeLocation office) {
@@ -557,7 +570,16 @@ public class EmployeeAdministrationService {
 
 	private EmployeeAdministrationReferenceResponse toTenantMasterReference(
 			com.odsoftware.hrm.entity.common.BaseTenantMasterEntity entity) {
-		return new EmployeeAdministrationReferenceResponse(entity.getId(), entity.getCode(), entity.getName());
+		if (entity instanceof LocalizedTenantMasterEntity localizedEntity) {
+			return new EmployeeAdministrationReferenceResponse(
+					entity.getId(),
+					entity.getCode(),
+					entity.getName(),
+					localizedEntity.getNameIt(),
+					localizedEntity.getNameFr(),
+					localizedEntity.getNameEn());
+		}
+		return new EmployeeAdministrationReferenceResponse(entity.getId(), entity.getCode(), entity.getName(), null, null, null);
 	}
 
 	private EmployeeAdministrationNationalIdentifierTypeOptionResponse toNationalIdentifierTypeOption(

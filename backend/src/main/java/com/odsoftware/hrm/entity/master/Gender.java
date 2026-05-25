@@ -1,6 +1,6 @@
 package com.odsoftware.hrm.entity.master;
 
-import com.odsoftware.hrm.entity.common.BaseMasterEntity;
+import com.odsoftware.hrm.entity.common.LocalizedGlobalMasterEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 
 @Entity
 @Table(name = "genders", uniqueConstraints = @UniqueConstraint(name = "uk_genders_code", columnNames = "code"))
-public class Gender extends BaseMasterEntity {
+public class Gender extends LocalizedGlobalMasterEntity {
 
 	@NotBlank
 	@Size(max = 50)

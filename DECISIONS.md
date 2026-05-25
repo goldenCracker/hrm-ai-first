@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.72
+Versione: 1.73
 Ultimo aggiornamento: 2026-05-24
 Stato: Attivo
 
@@ -2720,8 +2720,54 @@ I task LeaveRequest futuri devono preservare questa distinzione:
 
 ---
 
+### DEC-070 - Global master data keep stable technical codes and expose localized labels
+
+Data: 2026-05-24  
+Stato: Approvata
+
+Decisione:
+
+Per i Master Data globali orientati alla UI utente finale, i codici tecnici restano stabili e non tradotti, mentre le label visualizzate devono poter essere localizzate con colonne dedicate:
+
+- `name_it`;
+- `name_fr`;
+- `name_en`.
+
+La regola iniziale viene applicata a `Gender` e `MaritalStatus` e segue questi principi:
+
+- `code` resta la chiave tecnica stabile usata da dati storici, integrazioni, seed e riferimenti applicativi;
+- `name` resta la label base/autorevole legacy e il fallback dati minimo;
+- la UI sceglie la label in base alla lingua corrente con fallback `lingua corrente -> name -> code`;
+- i Master Data globali coinvolti non diventano tenant-specific per introdurre la localizzazione;
+- le migration dati devono aggiornare i record seed esistenti senza cambiare i codici gia in uso.
+
+Motivazione:
+
+`Gender` e `MaritalStatus` erano ancora mostrati con label inglesi anche per utenti italiani o francesi. Formalizzare la separazione tra codice tecnico stabile e label localizzate evita workaround frontend, preserva i riferimenti storici e rende il comportamento coerente con la localizzazione gia approvata su altri master data.
+
+Alternative escluse:
+
+- tradurre o rinominare i codici tecnici esistenti;
+- creare versioni tenant-specific di `Gender` e `MaritalStatus`;
+- introdurre un motore generico di traduzione runtime;
+- lasciare al frontend mapping hardcoded scollegati dal database.
+
+Impatto:
+
+Le future estensioni di localizzazione sui Master Data globali devono preferire lo stesso pattern:
+
+- colonne nullable `name_it` / `name_fr` / `name_en`;
+- DTO/API che espongono i campi localizzati quando la UI ne ha bisogno;
+- fallback UI `lingua corrente -> name -> code`;
+- aggiornamento seed/migration conservativo sui codici esistenti.
+
+Questa decisione estende il principio di `DEC-066` dal perimetro tenant-scoped/documentale al perimetro dei Master Data globali.
+
+---
+
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.73 | 2026-05-24 | Aggiunta `DEC-070` per formalizzare il principio durevole dei Master Data globali con codici tecnici stabili e label localizzate `name_it/name_fr/name_en`, con fallback UI `lingua corrente -> name -> code` e prima applicazione a `Gender` e `MaritalStatus`. |
 | 1.72 | 2026-05-24 | Aggiunta `DEC-069` per formalizzare la regola durevole LeaveRequest self-service: employee puo creare/aggiornare richieste solo con `startDate` da domani in poi, backend autoritativo, frontend allineato solo come UX e nessun blocco aggiuntivo sul CRUD admin storico. |
 | 1.71 | 2026-05-24 | Aggiunta `DEC-068` per completare la governance del link `UserAccount.employee`: opzionalita confermata, `TENANT_ADMIN` collegabile a `Employee`, cardinalita funzionale `Employee 1 -> 0..1 UserAccount`, associazione solo esplicita (non via email), validazione tenant obbligatoria, policy UX self-service informativa senza errore tecnico e `/my/security` sempre disponibile. |
 | 1.70 | 2026-05-23 | Aggiunta `DEC-067` per formalizzare la policy UX RBAC frontend: menu non autorizzati nascosti, route non autorizzate indirizzate a `/access-denied`, azioni senza permesso nascoste e superamento della UX frozen di `DEC-036` senza modificare l autoritativita backend. |

@@ -1732,6 +1732,10 @@ class HrmBackendApplicationTests {
 				.andExpect(jsonPath("$.workModes", hasSize(3)))
 				.andExpect(jsonPath("$.genders", hasSize(3)))
 				.andExpect(jsonPath("$.maritalStatuses", hasSize(4)))
+				.andExpect(jsonPath("$.genders[?(@.code=='FEMALE')].nameIt").value(hasItem("Femminile")))
+				.andExpect(jsonPath("$.genders[?(@.code=='FEMALE')].nameFr").value(hasItem("Féminin")))
+				.andExpect(jsonPath("$.maritalStatuses[?(@.code=='MARRIED')].nameIt").value(hasItem("Coniugato/a")))
+				.andExpect(jsonPath("$.maritalStatuses[?(@.code=='MARRIED')].nameFr").value(hasItem("Marié(e)")))
 				.andExpect(jsonPath("$.nationalIdentifierTypes[*].code").value(hasItem("TASK069_ID")));
 	}
 

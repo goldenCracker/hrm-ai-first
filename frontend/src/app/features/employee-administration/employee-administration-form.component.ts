@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { resolveLocalizedLabel } from '../../core/i18n/localized-label.util';
 import {
   DETAIL_ACTION_BAR_STANDARD_ACTION_IDS,
   DetailActionBarAction,
@@ -1058,7 +1059,7 @@ export class EmployeeAdministrationFormComponent implements OnDestroy {
     const options = (references ?? []).map((reference) => ({
       id: reference.code,
       code: reference.code,
-      name: reference.name
+      name: resolveLocalizedLabel(reference, this.i18n.language())
     }));
     return this.withLookupFallback(options, currentValue);
   }

@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.65
+Versione: 3.66
 Ultimo aggiornamento: 2026-05-24
 Stato: In avanzamento
 
@@ -8551,11 +8551,43 @@ Note implementative:
 - l errore form self-service e mostrato come messaggio i18n dedicato `La prima data disponibile e domani.`;
 - il form admin `/admin/leave-requests/*` non riceve il blocco `minDate` e continua a consentire date storiche o odierne.
 
-### TASK-078 - UI disciplinary governance
+### TASK-078 - Localizzazione valori Master Data globali per Genere e Stato civile
+
+Stato: DONE
+
+Tipo: Backend / Frontend / Documentation
+
+Obiettivo:
+
+Localizzare le label utente dei Master Data globali `Gender` e `MaritalStatus` mantenendo invariati i codici tecnici esistenti.
+
+Decisione funzionale:
+
+- i codici tecnici restano stabili e non tradotti, ad esempio `MALE`, `FEMALE`, `SINGLE`, `MARRIED`;
+- le label utente usano i campi `nameIt`, `nameFr`, `nameEn`;
+- `Gender` e `MaritalStatus` restano Master Data globali, non tenant-specific;
+- la UI deve mostrare la label nella lingua corrente con fallback sicuro `nameIt/nameFr/nameEn -> name -> code`.
+
+Implementazione:
+
+- aggiungere supporto backend a colonne/DTO/entity localizzate per `genders` e `marital_statuses`;
+- introdurre migration/seed idempotente per valorizzare le label `it/fr/en` dei codici seed esistenti senza cambiare i codici;
+- aggiornare gli endpoint `/api/master-data/global/genders` e `/api/master-data/global/marital-statuses`;
+- aggiornare i lookup/form/detail frontend che usano `Gender` e `MaritalStatus`, inclusa Employee Administration;
+- aggiornare la visualizzazione Master Data globale per mostrare la label localizzata;
+- aggiornare test backend/frontend coerenti con il fallback.
+
+Validazione:
+
+- `.\mvnw.cmd test`
+- `npm.cmd run build`
+- `npm.cmd test`
+
+### TASK-079 - UI disciplinary governance
 
 Stato: TODO
 
-### TASK-079 - LeaveRequest duration units and hourly permissions
+### TASK-080 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -8597,17 +8629,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-079` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-080` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-080 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-081 - Security Admin UI completion/hardening
+### TASK-081 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-082 - UI Employee management enterprise
+### TASK-082 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-083 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -8622,25 +8654,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-083 - Implementare Platform Operator / Super Admin governance
+### TASK-084 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-084 - Implementare Cross-tenant admin UI
+### TASK-085 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-085 - Configurare logging, monitoring e observability enterprise
+### TASK-086 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-086 - Test integrato MVP enterprise completo
+### TASK-087 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-087 - A4 QR Asset Label Printing Initial Solution
+### TASK-088 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -8687,6 +8719,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.66 | 2026-05-24 | Inserito e completato `TASK-078 - Localizzazione valori Master Data globali per Genere e Stato civile`: aggiunta decisione durevole sui master data globali localizzati, rinumerati i task top-level futuri da `TASK-078`..`TASK-087` a `TASK-079`..`TASK-088` e implementata la localizzazione `name_it/name_fr/name_en` di `Gender` e `MaritalStatus` su backend/frontend con test reali. |
 | 3.65 | 2026-05-24 | Completato `TASK-077.7 - Validazione date richiesta ferie/permesso self-service`: introdotto enforcement backend autoritativo solo su `/api/my/leave-requests` con codice applicativo `LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY`, mantenuto invariato il CRUD admin, aggiornato il form Angular employee con `minDate = domani`, validazione i18n `it/fr/en` e test backend/frontend eseguiti. |
 | 3.64 | 2026-05-24 | Chiuso `TASK-077.5 - QA Home dashboard` con re-test post `TASK-077.6`: blocker privacy RBAC verificato come risolto, regressioni backend/frontend rieseguite (`.\mvnw.cmd test`, `npm.cmd run build`, `npm.cmd test -- --watch=false`) con esito positivo. |
 | 3.63 | 2026-05-24 | Completato `TASK-077.6 - Fix backend RBAC admin leave requests privacy`: `SecurityConfig` ora richiede permessi combinati `LEAVE_REQUEST` + `EMPLOYEE` per `/api/admin/leave-requests/**` e per i read endpoint admin collegati `/api/core-hr/leave-requests*`, chiudendo il varco privacy emerso in QA; test backend mirati e suite completa Maven eseguiti con esito positivo. |
