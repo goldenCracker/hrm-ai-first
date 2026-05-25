@@ -1,7 +1,7 @@
 # Durable Asset QR Label Printing Solution Analysis
 
 Data: 2026-05-22  
-Task: `TASK-081`  
+Task: `TASK-091`  
 Stato: Completed analysis
 
 ## Modello consigliato
