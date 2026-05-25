@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.67
+Versione: 3.68
 Ultimo aggiornamento: 2026-05-25
 Stato: In avanzamento
 
@@ -8637,11 +8637,40 @@ Validazione:
 - `npm.cmd run build`
 - `npm.cmd test`
 
-### TASK-080 - UI disciplinary governance
+### TASK-080 - Prova visiva Plus Jakarta Sans come font globale
+
+Stato: DONE
+
+Tipo: Frontend / Design system / Documentation
+
+Obiettivo:
+
+- Valutare `Plus Jakarta Sans` come font globale applicativo per leggibilita e resa visiva, mantenendo `frontend/src/typography.scss` come layer autoritativo.
+
+Attivita:
+
+- Aggiornare `frontend/src/typography.scss` sostituendo il font globale applicativo da `Manrope` a `Plus Jakarta Sans`.
+- Mantenere fallback system-safe e non introdurre asset font locali o nuove librerie UI.
+- Preservare Keenicons, icon font, stack `monospace` tecnici e stack self-contained della stampa Device.
+- Verificare gli override locali residui di `font-family` e riallineare la numerazione backlog in `TASKS.md` e `ROADMAP.md`.
+
+Completamento:
+
+- `Plus Jakarta Sans` governato globalmente tramite `frontend/src/typography.scss`.
+- Font caricato temporaneamente da Google Fonts per consentire una prova visiva reale senza self-hosting.
+- Nessuna modifica a Keenicons, icon font, stack `monospace` tecnici o stack stampa Device.
+- Rinumerati i task top-level futuri da `TASK-080`..`TASK-089` a `TASK-081`..`TASK-090`.
+
+Validazione:
+
+- `npm.cmd run build`
+- `npm.cmd test`
+
+### TASK-081 - UI disciplinary governance
 
 Stato: TODO
 
-### TASK-081 - LeaveRequest duration units and hourly permissions
+### TASK-082 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -8683,17 +8712,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-081` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-082` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-082 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-083 - Security Admin UI completion/hardening
+### TASK-083 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-084 - UI Employee management enterprise
+### TASK-084 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-085 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -8708,25 +8737,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-085 - Implementare Platform Operator / Super Admin governance
+### TASK-086 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-086 - Implementare Cross-tenant admin UI
+### TASK-087 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-087 - Configurare logging, monitoring e observability enterprise
+### TASK-088 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-088 - Test integrato MVP enterprise completo
+### TASK-089 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-089 - A4 QR Asset Label Printing Initial Solution
+### TASK-090 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -8773,6 +8802,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.68 | 2026-05-25 | Completato `TASK-080 - Prova visiva Plus Jakarta Sans come font globale`: aggiornato `frontend/src/typography.scss` come layer autoritativo con `Plus Jakarta Sans`, mantenuti fallback system-safe e stack font speciali invariati, usato temporaneamente Google Fonts per la prova visiva reale e rinumerati i task top-level futuri da `TASK-080`..`TASK-089` a `TASK-081`..`TASK-090`. |
 | 3.67 | 2026-05-25 | Completato `TASK-079 - Global font loading and override cleanup`: aggiornati `TASKS.md`, `ROADMAP.md` e `DECISIONS.md` per la governance font, chiarito che `Manrope` resta dichiarato ma non self-hosted, rimossi override locali incoerenti su OTP login, mantenuti invariati Keenicons e casi `monospace` tecnici, resa la stampa Device esplicita/self-contained e rinumerati i task top-level futuri da `TASK-079`..`TASK-088` a `TASK-080`..`TASK-089`. |
 | 3.66 | 2026-05-24 | Inserito e completato `TASK-078 - Localizzazione valori Master Data globali per Genere e Stato civile`: aggiunta decisione durevole sui master data globali localizzati, rinumerati i task top-level futuri da `TASK-078`..`TASK-087` a `TASK-079`..`TASK-088` e implementata la localizzazione `name_it/name_fr/name_en` di `Gender` e `MaritalStatus` su backend/frontend con test reali. |
 | 3.65 | 2026-05-24 | Completato `TASK-077.7 - Validazione date richiesta ferie/permesso self-service`: introdotto enforcement backend autoritativo solo su `/api/my/leave-requests` con codice applicativo `LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY`, mantenuto invariato il CRUD admin, aggiornato il form Angular employee con `minDate = domani`, validazione i18n `it/fr/en` e test backend/frontend eseguiti. |

@@ -1,19 +1,15 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
 :root {
-  /* Manrope is the governed app font name, but the repository does not yet ship
-     approved self-hosted font files. Until that changes, browsers fall back to
-     the local/system-safe stack declared below. */
+  /* Visual trial: Plus Jakarta Sans is loaded from Google Fonts so the app can
+     be evaluated without adding local font assets or changing icon/print stacks. */
   --app-font-sans:
-    "Manrope",
-    ui-sans-serif,
+    "Plus Jakarta Sans",
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
-    sans-serif,
-    "Apple Color Emoji",
-    "Segoe UI Emoji",
-    "Segoe UI Symbol",
-    "Noto Color Emoji";
+    sans-serif;
   --font-sans: var(--app-font-sans);
   --default-font-family: var(--app-font-sans);
 }
