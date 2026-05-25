@@ -1,4 +1,7 @@
 :root {
+  /* Manrope is the governed app font name, but the repository does not yet ship
+     approved self-hosted font files. Until that changes, browsers fall back to
+     the local/system-safe stack declared below. */
   --app-font-sans:
     "Manrope",
     ui-sans-serif,

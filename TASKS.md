@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.66
-Ultimo aggiornamento: 2026-05-24
+Versione: 3.67
+Ultimo aggiornamento: 2026-05-25
 Stato: In avanzamento
 
 ---
@@ -8583,11 +8583,65 @@ Validazione:
 - `npm.cmd run build`
 - `npm.cmd test`
 
-### TASK-079 - UI disciplinary governance
+### TASK-079 - Global font loading and override cleanup
+
+Stato: DONE
+
+Tipo: Frontend / Design system / Documentation
+
+Obiettivo:
+
+Rendere governato e coerente il font globale frontend, chiarendo il caricamento reale del font applicativo e rimuovendo gli override locali non coerenti.
+
+Contesto:
+
+`TASK-048.16` ha introdotto `frontend/src/typography.scss` come layer finale della tipografia globale frontend e ha dichiarato Manrope come font applicativo con fallback sicuri.
+
+L'analisi successiva ha confermato che:
+
+- `frontend/src/typography.scss` e gia caricato per ultimo tramite `frontend/angular.json`;
+- Manrope e dichiarato nello stack CSS ma non e presente come asset locale self-hosted nel repository;
+- la login OTP introduceva un override locale `Plus Jakarta Sans`;
+- la stampa etichetta Device usava `Arial` hardcoded;
+- i font iconografici Keenicons non devono essere toccati;
+- gli usi `monospace` per codici tecnici restano legittimi.
+
+Scope:
+
+- mantenere `frontend/src/typography.scss` come punto centrale di governo del font globale;
+- chiarire in codice e documentazione che Manrope resta dichiarato ma non ancora self-hosted;
+- rimuovere l override OTP non coerente per far ereditare il font globale;
+- mantenere invariati Keenicons, icon font e i casi `monospace` tecnici;
+- rendere la stampa Device esplicita e self-contained con font locale/system-safe;
+- aggiornare `TASKS.md`, `ROADMAP.md` e `DECISIONS.md` con la nuova governance.
+
+Fuori scope:
+
+- scaricare font da internet o introdurre CDN / Google Fonts;
+- aggiungere nuove dipendenze frontend;
+- modificare backend o API;
+- redesign UI generale;
+- modificare vendor CSS o i font iconografici.
+
+Completamento:
+
+- Rinumerati i task top-level futuri da `TASK-079`..`TASK-088` a `TASK-080`..`TASK-089` per mantenere `TASK-079` dedicato a questa attivita.
+- `frontend/src/typography.scss` chiarito per esplicitare che Manrope e governato a livello applicativo ma non ancora self-hosted nel repository.
+- Rimosso l override `Plus Jakarta Sans` dal campo OTP login per far ereditare il font globale.
+- Mantenuti invariati Keenicons, icon font e gli usi `monospace` per codici tecnici.
+- Aggiornata la stampa Device con uno stack di font esplicito locale/system-safe, documentando che la popup di stampa non deve dipendere dalla disponibilita del font applicativo.
+- Aggiornati `TASKS.md`, `ROADMAP.md` e `DECISIONS.md` con il nuovo stato documentale e la decisione durevole di governance font.
+
+Validazione:
+
+- `npm.cmd run build`
+- `npm.cmd test`
+
+### TASK-080 - UI disciplinary governance
 
 Stato: TODO
 
-### TASK-080 - LeaveRequest duration units and hourly permissions
+### TASK-081 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -8629,17 +8683,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-080` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-081` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-081 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-082 - Security Admin UI completion/hardening
+### TASK-082 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-083 - UI Employee management enterprise
+### TASK-083 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-084 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -8654,25 +8708,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-084 - Implementare Platform Operator / Super Admin governance
+### TASK-085 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-085 - Implementare Cross-tenant admin UI
+### TASK-086 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-086 - Configurare logging, monitoring e observability enterprise
+### TASK-087 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-087 - Test integrato MVP enterprise completo
+### TASK-088 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-088 - A4 QR Asset Label Printing Initial Solution
+### TASK-089 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -8719,6 +8773,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.67 | 2026-05-25 | Completato `TASK-079 - Global font loading and override cleanup`: aggiornati `TASKS.md`, `ROADMAP.md` e `DECISIONS.md` per la governance font, chiarito che `Manrope` resta dichiarato ma non self-hosted, rimossi override locali incoerenti su OTP login, mantenuti invariati Keenicons e casi `monospace` tecnici, resa la stampa Device esplicita/self-contained e rinumerati i task top-level futuri da `TASK-079`..`TASK-088` a `TASK-080`..`TASK-089`. |
 | 3.66 | 2026-05-24 | Inserito e completato `TASK-078 - Localizzazione valori Master Data globali per Genere e Stato civile`: aggiunta decisione durevole sui master data globali localizzati, rinumerati i task top-level futuri da `TASK-078`..`TASK-087` a `TASK-079`..`TASK-088` e implementata la localizzazione `name_it/name_fr/name_en` di `Gender` e `MaritalStatus` su backend/frontend con test reali. |
 | 3.65 | 2026-05-24 | Completato `TASK-077.7 - Validazione date richiesta ferie/permesso self-service`: introdotto enforcement backend autoritativo solo su `/api/my/leave-requests` con codice applicativo `LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY`, mantenuto invariato il CRUD admin, aggiornato il form Angular employee con `minDate = domani`, validazione i18n `it/fr/en` e test backend/frontend eseguiti. |
 | 3.64 | 2026-05-24 | Chiuso `TASK-077.5 - QA Home dashboard` con re-test post `TASK-077.6`: blocker privacy RBAC verificato come risolto, regressioni backend/frontend rieseguite (`.\mvnw.cmd test`, `npm.cmd run build`, `npm.cmd test -- --watch=false`) con esito positivo. |

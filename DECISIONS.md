@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.73
-Ultimo aggiornamento: 2026-05-24
+Versione: 1.74
+Ultimo aggiornamento: 2026-05-25
 Stato: Attivo
 
 ---
@@ -2765,8 +2765,48 @@ Questa decisione estende il principio di `DEC-066` dal perimetro tenant-scoped/d
 
 ---
 
+### DEC-071 - Frontend font governance and print font isolation
+
+Data: 2026-05-25  
+Stato: Approvata
+
+Decisione:
+
+La tipografia applicativa frontend resta governata centralmente da `frontend/src/typography.scss`, caricato come layer finale della pipeline `styles` Angular.
+
+In questa fase:
+
+- `Manrope` resta il font applicativo dichiarato a livello di token CSS;
+- l assenza di file font self-hosted nel repository deve essere esplicita e non va mascherata con import remoti non approvati;
+- finche i file font non vengono aggiunti con governance esplicita, il rendering reale puo ricadere sui fallback locali/system-safe dichiarati nello stack;
+- Keenicons e gli altri icon font vendor restano esclusi dagli override tipografici applicativi;
+- gli usi `monospace` per codici tecnici restano ammessi;
+- le popup o finestre di stampa devono dichiarare un font stack esplicito e self-contained quando non possono dipendere dalla disponibilita del font applicativo.
+
+Motivazione:
+
+La foundation tipografica introdotta in `TASK-048.16` aveva centralizzato lo stack globale, ma `Manrope` risultava solo dichiarato e non realmente disponibile come asset locale. Senza questa decisione, il progetto rischiava di confondere governance tipografica, disponibilita reale del font e casi speciali come stampa e codici tecnici.
+
+Alternative escluse:
+
+- scaricare o importare `Manrope` da internet senza approvazione esplicita;
+- distribuire override `font-family` locali non governati nei componenti;
+- sovrascrivere i font iconografici vendor;
+- far dipendere le popup di stampa dal font applicativo non self-hosted.
+
+Impatto:
+
+- `frontend/src/typography.scss` resta il punto unico di governo del font globale frontend;
+- le future introduzioni di file font locali devono passare da task/documentazione espliciti;
+- i componenti Angular devono preferire ereditarieta del font globale salvo eccezioni motivate;
+- le superfici di stampa devono usare stack espliciti e locali quando serve prevedibilita di resa;
+- Keenicons, icon font vendor e casi `monospace` tecnici non vanno normalizzati forzatamente.
+
+---
+
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.74 | 2026-05-25 | Aggiunta `DEC-071` per formalizzare la governance durevole dei font frontend: `typography.scss` come layer autoritativo, `Manrope` dichiarato ma non self-hosted finche non esistono asset locali approvati, icon font vendor esclusi dagli override, `monospace` tecnico ammesso e popup di stampa obbligate a dichiarare un font stack esplicito/self-contained. |
 | 1.73 | 2026-05-24 | Aggiunta `DEC-070` per formalizzare il principio durevole dei Master Data globali con codici tecnici stabili e label localizzate `name_it/name_fr/name_en`, con fallback UI `lingua corrente -> name -> code` e prima applicazione a `Gender` e `MaritalStatus`. |
 | 1.72 | 2026-05-24 | Aggiunta `DEC-069` per formalizzare la regola durevole LeaveRequest self-service: employee puo creare/aggiornare richieste solo con `startDate` da domani in poi, backend autoritativo, frontend allineato solo come UX e nessun blocco aggiuntivo sul CRUD admin storico. |
 | 1.71 | 2026-05-24 | Aggiunta `DEC-068` per completare la governance del link `UserAccount.employee`: opzionalita confermata, `TENANT_ADMIN` collegabile a `Employee`, cardinalita funzionale `Employee 1 -> 0..1 UserAccount`, associazione solo esplicita (non via email), validazione tenant obbligatoria, policy UX self-service informativa senza errore tecnico e `/my/security` sempre disponibile. |

@@ -108,7 +108,9 @@ export class DeviceLabelPrintService {
       height: 40mm;
       background: #ffffff;
       color: #0f172a;
-      font-family: Arial, sans-serif;
+      /* Keep print output self-contained: this popup must not depend on the
+         application font being locally available or self-hosted. */
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
     }
 
     body {
