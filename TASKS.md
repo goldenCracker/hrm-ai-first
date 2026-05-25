@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.69
+Versione: 3.70
 Ultimo aggiornamento: 2026-05-25
 Stato: In avanzamento
 
@@ -8668,7 +8668,7 @@ Validazione:
 
 ### TASK-081 - Consolidamento profilo personale utente
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / UX / Navigation / Documentation
 
@@ -8679,6 +8679,8 @@ Concentrare il profilo personale dell utente nel menu alto a destra, separando i
 Descrizione:
 
 Il profilo personale dell utente deve essere concentrato nel menu alto a destra. Le funzioni personali come dati utente, sicurezza account personale, cambio password, lingua e logout non devono essere duplicate nel side menu. Il side menu resta dedicato alle funzioni amministrative/governance. La futura interfaccia dovra seguire rigorosamente lo stile e la struttura delle pagine gia consolidate: page wrapper, titolo/descrizione, sfondo grigio, cards, icone, spacing, componenti shared e i18n it/fr/en.
+
+Questo task e chiuso come contenitore documentale e di coordinamento. L avanzamento operativo prosegue tramite i subtasks `TASK-081.1`..`TASK-081.5`.
 
 Il task e articolato nei subtask `TASK-081.1` - `TASK-081.5` descritti nelle sezioni successive.
 
@@ -8692,13 +8694,33 @@ Vincoli:
 
 ### TASK-081.1 - Analisi UX, navigazione e pulizia duplicazioni profilo/sicurezza
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / UX / Navigation
 
 Obiettivo:
 
 Analizzare il flusso attuale del profilo utente, chiarire la distinzione tra funzioni personali e funzioni amministrative e pianificare la rimozione delle duplicazioni profilo/sicurezza dal side menu.
+
+Esito analisi:
+
+- `frontend/src/app/layout/header/app-header.component.*` espone gia il menu utente alto a destra con accesso personale e logout; oggi la voce `Profilo` apre la route `/my/security`.
+- `frontend/src/app/layout/sidebar/app-sidebar.component.*` duplicava la funzione personale `Sicurezza account` dentro il gruppo `Personale`, creando un doppio entry point rispetto al menu alto.
+- `frontend/src/app/app.routes.ts` separa gia correttamente i namespace self-service `/my/*` e amministrativo `/admin/*`; la duplicazione era quindi soprattutto di navigazione UX, non di routing.
+- La pagina autenticata disponibile oggi per il profilo personale e solo `/my/security`, focalizzata su MFA e trusted device; non esistono ancora una pagina profilo generale, un cambio password autenticato dedicato o un selettore lingua nella shell autenticata.
+- La lingua e gia governata tecnicamente da `I18nService` e `localStorage`, ma non e ancora esposta nel menu utente alto della shell autenticata.
+- Restano da chiarire nei task successivi i confini UX tra profilo/account personale e self-service operativo (`/my/leave-requests`, `/my/documents`), che non sono duplicazioni del profilo ma neppure funzioni amministrative/governance.
+
+Pulizia applicata:
+
+- Rimossa la voce duplicata `Sicurezza account` dal side menu mantenendo invariata la route `/my/security`, che resta raggiungibile dal menu utente alto.
+
+Note operative per i task successivi:
+
+- `TASK-081.2` deve rendere il menu utente alto il punto unico di ingresso alle funzioni account personali.
+- La label `Profilo` nel menu alto oggi punta ancora a `/my/security`; il naming definitivo va riallineato quando esistera la pagina profilo personale completa.
+- `TASK-081.3` dovra concentrare in area account personale dati utente, preferenze lingua e sicurezza senza reintrodurre duplicazioni nella sidebar.
+- `TASK-081.4` dovra introdurre il cambio password autenticato come funzione personale distinta dal reset password pubblico gia esistente.
 
 ### TASK-081.2 - Pagina profilo personale e menu utente alto
 
@@ -8876,6 +8898,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.70 | 2026-05-25 | Completato `TASK-081` come task contenitore documentale e chiuso `TASK-081.1` con analisi UX/navigazione reale su header, sidebar e routing: identificata la duplicazione di `Sicurezza account` tra menu alto e side menu, rimossa la voce duplicata dalla sidebar, documentati i gap correnti su profilo/lingua/cambio password e preparati i follow-up `TASK-081.2`..`TASK-081.5`; build frontend eseguita e test sidebar dedicati aggiornati. |
 | 3.69 | 2026-05-25 | Inserito il nuovo `TASK-081 - Consolidamento profilo personale utente` con subtasks `TASK-081.1`..`TASK-081.5` per concentrare il profilo personale nel menu alto a destra e rimuovere le duplicazioni con il side menu amministrativo; rinumerati i task top-level successivi da `TASK-081`..`TASK-090` a `TASK-082`..`TASK-091` in coerenza con `ROADMAP.md`, senza modifiche applicative. |
 | 3.68 | 2026-05-25 | Completato `TASK-080 - Prova visiva Plus Jakarta Sans come font globale`: aggiornato `frontend/src/typography.scss` come layer autoritativo con `Plus Jakarta Sans`, mantenuti fallback system-safe e stack font speciali invariati, usato temporaneamente Google Fonts per la prova visiva reale e rinumerati i task top-level futuri da `TASK-080`..`TASK-089` a `TASK-081`..`TASK-090`. |
 | 3.67 | 2026-05-25 | Completato `TASK-079 - Global font loading and override cleanup`: aggiornati `TASKS.md`, `ROADMAP.md` e `DECISIONS.md` per la governance font, chiarito che `Manrope` resta dichiarato ma non self-hosted, rimossi override locali incoerenti su OTP login, mantenuti invariati Keenicons e casi `monospace` tecnici, resa la stampa Device esplicita/self-contained e rinumerati i task top-level futuri da `TASK-079`..`TASK-088` a `TASK-080`..`TASK-089`. |

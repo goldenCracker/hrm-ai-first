@@ -93,9 +93,8 @@ describe('AppSidebarComponent', () => {
     expect(compiled.querySelector('input[type="search"]')).toBeTruthy();
     expect(compiled.textContent).toContain('Home');
     expect(compiled.textContent).toContain('Personale');
-    expect(compiled.textContent).toContain('Sicurezza account');
     expect(compiled.textContent).toContain('Dati di base');
-    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/security"]')).toBeTruthy();
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/security"]')).toBeNull();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/documents"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/documents"]')).toBeTruthy();
@@ -179,7 +178,7 @@ describe('AppSidebarComponent', () => {
     expect(masterDataLink?.classList.contains('app-sidebar-link--active')).toBe(true);
   });
 
-  it('hides unauthorized menu entries and keeps only self-service navigation when permissions are missing', async () => {
+  it('hides unauthorized menu entries when permissions are missing', async () => {
     TestBed.resetTestingModule();
     window.localStorage.setItem('hrflow.language', 'it');
 
@@ -234,13 +233,12 @@ describe('AppSidebarComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const textContent = compiled.textContent ?? '';
 
-    expect(compiled.querySelector('a[href="/my/security"]')).toBeTruthy();
+    expect(compiled.querySelector('a[href="/my/security"]')).toBeNull();
     expect(compiled.querySelector('a[href="/master-data"]')).toBeNull();
     expect(compiled.querySelector('a[href="/admin/users"]')).toBeNull();
     expect(compiled.querySelector('a[href="/admin/devices"]')).toBeNull();
     expect(textContent).toContain('Home');
-    expect(textContent).toContain('Personale');
-    expect(textContent).toContain('Sicurezza account');
+    expect(textContent).not.toContain('Personale');
     expect(textContent).not.toContain('Dati di base');
     expect(textContent).not.toContain('Asset aziendali');
     expect(compiled.querySelector('.app-sidebar-link--frozen')).toBeNull();
@@ -294,7 +292,7 @@ describe('AppSidebarComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const textContent = compiled.textContent ?? '';
 
-    expect(compiled.querySelector('a[href="/my/security"]')).toBeTruthy();
+    expect(compiled.querySelector('a[href="/my/security"]')).toBeNull();
     expect(compiled.querySelector('a[href="/my/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector('a[href="/my/documents"]')).toBeTruthy();
     expect(compiled.querySelector('a[href="/admin/leave-requests"]')).toBeNull();

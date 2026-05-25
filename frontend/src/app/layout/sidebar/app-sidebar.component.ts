@@ -43,11 +43,6 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
     initial: 'P',
     children: [
       {
-        id: 'personal-security',
-        titleKey: 'nav.mySecurity',
-        route: '/my/security'
-      },
-      {
         id: 'personal-my-leave-requests',
         titleKey: 'nav.myLeaveRequests',
         route: '/my/leave-requests',
