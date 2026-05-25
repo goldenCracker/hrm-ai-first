@@ -38,11 +38,10 @@
           <section class="kt-card my-profile-card" aria-labelledby="my-profile-personal">
             <div class="my-profile-card-heading">
               <h2 id="my-profile-personal" class="my-profile-card-title">{{ i18n.t('myProfile.sections.personalData') }}</h2>
-              <p class="my-profile-card-copy">{{ i18n.t('myProfile.personal.copy') }}</p>
             </div>
 
             <dl class="my-profile-facts">
-              @for (field of personalFields(currentUser); track field.labelKey) {
+              @for (field of generalFields(currentUser); track field.labelKey) {
                 <div class="my-profile-fact">
                   <dt>{{ i18n.t(field.labelKey) }}</dt>
                   <dd>{{ field.value }}</dd>
@@ -55,7 +54,6 @@
             <div class="my-profile-card-header">
               <div class="my-profile-card-heading">
                 <h2 id="my-profile-security" class="my-profile-card-title">{{ i18n.t('myProfile.sections.security') }}</h2>
-                <p class="my-profile-card-copy">{{ i18n.t('myProfile.security.copy') }}</p>
               </div>
             </div>
 
@@ -66,9 +64,33 @@
                 icon="ki-filled ki-shield-tick"
                 [label]="i18n.t('myProfile.actions.openSecurity')"
                 (pressed)="openSecurity()" />
+              <app-button
+                variant="outline"
+                size="sm"
+                icon="ki-filled ki-key"
+                [label]="i18n.t('myProfile.actions.changePassword')"
+                [disabled]="true" />
             </div>
 
-            <p class="my-profile-note">{{ i18n.t('myProfile.note') }}</p>
+            <p class="my-profile-note">{{ i18n.t('myProfile.security.note') }}</p>
+          </section>
+
+          <section class="kt-card my-profile-card" aria-labelledby="my-profile-language">
+            <div class="my-profile-card-heading">
+              <h2 id="my-profile-language" class="my-profile-card-title">{{ i18n.t('myProfile.sections.language') }}</h2>
+            </div>
+
+            <app-lookup-select
+              id="my-profile-language-select"
+              [label]="i18n.t('myProfile.language.selectorLabel')"
+              [placeholder]="i18n.t('myProfile.language.placeholder')"
+              [options]="languageLookupOptions()"
+              [value]="i18n.language()"
+              [closedLabelBuilder]="languageClosedLabelBuilder"
+              [optionLabelBuilder]="languageOptionLabelBuilder"
+              (valueChange)="updateLanguage($event)" />
+
+            <p class="my-profile-note">{{ i18n.t('myProfile.language.note') }}</p>
           </section>
         </div>
       }

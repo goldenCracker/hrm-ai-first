@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.71
+Versione: 3.72
 Ultimo aggiornamento: 2026-05-25
 Stato: In avanzamento
 
@@ -8748,13 +8748,33 @@ Validazione:
 
 ### TASK-081.3 - Dati generici, sicurezza account e preferenze lingua
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / UX / Account Preferences
 
 Obiettivo:
 
 Concentrare nella pagina profilo personale i dati generici utente, la sicurezza account personale e le preferenze lingua, evitando duplicazioni nel side menu amministrativo.
+
+Implementazione:
+
+- estesa la pagina autenticata `/my/profile` mantenendo wrapper, cards, spacing e CTA gia consolidati in `MyProfileComponent` e `my-security`;
+- la sezione dati generici utente mostra solo i campi gia disponibili dal contratto frontend corrente (`displayName`, `firstName`, `email`, `userType`, `tenantId`, `companyProfileId`) senza nuove API backend;
+- aggiunta normalizzazione UI del `userType` con label informative i18n per `EMPLOYEE`, `TENANT_USER`, `TENANT_ADMIN`, `PLATFORM_OPERATOR` e `SUPER_ADMIN` / `PLATFORM_SUPER_ADMIN`;
+- raffinata la card sicurezza account mantenendo `/my/security` come entry point reale per MFA e trusted device, con CTA disabilitata e non invasiva per il futuro cambio password autenticato non ancora implementato;
+- aggiunta la card preferenze lingua con selettore basato sul meccanismo frontend esistente `I18nService` + `localStorage`, senza persistenza backend nuova;
+- confermata l assenza di duplicazioni personali nella sidebar amministrativa, lasciando il menu utente alto come punto di accesso alle funzioni personali;
+- aggiornati i18n `it/fr/en` e i test frontend su rendering profilo, cambio lingua e allineamento delle chiavi.
+
+Limiti noti:
+
+- lo stato account (`active` / `locked` / `emailVerified`) non viene mostrato in `/my/profile` perche il payload corrente di `/api/auth/me` non espone questi campi;
+- il cambio password autenticato resta demandato a `TASK-081.4`.
+
+Validazione:
+
+- `cd frontend && npm.cmd test -- --watch=false`
+- `cd frontend && npm.cmd run build`
 
 ### TASK-081.4 - Cambio password con password attuale e OTP
 
@@ -8939,6 +8959,7 @@ Output:
 | Versione | Data | Descrizione |
 |---|---|---|
 | 3.71 | 2026-05-25 | Inserito e completato `TASK-082 - Production readiness analysis and initial Docker Compose go-live checklist` come task documentale: analizzata la readiness produzione cross-stack (applicazione, backend, frontend, database, deploy, sicurezza e QA), creato `docs/deploy/PRODUCTION-READINESS-CHECKLIST.md`, evidenziati i gap bloccanti su Dockerfile/compose completo, HTTPS, segreti, backup/rollback e validazione pre-produzione, senza modifiche runtime. |
+| 3.71 | 2026-05-25 | Completato `TASK-081.3 - Dati generici, sicurezza account e preferenze lingua`: estesa `/my/profile` con dati utente gia disponibili da sessione/auth me, card sicurezza con accesso coerente a `/my/security`, selettore lingua basato su `I18nService`/`localStorage`, sidebar amministrativa confermata senza duplicazioni personali e validazione frontend reale (`npm.cmd test -- --watch=false`, `npm.cmd run build`). |
 | 3.70 | 2026-05-25 | Completato `TASK-081` come task contenitore documentale e chiuso `TASK-081.1` con analisi UX/navigazione reale su header, sidebar e routing: identificata la duplicazione di `Sicurezza account` tra menu alto e side menu, rimossa la voce duplicata dalla sidebar, documentati i gap correnti su profilo/lingua/cambio password e preparati i follow-up `TASK-081.2`..`TASK-081.5`; build frontend eseguita e test sidebar dedicati aggiornati. |
 | 3.69 | 2026-05-25 | Inserito il nuovo `TASK-081 - Consolidamento profilo personale utente` con subtasks `TASK-081.1`..`TASK-081.5` per concentrare il profilo personale nel menu alto a destra e rimuovere le duplicazioni con il side menu amministrativo; rinumerati i task top-level successivi da `TASK-081`..`TASK-090` a `TASK-082`..`TASK-091` in coerenza con `ROADMAP.md`, senza modifiche applicative. |
 | 3.68 | 2026-05-25 | Completato `TASK-080 - Prova visiva Plus Jakarta Sans come font globale`: aggiornato `frontend/src/typography.scss` come layer autoritativo con `Plus Jakarta Sans`, mantenuti fallback system-safe e stack font speciali invariati, usato temporaneamente Google Fonts per la prova visiva reale e rinumerati i task top-level futuri da `TASK-080`..`TASK-089` a `TASK-081`..`TASK-090`. |

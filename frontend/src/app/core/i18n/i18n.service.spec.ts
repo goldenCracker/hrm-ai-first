@@ -115,6 +115,33 @@ describe('I18nService', () => {
       }
     }
   });
+
+  it('keeps the my profile preference keys aligned across supported languages', () => {
+    const keys = [
+      'myProfile.sections.personalData',
+      'myProfile.sections.security',
+      'myProfile.sections.language',
+      'myProfile.language.copy',
+      'myProfile.language.currentLabel',
+      'myProfile.language.selectorLabel',
+      'myProfile.language.note',
+      'myProfile.language.option.it',
+      'myProfile.language.option.fr',
+      'myProfile.language.option.en',
+      'myProfile.userType.employee',
+      'myProfile.userType.tenantUser',
+      'myProfile.userType.tenantAdmin',
+      'myProfile.userType.platformOperator',
+      'myProfile.userType.platformSuperAdmin',
+      'myProfile.actions.changePassword'
+    ] as const;
+
+    for (const language of ['it', 'fr', 'en'] as const) {
+      for (const key of keys) {
+        expect(I18N_MESSAGES[language][key]).toBeTruthy();
+      }
+    }
+  });
 });
 
 function createService(): I18nService {

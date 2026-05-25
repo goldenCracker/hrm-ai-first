@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
 import { MyProfileComponent } from './my-profile.component';
 
 describe('MyProfileComponent', () => {
@@ -34,15 +36,23 @@ describe('MyProfileComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Profilo personale');
     expect(fixture.nativeElement.textContent).toContain('Mario Rossi');
     expect(fixture.nativeElement.textContent).toContain('user@example.com');
-    expect(fixture.nativeElement.textContent).toContain('Dati personali');
+    expect(fixture.nativeElement.textContent).toContain('Dati generici utente');
+    expect(fixture.nativeElement.textContent).toContain('Preferenze lingua');
     expect(fixture.nativeElement.textContent).toContain('Apri sicurezza account');
+    expect(fixture.nativeElement.textContent).toContain('Cambia password');
+    expect(fixture.nativeElement.textContent).toContain('Dipendente');
     expect(fixture.nativeElement.querySelector('.my-profile-summary-avatar')?.textContent?.trim()).toBe('MR');
     expect(fixture.nativeElement.textContent).not.toContain('tenant-1');
     expect(fixture.nativeElement.textContent).not.toContain('company-1');
     expect(fixture.nativeElement.textContent).not.toContain('EMPLOYEE');
-    expect(fixture.nativeElement.textContent).not.toContain('Sessione attiva');
-    expect(fixture.nativeElement.textContent).not.toContain('Permessi esposti');
-    expect(fixture.nativeElement.textContent).not.toContain('Authorities tecniche');
+    const languageLookup = fixture.debugElement.query(By.directive(LookupSelectComponent));
+    expect(languageLookup).not.toBeNull();
+    expect((languageLookup.componentInstance as any).currentValue).toBe('it');
+    expect(findButtonByText(fixture.nativeElement, 'Cambia password')?.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).not.toContain('Le funzioni personali restano concentrate');
+    expect(fixture.nativeElement.textContent).not.toContain('Mostra solo i dati gia esposti');
+    expect(fixture.nativeElement.textContent).not.toContain('Accedi al pannello dedicato');
+    expect(fixture.nativeElement.textContent).not.toContain('La lingua della shell autenticata e gia gestita');
 
     clickButtonByText(fixture.nativeElement, 'Apri sicurezza account');
     expect(navigateByUrl).toHaveBeenCalledWith('/my/security');
@@ -69,7 +79,35 @@ describe('MyProfileComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('user@example.com');
     expect(fixture.nativeElement.textContent).toContain('Non disponibile');
     expect(fixture.nativeElement.querySelector('.my-profile-summary-avatar')?.textContent?.trim()).toBe('US');
+    expect(fixture.nativeElement.textContent).toContain('Amministratore tenant');
     expect(fixture.nativeElement.textContent).not.toContain('TENANT_ADMIN');
+  });
+
+  it('updates the shell language with the existing frontend i18n mechanism', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture({
+      loadAuthenticatedUser: vi.fn(() => of({
+        id: 'user-1',
+        tenantId: 'tenant-1',
+        companyProfileId: null,
+        email: 'user@example.com',
+        firstName: 'Mario',
+        displayName: 'Mario Rossi',
+        userType: 'EMPLOYEE',
+        authorities: [],
+        permissions: []
+      }))
+    });
+    fixture.detectChanges();
+
+    const languageLookup = fixture.debugElement.query(By.directive(LookupSelectComponent)).componentInstance as LookupSelectComponent;
+    languageLookup.valueChange.emit('en');
+    fixture.detectChanges();
+
+    expect(window.localStorage.getItem('hrflow.language')).toBe('en');
+    expect(fixture.nativeElement.textContent).toContain('Language preferences');
+    expect(fixture.nativeElement.textContent).toContain('The language choice may reset when the browser is restarted.');
   });
 
   it('shows the load error state and retries', async () => {
@@ -122,12 +160,16 @@ async function createFixture(
 }
 
 function clickButtonByText(container: HTMLElement, label: string): void {
-  const button = Array.from(container.querySelectorAll('button'))
-    .find((candidate) => candidate.textContent?.trim().includes(label)) as HTMLButtonElement | undefined;
+  const button = findButtonByText(container, label);
 
   if (!button) {
     throw new Error(`Button not found: ${label}`);
   }
 
   button.click();
+}
+
+function findButtonByText(container: HTMLElement, label: string): HTMLButtonElement | undefined {
+  return Array.from(container.querySelectorAll('button'))
+    .find((candidate) => candidate.textContent?.trim().includes(label)) as HTMLButtonElement | undefined;
 }

@@ -92,6 +92,11 @@
   overflow-wrap: anywhere;
 }
 
+.my-profile-summary-description {
+  color: var(--color-text-muted, #64748b);
+  margin: 0;
+}
+
 .my-profile-card-header {
   align-items: flex-start;
   display: flex;
