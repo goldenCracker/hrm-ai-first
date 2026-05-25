@@ -8724,13 +8724,27 @@ Note operative per i task successivi:
 
 ### TASK-081.2 - Pagina profilo personale e menu utente alto
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / UX / Navigation
 
 Obiettivo:
 
 Definire e implementare la futura pagina di profilo personale accessibile dal menu utente alto a destra, consolidando in quel punto l accesso alle funzioni personali dell utente.
+
+Implementazione:
+
+- introdotta la route autenticata `/my/profile` accessibile dal menu utente alto senza dipendere da permessi amministrativi;
+- creato `MyProfileComponent` riusando il lessico visivo gia consolidato in `/my/security` per header, cards, facts grid, badge, stati loading/error e CTA;
+- aggiornato il menu utente alto con voci distinte `Profilo personale`, `Sicurezza account` e `Logout`, lasciando la sidebar invariata e dedicata alle sole funzioni operative/governance;
+- mostrati nella pagina profilo i dati realmente disponibili dal contratto frontend corrente (`displayName`/`firstName`/`email`, `userType`, `tenantId`, `companyProfileId`, count di `permissions` e `authorities`) senza introdurre dipendenze backend nuove;
+- aggiornati routing, header title resolution, i18n `it/fr/en` e test frontend dedicati per header, route, sidebar e pagina profilo.
+- incluso nello stesso branch un extra UI cleanup approvato su `/admin/documents`, riallineando shared-first la sezione filtri a `app-input` e `app-lookup-select` senza modifiche funzionali, backend o RBAC.
+
+Validazione:
+
+- `cd frontend && npm.cmd run build`
+- `cd frontend && npm.cmd test -- --watch=false`
 
 ### TASK-081.3 - Dati generici, sicurezza account e preferenze lingua
 

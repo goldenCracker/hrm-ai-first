@@ -30,6 +30,7 @@ import { MasterDataAdminComponent } from './features/master-data/master-data-adm
 import { MyLeaveRequestFormComponent } from './features/my-leave-requests/my-leave-request-form.component';
 import { MyLeaveRequestsComponent } from './features/my-leave-requests/my-leave-requests.component';
 import { MyDocumentsComponent } from './features/my-documents/my-documents.component';
+import { MyProfileComponent } from './features/my-profile/my-profile.component';
 import { MySecurityComponent } from './features/my-security/my-security.component';
 import { RoleAdministrationComponent } from './features/role-administration/role-administration.component';
 import { RolePermissionMatrixComponent } from './features/role-permissions/role-permission-matrix.component';
@@ -78,6 +79,10 @@ export const routes: Routes = [
       {
         path: 'my',
         children: [
+          {
+            path: 'profile',
+            component: MyProfileComponent
+          },
           {
             path: 'security',
             component: MySecurityComponent

@@ -9,11 +9,12 @@ import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
+import { AppDetailContentComponent } from '../../shared/components/detail-content/detail-content.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 
 @Component({
   selector: 'app-my-security',
-  imports: [ReactiveFormsModule, AppButtonComponent],
+  imports: [ReactiveFormsModule, AppButtonComponent, AppDetailContentComponent],
   templateUrl: './my-security.component.html',
   styleUrl: './my-security.component.scss'
 })

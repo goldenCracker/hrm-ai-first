@@ -15,40 +15,86 @@
 
     <div class="relative flex items-center gap-3">
       <button
-        class="flex size-9 items-center justify-center rounded-full border border-border/70 bg-muted/55 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        class="app-header-user-trigger flex h-11 w-11 items-center justify-center rounded-full transition-all duration-150 focus-visible:outline-none"
         type="button"
         [attr.aria-label]="i18n.t('header.profileUser')"
         aria-haspopup="menu"
         [attr.aria-expanded]="profileMenuOpen()"
         (click)="toggleProfileMenu()"
       >
-        <i class="ki-filled ki-profile-circle text-lg" aria-hidden="true"></i>
+        <span class="app-header-user-avatar" aria-hidden="true">{{ userInitials() }}</span>
       </button>
 
       @if (profileMenuOpen()) {
         <div
-          class="absolute end-0 z-30 mt-2 w-44 rounded-md border border-border/80 bg-background/95 px-1 py-1 shadow-lg backdrop-blur-sm"
+          class="app-header-user-menu absolute end-0 z-30 mt-3 border border-border/80 bg-white"
           style="top: 100%;"
           role="menu"
           [attr.aria-label]="i18n.t('header.profileMenu')"
         >
-          <button
-            class="flex w-full items-center rounded-md px-3 py-2 text-left text-sm text-secondary-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:bg-muted focus-visible:text-foreground"
-            type="button"
-            role="menuitem"
-            (click)="openProfile()"
-          >
-            {{ i18n.t('header.profile') }}
-          </button>
+          <div class="app-header-user-card-header flex items-center gap-3 px-4 py-3">
+            <span class="app-header-user-card-avatar" aria-hidden="true">{{ userInitials() }}</span>
+            <div class="min-w-0">
+              <p class="app-header-user-card-name truncate text-base font-semibold">{{ userDisplayName() }}</p>
+              <p class="app-header-user-card-email truncate text-sm">{{ userEmail() }}</p>
+            </div>
+          </div>
 
-          <button
-            class="flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-medium text-destructive transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:bg-muted/70"
-            type="button"
-            role="menuitem"
-            (click)="logout()"
-          >
-            {{ i18n.t('header.logout') }}
-          </button>
+          <div class="app-header-user-menu-section p-1.5">
+            <button
+              class="app-header-user-menu-item w-full px-3 py-2 text-left"
+              type="button"
+              role="menuitem"
+              (click)="openProfile()"
+            >
+              <span class="app-header-user-menu-item-icon" aria-hidden="true">
+                <i class="ki-filled ki-profile-circle"></i>
+              </span>
+              <span class="app-header-user-menu-item-copy">
+                <span class="app-header-user-menu-item-title text-sm font-medium">{{ i18n.t('header.myProfile') }}</span>
+                <span class="app-header-user-menu-item-subtitle text-sm">{{ i18n.t('header.profileSubtitle') }}</span>
+              </span>
+              <span class="app-header-user-menu-item-chevron" aria-hidden="true">
+                <i class="ki-filled ki-right"></i>
+              </span>
+            </button>
+
+            <button
+              class="app-header-user-menu-item w-full px-3 py-2 text-left"
+              type="button"
+              role="menuitem"
+              (click)="openSecurity()"
+            >
+              <span class="app-header-user-menu-item-icon" aria-hidden="true">
+                <i class="ki-filled ki-shield-tick"></i>
+              </span>
+              <span class="app-header-user-menu-item-copy">
+                <span class="app-header-user-menu-item-title text-sm font-medium">{{ i18n.t('header.accountSecurity') }}</span>
+                <span class="app-header-user-menu-item-subtitle text-sm">{{ i18n.t('header.accountSecuritySubtitle') }}</span>
+              </span>
+              <span class="app-header-user-menu-item-chevron" aria-hidden="true">
+                <i class="ki-filled ki-right"></i>
+              </span>
+            </button>
+          </div>
+
+          <div class="app-header-user-menu-divider"></div>
+
+          <div class="p-1.5 pt-2">
+            <button
+              class="app-header-user-menu-item app-header-user-menu-item--logout w-full px-3 py-2 text-left"
+              type="button"
+              role="menuitem"
+              (click)="logout()"
+            >
+              <span class="app-header-user-menu-item-icon" aria-hidden="true">
+                <i class="ki-filled ki-exit-left"></i>
+              </span>
+              <span class="app-header-user-menu-item-copy">
+                <span class="app-header-user-menu-item-title text-sm font-semibold">{{ i18n.t('header.logout') }}</span>
+              </span>
+            </button>
+          </div>
         </div>
       }
     </div>

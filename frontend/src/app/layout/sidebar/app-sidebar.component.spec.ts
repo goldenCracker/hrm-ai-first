@@ -91,9 +91,14 @@ describe('AppSidebarComponent', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('input[type="search"]')).toBeTruthy();
+    const logo = compiled.querySelector<HTMLImageElement>('.app-sidebar-logo img');
+    expect(logo).toBeTruthy();
+    expect(logo?.getAttribute('src')).toContain('assets/logos/hrflow-logo-white.png');
+    expect(logo?.getAttribute('alt')).toBe('HRflow');
     expect(compiled.textContent).toContain('Home');
     expect(compiled.textContent).toContain('Personale');
     expect(compiled.textContent).toContain('Dati di base');
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/profile"]')).toBeNull();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/security"]')).toBeNull();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/my/documents"]')).toBeTruthy();
@@ -149,6 +154,7 @@ describe('AppSidebarComponent', () => {
 
     const textContent = compiled.textContent ?? '';
     expect(compiled.querySelector('button[aria-label="Espandi menu"]')).toBeTruthy();
+    expect(compiled.querySelector('.app-sidebar-logo img')).toBeNull();
     expect(compiled.querySelector<HTMLInputElement>('input[type="search"]')).toBeNull();
     expect(textContent).not.toContain('Apri');
     expect(textContent).not.toContain('Comprimi');
@@ -233,6 +239,7 @@ describe('AppSidebarComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const textContent = compiled.textContent ?? '';
 
+    expect(compiled.querySelector('a[href="/my/profile"]')).toBeNull();
     expect(compiled.querySelector('a[href="/my/security"]')).toBeNull();
     expect(compiled.querySelector('a[href="/master-data"]')).toBeNull();
     expect(compiled.querySelector('a[href="/admin/users"]')).toBeNull();
@@ -292,6 +299,7 @@ describe('AppSidebarComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const textContent = compiled.textContent ?? '';
 
+    expect(compiled.querySelector('a[href="/my/profile"]')).toBeNull();
     expect(compiled.querySelector('a[href="/my/security"]')).toBeNull();
     expect(compiled.querySelector('a[href="/my/leave-requests"]')).toBeTruthy();
     expect(compiled.querySelector('a[href="/my/documents"]')).toBeTruthy();

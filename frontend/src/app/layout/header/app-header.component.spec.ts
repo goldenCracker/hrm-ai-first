@@ -11,6 +11,17 @@ import { AppHeaderComponent } from './app-header.component';
 })
 class DummyRouteComponent {}
 
+const AUTHENTICATED_USER = {
+  id: 'user-1',
+  tenantId: 'tenant-1',
+  email: 'marco.ferretti@azienda.it',
+  firstName: 'Marco',
+  displayName: 'Marco Ferretti',
+  userType: 'EMPLOYEE',
+  authorities: ['USER_TYPE_EMPLOYEE'],
+  permissions: ['TENANT.MY_DOCUMENT.READ']
+};
+
 describe('AppHeaderComponent', () => {
   beforeEach(async () => {
     window.localStorage.setItem('hrflow.language', 'it');
@@ -24,6 +35,7 @@ describe('AppHeaderComponent', () => {
           {
             path: 'my',
             children: [
+              { path: 'profile', component: DummyRouteComponent },
               { path: 'security', component: DummyRouteComponent },
               { path: 'leave-requests', component: DummyRouteComponent },
               { path: 'leave-requests/new', component: DummyRouteComponent }
@@ -50,6 +62,7 @@ describe('AppHeaderComponent', () => {
         {
           provide: AuthService,
           useValue: {
+            loadAuthenticatedUser: vi.fn(() => of(AUTHENTICATED_USER)),
             logoutRequest: vi.fn(() => of(void 0)),
             logout: vi.fn()
           }
@@ -180,7 +193,17 @@ describe('AppHeaderComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Home');
   });
 
-  it('shows the account security title for the profile route', async () => {
+  it('shows the personal profile title for the profile route', async () => {
+    const fixture = TestBed.createComponent(AppHeaderComponent);
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/my/profile');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Profilo personale');
+  });
+
+  it('shows the account security title for the security route', async () => {
     const fixture = TestBed.createComponent(AppHeaderComponent);
     const router = TestBed.inject(Router);
 
@@ -188,6 +211,45 @@ describe('AppHeaderComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Sicurezza account');
+  });
+
+  it('navigates to the personal profile from the profile menu', async () => {
+    const fixture = TestBed.createComponent(AppHeaderComponent);
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      toggleProfileMenu(): void;
+    };
+    component.toggleProfileMenu();
+    fixture.detectChanges();
+
+    const profileButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+      .find((button) => (button as HTMLButtonElement).textContent?.includes('Profilo personale')) as HTMLButtonElement;
+    profileButton.click();
+    fixture.detectChanges();
+
+    expect(navigateSpy).toHaveBeenCalledWith('/my/profile');
+  });
+
+  it('renders the user card with name email and subtitles in the profile menu', () => {
+    const fixture = TestBed.createComponent(AppHeaderComponent);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      toggleProfileMenu(): void;
+    };
+    component.toggleProfileMenu();
+    fixture.detectChanges();
+
+    const textContent = fixture.nativeElement.textContent as string;
+    expect(textContent).toContain('Marco Ferretti');
+    expect(textContent).toContain('marco.ferretti@azienda.it');
+    expect(textContent).toContain('Dati e preferenze');
+    expect(textContent).toContain('Password e 2FA');
+    expect(textContent).toContain('Disconnessione');
+    expect(fixture.nativeElement.querySelector('.app-header-user-avatar')?.textContent?.trim()).toBe('MF');
   });
 
   it('navigates to account security from the profile menu', async () => {
@@ -202,9 +264,9 @@ describe('AppHeaderComponent', () => {
     component.toggleProfileMenu();
     fixture.detectChanges();
 
-    const profileButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
-      .find((button) => (button as HTMLButtonElement).textContent?.includes('Profilo')) as HTMLButtonElement;
-    profileButton.click();
+    const securityButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+      .find((button) => (button as HTMLButtonElement).textContent?.includes('Sicurezza account')) as HTMLButtonElement;
+    securityButton.click();
     fixture.detectChanges();
 
     expect(navigateSpy).toHaveBeenCalledWith('/my/security');

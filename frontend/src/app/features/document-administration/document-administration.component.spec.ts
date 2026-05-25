@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
@@ -36,6 +36,44 @@ describe('DocumentAdministrationComponent', () => {
       'deletePhysical'
     ]);
     expect(findRowActionButton(fixture.nativeElement as HTMLElement, 'Elimina definitivamente')).toBeTruthy();
+  });
+
+  it('renders shared filter controls and keeps filter behavior unchanged', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService();
+    const fixture = await createFixture(undefined, service);
+    fixture.detectChanges();
+
+    openFilterPanel(fixture);
+
+    const filtersRoot = (fixture.nativeElement as HTMLElement).querySelector('.document-administration-filters') as HTMLElement;
+    expect(filtersRoot.querySelectorAll('app-lookup-select')).toHaveLength(6);
+    expect(filtersRoot.querySelector('app-input')).toBeTruthy();
+
+    selectLookupOptionByLabel(fixture, 'Dipendente', 'EMP001 - Employee One');
+    selectLookupOptionByLabel(fixture, 'Stato', 'Pubblicato');
+    setSharedInputValue((fixture.nativeElement as HTMLElement).querySelector('.document-administration-filters') as HTMLElement, 'Anno periodo', '2026');
+    fixture.detectChanges();
+
+    expect((service.findDocuments as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[1]).toMatchObject({
+      employeeId: 'employee-1',
+      status: 'PUBLISHED',
+      periodYear: 2026
+    });
+    expect((fixture.nativeElement as HTMLElement).querySelector('.filter-panel-active-count')?.textContent?.trim()).toBe('3');
+
+    clickButtonByText(fixture.nativeElement as HTMLElement, 'Reimposta filtri');
+    fixture.detectChanges();
+
+    expect((service.findDocuments as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[1]).toMatchObject({
+      page: 0,
+      size: 20
+    });
+    expect((service.findDocuments as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[1]).not.toHaveProperty('employeeId');
+    expect((service.findDocuments as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[1]).not.toHaveProperty('status');
+    expect((service.findDocuments as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[1]).not.toHaveProperty('periodYear');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.filter-panel-active-count')).toBeNull();
   });
 
   it('hides the permanent delete action when delete permission is missing', async () => {
@@ -221,6 +259,81 @@ function clickRowActionButton(root: HTMLElement, title: string): void {
 function findDialogButton(root: HTMLElement, label: string): HTMLButtonElement | null {
   return Array.from(root.querySelectorAll('.confirm-dialog button') as NodeListOf<HTMLButtonElement>)
     .find((button) => (button.textContent ?? '').includes(label)) ?? null;
+}
+
+function openFilterPanel(fixture: ComponentFixture<DocumentAdministrationComponent>): void {
+  const root = fixture.nativeElement as HTMLElement;
+  const toggle = root.querySelector('.filter-panel-toggle') as HTMLButtonElement | null;
+  if (!toggle) {
+    throw new Error('Filter panel toggle not found');
+  }
+  toggle.click();
+  fixture.detectChanges();
+}
+
+function selectLookupOptionByLabel(
+  fixture: ComponentFixture<DocumentAdministrationComponent>,
+  label: string,
+  optionText: string
+): void {
+  const root = fixture.nativeElement as HTMLElement;
+  const field = findLookupField(root, label);
+  const toggleButton = field.querySelector('.lookup-select-button') as HTMLButtonElement | null;
+  const input = field.querySelector('.lookup-select-input') as HTMLInputElement | null;
+
+  if (input) {
+    input.dispatchEvent(new Event('focus'));
+  } else if (toggleButton) {
+    toggleButton.click();
+  } else {
+    throw new Error(`Lookup trigger not found for field: ${label}`);
+  }
+  fixture.detectChanges();
+
+  const option = Array.from(field.querySelectorAll('.lookup-select-option') as NodeListOf<HTMLButtonElement>)
+    .find((button) => (button.textContent ?? '').includes(optionText));
+  if (!option) {
+    throw new Error(`Lookup option not found for field "${label}": ${optionText}`);
+  }
+
+  option.click();
+  fixture.detectChanges();
+}
+
+function setSharedInputValue(root: HTMLElement, label: string, value: string): void {
+  const field = Array.from(root.querySelectorAll('app-input'))
+    .find((candidate) => (candidate.querySelector('.app-input-label')?.textContent ?? '').includes(label)) as HTMLElement | undefined;
+  if (!field) {
+    throw new Error(`Shared input field not found: ${label}`);
+  }
+
+  const input = field.querySelector('.app-input-control') as HTMLInputElement | null;
+  if (!input) {
+    throw new Error(`Shared input control not found: ${label}`);
+  }
+
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function clickButtonByText(root: HTMLElement, label: string): void {
+  const button = Array.from(root.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+    .find((candidate) => (candidate.textContent ?? '').includes(label));
+  if (!button) {
+    throw new Error(`Button not found: ${label}`);
+  }
+
+  button.click();
+}
+
+function findLookupField(root: HTMLElement, label: string): HTMLElement {
+  const field = Array.from(root.querySelectorAll('app-lookup-select'))
+    .find((candidate) => (candidate.querySelector('.lookup-select-label')?.textContent ?? '').includes(label)) as HTMLElement | undefined;
+  if (!field) {
+    throw new Error(`Lookup field not found: ${label}`);
+  }
+
+  return field;
 }
 
 interface DocumentAdministrationServiceStub {

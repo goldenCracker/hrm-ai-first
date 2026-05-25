@@ -1,4 +1,5 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize, forkJoin, switchMap, take } from 'rxjs';
 
@@ -12,6 +13,9 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { DataTableComponent } from '../../shared/components/data-table/data-table.component';
 import { FilterPanelComponent } from '../../shared/components/filter-panel/filter-panel.component';
+import { AppInputComponent } from '../../shared/components/input/app-input.component';
+import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
+import { LookupOption } from '../../shared/lookup/lookup.models';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import {
   DEFAULT_DOCUMENT_ADMIN_PAGE_SIZE,
@@ -36,7 +40,7 @@ const EMPTY_FORM_OPTIONS: DocumentAdministrationFormOptions = {
 
 @Component({
   selector: 'app-document-administration',
-  imports: [AppButtonComponent, DataTableComponent, FilterPanelComponent],
+  imports: [AppButtonComponent, AppInputComponent, DataTableComponent, FilterPanelComponent, FormsModule, LookupSelectComponent],
   templateUrl: './document-administration.component.html',
   styleUrl: './document-administration.component.scss'
 })
@@ -190,6 +194,7 @@ export class DocumentAdministrationComponent implements OnDestroy {
     if (this.periodMonthFilter()) { count += 1; }
     return count;
   });
+  protected readonly hasActiveFilters = computed(() => this.activeFilterCount() > 0);
   protected readonly tableEmptyMessageKey = computed<I18nKey>(() =>
     this.activeFilterCount() > 0 ? 'documentAdministration.table.noResults' : 'documentAdministration.table.empty'
   );
@@ -197,6 +202,55 @@ export class DocumentAdministrationComponent implements OnDestroy {
     value: String(index + 1),
     label: String(index + 1).padStart(2, '0')
   }));
+  protected readonly employeeFilterOptions = computed<readonly LookupOption[]>(() =>
+    this.formOptions().employees.map((employee) => ({
+      id: employee.id,
+      code: employee.code,
+      name: employee.name
+    }))
+  );
+  protected readonly documentTypeFilterOptions = computed<readonly LookupOption[]>(() =>
+    this.formOptions().documentTypes.map((documentType) => ({
+      id: documentType.id,
+      code: documentType.code ?? '',
+      name: this.localizedReferenceLabel(documentType)
+    }))
+  );
+  protected readonly statusFilterOptions = computed<readonly LookupOption[]>(() => [
+    {
+      id: 'DRAFT',
+      code: 'DRAFT',
+      name: this.i18n.t('documentAdministration.status.draft')
+    },
+    {
+      id: 'PUBLISHED',
+      code: 'PUBLISHED',
+      name: this.i18n.t('documentAdministration.status.published')
+    }
+  ]);
+  protected readonly triStateFilterOptions = computed<readonly LookupOption[]>(() => [
+    {
+      id: 'true',
+      code: 'YES',
+      name: this.i18n.t('documentAdministration.values.yes')
+    },
+    {
+      id: 'false',
+      code: 'NO',
+      name: this.i18n.t('documentAdministration.values.no')
+    }
+  ]);
+  protected readonly monthFilterOptions = computed<readonly LookupOption[]>(() =>
+    this.monthOptions.map((monthOption) => ({
+      id: monthOption.value,
+      code: monthOption.label,
+      name: monthOption.label
+    }))
+  );
+  protected readonly employeeFilterLabelBuilder = (option: LookupOption): string => `${option.code} - ${option.name}`;
+  protected readonly employeeFilterOptionBuilder = (option: LookupOption): string => `${option.code} - ${option.name}`;
+  protected readonly defaultFilterLabelBuilder = (option: LookupOption): string => option.name || option.code;
+  protected readonly defaultFilterOptionBuilder = (option: LookupOption): string => option.name || option.code;
 
   constructor() {
     this.loadDocuments();
@@ -222,46 +276,39 @@ export class DocumentAdministrationComponent implements OnDestroy {
     this.searchChanges.next(nextSearch);
   }
 
-  protected updateEmployeeFilter(event: Event): void {
-    this.employeeFilter.set((event.target as HTMLSelectElement).value);
-    this.pageIndex.set(0);
-    this.loadDocuments();
+  protected updateEmployeeFilter(value: string): void {
+    this.employeeFilter.set(value);
+    this.reloadFirstPage();
   }
 
-  protected updateDocumentTypeFilter(event: Event): void {
-    this.documentTypeFilter.set((event.target as HTMLSelectElement).value);
-    this.pageIndex.set(0);
-    this.loadDocuments();
+  protected updateDocumentTypeFilter(value: string): void {
+    this.documentTypeFilter.set(value);
+    this.reloadFirstPage();
   }
 
-  protected updateStatusFilter(event: Event): void {
-    this.statusFilter.set((event.target as HTMLSelectElement).value);
-    this.pageIndex.set(0);
-    this.loadDocuments();
+  protected updateStatusFilter(value: string): void {
+    this.statusFilter.set(value);
+    this.reloadFirstPage();
   }
 
-  protected updateEmployeeVisibleFilter(event: Event): void {
-    this.employeeVisibleFilter.set((event.target as HTMLSelectElement).value as DocumentAdministrationTriState);
-    this.pageIndex.set(0);
-    this.loadDocuments();
+  protected updateEmployeeVisibleFilter(value: string): void {
+    this.employeeVisibleFilter.set(value as DocumentAdministrationTriState);
+    this.reloadFirstPage();
   }
 
-  protected updateDownloadableFilter(event: Event): void {
-    this.downloadableFilter.set((event.target as HTMLSelectElement).value as DocumentAdministrationTriState);
-    this.pageIndex.set(0);
-    this.loadDocuments();
+  protected updateDownloadableFilter(value: string): void {
+    this.downloadableFilter.set(value as DocumentAdministrationTriState);
+    this.reloadFirstPage();
   }
 
-  protected updatePeriodYearFilter(event: Event): void {
-    this.periodYearFilter.set((event.target as HTMLInputElement).value.trim());
-    this.pageIndex.set(0);
-    this.loadDocuments();
+  protected updatePeriodYearFilter(value: string): void {
+    this.periodYearFilter.set(value.trim());
+    this.reloadFirstPage();
   }
 
-  protected updatePeriodMonthFilter(event: Event): void {
-    this.periodMonthFilter.set((event.target as HTMLSelectElement).value);
-    this.pageIndex.set(0);
-    this.loadDocuments();
+  protected updatePeriodMonthFilter(value: string): void {
+    this.periodMonthFilter.set(value);
+    this.reloadFirstPage();
   }
 
   protected resetFilters(): void {
@@ -336,19 +383,6 @@ export class DocumentAdministrationComponent implements OnDestroy {
     this.pageSize.set(size);
     this.pageIndex.set(0);
     this.loadDocuments();
-  }
-
-  protected employeeOptionLabel(employeeId: string): string {
-    const option = this.formOptions().employees.find((employee) => employee.id === employeeId);
-    return option ? `${option.code} - ${option.name}` : '';
-  }
-
-  protected referenceOptionLabel(referenceId: string, collection: readonly { id: string; code: string | null; name: string }[]): string {
-    const option = collection.find((item) => item.id === referenceId);
-    if (!option) {
-      return '';
-    }
-    return this.localizedReferenceLabel(option);
   }
 
   protected statusLabel(status: string): string {
@@ -512,6 +546,11 @@ export class DocumentAdministrationComponent implements OnDestroy {
 
   private actionDisabled(row: DocumentAdministrationDocumentListItem): boolean {
     return this.loading() || this.actingDocumentId() === row.id;
+  }
+
+  private reloadFirstPage(): void {
+    this.pageIndex.set(0);
+    this.loadDocuments();
   }
 
   private emptyPage(): DocumentAdministrationPage<DocumentAdministrationDocumentListItem> {

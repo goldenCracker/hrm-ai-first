@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.74
+Versione: 3.75
 Ultimo aggiornamento: 2026-05-25
 Stato: In avanzamento
 
@@ -160,7 +160,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 
 ### Prossimo passo
 
-- Prossimo step del blocco profilo utente: `TASK-081.2 - Pagina profilo personale e menu utente alto`.
+- Prossimo step del blocco profilo utente: `TASK-081.3 - Dati generici, sicurezza account e preferenze lingua`.
 - `TASK-091` completato come task documentale: formalizzata la scelta iniziale di stampa QR asset su formato A4 con fogli adesivi idonei e registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli.
 - TASK-066.7 completato: label print Device validata con build/test frontend e verifica manuale browser.
 - TASK-066.8 completato: `DetailActionBar` consolidato come pattern shared ufficiale delle action bar di dettaglio, applicato solo a Device, con follow-up migrazione completa demandato a `TASK-066.10`.
@@ -203,6 +203,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-080` completato frontend/documentazione: `frontend/src/typography.scss` governa ora `Plus Jakarta Sans` come font globale dell applicazione per prova visiva, con fallback system-safe invariato, caricamento temporaneo da Google Fonts, nessuna modifica a Keenicons/icon font/stack `monospace` tecnici o stampa Device e rinumerazione dei task top-level futuri successivi.
 - `TASK-081` completato come task contenitore documentale per il consolidamento del profilo personale nel menu alto a destra; l avanzamento implementativo prosegue tramite i subtasks dedicati.
 - `TASK-081.1` completato: analizzati header, sidebar, routing `/my/*` e `/admin/*`, identificata la duplicazione di `Sicurezza account` tra menu alto e side menu, rimossa la voce duplicata dalla sidebar e formalizzati i gap correnti su profilo generale, lingua e cambio password autenticato.
+- `TASK-081.2` completato frontend-only: introdotta la pagina autenticata `/my/profile` accessibile dal menu utente alto, separata da `/my/security`, con riuso dei pattern visuali gia presenti in `my-security`, titolo header dedicato, sidebar personale invariata senza duplicazioni, i18n `it/fr/en`, test/build frontend reali verdi e cleanup extra approvato dei filtri `/admin/documents` riallineati ai shared frontend.
 - `TASK-083` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
 - `TASK-070.5` completato lato frontend: login Angular riallineato al flow `MFA_REQUIRED` senza token/sessione pre-verify, secondo step integrato nella login card con verify `EMAIL_OTP` / `TOTP`, resend email OTP, stato MFA solo in memoria, i18n `it` / `fr` / `en` e test/build frontend verdi.
 - `TASK-070.6` completato cross-stack: introdotti self-service MFA `/api/my/mfa` e pagina `/my/security`, trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, permessi dedicati `USER_MFA`, card MFA nel dettaglio utente admin, policy runtime che impedisce di lasciare l utente senza metodi MFA, default/fallback `EMAIL_OTP` su create/reset e test reali backend/frontend verdi.
@@ -558,6 +559,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.75 | 2026-05-25 | Completato `TASK-081.2 - Pagina profilo personale e menu utente alto`: aggiunta la route autenticata `/my/profile`, aggiornato il menu utente alto con voci separate profilo/sicurezza/logout, riusati i pattern visuali di `/my/security`, mantenuta la sidebar libera da duplicazioni personali, incluso un extra UI cleanup approvato con riallineamento shared-first dei filtri di `/admin/documents` e validati build/test frontend reali. |
 | 3.74 | 2026-05-25 | Chiuso `TASK-081` come task contenitore documentale e completato `TASK-081.1` con analisi UX/navigazione su header, sidebar e routing: individuata e rimossa dalla sidebar la duplicazione di `Sicurezza account`, chiariti i gap correnti su profilo/language/password e fissato `TASK-081.2` come prossimo step del blocco profilo utente. |
 | 3.73 | 2026-05-25 | Inserito il nuovo `TASK-081 - Consolidamento profilo personale utente`, articolato nei subtasks `TASK-081.1`..`TASK-081.5`, per concentrare il profilo nel menu alto a destra e separare le funzioni personali dal side menu amministrativo; rinumerati i task top-level successivi da `TASK-081`..`TASK-090` a `TASK-082`..`TASK-091` e riallineati backlog/range attivi della roadmap. |
 | 3.72 | 2026-05-25 | Completato `TASK-080 - Prova visiva Plus Jakarta Sans come font globale`: aggiornato il layer tipografico autoritativo frontend con `Plus Jakarta Sans`, mantenuti fallback system-safe e stack speciali invariati, usato temporaneamente Google Fonts per la prova visiva reale e rinumerati i task top-level futuri da `TASK-080`..`TASK-089` a `TASK-081`..`TASK-090`. |

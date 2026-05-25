@@ -4,6 +4,7 @@ import { routes } from './app.routes';
 import { AccessDeniedComponent } from './features/access-denied/access-denied.component';
 import { LeaveRequestAbsenceOverviewComponent } from './features/leave-request-administration/leave-request-absence-overview.component';
 import { LeaveRequestAdministrationDetailComponent } from './features/leave-request-administration/leave-request-administration-detail.component';
+import { MyProfileComponent } from './features/my-profile/my-profile.component';
 import { PasswordRecoveryRequestComponent } from './features/password-recovery/password-recovery-request.component';
 import { PasswordRecoveryResetComponent } from './features/password-recovery/password-recovery-reset.component';
 
@@ -119,6 +120,7 @@ describe('app routes', () => {
     const rootChildren = findChildren(routes, '');
     const accessDeniedRoute = findRoute(rootChildren, 'access-denied');
     const myChildren = findChildren(rootChildren, 'my');
+    const profileRoute = findRoute(myChildren, 'profile');
     const securityRoute = findRoute(myChildren, 'security');
     const leaveRequestsRoute = findRoute(myChildren, 'leave-requests');
     const leaveRequestsCreateRoute = findRoute(myChildren, 'leave-requests/new');
@@ -126,6 +128,8 @@ describe('app routes', () => {
     const myDocumentsRoute = findRoute(myChildren, 'documents');
 
     expect(accessDeniedRoute?.component).toBe(AccessDeniedComponent);
+    expect(profileRoute?.component).toBe(MyProfileComponent);
+    expect(profileRoute?.data).toBeUndefined();
     expect(securityRoute?.data).toBeUndefined();
     expect(leaveRequestsRoute?.data).toEqual({
       permissionModule: 'my-leave-requests',

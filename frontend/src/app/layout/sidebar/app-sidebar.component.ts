@@ -192,8 +192,20 @@ const ACTIVE_ROUTE_OPTIONS: IsActiveMatchOptions = {
         padding-block: 0.72rem;
       }
 
+      :host .app-sidebar-logo {
+        align-items: center;
+        display: inline-flex;
+        flex: 0 1 auto;
+        max-width: 8.75rem;
+        min-width: 0;
+      }
+
       :host .app-sidebar-logo img {
-        filter: brightness(0) invert(1);
+        display: block;
+        height: auto;
+        max-height: 1.5rem;
+        max-width: 100%;
+        object-fit: contain;
       }
 
       :host .app-sidebar-toggle {

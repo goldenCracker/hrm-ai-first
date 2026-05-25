@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
+import { AuthenticatedUser } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { I18nKey } from '../../core/i18n/i18n.messages';
@@ -9,18 +10,66 @@ import { I18nKey } from '../../core/i18n/i18n.messages';
 @Component({
   selector: 'app-header',
   imports: [],
-  templateUrl: './app-header.component.html'
+  templateUrl: './app-header.component.html',
+  styleUrl: './app-header.component.scss'
 })
 export class AppHeaderComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly i18n = inject(I18nService);
 
+  protected readonly currentUser = signal<AuthenticatedUser | null>(null);
   protected readonly profileMenuOpen = signal(false);
   protected readonly defaultHomeTitle: I18nKey = 'nav.home';
 
+  constructor() {
+    this.authService.loadAuthenticatedUser().subscribe({
+      next: (user) => this.currentUser.set(user),
+      error: () => this.currentUser.set(null)
+    });
+  }
+
   protected currentPageTitle(): string {
     return this.i18n.t(this.resolveCurrentPageTitleKey(this.router.url));
+  }
+
+  protected userInitials(): string {
+    const user = this.currentUser();
+    if (!user) {
+      return 'HR';
+    }
+
+    const seed = user.displayName?.trim() || user.firstName?.trim() || user.email.trim();
+    const tokens = seed
+      .split(/[\s._@-]+/)
+      .map((token) => token.trim())
+      .filter((token) => token.length > 0);
+
+    if (tokens.length === 0) {
+      return 'HR';
+    }
+
+    if (tokens.length === 1) {
+      return tokens[0].slice(0, 2).toLocaleUpperCase();
+    }
+
+    return `${tokens[0][0] ?? ''}${tokens[1][0] ?? ''}`.toLocaleUpperCase();
+  }
+
+  protected userDisplayName(): string {
+    const user = this.currentUser();
+    if (!user) {
+      return this.i18n.t('header.profileFallbackName');
+    }
+
+    return user.displayName?.trim()
+      || user.firstName?.trim()
+      || user.email.trim()
+      || this.i18n.t('header.profileFallbackName');
+  }
+
+  protected userEmail(): string {
+    return this.currentUser()?.email?.trim() || this.i18n.t('header.profileFallbackEmail');
   }
 
   private resolveCurrentPageTitleKey(url: string): I18nKey {
@@ -48,6 +97,10 @@ export class AppHeaderComponent {
 
     if (normalizedPath.startsWith('/my/leave-requests')) {
       return 'nav.myLeaveRequests';
+    }
+
+    if (normalizedPath.startsWith('/my/profile')) {
+      return 'nav.myProfile';
     }
 
     if (normalizedPath.startsWith('/my/security')) {
@@ -90,6 +143,11 @@ export class AppHeaderComponent {
   }
 
   protected openProfile(): void {
+    this.profileMenuOpen.set(false);
+    void this.router.navigateByUrl('/my/profile');
+  }
+
+  protected openSecurity(): void {
     this.profileMenuOpen.set(false);
     void this.router.navigateByUrl('/my/security');
   }

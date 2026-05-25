@@ -11,6 +11,12 @@
       [class.justify-center]="sidebarCollapsed()"
       [class.px-3]="sidebarCollapsed()"
     >
+      @if (!sidebarCollapsed()) {
+        <div class="app-sidebar-logo" aria-hidden="false">
+          <img src="assets/logos/hrflow-logo-white.png" alt="HRflow" />
+        </div>
+      }
+
       <button
         class="sidebar-focus kt-btn kt-btn-icon kt-btn-ghost kt-btn-sm app-sidebar-toggle shrink-0"
         type="button"

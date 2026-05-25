@@ -22,6 +22,7 @@ describe('MySecurityComponent', () => {
     const fixture = await createFixture();
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.querySelector('app-detail-content .detail-content')).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Stato attuale');
     expect(fixture.nativeElement.textContent).toContain('Email OTP');
     expect(fixture.nativeElement.textContent).toContain('Authenticator app (TOTP)');

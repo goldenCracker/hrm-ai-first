@@ -1,0 +1,77 @@
+<section class="kt-container-fixed py-4 my-profile-page" aria-labelledby="my-profile-title">
+  <div class="my-profile-layout">
+    <header class="my-profile-hero">
+      <div class="my-profile-heading">
+        <span class="my-profile-eyebrow">{{ i18n.t('myProfile.eyebrow') }}</span>
+        <h1 id="my-profile-title" class="my-profile-title">{{ i18n.t('myProfile.title') }}</h1>
+        <p class="my-profile-subtitle">{{ i18n.t('myProfile.subtitle') }}</p>
+      </div>
+    </header>
+
+    <app-detail-content>
+      @if (loading()) {
+        <section class="kt-card my-profile-state" role="status" aria-live="polite">
+          <strong>{{ i18n.t('myProfile.loading') }}</strong>
+        </section>
+      } @else if (loadError()) {
+        <section class="kt-card my-profile-state my-profile-state-error" role="alert">
+          <strong>{{ i18n.t('myProfile.errors.load') }}</strong>
+          <app-button
+            variant="secondary"
+            size="sm"
+            icon="ki-filled ki-arrows-circle"
+            [label]="i18n.t('myProfile.actions.retry')"
+            (pressed)="retry()" />
+        </section>
+      } @else if (user(); as currentUser) {
+        <div class="my-profile-grid">
+          <section class="kt-card my-profile-card my-profile-card--primary" aria-labelledby="my-profile-overview">
+            <div class="my-profile-summary">
+              <span class="my-profile-summary-avatar" aria-hidden="true">{{ userInitials(currentUser) }}</span>
+              <div class="my-profile-summary-copy">
+                <h2 id="my-profile-overview" class="my-profile-summary-name">{{ displayName(currentUser) }}</h2>
+                <p class="my-profile-summary-email">{{ currentUser.email }}</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="kt-card my-profile-card" aria-labelledby="my-profile-personal">
+            <div class="my-profile-card-heading">
+              <h2 id="my-profile-personal" class="my-profile-card-title">{{ i18n.t('myProfile.sections.personalData') }}</h2>
+              <p class="my-profile-card-copy">{{ i18n.t('myProfile.personal.copy') }}</p>
+            </div>
+
+            <dl class="my-profile-facts">
+              @for (field of personalFields(currentUser); track field.labelKey) {
+                <div class="my-profile-fact">
+                  <dt>{{ i18n.t(field.labelKey) }}</dt>
+                  <dd>{{ field.value }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+
+          <section class="kt-card my-profile-card" aria-labelledby="my-profile-security">
+            <div class="my-profile-card-header">
+              <div class="my-profile-card-heading">
+                <h2 id="my-profile-security" class="my-profile-card-title">{{ i18n.t('myProfile.sections.security') }}</h2>
+                <p class="my-profile-card-copy">{{ i18n.t('myProfile.security.copy') }}</p>
+              </div>
+            </div>
+
+            <div class="my-profile-actions">
+              <app-button
+                variant="primary"
+                size="sm"
+                icon="ki-filled ki-shield-tick"
+                [label]="i18n.t('myProfile.actions.openSecurity')"
+                (pressed)="openSecurity()" />
+            </div>
+
+            <p class="my-profile-note">{{ i18n.t('myProfile.note') }}</p>
+          </section>
+        </div>
+      }
+    </app-detail-content>
+  </div>
+</section>

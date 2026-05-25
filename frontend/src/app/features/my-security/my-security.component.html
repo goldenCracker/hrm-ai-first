@@ -8,105 +8,106 @@
       </div>
     </header>
 
-    @if (loading()) {
-      <section class="kt-card my-security-state" role="status" aria-live="polite">
-        <strong>{{ i18n.t('mySecurity.loading') }}</strong>
-      </section>
-    } @else if (loadError()) {
-      <section class="kt-card my-security-state my-security-state-error" role="alert">
-        <strong>{{ i18n.t('mySecurity.errors.load') }}</strong>
-        <app-button
-          variant="secondary"
-          size="sm"
-          icon="ki-filled ki-arrows-circle"
-          [label]="i18n.t('mySecurity.actions.retry')"
-          (pressed)="retry()" />
-      </section>
-    } @else if (status(); as currentStatus) {
-      <div class="my-security-grid">
-        <section class="kt-card my-security-card my-security-card--primary" aria-labelledby="my-security-overview">
-          <div class="my-security-card-header">
-            <div class="my-security-card-heading">
-              <h2 id="my-security-overview" class="my-security-card-title">{{ i18n.t('mySecurity.sections.overview') }}</h2>
-              <p class="my-security-card-copy">{{ currentMfaStateDescription() }}</p>
-            </div>
-            <span class="my-security-badge my-security-badge--info">{{ currentMfaState() }}</span>
-          </div>
-
-          <dl class="my-security-facts">
-            <div class="my-security-fact my-security-fact--wide">
-              <dt>{{ i18n.t('mySecurity.fields.activeMethods') }}</dt>
-              <dd>
-                @if (activeMethodLabels().length > 0) {
-                  <span>{{ activeMethodLabels().join(' / ') }}</span>
-                } @else {
-                  <span>{{ i18n.t('mySecurity.values.noneConfigured') }}</span>
-                }
-              </dd>
-            </div>
-            <div class="my-security-fact">
-              <dt>{{ i18n.t('mySecurity.fields.authenticationMethod') }}</dt>
-              <dd>{{ authenticationMethodLabel(currentStatus) }}</dd>
-            </div>
-            <div class="my-security-fact">
-              <dt>{{ i18n.t('mySecurity.fields.trustedDevices') }}</dt>
-              <dd>{{ currentStatus.trustedDeviceCount }}</dd>
-            </div>
-            <div class="my-security-fact my-security-fact--wide">
-              <dt>{{ i18n.t('mySecurity.fields.lastTotpConfirmation') }}</dt>
-              <dd>{{ formatDateTime(currentStatus.totpConfirmedAt) }}</dd>
-            </div>
-          </dl>
-
-          <p class="my-security-banner my-security-banner--policy">
-            {{ policyMessage(currentStatus) }}
-          </p>
+    <app-detail-content>
+      @if (loading()) {
+        <section class="kt-card my-security-state" role="status" aria-live="polite">
+          <strong>{{ i18n.t('mySecurity.loading') }}</strong>
         </section>
-
-        <section class="kt-card my-security-card" aria-labelledby="my-security-email-otp">
-          <div class="my-security-card-header">
-            <div class="my-security-card-heading">
-              <h2 id="my-security-email-otp" class="my-security-card-title">{{ i18n.t('mySecurity.sections.emailOtp') }}</h2>
-              <p class="my-security-card-copy">{{ i18n.t('mySecurity.emailOtp.copy') }}</p>
+      } @else if (loadError()) {
+        <section class="kt-card my-security-state my-security-state-error" role="alert">
+          <strong>{{ i18n.t('mySecurity.errors.load') }}</strong>
+          <app-button
+            variant="secondary"
+            size="sm"
+            icon="ki-filled ki-arrows-circle"
+            [label]="i18n.t('mySecurity.actions.retry')"
+            (pressed)="retry()" />
+        </section>
+      } @else if (status(); as currentStatus) {
+        <div class="my-security-grid">
+          <section class="kt-card my-security-card my-security-card--primary" aria-labelledby="my-security-overview">
+            <div class="my-security-card-header">
+              <div class="my-security-card-heading">
+                <h2 id="my-security-overview" class="my-security-card-title">{{ i18n.t('mySecurity.sections.overview') }}</h2>
+                <p class="my-security-card-copy">{{ currentMfaStateDescription() }}</p>
+              </div>
+              <span class="my-security-badge my-security-badge--info">{{ currentMfaState() }}</span>
             </div>
-            <span [class]="emailOtpBadgeClass(currentStatus)">{{ i18n.t(emailOtpBadgeKey(currentStatus)) }}</span>
-          </div>
 
-          <dl class="my-security-facts">
-            <div class="my-security-fact my-security-fact--wide">
-              <dt>{{ i18n.t('mySecurity.fields.status') }}</dt>
-              <dd>{{ i18n.t(emailOtpBadgeKey(currentStatus)) }}</dd>
+            <dl class="my-security-facts">
+              <div class="my-security-fact my-security-fact--wide">
+                <dt>{{ i18n.t('mySecurity.fields.activeMethods') }}</dt>
+                <dd>
+                  @if (activeMethodLabels().length > 0) {
+                    <span>{{ activeMethodLabels().join(' / ') }}</span>
+                  } @else {
+                    <span>{{ i18n.t('mySecurity.values.noneConfigured') }}</span>
+                  }
+                </dd>
+              </div>
+              <div class="my-security-fact">
+                <dt>{{ i18n.t('mySecurity.fields.authenticationMethod') }}</dt>
+                <dd>{{ authenticationMethodLabel(currentStatus) }}</dd>
+              </div>
+              <div class="my-security-fact">
+                <dt>{{ i18n.t('mySecurity.fields.trustedDevices') }}</dt>
+                <dd>{{ currentStatus.trustedDeviceCount }}</dd>
+              </div>
+              <div class="my-security-fact my-security-fact--wide">
+                <dt>{{ i18n.t('mySecurity.fields.lastTotpConfirmation') }}</dt>
+                <dd>{{ formatDateTime(currentStatus.totpConfirmedAt) }}</dd>
+              </div>
+            </dl>
+
+            <p class="my-security-banner my-security-banner--policy">
+              {{ policyMessage(currentStatus) }}
+            </p>
+          </section>
+
+          <section class="kt-card my-security-card" aria-labelledby="my-security-email-otp">
+            <div class="my-security-card-header">
+              <div class="my-security-card-heading">
+                <h2 id="my-security-email-otp" class="my-security-card-title">{{ i18n.t('mySecurity.sections.emailOtp') }}</h2>
+                <p class="my-security-card-copy">{{ i18n.t('mySecurity.emailOtp.copy') }}</p>
+              </div>
+              <span [class]="emailOtpBadgeClass(currentStatus)">{{ i18n.t(emailOtpBadgeKey(currentStatus)) }}</span>
             </div>
-          </dl>
 
-          <div class="my-security-actions">
-            @if (currentStatus.emailOtpEnabled) {
-              <app-button
-                variant="outline"
-                size="sm"
-                icon="ki-filled ki-cross-circle"
-                [label]="i18n.t('mySecurity.actions.disableEmailOtp')"
-                [loadingLabel]="i18n.t('mySecurity.actions.disablingEmailOtp')"
-                [loading]="emailOtpSaving()"
-                [disabled]="!currentStatus.canDisableEmailOtp"
-                (pressed)="toggleEmailOtp()" />
-            } @else {
-              <app-button
-                variant="primary"
-                size="sm"
-                icon="ki-filled ki-check-circle"
-                [label]="i18n.t('mySecurity.actions.enableEmailOtp')"
-                [loadingLabel]="i18n.t('mySecurity.actions.enablingEmailOtp')"
-                [loading]="emailOtpSaving()"
-                [disabled]="!currentStatus.canEnableEmailOtp"
-                (pressed)="toggleEmailOtp()" />
+            <dl class="my-security-facts">
+              <div class="my-security-fact my-security-fact--wide">
+                <dt>{{ i18n.t('mySecurity.fields.status') }}</dt>
+                <dd>{{ i18n.t(emailOtpBadgeKey(currentStatus)) }}</dd>
+              </div>
+            </dl>
+
+            <div class="my-security-actions">
+              @if (currentStatus.emailOtpEnabled) {
+                <app-button
+                  variant="outline"
+                  size="sm"
+                  icon="ki-filled ki-cross-circle"
+                  [label]="i18n.t('mySecurity.actions.disableEmailOtp')"
+                  [loadingLabel]="i18n.t('mySecurity.actions.disablingEmailOtp')"
+                  [loading]="emailOtpSaving()"
+                  [disabled]="!currentStatus.canDisableEmailOtp"
+                  (pressed)="toggleEmailOtp()" />
+              } @else {
+                <app-button
+                  variant="primary"
+                  size="sm"
+                  icon="ki-filled ki-check-circle"
+                  [label]="i18n.t('mySecurity.actions.enableEmailOtp')"
+                  [loadingLabel]="i18n.t('mySecurity.actions.enablingEmailOtp')"
+                  [loading]="emailOtpSaving()"
+                  [disabled]="!currentStatus.canEnableEmailOtp"
+                  (pressed)="toggleEmailOtp()" />
+              }
+            </div>
+
+            @if (emailOtpActionHint(currentStatus); as hint) {
+              <p class="my-security-banner my-security-banner--hint">{{ hint }}</p>
             }
-          </div>
-
-          @if (emailOtpActionHint(currentStatus); as hint) {
-            <p class="my-security-banner my-security-banner--hint">{{ hint }}</p>
-          }
-        </section>
+          </section>
 
         <section class="kt-card my-security-card" aria-labelledby="my-security-totp">
           <div class="my-security-card-header">
@@ -276,7 +277,8 @@
             <p class="my-security-banner my-security-banner--hint">{{ hint }}</p>
           }
         </section>
-      </div>
-    }
+        </div>
+      }
+    </app-detail-content>
   </div>
 </section>
