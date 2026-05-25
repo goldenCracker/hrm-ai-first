@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.70
+Versione: 3.71
 Ultimo aggiornamento: 2026-05-25
 Stato: In avanzamento
 
@@ -8776,9 +8776,35 @@ Obiettivo:
 
 Completare il consolidamento del profilo personale con logout, verifica delle regressioni di navigazione e QA finale sulla separazione tra profilo utente e side menu amministrativo.
 
-### TASK-082 - UI disciplinary governance
+### TASK-082 - Production readiness analysis and initial Docker Compose go-live checklist
 
-Stato: TODO
+Stato: DONE
+
+Tipo: Analysis / Backend / Frontend / Deploy / Security / Documentation
+
+Obiettivo:
+
+Verificare cosa manca per portare l'applicazione HRM AI-first in produzione con deploy iniziale Docker Compose, senza implementare ancora correzioni tecniche runtime.
+
+Attivita:
+
+- leggere e riallineare la governance (`AGENTS.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `ROADMAP.md`, `QA-REPORTS`);
+- analizzare readiness applicativa, backend, frontend, database, deploy, sicurezza e QA pre-produzione;
+- classificare ogni voce come `OK`, `DA VERIFICARE` oppure `MANCANTE`;
+- produrre un documento dedicato di checklist in `docs/deploy/PRODUCTION-READINESS-CHECKLIST.md`;
+- identificare rischi principali e task tecnici consigliati per il go-live.
+
+Vincoli:
+
+- nessuna modifica backend/frontend/API/RBAC in questo task;
+- nessun commit;
+- aggiornare solo documentazione e backlog/roadmap.
+
+Output:
+
+- `docs/deploy/PRODUCTION-READINESS-CHECKLIST.md`;
+- aggiornamento di `TASKS.md` e `ROADMAP.md` con registrazione del task documentale;
+- elenco task tecnici successivi separati dall'analisi.
 
 ### TASK-083 - LeaveRequest duration units and hourly permissions
 
@@ -8912,6 +8938,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.71 | 2026-05-25 | Inserito e completato `TASK-082 - Production readiness analysis and initial Docker Compose go-live checklist` come task documentale: analizzata la readiness produzione cross-stack (applicazione, backend, frontend, database, deploy, sicurezza e QA), creato `docs/deploy/PRODUCTION-READINESS-CHECKLIST.md`, evidenziati i gap bloccanti su Dockerfile/compose completo, HTTPS, segreti, backup/rollback e validazione pre-produzione, senza modifiche runtime. |
 | 3.70 | 2026-05-25 | Completato `TASK-081` come task contenitore documentale e chiuso `TASK-081.1` con analisi UX/navigazione reale su header, sidebar e routing: identificata la duplicazione di `Sicurezza account` tra menu alto e side menu, rimossa la voce duplicata dalla sidebar, documentati i gap correnti su profilo/lingua/cambio password e preparati i follow-up `TASK-081.2`..`TASK-081.5`; build frontend eseguita e test sidebar dedicati aggiornati. |
 | 3.69 | 2026-05-25 | Inserito il nuovo `TASK-081 - Consolidamento profilo personale utente` con subtasks `TASK-081.1`..`TASK-081.5` per concentrare il profilo personale nel menu alto a destra e rimuovere le duplicazioni con il side menu amministrativo; rinumerati i task top-level successivi da `TASK-081`..`TASK-090` a `TASK-082`..`TASK-091` in coerenza con `ROADMAP.md`, senza modifiche applicative. |
 | 3.68 | 2026-05-25 | Completato `TASK-080 - Prova visiva Plus Jakarta Sans come font globale`: aggiornato `frontend/src/typography.scss` come layer autoritativo con `Plus Jakarta Sans`, mantenuti fallback system-safe e stack font speciali invariati, usato temporaneamente Google Fonts per la prova visiva reale e rinumerati i task top-level futuri da `TASK-080`..`TASK-089` a `TASK-081`..`TASK-090`. |
