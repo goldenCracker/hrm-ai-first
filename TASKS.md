@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.68
+Versione: 3.69
 Ultimo aggiornamento: 2026-05-25
 Stato: In avanzamento
 
@@ -8666,11 +8666,85 @@ Validazione:
 - `npm.cmd run build`
 - `npm.cmd test`
 
-### TASK-081 - UI disciplinary governance
+### TASK-081 - Consolidamento profilo personale utente
 
 Stato: TODO
 
-### TASK-082 - LeaveRequest duration units and hourly permissions
+Tipo: Frontend / UX / Navigation / Documentation
+
+Obiettivo:
+
+Concentrare il profilo personale dell utente nel menu alto a destra, separando in modo netto le funzioni personali dalle funzioni amministrative/governance.
+
+Descrizione:
+
+Il profilo personale dell utente deve essere concentrato nel menu alto a destra. Le funzioni personali come dati utente, sicurezza account personale, cambio password, lingua e logout non devono essere duplicate nel side menu. Il side menu resta dedicato alle funzioni amministrative/governance. La futura interfaccia dovra seguire rigorosamente lo stile e la struttura delle pagine gia consolidate: page wrapper, titolo/descrizione, sfondo grigio, cards, icone, spacing, componenti shared e i18n it/fr/en.
+
+Il task e articolato nei subtask `TASK-081.1` - `TASK-081.5` descritti nelle sezioni successive.
+
+Vincoli:
+
+- nessuna modifica backend;
+- nessuna modifica frontend in questo task documentale;
+- nessuna modifica API;
+- nessun refactoring;
+- eventuali decisioni durevoli restano demandate a task successivi se emergera la necessita di formalizzarle in `DECISIONS.md`.
+
+### TASK-081.1 - Analisi UX, navigazione e pulizia duplicazioni profilo/sicurezza
+
+Stato: TODO
+
+Tipo: Frontend / UX / Navigation
+
+Obiettivo:
+
+Analizzare il flusso attuale del profilo utente, chiarire la distinzione tra funzioni personali e funzioni amministrative e pianificare la rimozione delle duplicazioni profilo/sicurezza dal side menu.
+
+### TASK-081.2 - Pagina profilo personale e menu utente alto
+
+Stato: TODO
+
+Tipo: Frontend / UX / Navigation
+
+Obiettivo:
+
+Definire e implementare la futura pagina di profilo personale accessibile dal menu utente alto a destra, consolidando in quel punto l accesso alle funzioni personali dell utente.
+
+### TASK-081.3 - Dati generici, sicurezza account e preferenze lingua
+
+Stato: TODO
+
+Tipo: Frontend / UX / Account Preferences
+
+Obiettivo:
+
+Concentrare nella pagina profilo personale i dati generici utente, la sicurezza account personale e le preferenze lingua, evitando duplicazioni nel side menu amministrativo.
+
+### TASK-081.4 - Cambio password con password attuale e OTP
+
+Stato: TODO
+
+Tipo: Backend / Frontend / Security
+
+Obiettivo:
+
+Introdurre il cambio password personale con richiesta della password attuale e verifica OTP, coerente con il perimetro security gia presente nel progetto.
+
+### TASK-081.5 - Logout, regressioni navigazione e QA
+
+Stato: TODO
+
+Tipo: Frontend / QA / Navigation
+
+Obiettivo:
+
+Completare il consolidamento del profilo personale con logout, verifica delle regressioni di navigazione e QA finale sulla separazione tra profilo utente e side menu amministrativo.
+
+### TASK-082 - UI disciplinary governance
+
+Stato: TODO
+
+### TASK-083 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -8712,17 +8786,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-082` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-083` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-083 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-084 - Security Admin UI completion/hardening
+### TASK-084 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-085 - UI Employee management enterprise
+### TASK-085 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-086 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -8737,25 +8811,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-086 - Implementare Platform Operator / Super Admin governance
+### TASK-087 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-087 - Implementare Cross-tenant admin UI
+### TASK-088 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-088 - Configurare logging, monitoring e observability enterprise
+### TASK-089 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-089 - Test integrato MVP enterprise completo
+### TASK-090 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-090 - A4 QR Asset Label Printing Initial Solution
+### TASK-091 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -8802,6 +8876,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.69 | 2026-05-25 | Inserito il nuovo `TASK-081 - Consolidamento profilo personale utente` con subtasks `TASK-081.1`..`TASK-081.5` per concentrare il profilo personale nel menu alto a destra e rimuovere le duplicazioni con il side menu amministrativo; rinumerati i task top-level successivi da `TASK-081`..`TASK-090` a `TASK-082`..`TASK-091` in coerenza con `ROADMAP.md`, senza modifiche applicative. |
 | 3.68 | 2026-05-25 | Completato `TASK-080 - Prova visiva Plus Jakarta Sans come font globale`: aggiornato `frontend/src/typography.scss` come layer autoritativo con `Plus Jakarta Sans`, mantenuti fallback system-safe e stack font speciali invariati, usato temporaneamente Google Fonts per la prova visiva reale e rinumerati i task top-level futuri da `TASK-080`..`TASK-089` a `TASK-081`..`TASK-090`. |
 | 3.67 | 2026-05-25 | Completato `TASK-079 - Global font loading and override cleanup`: aggiornati `TASKS.md`, `ROADMAP.md` e `DECISIONS.md` per la governance font, chiarito che `Manrope` resta dichiarato ma non self-hosted, rimossi override locali incoerenti su OTP login, mantenuti invariati Keenicons e casi `monospace` tecnici, resa la stampa Device esplicita/self-contained e rinumerati i task top-level futuri da `TASK-079`..`TASK-088` a `TASK-080`..`TASK-089`. |
 | 3.66 | 2026-05-24 | Inserito e completato `TASK-078 - Localizzazione valori Master Data globali per Genere e Stato civile`: aggiunta decisione durevole sui master data globali localizzati, rinumerati i task top-level futuri da `TASK-078`..`TASK-087` a `TASK-079`..`TASK-088` e implementata la localizzazione `name_it/name_fr/name_en` di `Gender` e `MaritalStatus` su backend/frontend con test reali. |
