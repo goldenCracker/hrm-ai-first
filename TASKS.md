@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.78
+Versione: 3.79
 Ultimo aggiornamento: 2026-05-26
 Stato: In avanzamento
 
@@ -9088,6 +9088,90 @@ I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks
 
 Stato: TODO
 
+Tipo: Analysis / Backend / Frontend / QA
+
+Obiettivo:
+Strutturare una prima audit/compliance explorer read-only, tenant-scoped e operativa, basata solo sugli eventi audit gia persistiti dal backend, senza introdurre motori compliance generici, osservabilita esterna o funzioni di scrittura.
+
+Contesto:
+- il backend ha gia un modello persistente `AuditLog` su tabella `audit_logs`;
+- `SecurityAuditService` registra gia eventi security come login, MFA e password reset;
+- varie detail view amministrative espongono gia `createdAt` / `updatedAt`, ma non esiste ancora una UI dedicata per esplorare eventi audit;
+- esiste un endpoint read-only `/api/core-hr/audit-logs`, ma oggi e bloccato da `SecurityConfig` con `denyAll`;
+- il service read-only corrente usa `findAll()` / `findById()` sugli audit log e quindi non offre ancora filtro tenant, paginazione o query UX-ready;
+- il DTO attuale `AuditLogResponse` espone solo un sottoinsieme dei campi persistiti;
+- `UserAccount` persiste anche `createdBy` / `updatedBy`, ma non esiste oggi un auditing uniforme di quel tipo su tutto il dominio.
+
+Analisi repository attuale:
+- modello audit persistente presente: `AuditLog` salva tenant, company profile, user account, action type, acting tenant, target tenant, entity type/id/display name, description, `createdAt`, `success`, `severityLevel`, `ipAddress`, `userAgent`, `oldValueJson`, `newValueJson`;
+- eventi security gia scritti nel repository: `LOGIN_SUCCESS`, `LOGIN_FAILURE`, `LOGIN_ATTEMPTS_LIMIT_REACHED`, `MFA_CHALLENGE_CREATED`, `MFA_SUCCESS`, `MFA_FAILURE`, `MFA_CHALLENGE_EXPIRED`, `MFA_CHALLENGE_CONSUMED_REUSE_ATTEMPT`, `PASSWORD_RESET`;
+- campi `createdAt` / `updatedAt` sono diffusi su molte entity e DTO amministrativi;
+- campi `createdBy` / `updatedBy` risultano oggi espliciti su `UserAccount`, non come foundation uniforme cross-entity;
+- non esiste ancora una route frontend audit/compliance explorer;
+- il repository audit ha metodi utili per filtri di base, ma non esiste ancora una API dedicata con paginazione, filtri UX-ready e policy esplicita sui campi sensibili.
+
+Scope iniziale realistico:
+- introdurre un explorer read-only tenant-scoped degli `AuditLog` gia persistiti;
+- coprire nel primo rilascio solo lista eventi + dettaglio evento;
+- mostrare almeno: timestamp, action type, severity, success/failure, actor/user, tenant/company profile, entity type/id/display name e description;
+- prevedere filtri iniziali limitati a intervallo temporale, action type, success, severity, utente ed entity type;
+- riusare pattern UI esistenti di lista/dettaglio e non introdurre una console SOC parallela.
+
+Cosa possiamo fare subito:
+- analisi inventory audit esistente e chiusura del perimetro MVP read-only;
+- API backend dedicata read-only con filtri e paginazione;
+- frontend lista audit e dettaglio evento;
+- RBAC coerente con il modello tenant-aware esistente, senza cambiare il modello di sicurezza di base.
+
+Fuori scope iniziale:
+- timeline completa dei cambi entita per tutti i moduli CRUD;
+- create/update/delete/acknowledge/export dei log;
+- report compliance avanzati, retention legale, firme, evidenze forensi o pacchetti di audit export;
+- cross-tenant explorer per platform operator;
+- integrazione con ELK, Loki, Prometheus, Grafana, SIEM o alerting realtime;
+- esposizione indiscriminata di `oldValueJson` / `newValueJson`, `ipAddress` o `userAgent` senza una review privacy dedicata;
+- ricostruzione retroattiva di eventi CRUD oggi non registrati.
+
+Gap tecnici / prerequisiti futuri:
+- introdurre una API audit dedicata e autorizzata, perche l endpoint `CoreHrReadController` attuale e negato da `SecurityConfig`;
+- non riusare direttamente `CoreHrReadService.findAuditLogs()` / `findAuditLogById()`, perche oggi non applicano il boundary tenant-scoped richiesto dalla UI finale;
+- definire una permission/resource esplicita per l explorer audit;
+- decidere la policy di masking/esposizione per IP, user agent e payload JSON old/new;
+- chiarire quali eventi non-security devono essere tracciati in futuro e con quale granularita.
+
+Subtask proposti:
+- `TASK-089.1` - Audit inventory e conferma scope compliance read-only;
+- `TASK-089.2` - Backend API read-only audit explorer con DTO dedicati, filtri e paginazione;
+- `TASK-089.3` - Frontend lista audit events;
+- `TASK-089.4` - Frontend dettaglio evento audit;
+- `TASK-089.5` - Filtri UX, masking privacy e hardening tenant-scoped;
+- `TASK-089.6` - RBAC, QA, regression e documentazione operativa.
+
+Criteri di accettazione:
+- esiste una API audit read-only dedicata, tenant-scoped e autorizzata esplicitamente;
+- un utente autorizzato puo consultare una lista audit con filtri minimi coerenti con il perimetro MVP;
+- l utente puo aprire il dettaglio di un evento senza azioni mutative;
+- la UI non espone segreti, token, password, OTP o altri dati sensibili non necessari;
+- i test coprono almeno accesso autorizzato/non autorizzato, filtri principali e rendering UI base;
+- il naming "compliance explorer" resta confinato a una prima experience audit read-only e non implica ancora reporting compliance enterprise completo.
+
+Impatti tecnici previsti:
+- Backend:
+  - nuova API admin dedicata, tenant-aware e paginata;
+  - riuso della persistence `AuditLog` e di `AuditActionType` senza nuova tabella nel primo rilascio;
+  - nessuna modifica ai write flow applicativi nel primo slice.
+- Frontend:
+  - nuova route amministrativa read-only coerente con shell/sidebar e pattern lista/dettaglio esistenti;
+  - riuso di `FilterPanel`, tabella shared e detail layout gia consolidati;
+  - nessuna dashboard compliance parallela o redesign globale.
+- Security / compliance:
+  - tenant isolation obbligatoria su lista e dettaglio;
+  - policy esplicita su masking/esposizione di IP, user agent e payload JSON;
+  - cross-tenant forensics e permessi platform restano demandati ai task `TASK-092` / `TASK-093`.
+
+Nota backlog:
+`TASK-089` resta un epic di consolidamento audit/security e non deve assorbire osservabilita enterprise, cross-tenant forensics o redesign RBAC. Il primo step utile e `TASK-089.1`, con output documentale e decisionale prima di aprire API/UI.
+
 ### TASK-090 - Security Admin UI completion/hardening
 
 Stato: TODO
@@ -9172,6 +9256,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.79 | 2026-05-26 | Raffinato `TASK-089 - Audit UI / compliance explorer` da placeholder a epic operativo documentato: censiti modello audit persistente, eventi security gia registrati, limiti attuali su `createdBy/updatedBy`, gap di autorizzazione (`/api/core-hr/audit-logs` oggi `denyAll`), scope iniziale read-only tenant-scoped, fuori scope e subtasks `TASK-089.1`..`TASK-089.6`, senza modifiche applicative. |
 | 3.78 | 2026-05-26 | Inserito e completato `TASK-087 - Logging, health check e restart policy production-grade`: aggiunti healthcheck container per backend/frontend, confermato PostgreSQL `pg_isready`, introdotta logging policy Docker `json-file` con rotazione, aggiornati runbook/checklist deploy e rinumerati i task top-level successivi da `TASK-087`..`TASK-095` a `TASK-088`..`TASK-096`. |
 | 3.77 | 2026-05-26 | Inserito e completato `TASK-086 - Preparazione runbook produzione, env, backup/restore e hardening Docker Compose`: creati runbook produzione, matrice env, backup/restore e QA pre-go-live; aggiornata la readiness checklist post `TASK-085`; estesi `.env.example` e compose prod-like con placeholder/config mancanti senza segreti reali; rinumerati i task top-level successivi da `TASK-086`..`TASK-094` a `TASK-087`..`TASK-095`. |
 | 3.76 | 2026-05-26 | Inserito e completato `TASK-085 - Docker Compose local prod-like stack`: aggiunti Dockerfile backend/frontend, Nginx frontend, compose prod-like PostgreSQL/backend/frontend, `.env.example`, runbook deploy locale e rinumerati i task top-level successivi da `TASK-085`..`TASK-093` a `TASK-086`..`TASK-094`. |
