@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.79
+Versione: 3.80
 Ultimo aggiornamento: 2026-05-26
 Stato: In avanzamento
 
@@ -9086,7 +9086,7 @@ I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks
 
 ### TASK-089 - Audit UI / compliance explorer
 
-Stato: TODO
+Stato: IN_PROGRESS
 
 Tipo: Analysis / Backend / Frontend / QA
 
@@ -9140,12 +9140,40 @@ Gap tecnici / prerequisiti futuri:
 - chiarire quali eventi non-security devono essere tracciati in futuro e con quale granularita.
 
 Subtask proposti:
-- `TASK-089.1` - Audit inventory e conferma scope compliance read-only;
+- `TASK-089.1` - Audit inventory e conferma scope compliance read-only - DONE;
 - `TASK-089.2` - Backend API read-only audit explorer con DTO dedicati, filtri e paginazione;
 - `TASK-089.3` - Frontend lista audit events;
 - `TASK-089.4` - Frontend dettaglio evento audit;
 - `TASK-089.5` - Filtri UX, masking privacy e hardening tenant-scoped;
 - `TASK-089.6` - RBAC, QA, regression e documentazione operativa.
+
+#### TASK-089.1 - Audit inventory e conferma scope compliance read-only
+
+Stato: DONE
+
+Tipo: Analysis / Governance / Documentation
+
+Output:
+- creato `docs/analysis/compliance-read-only-audit-inventory.md`;
+- confermata la base tecnica riutilizzabile: `AuditLog`, `AuditActionType`, `AuditLogRepository`, `SecurityAuditService`, DTO read-only esistente e pattern frontend lista/dettaglio;
+- confermato che `/api/core-hr/audit-logs/**` esiste come endpoint read-only storico ma oggi resta `denyAll` in `SecurityConfig` e non va riusato direttamente per la UI finale;
+- confermato che non esistono route, componenti, sidebar, i18n o test frontend dedicati all audit/compliance explorer;
+- confermato che non esiste una resource/permission RBAC audit/compliance dedicata;
+- confermato il perimetro iniziale read-only tenant-scoped, senza create/update/delete/acknowledge/export dei log, retention legale, report compliance avanzati o esposizione non governata di IP/user agent/payload JSON.
+
+Follow-up confermati:
+- `TASK-089.2` deve introdurre una API audit dedicata, autorizzata, paginata e tenant-scoped, senza riusare direttamente `CoreHrReadService.findAuditLogs()`;
+- `TASK-089.5` deve definire masking/esposizione dei campi sensibili;
+- `TASK-089.6` deve coprire RBAC, test autorizzato/non autorizzato, tenant isolation e QA privacy/security.
+
+Vincoli rispettati:
+- nessuna modifica a codice applicativo backend/frontend;
+- nessuna nuova API;
+- nessuna modifica RBAC/security;
+- nessuna migration;
+- nessuna UI;
+- nessun export audit/compliance;
+- nessun commit.
 
 Criteri di accettazione:
 - esiste una API audit read-only dedicata, tenant-scoped e autorizzata esplicitamente;
@@ -9256,6 +9284,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.80 | 2026-05-26 | Completato `TASK-089.1 - Audit inventory e conferma scope compliance read-only`: creato `docs/analysis/compliance-read-only-audit-inventory.md`, confermata base tecnica riutilizzabile `AuditLog`/`AuditActionType`/`SecurityAuditService`, confermato endpoint Core HR audit ancora `denyAll`, assenza di UI/RBAC audit dedicati e perimetro read-only tenant-scoped senza API, migration, UI, export o modifiche security. |
 | 3.79 | 2026-05-26 | Raffinato `TASK-089 - Audit UI / compliance explorer` da placeholder a epic operativo documentato: censiti modello audit persistente, eventi security gia registrati, limiti attuali su `createdBy/updatedBy`, gap di autorizzazione (`/api/core-hr/audit-logs` oggi `denyAll`), scope iniziale read-only tenant-scoped, fuori scope e subtasks `TASK-089.1`..`TASK-089.6`, senza modifiche applicative. |
 | 3.78 | 2026-05-26 | Inserito e completato `TASK-087 - Logging, health check e restart policy production-grade`: aggiunti healthcheck container per backend/frontend, confermato PostgreSQL `pg_isready`, introdotta logging policy Docker `json-file` con rotazione, aggiornati runbook/checklist deploy e rinumerati i task top-level successivi da `TASK-087`..`TASK-095` a `TASK-088`..`TASK-096`. |
 | 3.77 | 2026-05-26 | Inserito e completato `TASK-086 - Preparazione runbook produzione, env, backup/restore e hardening Docker Compose`: creati runbook produzione, matrice env, backup/restore e QA pre-go-live; aggiornata la readiness checklist post `TASK-085`; estesi `.env.example` e compose prod-like con placeholder/config mancanti senza segreti reali; rinumerati i task top-level successivi da `TASK-086`..`TASK-094` a `TASK-087`..`TASK-095`. |
