@@ -9042,7 +9042,7 @@ Rinumerazione:
 
 ### TASK-088 - LeaveRequest duration units and hourly permissions
 
-Stato: TODO
+Stato: IN PAUSA
 
 Tipo: Analysis / Backend / Frontend
 
