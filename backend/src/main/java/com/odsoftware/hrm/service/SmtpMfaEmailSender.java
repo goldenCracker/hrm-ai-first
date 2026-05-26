@@ -50,6 +50,19 @@ public class SmtpMfaEmailSender implements MfaEmailSender {
 	}
 
 	@Override
+	public void sendPasswordChangeEmailOtp(UserAccount userAccount, String otpCode, OffsetDateTime expiresAt) {
+		MfaEmailOtpLanguage language = languageResolver.resolve(userAccount);
+		MfaEmailOtpMessage message = templateService.buildPasswordChange(language, otpCode, expiresAt);
+		sendMail(
+				userAccount,
+				message.subject(),
+				message.plainText(),
+				message.htmlBody(),
+				"Unable to prepare password change OTP email",
+				"Unable to deliver password change OTP email");
+	}
+
+	@Override
 	public void sendPasswordResetEmail(UserAccount userAccount, String resetUrl, OffsetDateTime expiresAt) {
 		MfaEmailOtpLanguage language = languageResolver.resolve(userAccount);
 		PasswordResetEmailMessage message = passwordResetTemplateService.build(language, resetUrl, expiresAt);

@@ -3,18 +3,29 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { finalize } from 'rxjs';
 import * as QRCode from 'qrcode';
 
+import {
+  MfaMethod,
+  MfaStatusResponse,
+  MfaTotpSetupResponse,
+  PasswordChangeEmailOtpResponse
+} from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
-import { MfaStatusResponse, MfaTotpSetupResponse } from '../../core/auth/auth.models';
 import { resolveApiErrorMessage } from '../../core/i18n/api-error-message.util';
 import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { AppDetailContentComponent } from '../../shared/components/detail-content/detail-content.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
+import { PasswordFieldComponent } from '../../shared/form-fields/password-field.component';
 
 @Component({
   selector: 'app-my-security',
-  imports: [ReactiveFormsModule, AppButtonComponent, AppDetailContentComponent],
+  imports: [
+    ReactiveFormsModule,
+    AppButtonComponent,
+    AppDetailContentComponent,
+    PasswordFieldComponent
+  ],
   templateUrl: './my-security.component.html',
   styleUrl: './my-security.component.scss'
 })
@@ -31,6 +42,11 @@ export class MySecurityComponent {
   protected readonly totpConfirming = signal(false);
   protected readonly totpDisabling = signal(false);
   protected readonly trustedDevicesSaving = signal(false);
+  protected readonly passwordChangeOtpSending = signal(false);
+  protected readonly passwordChangeSaving = signal(false);
+  protected readonly passwordChangeSubmitted = signal(false);
+  protected readonly selectedPasswordChangeMethod = signal<MfaMethod | null>(null);
+  protected readonly passwordChangeEmailChallenge = signal<PasswordChangeEmailOtpResponse | null>(null);
   protected readonly totpQrCodeDataUrl = signal<string | null>(null);
   protected readonly totpQrCodeLoading = signal(false);
   protected readonly totpQrCodeError = signal(false);
@@ -39,6 +55,12 @@ export class MySecurityComponent {
   protected readonly pendingTotpSetup = signal<MfaTotpSetupResponse | null>(null);
   protected readonly totpConfirmForm = this.formBuilder.group({
     code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]]
+  });
+  protected readonly passwordChangeForm = this.formBuilder.group({
+    currentPassword: ['', [Validators.required]],
+    newPassword: ['', [Validators.required]],
+    confirmNewPassword: ['', [Validators.required]],
+    otpCode: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]]
   });
 
   constructor() {
@@ -113,6 +135,128 @@ export class MySecurityComponent {
     return String(status.trustedDeviceCount);
   }
 
+  protected passwordChangeMethodLabelKey(method: MfaMethod): I18nKey {
+    return method === 'EMAIL_OTP' ? 'auth.mfa.methods.emailOtp' : 'auth.mfa.methods.totp';
+  }
+
+  protected showPasswordChangeMethodChooser(status: MfaStatusResponse): boolean {
+    return this.passwordChangeMethods(status).length > 1;
+  }
+
+  protected passwordChangeUnavailableHint(status: MfaStatusResponse): string | null {
+    return this.passwordChangeMethods(status).length === 0
+      ? this.i18n.t('mySecurity.passwordChange.hints.otpUnavailable')
+      : null;
+  }
+
+  protected selectPasswordChangeMethod(method: MfaMethod): void {
+    this.selectedPasswordChangeMethod.set(method);
+    if (method !== 'EMAIL_OTP') {
+      this.passwordChangeEmailChallenge.set(null);
+    }
+  }
+
+  protected passwordChangeMethodDescription(method: MfaMethod): string {
+    if (method === 'EMAIL_OTP') {
+      const challenge = this.passwordChangeEmailChallenge();
+      if (challenge?.destinationMasked) {
+        return this.i18n.t('mySecurity.passwordChange.messages.emailCodeSent', {
+          destination: challenge.destinationMasked
+        });
+      }
+      return this.i18n.t('mySecurity.passwordChange.messages.emailCodeRequest');
+    }
+
+    return this.i18n.t('mySecurity.passwordChange.messages.totpHint');
+  }
+
+  protected passwordChangeEmailChallengeExpiry(): string | null {
+    const challenge = this.passwordChangeEmailChallenge();
+    return challenge
+      ? this.i18n.t('mySecurity.passwordChange.messages.challengeExpiresAt', {
+          expiresAt: this.formatDateTime(challenge.expiresAt)
+        })
+      : null;
+  }
+
+  protected requestPasswordChangeEmailOtp(): void {
+    if (this.selectedPasswordChangeMethod() !== 'EMAIL_OTP') {
+      return;
+    }
+
+    this.passwordChangeOtpSending.set(true);
+    this.authService.requestPasswordChangeEmailOtp()
+      .pipe(finalize(() => this.passwordChangeOtpSending.set(false)))
+      .subscribe({
+        next: (response) => {
+          this.passwordChangeEmailChallenge.set(response);
+          this.notificationService.success(this.i18n.t('mySecurity.passwordChange.feedback.emailOtpSent'), {
+            titleKey: 'alert.title.success'
+          });
+        },
+        error: (error) => this.notifyPasswordChangeError(error)
+      });
+  }
+
+  protected submitPasswordChange(): void {
+    this.passwordChangeSubmitted.set(true);
+
+    if (this.passwordChangeForm.invalid || this.passwordChangeConfirmationMismatch()) {
+      this.passwordChangeForm.markAllAsTouched();
+      return;
+    }
+
+    const selectedMethod = this.selectedPasswordChangeMethod();
+    if (selectedMethod === 'EMAIL_OTP' && !this.passwordChangeEmailChallenge()) {
+      this.notificationService.error(this.i18n.t('mySecurity.passwordChange.errors.otpRequestRequired'), {
+        titleKey: 'alert.title.danger',
+        dismissible: true
+      });
+      return;
+    }
+
+    this.passwordChangeSaving.set(true);
+    this.authService.changePassword({
+      currentPassword: this.passwordChangeForm.controls.currentPassword.getRawValue(),
+      newPassword: this.passwordChangeForm.controls.newPassword.getRawValue(),
+      confirmNewPassword: this.passwordChangeForm.controls.confirmNewPassword.getRawValue(),
+      otpCode: this.passwordChangeForm.controls.otpCode.getRawValue().trim(),
+      challengeId: selectedMethod === 'EMAIL_OTP'
+        ? this.passwordChangeEmailChallenge()?.challengeId ?? null
+        : null
+    })
+      .pipe(finalize(() => this.passwordChangeSaving.set(false)))
+      .subscribe({
+        next: () => {
+          this.resetPasswordChangeForm();
+          this.notificationService.success(this.i18n.t('mySecurity.passwordChange.feedback.success'), {
+            titleKey: 'alert.title.success'
+          });
+        },
+        error: (error) => this.notifyPasswordChangeError(error)
+      });
+  }
+
+  protected hasPasswordChangeOtpError(): boolean {
+    const control = this.passwordChangeForm.controls.otpCode;
+    return control.invalid && (control.touched || control.dirty || this.passwordChangeSubmitted());
+  }
+
+  protected passwordChangeOtpError(): string {
+    const control = this.passwordChangeForm.controls.otpCode;
+    if (control.hasError('required')) {
+      return this.i18n.t('mySecurity.passwordChange.validation.otpRequired');
+    }
+
+    return this.i18n.t('mySecurity.passwordChange.validation.otpLength');
+  }
+
+  protected passwordChangeConfirmErrorText(): string {
+    return this.passwordChangeConfirmationMismatch()
+      ? this.i18n.t('mySecurity.passwordChange.validation.confirmMismatch')
+      : '';
+  }
+
   protected toggleEmailOtp(): void {
     const status = this.status();
     if (!status) {
@@ -131,6 +275,7 @@ export class MySecurityComponent {
       .subscribe({
         next: (updatedStatus) => {
           this.status.set(updatedStatus);
+          this.configurePasswordChangeMethod(updatedStatus);
           this.notificationService.success(this.i18n.t(
             nextEnabled ? 'mySecurity.feedback.emailOtpEnabled' : 'mySecurity.feedback.emailOtpDisabled'
           ), {
@@ -205,6 +350,7 @@ export class MySecurityComponent {
           this.clearTotpSetupVisuals();
           this.totpConfirmForm.reset({ code: '' });
           this.status.set(updatedStatus);
+          this.configurePasswordChangeMethod(updatedStatus);
           this.notificationService.success(this.i18n.t('mySecurity.feedback.totpDisabled'), {
             titleKey: 'alert.title.success'
           });
@@ -336,13 +482,61 @@ export class MySecurityComponent {
     this.authService.getMfaStatus()
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: (status) => this.status.set(status),
+        next: (status) => {
+          this.status.set(status);
+          this.configurePasswordChangeMethod(status);
+        },
         error: () => {
           this.status.set(null);
           this.clearTotpSetupVisuals();
           this.loadError.set(true);
         }
       });
+  }
+
+  private configurePasswordChangeMethod(status: MfaStatusResponse): void {
+    const methods = this.passwordChangeMethods(status);
+    const currentMethod = this.selectedPasswordChangeMethod();
+
+    if (!currentMethod || !methods.includes(currentMethod)) {
+      this.selectedPasswordChangeMethod.set(methods.includes('TOTP') ? 'TOTP' : methods[0] ?? null);
+    }
+
+    if (this.selectedPasswordChangeMethod() !== 'EMAIL_OTP') {
+      this.passwordChangeEmailChallenge.set(null);
+    }
+  }
+
+  private passwordChangeMethods(status: MfaStatusResponse | null): readonly MfaMethod[] {
+    if (!status) {
+      return [];
+    }
+
+    const methods: MfaMethod[] = [];
+    if (status.emailOtpEnabled) {
+      methods.push('EMAIL_OTP');
+    }
+    if (status.appOtpEnabled && status.totpConfirmed) {
+      methods.push('TOTP');
+    }
+    return methods;
+  }
+
+  private passwordChangeConfirmationMismatch(): boolean {
+    const confirmControl = this.passwordChangeForm.controls.confirmNewPassword;
+    return confirmControl.getRawValue().length > 0
+      && this.passwordChangeForm.controls.newPassword.getRawValue() !== confirmControl.getRawValue();
+  }
+
+  private resetPasswordChangeForm(): void {
+    this.passwordChangeForm.reset({
+      currentPassword: '',
+      newPassword: '',
+      confirmNewPassword: '',
+      otpCode: ''
+    });
+    this.passwordChangeSubmitted.set(false);
+    this.passwordChangeEmailChallenge.set(null);
   }
 
   private renderTotpQrCode(provisioningUri: string): void {
@@ -415,6 +609,28 @@ export class MySecurityComponent {
       methods.push(this.i18n.t('auth.mfa.methods.totp'));
     }
     return methods;
+  }
+
+  private notifyPasswordChangeError(error: unknown): void {
+    this.notificationService.error(resolveApiErrorMessage(this.i18n, error, {
+      fallbackKey: 'mySecurity.passwordChange.errors.generic',
+      statusKeys: {
+        400: 'mySecurity.passwordChange.errors.generic',
+        401: 'mySecurity.passwordChange.errors.generic'
+      },
+      codeKeys: {
+        MY_PASSWORD_CHANGE_CURRENT_PASSWORD_INVALID: 'mySecurity.passwordChange.errors.currentPasswordInvalid',
+        MY_PASSWORD_CHANGE_PASSWORD_POLICY_INVALID: 'mySecurity.passwordChange.errors.passwordPolicyInvalid',
+        MY_PASSWORD_CHANGE_CONFIRM_MISMATCH: 'mySecurity.passwordChange.errors.confirmMismatch',
+        MY_PASSWORD_CHANGE_EMAIL_OTP_REQUIRED: 'mySecurity.passwordChange.errors.otpRequestRequired',
+        MY_PASSWORD_CHANGE_EMAIL_OTP_UNAVAILABLE: 'mySecurity.passwordChange.errors.otpUnavailable',
+        MY_PASSWORD_CHANGE_TOTP_UNAVAILABLE: 'mySecurity.passwordChange.errors.otpUnavailable',
+        MY_PASSWORD_CHANGE_OTP_INVALID: 'mySecurity.passwordChange.errors.otpInvalid'
+      }
+    }), {
+      titleKey: 'alert.title.danger',
+      dismissible: true
+    });
   }
 
   private notifyError(error: unknown, fallbackKey: I18nKey): void {

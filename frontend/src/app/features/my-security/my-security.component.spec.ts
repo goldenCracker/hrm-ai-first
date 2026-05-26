@@ -24,10 +24,58 @@ describe('MySecurityComponent', () => {
 
     expect(fixture.nativeElement.querySelector('app-detail-content .detail-content')).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Stato attuale');
+    expect(fixture.nativeElement.textContent).toContain('Cambio password');
     expect(fixture.nativeElement.textContent).toContain('Email OTP');
     expect(fixture.nativeElement.textContent).toContain('Authenticator app (TOTP)');
     expect(fixture.nativeElement.textContent).toContain('Dispositivi attendibili');
     expect(fixture.nativeElement.textContent).toContain('Per questo account MFA e obbligatoria');
+  });
+
+  it('requests an email OTP and changes the personal password', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      getMfaStatus: vi.fn(() => of({
+        ...createStatus(),
+        emailOtpEnabled: true,
+        canDisableEmailOtp: true
+      })),
+      requestPasswordChangeEmailOtp: vi.fn(() => of({
+        method: 'EMAIL_OTP',
+        challengeId: 'challenge-1',
+        expiresAt: '2026-05-25T10:15:30Z',
+        destinationMasked: 'u***@example.com'
+      })),
+      changePassword: vi.fn(() => of({ completed: true }))
+    });
+
+    const fixture = await createFixture(authService);
+    fixture.detectChanges();
+
+    clickButtonByText(fixture.nativeElement, 'Invia codice OTP');
+    fixture.detectChanges();
+
+    expect(authService.requestPasswordChangeEmailOtp).toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Abbiamo inviato un codice OTP a u***@example.com.');
+
+    const component = fixture.componentInstance as any;
+    component.passwordChangeForm.setValue({
+      currentPassword: 'Secret1!',
+      newPassword: 'Better2@',
+      confirmNewPassword: 'Better2@',
+      otpCode: '123456'
+    });
+    component.submitPasswordChange();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(authService.changePassword).toHaveBeenCalledWith({
+      currentPassword: 'Secret1!',
+      newPassword: 'Better2@',
+      confirmNewPassword: 'Better2@',
+      otpCode: '123456',
+      challengeId: 'challenge-1'
+    });
   });
 
   it('toggles email OTP and shows success feedback', async () => {
@@ -181,6 +229,13 @@ async function createFixture(authService = createAuthServiceMock()) {
 function createAuthServiceMock(overrides: Record<string, unknown> = {}) {
   return {
     getMfaStatus: vi.fn(() => of(createStatus())),
+    requestPasswordChangeEmailOtp: vi.fn(() => of({
+      method: 'EMAIL_OTP',
+      challengeId: 'challenge-1',
+      expiresAt: '2026-05-25T10:15:30Z',
+      destinationMasked: 'u***@example.com'
+    })),
+    changePassword: vi.fn(() => of({ completed: true })),
     updateEmailOtp: vi.fn(() => of({ ...createStatus(), emailOtpEnabled: true, canDisableEmailOtp: true })),
     startTotpSetup: vi.fn(() => of({
       secret: 'SECRET123',
@@ -235,4 +290,15 @@ function clickButtonByText(container: HTMLElement, label: string): void {
   }
 
   button.click();
+}
+
+function setInputValue(container: HTMLElement, selector: string, value: string): void {
+  const input = container.querySelector(selector) as HTMLInputElement | null;
+
+  if (!input) {
+    throw new Error(`Input not found: ${selector}`);
+  }
+
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
 }

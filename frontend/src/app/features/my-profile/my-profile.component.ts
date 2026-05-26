@@ -107,6 +107,10 @@ export class MyProfileComponent {
     void this.router.navigateByUrl('/my/security');
   }
 
+  protected openChangePassword(): void {
+    void this.router.navigateByUrl('/my/security');
+  }
+
   private loadProfile(): void {
     this.loading.set(true);
     this.loadError.set(false);

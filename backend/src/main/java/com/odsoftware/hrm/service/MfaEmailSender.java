@@ -7,5 +7,7 @@ public interface MfaEmailSender {
 
 	void sendLoginEmailOtp(UserAccount userAccount, String otpCode, OffsetDateTime expiresAt);
 
+	void sendPasswordChangeEmailOtp(UserAccount userAccount, String otpCode, OffsetDateTime expiresAt);
+
 	void sendPasswordResetEmail(UserAccount userAccount, String resetUrl, OffsetDateTime expiresAt);
 }

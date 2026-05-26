@@ -172,6 +172,7 @@ class AuthControllerTests {
 	void setupMocks() {
 		when(otpCodeGenerator.generateNumericCode(anyInt())).thenReturn("123456");
 		doNothing().when(mfaEmailSender).sendLoginEmailOtp(any(UserAccount.class), any(String.class), any());
+		doNothing().when(mfaEmailSender).sendPasswordChangeEmailOtp(any(UserAccount.class), any(String.class), any());
 		doNothing().when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
 	}
 
@@ -1788,6 +1789,121 @@ class AuthControllerTests {
 	}
 
 	@Test
+	void myPasswordChangeWorksWithCurrentPasswordAndEmailOtp() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0814.success@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		String token = issueToken(userAccount);
+		UUID challengeId = requestPasswordChangeEmailOtp(token);
+
+		mockMvc.perform(putJson("/api/my/password", passwordChangeRequest(VALID_PASSWORD, "Better2@", "Better2@", "123456", challengeId))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.completed").value(true));
+
+		UserAccount updatedUser = userAccountRepository.findById(userAccount.getId()).orElseThrow();
+		assertThat(passwordEncoder.matches("Better2@", updatedUser.getPasswordHash())).isTrue();
+		assertThat(passwordEncoder.matches(VALID_PASSWORD, updatedUser.getPasswordHash())).isFalse();
+		assertThat(updatedUser.getPasswordChangedAt()).isNotNull();
+		assertThat(mfaChallengeRepository.findById(challengeId).orElseThrow().getStatus()).isEqualTo(MfaChallengeStatus.CONSUMED);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest(userAccount.getEmail(), VALID_PASSWORD))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+	}
+
+	@Test
+	void myPasswordChangeRejectsWrongCurrentPassword() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0814.current.password.invalid@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(putJson("/api/my/password", passwordChangeRequest("Wrong1!", "Better2@", "Better2@", "123456", null))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("MY_PASSWORD_CHANGE_CURRENT_PASSWORD_INVALID"));
+	}
+
+	@Test
+	void myPasswordChangeRejectsExpiredOtp() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0814.otp.expired@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		String token = issueToken(userAccount);
+		UUID challengeId = requestPasswordChangeEmailOtp(token);
+		MfaChallenge challenge = mfaChallengeRepository.findById(challengeId).orElseThrow();
+		challenge.setExpiresAt(OffsetDateTime.now().minusSeconds(1));
+		mfaChallengeRepository.saveAndFlush(challenge);
+
+		mockMvc.perform(putJson("/api/my/password", passwordChangeRequest(VALID_PASSWORD, "Better2@", "Better2@", "123456", challengeId))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("MY_PASSWORD_CHANGE_OTP_INVALID"));
+
+		assertThat(mfaChallengeRepository.findById(challengeId).orElseThrow().getStatus()).isEqualTo(MfaChallengeStatus.EXPIRED);
+	}
+
+	@Test
+	void myPasswordChangeRejectsPasswordOutsidePolicy() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0814.policy.invalid@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(putJson("/api/my/password", passwordChangeRequest(VALID_PASSWORD, "short", "short", "123456", null))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("MY_PASSWORD_CHANGE_PASSWORD_POLICY_INVALID"));
+	}
+
+	@Test
+	void myPasswordChangeRejectsConfirmationMismatch() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0814.confirm.mismatch@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				EMAIL_OTP_AUTHENTICATION_METHOD_ID,
+				true);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(putJson("/api/my/password", passwordChangeRequest(VALID_PASSWORD, "Better2@", "Better3@", "123456", null))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("MY_PASSWORD_CHANGE_CONFIRM_MISMATCH"));
+	}
+
+	@Test
+	void myPasswordChangeRequiresAuthentication() throws Exception {
+		mockMvc.perform(putJson("/api/my/password", passwordChangeRequest(VALID_PASSWORD, "Better2@", "Better2@", "123456", null)))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void openApiRemainsPublicAndIncludesAuthEndpoints() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
@@ -1800,6 +1916,8 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.paths['/api/auth/mfa/totp/verify']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/me']").exists())
 				.andExpect(jsonPath("$.paths['/api/auth/logout']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/password']").exists())
+				.andExpect(jsonPath("$.paths['/api/my/password/email-otp']").exists())
 				.andExpect(jsonPath("$.paths['/api/my/mfa']").exists())
 				.andExpect(jsonPath("$.paths['/api/my/mfa/email-otp']").exists())
 				.andExpect(jsonPath("$.paths['/api/my/mfa/totp/setup']").exists())
@@ -1885,6 +2003,18 @@ class AuthControllerTests {
 				.asText());
 	}
 
+	private UUID requestPasswordChangeEmailOtp(String token) throws Exception {
+		MvcResult result = mockMvc.perform(post("/api/my/password/email-otp")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.method").value("EMAIL_OTP"))
+				.andExpect(jsonPath("$.challengeId").isString())
+				.andReturn();
+		return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
+				.path("challengeId")
+				.asText());
+	}
+
 	private Map<String, String> loginRequest(String email, String password) {
 		Map<String, String> request = new LinkedHashMap<>();
 		request.put("email", email);
@@ -1908,6 +2038,21 @@ class AuthControllerTests {
 		Map<String, String> request = new LinkedHashMap<>();
 		request.put("token", token);
 		request.put("newPassword", newPassword);
+		return request;
+	}
+
+	private Map<String, Object> passwordChangeRequest(
+			String currentPassword,
+			String newPassword,
+			String confirmNewPassword,
+			String otpCode,
+			UUID challengeId) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("currentPassword", currentPassword);
+		request.put("newPassword", newPassword);
+		request.put("confirmNewPassword", confirmNewPassword);
+		request.put("otpCode", otpCode);
+		request.put("challengeId", challengeId);
 		return request;
 	}
 

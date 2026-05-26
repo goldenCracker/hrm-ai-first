@@ -21,7 +21,17 @@ public class MfaEmailOtpTemplateService {
 
 	public MfaEmailOtpMessage build(MfaEmailOtpLanguage language, String otpCode, OffsetDateTime expiresAt) {
 		MfaEmailOtpLanguage resolvedLanguage = language == null ? MfaEmailOtpLanguage.EN : language;
-		LocalizedText text = localizedText(resolvedLanguage);
+		LocalizedText text = localizedLoginText(resolvedLanguage);
+		return buildMessage(resolvedLanguage, text, otpCode, expiresAt);
+	}
+
+	public MfaEmailOtpMessage buildPasswordChange(MfaEmailOtpLanguage language, String otpCode, OffsetDateTime expiresAt) {
+		MfaEmailOtpLanguage resolvedLanguage = language == null ? MfaEmailOtpLanguage.EN : language;
+		LocalizedText text = localizedPasswordChangeText(resolvedLanguage);
+		return buildMessage(resolvedLanguage, text, otpCode, expiresAt);
+	}
+
+	private MfaEmailOtpMessage buildMessage(MfaEmailOtpLanguage resolvedLanguage, LocalizedText text, String otpCode, OffsetDateTime expiresAt) {
 		int minutes = validForMinutes();
 		String formattedExpiry = expiresAt.withOffsetSameInstant(ZoneOffset.UTC).format(EXPIRY_FORMATTER);
 		String preheader = text.preheader()
@@ -171,7 +181,7 @@ public class MfaEmailOtpTemplateService {
 		return Math.max(1, (int) Math.ceil(mfaEmailOtpProperties.ttlSeconds() / 60.0));
 	}
 
-	private LocalizedText localizedText(MfaEmailOtpLanguage language) {
+	private LocalizedText localizedLoginText(MfaEmailOtpLanguage language) {
 		return switch (language) {
 			case IT -> new LocalizedText(
 					"Il tuo codice di accesso HRFlow",
@@ -199,6 +209,38 @@ public class MfaEmailOtpTemplateService {
 					"OTP code",
 					"This code expires at {expiresAt} and is valid for {minutes} minutes.",
 					"If you did not request this sign-in, ignore this email and contact your system administrator. Never share this code with anyone.",
+					"This is an automated email. Please do not reply.");
+		};
+	}
+
+	private LocalizedText localizedPasswordChangeText(MfaEmailOtpLanguage language) {
+		return switch (language) {
+			case IT -> new LocalizedText(
+					"Il tuo codice di cambio password HRFlow",
+					"Il tuo codice HRFlow per cambiare password e {otpCode}. Valido per {minutes} minuti.",
+					"Codice di cambio password",
+					"Abbiamo ricevuto una richiesta di cambio password per il tuo account HRFlow. Usa il codice seguente per confermare l operazione.",
+					"Codice OTP",
+					"Questo codice scade il {expiresAt} ed e valido per {minutes} minuti.",
+					"Se non sei stato tu a richiedere il cambio password, ignora questa email e contatta subito il tuo amministratore di sistema. Non condividere mai questo codice con nessuno.",
+					"Questa e un email automatica. Non rispondere a questo messaggio.");
+			case FR -> new LocalizedText(
+					"Votre code de changement de mot de passe HRFlow",
+					"Votre code HRFlow pour changer le mot de passe est {otpCode}. Valable pendant {minutes} minutes.",
+					"Code de changement de mot de passe",
+					"Nous avons recu une demande de changement de mot de passe pour votre compte HRFlow. Utilisez le code ci-dessous pour confirmer l operation.",
+					"Code OTP",
+					"Ce code expire le {expiresAt} et reste valable pendant {minutes} minutes.",
+					"Si vous n etes pas a l origine de cette demande, ignorez cet e mail et contactez immediatement votre administrateur systeme. Ne partagez jamais ce code avec qui que ce soit.",
+					"Ceci est un e mail automatique. Ne repondez pas a ce message.");
+			case EN -> new LocalizedText(
+					"Your HRFlow password change code",
+					"Your HRFlow password change code is {otpCode}. Valid for {minutes} minutes.",
+					"Password change code",
+					"We received a password change request for your HRFlow account. Use the code below to confirm the operation.",
+					"OTP code",
+					"This code expires at {expiresAt} and is valid for {minutes} minutes.",
+					"If you did not request this password change, ignore this email and contact your system administrator immediately. Never share this code with anyone.",
 					"This is an automated email. Please do not reply.");
 		};
 	}

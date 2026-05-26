@@ -41,6 +41,25 @@ export interface PasswordResetConfirmResponse {
   completed: boolean;
 }
 
+export interface PasswordChangeEmailOtpResponse {
+  method: 'EMAIL_OTP';
+  challengeId: string;
+  expiresAt: string;
+  destinationMasked: string | null;
+}
+
+export interface PasswordChangePayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmNewPassword: string;
+  otpCode: string;
+  challengeId?: string | null;
+}
+
+export interface PasswordChangeResponse {
+  completed: boolean;
+}
+
 export type AuthenticationStatus = 'AUTHENTICATED' | 'MFA_REQUIRED';
 
 export type MfaMethod = 'EMAIL_OTP' | 'TOTP';

@@ -150,8 +150,31 @@ public class MfaFoundationService {
 			OffsetDateTime expiresAt,
 			String createdIp,
 			String createdUserAgent) {
+		return createChallenge(
+				userId,
+				challengeType,
+				MfaChallengePurpose.LOGIN,
+				otpCodeVerifier,
+				maxAttempts,
+				expiresAt,
+				createdIp,
+				createdUserAgent);
+	}
+
+	public MfaChallenge createChallenge(
+			UUID userId,
+			MfaChallengeType challengeType,
+			MfaChallengePurpose purpose,
+			String otpCodeVerifier,
+			int maxAttempts,
+			OffsetDateTime expiresAt,
+			String createdIp,
+			String createdUserAgent) {
 		if (challengeType == null) {
 			throw new InvalidRequestException("MFA challenge type is required");
+		}
+		if (purpose == null) {
+			throw new InvalidRequestException("MFA challenge purpose is required");
 		}
 		if (maxAttempts < 1) {
 			throw new InvalidRequestException("MFA challenge maxAttempts must be positive");
@@ -165,7 +188,7 @@ public class MfaFoundationService {
 		challenge.setTenant(userAccount.getTenant());
 		challenge.setUserAccount(userAccount);
 		challenge.setChallengeType(challengeType);
-		challenge.setPurpose(MfaChallengePurpose.LOGIN);
+		challenge.setPurpose(purpose);
 		challenge.setStatus(MfaChallengeStatus.PENDING);
 		challenge.setOtpCodeVerifier(trimToNull(otpCodeVerifier));
 		challenge.setAttemptCount(0);
@@ -229,6 +252,31 @@ public class MfaFoundationService {
 
 	@Transactional(noRollbackFor = InvalidRequestException.class)
 	public MfaChallenge verifyAndConsumeEmailChallenge(UUID challengeId, String otpCode, OffsetDateTime verifiedAt) {
+		return verifyAndConsumeEmailChallenge(
+				challengeId,
+				null,
+				otpCode,
+				verifiedAt,
+				MfaChallengePurpose.LOGIN);
+	}
+
+	@Transactional(noRollbackFor = InvalidRequestException.class)
+	public MfaChallenge verifyAndConsumeTotpChallenge(UUID challengeId, String otpCode, OffsetDateTime verifiedAt) {
+		return verifyAndConsumeTotpChallenge(
+				challengeId,
+				null,
+				otpCode,
+				verifiedAt,
+				MfaChallengePurpose.LOGIN);
+	}
+
+	@Transactional(noRollbackFor = InvalidRequestException.class)
+	public MfaChallenge verifyAndConsumeEmailChallenge(
+			UUID challengeId,
+			UUID expectedUserId,
+			String otpCode,
+			OffsetDateTime verifiedAt,
+			MfaChallengePurpose expectedPurpose) {
 		if (otpCode == null || otpCode.isBlank()) {
 			throw new InvalidRequestException("Invalid MFA challenge or code");
 		}
@@ -237,11 +285,12 @@ public class MfaFoundationService {
 		OffsetDateTime effectiveVerifiedAt = verifiedAt == null ? OffsetDateTime.now() : verifiedAt;
 		ensurePendingAndNotExpired(challenge, effectiveVerifiedAt);
 		if (challenge.getChallengeType() != MfaChallengeType.EMAIL_OTP
-				|| challenge.getPurpose() != MfaChallengePurpose.LOGIN
+				|| challenge.getPurpose() != expectedPurpose
 				|| challenge.getOtpCodeVerifier() == null
 				|| challenge.getOtpCodeVerifier().isBlank()) {
 			throw new InvalidRequestException("Invalid MFA challenge or code");
 		}
+		ensureChallengeUser(challenge, expectedUserId);
 
 		if (!passwordEncoder.matches(otpCode, challenge.getOtpCodeVerifier())) {
 			challenge.setAttemptCount(challenge.getAttemptCount() + 1);
@@ -259,7 +308,12 @@ public class MfaFoundationService {
 	}
 
 	@Transactional(noRollbackFor = InvalidRequestException.class)
-	public MfaChallenge verifyAndConsumeTotpChallenge(UUID challengeId, String otpCode, OffsetDateTime verifiedAt) {
+	public MfaChallenge verifyAndConsumeTotpChallenge(
+			UUID challengeId,
+			UUID expectedUserId,
+			String otpCode,
+			OffsetDateTime verifiedAt,
+			MfaChallengePurpose expectedPurpose) {
 		if (otpCode == null || otpCode.isBlank()) {
 			throw new InvalidRequestException("Invalid MFA challenge or code");
 		}
@@ -268,9 +322,10 @@ public class MfaFoundationService {
 		OffsetDateTime effectiveVerifiedAt = verifiedAt == null ? OffsetDateTime.now() : verifiedAt;
 		ensurePendingAndNotExpired(challenge, effectiveVerifiedAt);
 		if (challenge.getChallengeType() != MfaChallengeType.TOTP
-				|| challenge.getPurpose() != MfaChallengePurpose.LOGIN) {
+				|| challenge.getPurpose() != expectedPurpose) {
 			throw new InvalidRequestException("Invalid MFA challenge or code");
 		}
+		ensureChallengeUser(challenge, expectedUserId);
 
 		UserAccount userAccount = challenge.getUserAccount();
 		if (!hasProtectedTotpSecret(userAccount)
@@ -362,9 +417,16 @@ public class MfaFoundationService {
 	}
 
 	public int invalidateOpenChallenges(UUID userId, OffsetDateTime invalidatedAt) {
+		return invalidateOpenChallenges(userId, invalidatedAt, null);
+	}
+
+	public int invalidateOpenChallenges(UUID userId, OffsetDateTime invalidatedAt, MfaChallengePurpose purpose) {
 		OffsetDateTime effectiveInvalidatedAt = invalidatedAt == null ? OffsetDateTime.now() : invalidatedAt;
 		List<MfaChallenge> openChallenges = mfaChallengeRepository.findByUserAccount_IdAndStatusIn(userId, OPEN_CHALLENGE_STATUSES);
 		for (MfaChallenge challenge : openChallenges) {
+			if (purpose != null && challenge.getPurpose() != purpose) {
+				continue;
+			}
 			expireIfNecessary(challenge, effectiveInvalidatedAt);
 			if (OPEN_CHALLENGE_STATUSES.contains(challenge.getStatus())) {
 				challenge.setStatus(MfaChallengeStatus.CANCELLED);
@@ -429,6 +491,15 @@ public class MfaFoundationService {
 		if (challenge.getAttemptCount() >= challenge.getMaxAttempts()) {
 			challenge.setStatus(MfaChallengeStatus.CANCELLED);
 			challenge.setInvalidatedAt(attemptedAt);
+		}
+	}
+
+	private void ensureChallengeUser(MfaChallenge challenge, UUID expectedUserId) {
+		if (expectedUserId == null) {
+			return;
+		}
+		if (challenge.getUserAccount() == null || !expectedUserId.equals(challenge.getUserAccount().getId())) {
+			throw new InvalidRequestException("Invalid MFA challenge or code");
 		}
 	}
 

@@ -61,7 +61,8 @@
 .my-security-card-heading,
 .my-security-manual-setup,
 .my-security-empty,
-.my-security-confirm-form {
+.my-security-confirm-form,
+.my-security-password-form {
   display: grid;
   gap: 0.75rem;
 }
@@ -157,6 +158,22 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.my-security-password-grid {
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.my-security-password-otp {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.my-security-password-note {
+  color: var(--color-text-muted, #64748b);
+  margin: 0;
 }
 
 .my-security-banner,
@@ -305,7 +322,8 @@
 @media (max-width: 960px) {
   .my-security-grid,
   .my-security-facts,
-  .my-security-manual-grid {
+  .my-security-manual-grid,
+  .my-security-password-grid {
     grid-template-columns: 1fr;
   }
 

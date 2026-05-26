@@ -86,6 +86,7 @@ public class SecurityConfig {
 								"/api/auth/logout",
 								"/api/auth/mfa/totp/setup",
 								"/api/auth/mfa/totp/confirm",
+								"/api/my/password/**",
 								"/api/my/mfa/**",
 								"/actuator/**")
 						.authenticated()

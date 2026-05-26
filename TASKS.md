@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.72
+Versione: 3.73
 Ultimo aggiornamento: 2026-05-25
 Stato: In avanzamento
 
@@ -8769,7 +8769,7 @@ Implementazione:
 Limiti noti:
 
 - lo stato account (`active` / `locked` / `emailVerified`) non viene mostrato in `/my/profile` perche il payload corrente di `/api/auth/me` non espone questi campi;
-- il cambio password autenticato resta demandato a `TASK-081.4`.
+- logout, verifica regressioni navigazione e QA finale restano demandati a `TASK-081.5`.
 
 Validazione:
 
@@ -8778,13 +8778,25 @@ Validazione:
 
 ### TASK-081.4 - Cambio password con password attuale e OTP
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend / Security
 
 Obiettivo:
 
 Introdurre il cambio password personale con richiesta della password attuale e verifica OTP, coerente con il perimetro security gia presente nel progetto.
+
+Implementazione:
+
+- backend self-service esteso con `POST /api/my/password/email-otp` e `PUT /api/my/password`, DTO dedicati, riuso del meccanismo challenge-based MFA esistente con nuovo `purpose = PASSWORD_CHANGE`, verifica password attuale, conferma nuova password, policy password, OTP email/TOTP e revoca trusted devices dopo cambio riuscito;
+- frontend `/my/security` esteso con form di cambio password integrato nella pagina esistente, riuso di `app-password-field`, supporto OTP email e TOTP secondo i metodi MFA disponibili per l utente, feedback di loading/success/error, reset form dopo successo e i18n `it/fr/en`;
+- migration Flyway `V63` aggiunta per estendere il vincolo SQL di `auth_mfa_challenges.purpose` a `PASSWORD_CHANGE`.
+
+Validazione:
+
+- `cd backend && .\mvnw.cmd test`
+- `cd frontend && npm.cmd run build`
+- `cd frontend && npm.cmd test`
 
 ### TASK-081.5 - Logout, regressioni navigazione e QA
 
@@ -8958,7 +8970,8 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
-| 3.71 | 2026-05-25 | Inserito e completato `TASK-082 - Production readiness analysis and initial Docker Compose go-live checklist` come task documentale: analizzata la readiness produzione cross-stack (applicazione, backend, frontend, database, deploy, sicurezza e QA), creato `docs/deploy/PRODUCTION-READINESS-CHECKLIST.md`, evidenziati i gap bloccanti su Dockerfile/compose completo, HTTPS, segreti, backup/rollback e validazione pre-produzione, senza modifiche runtime. |
+| 3.73 | 2026-05-25 | Completato `TASK-081.4 - Cambio password con password attuale e OTP`: aggiunti endpoint self-service autenticati per richiesta OTP email e cambio password con verifica password attuale + OTP, riuso del meccanismo MFA challenge-based esistente anche per TOTP, integrazione UI in `/my/security`, i18n `it/fr/en`, migration Flyway `V63`, test backend completi e build/test frontend reali verdi. |
+| 3.72 | 2026-05-25 | Inserito e completato `TASK-082 - Production readiness analysis and initial Docker Compose go-live checklist` come task documentale: analizzata la readiness produzione cross-stack (applicazione, backend, frontend, database, deploy, sicurezza e QA), creato `docs/deploy/PRODUCTION-READINESS-CHECKLIST.md`, evidenziati i gap bloccanti su Dockerfile/compose completo, HTTPS, segreti, backup/rollback e validazione pre-produzione, senza modifiche runtime. |
 | 3.71 | 2026-05-25 | Completato `TASK-081.3 - Dati generici, sicurezza account e preferenze lingua`: estesa `/my/profile` con dati utente gia disponibili da sessione/auth me, card sicurezza con accesso coerente a `/my/security`, selettore lingua basato su `I18nService`/`localStorage`, sidebar amministrativa confermata senza duplicazioni personali e validazione frontend reale (`npm.cmd test -- --watch=false`, `npm.cmd run build`). |
 | 3.70 | 2026-05-25 | Completato `TASK-081` come task contenitore documentale e chiuso `TASK-081.1` con analisi UX/navigazione reale su header, sidebar e routing: identificata la duplicazione di `Sicurezza account` tra menu alto e side menu, rimossa la voce duplicata dalla sidebar, documentati i gap correnti su profilo/lingua/cambio password e preparati i follow-up `TASK-081.2`..`TASK-081.5`; build frontend eseguita e test sidebar dedicati aggiornati. |
 | 3.69 | 2026-05-25 | Inserito il nuovo `TASK-081 - Consolidamento profilo personale utente` con subtasks `TASK-081.1`..`TASK-081.5` per concentrare il profilo personale nel menu alto a destra e rimuovere le duplicazioni con il side menu amministrativo; rinumerati i task top-level successivi da `TASK-081`..`TASK-090` a `TASK-082`..`TASK-091` in coerenza con `ROADMAP.md`, senza modifiche applicative. |

@@ -48,7 +48,7 @@ describe('MyProfileComponent', () => {
     const languageLookup = fixture.debugElement.query(By.directive(LookupSelectComponent));
     expect(languageLookup).not.toBeNull();
     expect((languageLookup.componentInstance as any).currentValue).toBe('it');
-    expect(findButtonByText(fixture.nativeElement, 'Cambia password')?.disabled).toBe(true);
+    expect(findButtonByText(fixture.nativeElement, 'Cambia password')?.disabled).toBe(false);
     expect(fixture.nativeElement.textContent).not.toContain('Le funzioni personali restano concentrate');
     expect(fixture.nativeElement.textContent).not.toContain('Mostra solo i dati gia esposti');
     expect(fixture.nativeElement.textContent).not.toContain('Accedi al pannello dedicato');
@@ -56,6 +56,8 @@ describe('MyProfileComponent', () => {
 
     clickButtonByText(fixture.nativeElement, 'Apri sicurezza account');
     expect(navigateByUrl).toHaveBeenCalledWith('/my/security');
+    clickButtonByText(fixture.nativeElement, 'Cambia password');
+    expect(navigateByUrl).toHaveBeenCalledTimes(2);
   });
 
   it('shows fallback values when optional data is missing', async () => {

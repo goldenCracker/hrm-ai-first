@@ -9,6 +9,9 @@ import {
   MfaChallenge,
   MfaMethod,
   PasswordResetConfirmResponse,
+  PasswordChangeEmailOtpResponse,
+  PasswordChangePayload,
+  PasswordChangeResponse,
   PasswordResetRequestResponse,
   PasswordResetTokenValidationResponse,
   MfaStatusResponse,
@@ -104,6 +107,14 @@ export class AuthService {
 
   confirmPasswordReset(token: string, newPassword: string): Observable<PasswordResetConfirmResponse> {
     return this.http.post<PasswordResetConfirmResponse>('/api/auth/password-reset/confirm', { token, newPassword });
+  }
+
+  requestPasswordChangeEmailOtp(): Observable<PasswordChangeEmailOtpResponse> {
+    return this.http.post<PasswordChangeEmailOtpResponse>('/api/my/password/email-otp', {});
+  }
+
+  changePassword(payload: PasswordChangePayload): Observable<PasswordChangeResponse> {
+    return this.http.put<PasswordChangeResponse>('/api/my/password', payload);
   }
 
   logoutRequest(): Observable<void> {

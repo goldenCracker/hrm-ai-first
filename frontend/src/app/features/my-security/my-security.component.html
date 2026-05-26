@@ -64,6 +64,121 @@
             </p>
           </section>
 
+          <section class="kt-card my-security-card my-security-card--wide" aria-labelledby="my-security-password">
+            <div class="my-security-card-header">
+              <div class="my-security-card-heading">
+                <h2 id="my-security-password" class="my-security-card-title">{{ i18n.t('mySecurity.sections.passwordChange') }}</h2>
+                <p class="my-security-card-copy">{{ i18n.t('mySecurity.passwordChange.copy') }}</p>
+              </div>
+              @if (selectedPasswordChangeMethod(); as selectedMethod) {
+                <span class="my-security-badge my-security-badge--info">{{ i18n.t(passwordChangeMethodLabelKey(selectedMethod)) }}</span>
+              }
+            </div>
+
+            @if (showPasswordChangeMethodChooser(currentStatus)) {
+              <div class="my-security-actions">
+                <app-button
+                  size="sm"
+                  [variant]="selectedPasswordChangeMethod() === 'TOTP' ? 'primary' : 'outline'"
+                  [label]="i18n.t('auth.mfa.methods.totp')"
+                  (pressed)="selectPasswordChangeMethod('TOTP')" />
+                <app-button
+                  size="sm"
+                  [variant]="selectedPasswordChangeMethod() === 'EMAIL_OTP' ? 'primary' : 'outline'"
+                  [label]="i18n.t('auth.mfa.methods.emailOtp')"
+                  (pressed)="selectPasswordChangeMethod('EMAIL_OTP')" />
+              </div>
+            }
+
+            @if (passwordChangeUnavailableHint(currentStatus); as passwordHint) {
+              <p class="my-security-banner my-security-banner--hint">{{ passwordHint }}</p>
+            } @else {
+              @if (selectedPasswordChangeMethod(); as selectedMethod) {
+                <p class="my-security-banner my-security-banner--policy">
+                  {{ passwordChangeMethodDescription(selectedMethod) }}
+                </p>
+              }
+
+              @if (selectedPasswordChangeMethod() === 'EMAIL_OTP') {
+                <div class="my-security-actions">
+                  <app-button
+                    variant="secondary"
+                    size="sm"
+                    icon="ki-filled ki-sms"
+                    [label]="i18n.t(passwordChangeEmailChallenge() ? 'mySecurity.passwordChange.actions.resendEmailOtp' : 'mySecurity.passwordChange.actions.sendEmailOtp')"
+                    [loadingLabel]="i18n.t('mySecurity.passwordChange.actions.sendingEmailOtp')"
+                    [loading]="passwordChangeOtpSending()"
+                    (pressed)="requestPasswordChangeEmailOtp()" />
+                </div>
+
+                @if (passwordChangeEmailChallengeExpiry(); as expiryMessage) {
+                  <p class="my-security-banner my-security-banner--empty">{{ expiryMessage }}</p>
+                }
+              }
+
+              <form class="my-security-password-form" [formGroup]="passwordChangeForm" (ngSubmit)="submitPasswordChange()">
+                <div class="my-security-password-grid">
+                  <app-password-field
+                    [control]="passwordChangeForm.controls.currentPassword"
+                    [submitted]="passwordChangeSubmitted()"
+                    id="mySecurityCurrentPassword"
+                    autocomplete="current-password"
+                    [label]="i18n.t('mySecurity.passwordChange.fields.currentPassword')"
+                    [placeholder]="i18n.t('mySecurity.passwordChange.placeholders.currentPassword')" />
+
+                  <app-password-field
+                    [control]="passwordChangeForm.controls.newPassword"
+                    [submitted]="passwordChangeSubmitted()"
+                    id="mySecurityNewPassword"
+                    autocomplete="new-password"
+                    [label]="i18n.t('mySecurity.passwordChange.fields.newPassword')"
+                    [placeholder]="i18n.t('mySecurity.passwordChange.placeholders.newPassword')" />
+
+                  <app-password-field
+                    [control]="passwordChangeForm.controls.confirmNewPassword"
+                    [submitted]="passwordChangeSubmitted()"
+                    [errorText]="passwordChangeConfirmErrorText()"
+                    id="mySecurityConfirmNewPassword"
+                    autocomplete="new-password"
+                    [label]="i18n.t('mySecurity.passwordChange.fields.confirmNewPassword')"
+                    [placeholder]="i18n.t('mySecurity.passwordChange.placeholders.confirmNewPassword')" />
+
+                  <div class="my-security-password-otp">
+                    <label class="my-security-confirm-label" for="mySecurityPasswordOtpCode">
+                      {{ i18n.t('mySecurity.passwordChange.fields.otpCode') }}
+                    </label>
+                    <input
+                      id="mySecurityPasswordOtpCode"
+                      class="my-security-confirm-input"
+                      formControlName="otpCode"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="one-time-code"
+                      maxlength="6"
+                      [placeholder]="i18n.t('mySecurity.passwordChange.placeholders.otpCode')" />
+
+                    @if (hasPasswordChangeOtpError()) {
+                      <p class="my-security-form-error">{{ passwordChangeOtpError() }}</p>
+                    }
+                  </div>
+                </div>
+
+                <p class="my-security-password-note">{{ i18n.t('mySecurity.passwordChange.policyNote') }}</p>
+
+                <div class="my-security-actions">
+                  <app-button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    icon="ki-filled ki-key"
+                    [label]="i18n.t('mySecurity.passwordChange.actions.submit')"
+                    [loadingLabel]="i18n.t('mySecurity.passwordChange.actions.submitting')"
+                    [loading]="passwordChangeSaving()" />
+                </div>
+              </form>
+            }
+          </section>
+
           <section class="kt-card my-security-card" aria-labelledby="my-security-email-otp">
             <div class="my-security-card-header">
               <div class="my-security-card-heading">
@@ -109,174 +224,174 @@
             }
           </section>
 
-        <section class="kt-card my-security-card" aria-labelledby="my-security-totp">
-          <div class="my-security-card-header">
-            <div class="my-security-card-heading">
-              <h2 id="my-security-totp" class="my-security-card-title">{{ i18n.t('mySecurity.sections.totp') }}</h2>
-              <p class="my-security-card-copy">{{ i18n.t('mySecurity.totp.copy') }}</p>
+          <section class="kt-card my-security-card" aria-labelledby="my-security-totp">
+            <div class="my-security-card-header">
+              <div class="my-security-card-heading">
+                <h2 id="my-security-totp" class="my-security-card-title">{{ i18n.t('mySecurity.sections.totp') }}</h2>
+                <p class="my-security-card-copy">{{ i18n.t('mySecurity.totp.copy') }}</p>
+              </div>
+              <span [class]="totpBadgeClass(currentStatus)">{{ i18n.t(totpBadgeKey(currentStatus)) }}</span>
             </div>
-            <span [class]="totpBadgeClass(currentStatus)">{{ i18n.t(totpBadgeKey(currentStatus)) }}</span>
-          </div>
 
-          <dl class="my-security-facts">
-            <div class="my-security-fact">
-              <dt>{{ i18n.t('mySecurity.fields.status') }}</dt>
-              <dd>{{ i18n.t(currentStatus.appOtpEnabled ? 'mySecurity.values.enabled' : 'mySecurity.values.disabled') }}</dd>
-            </div>
-            <div class="my-security-fact">
-              <dt>{{ i18n.t('mySecurity.fields.setupState') }}</dt>
-              <dd>{{ i18n.t(totpSetupStateKey(currentStatus)) }}</dd>
-            </div>
-            <div class="my-security-fact my-security-fact--wide">
-              <dt>{{ i18n.t('mySecurity.fields.lastTotpConfirmation') }}</dt>
-              <dd>{{ formatDateTime(currentStatus.totpConfirmedAt) }}</dd>
-            </div>
-          </dl>
+            <dl class="my-security-facts">
+              <div class="my-security-fact">
+                <dt>{{ i18n.t('mySecurity.fields.status') }}</dt>
+                <dd>{{ i18n.t(currentStatus.appOtpEnabled ? 'mySecurity.values.enabled' : 'mySecurity.values.disabled') }}</dd>
+              </div>
+              <div class="my-security-fact">
+                <dt>{{ i18n.t('mySecurity.fields.setupState') }}</dt>
+                <dd>{{ i18n.t(totpSetupStateKey(currentStatus)) }}</dd>
+              </div>
+              <div class="my-security-fact my-security-fact--wide">
+                <dt>{{ i18n.t('mySecurity.fields.lastTotpConfirmation') }}</dt>
+                <dd>{{ formatDateTime(currentStatus.totpConfirmedAt) }}</dd>
+              </div>
+            </dl>
 
-          <div class="my-security-actions">
-            <app-button
-              variant="primary"
-              size="sm"
-              icon="ki-filled ki-shield-tick"
-              [label]="i18n.t(currentStatus.totpConfigured ? 'mySecurity.actions.restartTotpSetup' : 'mySecurity.actions.startTotpSetup')"
-              [loadingLabel]="i18n.t('mySecurity.actions.startingTotpSetup')"
-              [loading]="totpSetupLoading()"
-              [disabled]="!currentStatus.canSetupTotp"
-              (pressed)="startTotpSetup()" />
+            <div class="my-security-actions">
+              <app-button
+                variant="primary"
+                size="sm"
+                icon="ki-filled ki-shield-tick"
+                [label]="i18n.t(currentStatus.totpConfigured ? 'mySecurity.actions.restartTotpSetup' : 'mySecurity.actions.startTotpSetup')"
+                [loadingLabel]="i18n.t('mySecurity.actions.startingTotpSetup')"
+                [loading]="totpSetupLoading()"
+                [disabled]="!currentStatus.canSetupTotp"
+                (pressed)="startTotpSetup()" />
 
-            @if (currentStatus.appOtpEnabled) {
+              @if (currentStatus.appOtpEnabled) {
+                <app-button
+                  variant="outline"
+                  size="sm"
+                  icon="ki-filled ki-cross-circle"
+                  [label]="i18n.t('mySecurity.actions.disableTotp')"
+                  [loadingLabel]="i18n.t('mySecurity.actions.disablingTotp')"
+                  [loading]="totpDisabling()"
+                  [disabled]="!currentStatus.canDisableTotp"
+                  (pressed)="disableTotp()" />
+              }
+            </div>
+
+            @if (totpSetupHint(currentStatus); as hint) {
+              <p class="my-security-banner my-security-banner--hint">{{ hint }}</p>
+            }
+
+            @if (totpDisableHint(currentStatus); as hint) {
+              <p class="my-security-banner my-security-banner--hint">{{ hint }}</p>
+            }
+
+            @if (pendingTotpSetup(); as setup) {
+              <div class="my-security-manual-setup">
+                <p class="my-security-totp-instruction">{{ i18n.t('mySecurity.totp.setupInstructionsScan') }}</p>
+
+                <div class="my-security-totp-qr-panel" role="group" [attr.aria-label]="i18n.t('mySecurity.totp.manualSetupTitle')">
+                  @if (totpQrCodeLoading()) {
+                    <p class="my-security-totp-qr-state">{{ i18n.t('mySecurity.totp.qrLoading') }}</p>
+                  } @else if (totpQrCodeError()) {
+                    <p class="my-security-banner my-security-banner--hint">{{ i18n.t('mySecurity.totp.qrError') }}</p>
+                  } @else if (totpQrCodeDataUrl(); as qrCodeDataUrl) {
+                    <img
+                      [src]="qrCodeDataUrl"
+                      class="my-security-totp-qr-image"
+                      [alt]="i18n.t('mySecurity.totp.qrCodeAlt')" />
+                  }
+                </div>
+
+                <p class="my-security-totp-instruction">{{ i18n.t('mySecurity.totp.setupInstructionsConfirm') }}</p>
+
+                <form class="my-security-confirm-form" [formGroup]="totpConfirmForm" (ngSubmit)="confirmTotp()">
+                  <label class="my-security-confirm-label" for="mySecurityTotpCode">
+                    {{ i18n.t('mySecurity.totp.confirmCode') }}
+                  </label>
+                  <input
+                    id="mySecurityTotpCode"
+                    class="my-security-confirm-input"
+                    formControlName="code"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    maxlength="6" />
+
+                  @if (hasTotpCodeError()) {
+                    <p class="my-security-form-error">{{ totpCodeError() }}</p>
+                  }
+
+                  <div class="my-security-actions">
+                    <app-button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      icon="ki-filled ki-check-circle"
+                      [label]="i18n.t('mySecurity.actions.confirmTotp')"
+                      [loadingLabel]="i18n.t('mySecurity.actions.confirmingTotp')"
+                      [loading]="totpConfirming()" />
+                  </div>
+                </form>
+
+                <div class="my-security-manual-fallback">
+                  <p class="my-security-manual-fallback-title">{{ i18n.t('mySecurity.totp.manualFallbackTitle') }}</p>
+                  <button
+                    class="my-security-manual-toggle"
+                    type="button"
+                    [attr.aria-expanded]="showManualTotpKey()"
+                    (click)="toggleManualTotpKey()">
+                    {{ i18n.t(showManualTotpKey() ? 'mySecurity.actions.hideManualKey' : 'mySecurity.actions.showManualKey') }}
+                  </button>
+
+                  @if (showManualTotpKey()) {
+                    <dl class="my-security-manual-grid">
+                      <div class="my-security-fact my-security-fact--wide">
+                        <dt>{{ i18n.t('mySecurity.totp.manualKey') }}</dt>
+                        <dd class="my-security-code-value">{{ setup.secret }}</dd>
+                      </div>
+                    </dl>
+                  }
+                </div>
+              </div>
+            } @else {
+              <div class="my-security-empty">
+                <strong>{{ i18n.t('mySecurity.totp.noPendingSetupTitle') }}</strong>
+                <p>{{ i18n.t('mySecurity.totp.noPendingSetupCopy') }}</p>
+              </div>
+            }
+          </section>
+
+          <section class="kt-card my-security-card my-security-card--wide" aria-labelledby="my-security-trusted-devices">
+            <div class="my-security-card-header">
+              <div class="my-security-card-heading">
+                <h2 id="my-security-trusted-devices" class="my-security-card-title">{{ i18n.t('mySecurity.sections.trustedDevices') }}</h2>
+                <p class="my-security-card-copy">{{ i18n.t('mySecurity.trustedDevices.copy') }}</p>
+              </div>
+              <span class="my-security-badge my-security-badge--info">{{ trustedDevicesCountLabel(currentStatus) }}</span>
+            </div>
+
+            <dl class="my-security-facts my-security-facts--single">
+              <div class="my-security-fact my-security-fact--wide">
+                <dt>{{ i18n.t('mySecurity.fields.trustedDevices') }}</dt>
+                <dd>{{ currentStatus.trustedDeviceCount }}</dd>
+              </div>
+            </dl>
+
+            <div class="my-security-actions">
               <app-button
                 variant="outline"
                 size="sm"
-                icon="ki-filled ki-cross-circle"
-                [label]="i18n.t('mySecurity.actions.disableTotp')"
-                [loadingLabel]="i18n.t('mySecurity.actions.disablingTotp')"
-                [loading]="totpDisabling()"
-                [disabled]="!currentStatus.canDisableTotp"
-                (pressed)="disableTotp()" />
+                icon="ki-filled ki-shield-cross"
+                [label]="i18n.t('mySecurity.actions.revokeTrustedDevices')"
+                [loadingLabel]="i18n.t('mySecurity.actions.revokingTrustedDevices')"
+                [loading]="trustedDevicesSaving()"
+                [disabled]="!currentStatus.canRevokeTrustedDevices"
+                (pressed)="revokeTrustedDevices()" />
+            </div>
+
+            @if (trustedDevicesEmptyMessage(currentStatus); as emptyMessage) {
+              <p class="my-security-banner my-security-banner--empty">{{ emptyMessage }}</p>
             }
-          </div>
 
-          @if (totpSetupHint(currentStatus); as hint) {
-            <p class="my-security-banner my-security-banner--hint">{{ hint }}</p>
-          }
-
-          @if (totpDisableHint(currentStatus); as hint) {
-            <p class="my-security-banner my-security-banner--hint">{{ hint }}</p>
-          }
-
-          @if (pendingTotpSetup(); as setup) {
-            <div class="my-security-manual-setup">
-              <p class="my-security-totp-instruction">{{ i18n.t('mySecurity.totp.setupInstructionsScan') }}</p>
-
-              <div class="my-security-totp-qr-panel" role="group" [attr.aria-label]="i18n.t('mySecurity.totp.manualSetupTitle')">
-                @if (totpQrCodeLoading()) {
-                  <p class="my-security-totp-qr-state">{{ i18n.t('mySecurity.totp.qrLoading') }}</p>
-                } @else if (totpQrCodeError()) {
-                  <p class="my-security-banner my-security-banner--hint">{{ i18n.t('mySecurity.totp.qrError') }}</p>
-                } @else if (totpQrCodeDataUrl(); as qrCodeDataUrl) {
-                  <img
-                    [src]="qrCodeDataUrl"
-                    class="my-security-totp-qr-image"
-                    [alt]="i18n.t('mySecurity.totp.qrCodeAlt')" />
-                }
-              </div>
-
-              <p class="my-security-totp-instruction">{{ i18n.t('mySecurity.totp.setupInstructionsConfirm') }}</p>
-
-              <form class="my-security-confirm-form" [formGroup]="totpConfirmForm" (ngSubmit)="confirmTotp()">
-                <label class="my-security-confirm-label" for="mySecurityTotpCode">
-                  {{ i18n.t('mySecurity.totp.confirmCode') }}
-                </label>
-                <input
-                  id="mySecurityTotpCode"
-                  class="my-security-confirm-input"
-                  formControlName="code"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  maxlength="6" />
-
-                @if (hasTotpCodeError()) {
-                  <p class="my-security-form-error">{{ totpCodeError() }}</p>
-                }
-
-                <div class="my-security-actions">
-                  <app-button
-                    type="submit"
-                    variant="primary"
-                    size="sm"
-                    icon="ki-filled ki-check-circle"
-                    [label]="i18n.t('mySecurity.actions.confirmTotp')"
-                    [loadingLabel]="i18n.t('mySecurity.actions.confirmingTotp')"
-                    [loading]="totpConfirming()" />
-                </div>
-              </form>
-
-              <div class="my-security-manual-fallback">
-                <p class="my-security-manual-fallback-title">{{ i18n.t('mySecurity.totp.manualFallbackTitle') }}</p>
-                <button
-                  class="my-security-manual-toggle"
-                  type="button"
-                  [attr.aria-expanded]="showManualTotpKey()"
-                  (click)="toggleManualTotpKey()">
-                  {{ i18n.t(showManualTotpKey() ? 'mySecurity.actions.hideManualKey' : 'mySecurity.actions.showManualKey') }}
-                </button>
-
-                @if (showManualTotpKey()) {
-                  <dl class="my-security-manual-grid">
-                    <div class="my-security-fact my-security-fact--wide">
-                      <dt>{{ i18n.t('mySecurity.totp.manualKey') }}</dt>
-                      <dd class="my-security-code-value">{{ setup.secret }}</dd>
-                    </div>
-                  </dl>
-                }
-              </div>
-            </div>
-          } @else {
-            <div class="my-security-empty">
-              <strong>{{ i18n.t('mySecurity.totp.noPendingSetupTitle') }}</strong>
-              <p>{{ i18n.t('mySecurity.totp.noPendingSetupCopy') }}</p>
-            </div>
-          }
-        </section>
-
-        <section class="kt-card my-security-card my-security-card--wide" aria-labelledby="my-security-trusted-devices">
-          <div class="my-security-card-header">
-            <div class="my-security-card-heading">
-              <h2 id="my-security-trusted-devices" class="my-security-card-title">{{ i18n.t('mySecurity.sections.trustedDevices') }}</h2>
-              <p class="my-security-card-copy">{{ i18n.t('mySecurity.trustedDevices.copy') }}</p>
-            </div>
-            <span class="my-security-badge my-security-badge--info">{{ trustedDevicesCountLabel(currentStatus) }}</span>
-          </div>
-
-          <dl class="my-security-facts my-security-facts--single">
-            <div class="my-security-fact my-security-fact--wide">
-              <dt>{{ i18n.t('mySecurity.fields.trustedDevices') }}</dt>
-              <dd>{{ currentStatus.trustedDeviceCount }}</dd>
-            </div>
-          </dl>
-
-          <div class="my-security-actions">
-            <app-button
-              variant="outline"
-              size="sm"
-              icon="ki-filled ki-shield-cross"
-              [label]="i18n.t('mySecurity.actions.revokeTrustedDevices')"
-              [loadingLabel]="i18n.t('mySecurity.actions.revokingTrustedDevices')"
-              [loading]="trustedDevicesSaving()"
-              [disabled]="!currentStatus.canRevokeTrustedDevices"
-              (pressed)="revokeTrustedDevices()" />
-          </div>
-
-          @if (trustedDevicesEmptyMessage(currentStatus); as emptyMessage) {
-            <p class="my-security-banner my-security-banner--empty">{{ emptyMessage }}</p>
-          }
-
-          @if (trustedDevicesHint(currentStatus); as hint) {
-            <p class="my-security-banner my-security-banner--hint">{{ hint }}</p>
-          }
-        </section>
+            @if (trustedDevicesHint(currentStatus); as hint) {
+              <p class="my-security-banner my-security-banner--hint">{{ hint }}</p>
+            }
+          </section>
         </div>
       }
     </app-detail-content>
