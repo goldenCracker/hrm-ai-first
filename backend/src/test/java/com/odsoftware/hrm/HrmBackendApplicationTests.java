@@ -490,7 +490,7 @@ class HrmBackendApplicationTests {
 	}
 
 	@Test
-	void flywayMigrationSeedsEmployeeSelfServiceRoleWithLeaveRequestMinimumPermissions() {
+	void flywayMigrationSeedsEmployeeSelfServiceRoleWithSelfServiceMinimumPermissions() {
 		Role employeeSelfServiceRole = roleRepository.findById(EMPLOYEE_SELF_SERVICE_ROLE_ID).orElseThrow();
 		assertThat(employeeSelfServiceRole.getTenantId()).isEqualTo(FOUNDATION_TENANT_ID);
 		assertThat(employeeSelfServiceRole.getCode()).isEqualTo("EMPLOYEE_SELF_SERVICE");
@@ -499,7 +499,11 @@ class HrmBackendApplicationTests {
 		assertThat(employeeSelfServiceRole.getActive()).isTrue();
 
 		assertThat(rolePermissionRepository.findPermissionCodesByTenantIdAndRoleId(FOUNDATION_TENANT_ID, EMPLOYEE_SELF_SERVICE_ROLE_ID))
-				.contains("TENANT.LEAVE_REQUEST.READ", "TENANT.LEAVE_REQUEST.CREATE", "TENANT.LEAVE_REQUEST.UPDATE")
+				.contains(
+						"TENANT.MY_DOCUMENT.READ",
+						"TENANT.LEAVE_REQUEST.READ",
+						"TENANT.LEAVE_REQUEST.CREATE",
+						"TENANT.LEAVE_REQUEST.UPDATE")
 				.doesNotContain("TENANT.LEAVE_REQUEST.DELETE", "TENANT.EMPLOYEE.READ", "TENANT.MASTER_DATA.READ");
 	}
 

@@ -35,6 +35,8 @@ public class PasswordRecoveryService {
 	private static final String PASSWORD_RESET_REASON_REQUESTED = "REQUESTED";
 	private static final String PASSWORD_RESET_REASON_REQUEST_NOT_ELIGIBLE = "REQUEST_NOT_ELIGIBLE";
 	private static final String PASSWORD_RESET_REASON_EMAIL_DELIVERY_FAILED = "EMAIL_DELIVERY_FAILED";
+	private static final String PASSWORD_RESET_REASON_INVITE_REQUESTED = "INVITE_REQUESTED";
+	private static final String PASSWORD_RESET_REASON_INVITE_EMAIL_DELIVERY_FAILED = "INVITE_EMAIL_DELIVERY_FAILED";
 	private static final String PASSWORD_RESET_REASON_CONFIRM_SUCCESS = "CONFIRM_SUCCESS";
 	private static final String PASSWORD_RESET_REASON_CONFIRM_TOKEN_INVALID = "CONFIRM_TOKEN_INVALID";
 
@@ -43,7 +45,7 @@ public class PasswordRecoveryService {
 	private final PasswordResetTokenRepository passwordResetTokenRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final PasswordPolicy passwordPolicy;
-	private final MfaEmailSender mfaEmailSender;
+	private final SecurityEmailSender securityEmailSender;
 	private final TrustedDeviceService trustedDeviceService;
 	private final SecurityAuditService securityAuditService;
 	private final MfaFoundationService mfaFoundationService;
@@ -55,7 +57,7 @@ public class PasswordRecoveryService {
 			PasswordResetTokenRepository passwordResetTokenRepository,
 			PasswordEncoder passwordEncoder,
 			PasswordPolicy passwordPolicy,
-			MfaEmailSender mfaEmailSender,
+			SecurityEmailSender securityEmailSender,
 			TrustedDeviceService trustedDeviceService,
 			SecurityAuditService securityAuditService,
 			MfaFoundationService mfaFoundationService) {
@@ -64,7 +66,7 @@ public class PasswordRecoveryService {
 		this.passwordResetTokenRepository = passwordResetTokenRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.passwordPolicy = passwordPolicy;
-		this.mfaEmailSender = mfaEmailSender;
+		this.securityEmailSender = securityEmailSender;
 		this.trustedDeviceService = trustedDeviceService;
 		this.securityAuditService = securityAuditService;
 		this.mfaFoundationService = mfaFoundationService;
@@ -92,25 +94,54 @@ public class PasswordRecoveryService {
 		}
 
 		OffsetDateTime now = OffsetDateTime.now();
-		invalidateOpenTokens(lockedUser.getId(), now, null);
-		String plainToken = generateToken();
-		PasswordResetToken passwordResetToken = new PasswordResetToken();
-		passwordResetToken.setTenant(lockedUser.getTenant());
-		passwordResetToken.setUserAccount(lockedUser);
-		passwordResetToken.setTokenHash(hashToken(plainToken));
-		passwordResetToken.setExpiresAt(now.plusSeconds(passwordRecoveryProperties.ttlSeconds()));
-		passwordResetToken.setRequestedIp(clientIp);
-		passwordResetToken.setRequestedUserAgent(userAgent);
-		passwordResetTokenRepository.save(passwordResetToken);
+		PasswordResetTokenIssue tokenIssue = createTokenIssue(lockedUser, clientIp, userAgent, now);
 		try {
-			mfaEmailSender.sendPasswordResetEmail(lockedUser, buildResetLink(plainToken), passwordResetToken.getExpiresAt());
+			securityEmailSender.sendPasswordResetEmail(
+					lockedUser,
+					tokenIssue.resetUrl(),
+					tokenIssue.passwordResetToken().getExpiresAt());
 			securityAuditService.logPasswordReset(lockedUser, PASSWORD_RESET_REASON_REQUESTED, true, clientIp, userAgent);
 		} catch (RuntimeException exception) {
-			passwordResetToken.setInvalidatedAt(now);
+			tokenIssue.passwordResetToken().setInvalidatedAt(now);
 			securityAuditService.logPasswordReset(lockedUser, PASSWORD_RESET_REASON_EMAIL_DELIVERY_FAILED, false, clientIp, userAgent);
 		}
 
 		return acceptedResponse();
+	}
+
+	@Transactional
+	public void sendPasswordSetupInvite(UserAccount userAccount, HttpServletRequest servletRequest) {
+		validateConfiguration();
+		if (userAccount == null || userAccount.getId() == null) {
+			throw new InvalidRequestException("User account is required for password setup invite.");
+		}
+
+		UserAccount lockedUser = userAccountRepository.findByIdForUpdate(userAccount.getId())
+				.orElseThrow(() -> new InvalidRequestException("User account is not available for password setup invite."));
+		if (!isEligibleForPasswordSetupInvite(lockedUser)) {
+			throw new InvalidRequestException("User account is not eligible for password setup invite.");
+		}
+
+		OffsetDateTime now = OffsetDateTime.now();
+		String clientIp = extractClientIp(servletRequest);
+		String userAgent = extractUserAgent(servletRequest);
+		PasswordResetTokenIssue tokenIssue = createTokenIssue(lockedUser, clientIp, userAgent, now);
+		try {
+			securityEmailSender.sendUserInvitePasswordSetupEmail(
+					lockedUser,
+					tokenIssue.resetUrl(),
+					tokenIssue.passwordResetToken().getExpiresAt());
+			securityAuditService.logPasswordReset(lockedUser, PASSWORD_RESET_REASON_INVITE_REQUESTED, true, clientIp, userAgent);
+		} catch (RuntimeException exception) {
+			tokenIssue.passwordResetToken().setInvalidatedAt(now);
+			securityAuditService.logPasswordReset(
+					lockedUser,
+					PASSWORD_RESET_REASON_INVITE_EMAIL_DELIVERY_FAILED,
+					false,
+					clientIp,
+					userAgent);
+			throw new InvalidRequestException("Unable to deliver user invite email");
+		}
 	}
 
 	public PasswordResetTokenValidationResponse validatePasswordResetToken(PasswordResetTokenValidationRequest request) {
@@ -186,6 +217,13 @@ public class PasswordRecoveryService {
 				&& normalizeEmail(userAccount.getEmail()).length() > 0;
 	}
 
+	private boolean isEligibleForPasswordSetupInvite(UserAccount userAccount) {
+		return userAccount != null
+				&& Boolean.TRUE.equals(userAccount.getActive())
+				&& !Boolean.TRUE.equals(userAccount.getLocked())
+				&& normalizeEmail(userAccount.getEmail()).length() > 0;
+	}
+
 	private boolean isTokenUsable(PasswordResetToken token, OffsetDateTime now) {
 		if (token.getConsumedAt() != null || token.getInvalidatedAt() != null) {
 			return false;
@@ -204,6 +242,24 @@ public class PasswordRecoveryService {
 			}
 			token.setInvalidatedAt(invalidatedAt);
 		}
+	}
+
+	private PasswordResetTokenIssue createTokenIssue(
+			UserAccount userAccount,
+			String requestedIp,
+			String requestedUserAgent,
+			OffsetDateTime now) {
+		invalidateOpenTokens(userAccount.getId(), now, null);
+		String plainToken = generateToken();
+		PasswordResetToken passwordResetToken = new PasswordResetToken();
+		passwordResetToken.setTenant(userAccount.getTenant());
+		passwordResetToken.setUserAccount(userAccount);
+		passwordResetToken.setTokenHash(hashToken(plainToken));
+		passwordResetToken.setExpiresAt(now.plusSeconds(passwordRecoveryProperties.ttlSeconds()));
+		passwordResetToken.setRequestedIp(requestedIp);
+		passwordResetToken.setRequestedUserAgent(requestedUserAgent);
+		passwordResetTokenRepository.save(passwordResetToken);
+		return new PasswordResetTokenIssue(passwordResetToken, buildResetLink(plainToken));
 	}
 
 	private PasswordResetRequestResponse acceptedResponse() {
@@ -291,5 +347,10 @@ public class PasswordRecoveryService {
 		if (passwordRecoveryProperties.resetUrl() == null || passwordRecoveryProperties.resetUrl().isBlank()) {
 			throw new InvalidRequestException("Password recovery reset URL configuration is invalid");
 		}
+	}
+
+	private record PasswordResetTokenIssue(
+			PasswordResetToken passwordResetToken,
+			String resetUrl) {
 	}
 }

@@ -16,24 +16,24 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
-public class SmtpMfaEmailSender implements MfaEmailSender {
+public class SmtpEmailSender implements SecurityEmailSender {
 
 	private static final String LOGO_RESOURCE_PATH = "email/assets/hrm-logo.png";
 
 	private final SmtpConfigurationRepository smtpConfigurationRepository;
 	private final MfaEmailOtpLanguageResolver languageResolver;
 	private final MfaEmailOtpTemplateService templateService;
-	private final PasswordResetEmailTemplateService passwordResetTemplateService;
+	private final PasswordActionEmailTemplateService passwordActionTemplateService;
 
-	public SmtpMfaEmailSender(
+	public SmtpEmailSender(
 			SmtpConfigurationRepository smtpConfigurationRepository,
 			MfaEmailOtpLanguageResolver languageResolver,
 			MfaEmailOtpTemplateService templateService,
-			PasswordResetEmailTemplateService passwordResetTemplateService) {
+			PasswordActionEmailTemplateService passwordActionTemplateService) {
 		this.smtpConfigurationRepository = smtpConfigurationRepository;
 		this.languageResolver = languageResolver;
 		this.templateService = templateService;
-		this.passwordResetTemplateService = passwordResetTemplateService;
+		this.passwordActionTemplateService = passwordActionTemplateService;
 	}
 
 	@Override
@@ -65,7 +65,11 @@ public class SmtpMfaEmailSender implements MfaEmailSender {
 	@Override
 	public void sendPasswordResetEmail(UserAccount userAccount, String resetUrl, OffsetDateTime expiresAt) {
 		MfaEmailOtpLanguage language = languageResolver.resolve(userAccount);
-		PasswordResetEmailMessage message = passwordResetTemplateService.build(language, resetUrl, expiresAt);
+		PasswordActionEmailMessage message = passwordActionTemplateService.build(
+				language,
+				PasswordActionEmailType.PASSWORD_RESET,
+				resetUrl,
+				expiresAt);
 		sendMail(
 				userAccount,
 				message.subject(),
@@ -73,6 +77,23 @@ public class SmtpMfaEmailSender implements MfaEmailSender {
 				message.htmlBody(),
 				"Unable to prepare password reset email",
 				"Unable to deliver password reset email");
+	}
+
+	@Override
+	public void sendUserInvitePasswordSetupEmail(UserAccount userAccount, String resetUrl, OffsetDateTime expiresAt) {
+		MfaEmailOtpLanguage language = languageResolver.resolve(userAccount);
+		PasswordActionEmailMessage message = passwordActionTemplateService.build(
+				language,
+				PasswordActionEmailType.USER_INVITE_PASSWORD_SETUP,
+				resetUrl,
+				expiresAt);
+		sendMail(
+				userAccount,
+				message.subject(),
+				message.plainText(),
+				message.htmlBody(),
+				"Unable to prepare user invite email",
+				"Unable to deliver user invite email");
 	}
 
 	private void sendMail(

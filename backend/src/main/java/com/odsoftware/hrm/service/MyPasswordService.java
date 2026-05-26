@@ -43,7 +43,7 @@ public class MyPasswordService {
 	private final MfaEmailOtpProperties mfaEmailOtpProperties;
 	private final MfaTotpProperties mfaTotpProperties;
 	private final OtpCodeGenerator otpCodeGenerator;
-	private final MfaEmailSender mfaEmailSender;
+	private final SecurityEmailSender securityEmailSender;
 	private final TrustedDeviceService trustedDeviceService;
 
 	public MyPasswordService(
@@ -55,7 +55,7 @@ public class MyPasswordService {
 			MfaEmailOtpProperties mfaEmailOtpProperties,
 			MfaTotpProperties mfaTotpProperties,
 			OtpCodeGenerator otpCodeGenerator,
-			MfaEmailSender mfaEmailSender,
+			SecurityEmailSender securityEmailSender,
 			TrustedDeviceService trustedDeviceService) {
 		this.currentCallerService = currentCallerService;
 		this.userAccountRepository = userAccountRepository;
@@ -65,7 +65,7 @@ public class MyPasswordService {
 		this.mfaEmailOtpProperties = mfaEmailOtpProperties;
 		this.mfaTotpProperties = mfaTotpProperties;
 		this.otpCodeGenerator = otpCodeGenerator;
-		this.mfaEmailSender = mfaEmailSender;
+		this.securityEmailSender = securityEmailSender;
 		this.trustedDeviceService = trustedDeviceService;
 	}
 
@@ -90,7 +90,7 @@ public class MyPasswordService {
 				expiresAt,
 				extractClientIp(servletRequest),
 				extractUserAgent(servletRequest));
-		mfaEmailSender.sendPasswordChangeEmailOtp(userAccount, otpCode, expiresAt);
+		securityEmailSender.sendPasswordChangeEmailOtp(userAccount, otpCode, expiresAt);
 		return new PasswordChangeEmailOtpResponse(
 				EMAIL_OTP_METHOD,
 				challenge.getId(),

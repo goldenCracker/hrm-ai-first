@@ -13,6 +13,7 @@ import com.odsoftware.hrm.dto.useradministration.UserAdministrationTenantAccessR
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserCreateRequest;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserDetailResponse;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserListItemResponse;
+import com.odsoftware.hrm.dto.useradministration.PasswordSetupMode;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserUpdateRequest;
 import com.odsoftware.hrm.dto.useradministration.UserAdministrationUserEmployeeAssociateRequest;
 import com.odsoftware.hrm.dto.useradministration.UserPasswordResetRequest;
@@ -46,6 +47,7 @@ import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.persistence.criteria.Predicate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -100,6 +102,7 @@ public class UserAdministrationService {
 	private final MfaFoundationService mfaFoundationService;
 	private final TrustedDeviceService trustedDeviceService;
 	private final MfaManagementService mfaManagementService;
+	private final PasswordRecoveryService passwordRecoveryService;
 
 	public UserAdministrationService(
 			UserAccountRepository userAccountRepository,
@@ -122,7 +125,8 @@ public class UserAdministrationService {
 			CurrentCallerService currentCallerService,
 			MfaFoundationService mfaFoundationService,
 			TrustedDeviceService trustedDeviceService,
-			MfaManagementService mfaManagementService) {
+			MfaManagementService mfaManagementService,
+			PasswordRecoveryService passwordRecoveryService) {
 		this.userAccountRepository = userAccountRepository;
 		this.roleRepository = roleRepository;
 		this.tenantRepository = tenantRepository;
@@ -144,6 +148,7 @@ public class UserAdministrationService {
 		this.mfaFoundationService = mfaFoundationService;
 		this.trustedDeviceService = trustedDeviceService;
 		this.mfaManagementService = mfaManagementService;
+		this.passwordRecoveryService = passwordRecoveryService;
 	}
 
 	public MasterDataPageResponse<UserAdministrationUserListItemResponse> findUsers(UUID tenantId, Integer page, Integer size, String search) {
@@ -248,13 +253,13 @@ public class UserAdministrationService {
 	}
 
 	@Transactional
-	public UserAdministrationUserDetailResponse createUser(UserAdministrationUserCreateRequest request) {
+	public UserAdministrationUserDetailResponse createUser(UserAdministrationUserCreateRequest request, HttpServletRequest servletRequest) {
 		assertCallerCanManageTenant(request.tenantId());
 		String email = normalizeAndValidateEmail(request.email());
 		validateEmailIsAvailable(email, null);
-		if (!passwordPolicy.isValid(request.initialPassword())) {
-			throw new InvalidRequestException("Password does not satisfy the current password policy.");
-		}
+		PasswordSetupMode passwordSetupMode = resolvePasswordSetupMode(request.passwordSetupMode());
+		String initialPassword = normalizeInitialPassword(request.initialPassword());
+		validatePasswordSetupRequest(passwordSetupMode, initialPassword);
 
 		Tenant tenant = findTenant(request.tenantId());
 		UserType userType = findAllowedUserType(request.userTypeId());
@@ -270,8 +275,13 @@ public class UserAdministrationService {
 		user.setUserType(userType);
 		user.setAuthenticationMethod(authenticationMethod);
 		user.setEmail(email);
-		user.setPasswordHash(passwordEncoder.encode(request.initialPassword()));
-		user.setPasswordChangedAt(OffsetDateTime.now());
+		if (passwordSetupMode == PasswordSetupMode.MANUAL) {
+			user.setPasswordHash(passwordEncoder.encode(initialPassword));
+			user.setPasswordChangedAt(OffsetDateTime.now());
+		} else {
+			user.setPasswordHash(null);
+			user.setPasswordChangedAt(null);
+		}
 		user.setEmailOtpEnabled(true);
 		user.setAppOtpEnabled(false);
 		user.setActive(true);
@@ -284,6 +294,9 @@ public class UserAdministrationService {
 		tenantAccess.setAccessRole(userType.getCode());
 		tenantAccess.setActive(true);
 		userTenantAccessRepository.saveAndFlush(tenantAccess);
+		if (passwordSetupMode == PasswordSetupMode.EMAIL_INVITE) {
+			passwordRecoveryService.sendPasswordSetupInvite(savedUser, servletRequest);
+		}
 
 		return findUserById(savedUser.getId());
 	}
@@ -680,6 +693,26 @@ public class UserAdministrationService {
 		}
 
 		return normalizedEmail;
+	}
+
+	private PasswordSetupMode resolvePasswordSetupMode(PasswordSetupMode passwordSetupMode) {
+		return passwordSetupMode == null ? PasswordSetupMode.MANUAL : passwordSetupMode;
+	}
+
+	private String normalizeInitialPassword(String initialPassword) {
+		return initialPassword == null ? "" : initialPassword.trim();
+	}
+
+	private void validatePasswordSetupRequest(PasswordSetupMode passwordSetupMode, String initialPassword) {
+		if (passwordSetupMode == PasswordSetupMode.EMAIL_INVITE) {
+			return;
+		}
+		if (initialPassword.isBlank()) {
+			throw new InvalidRequestException("Initial password is required when password setup mode is MANUAL.");
+		}
+		if (!passwordPolicy.isValid(initialPassword)) {
+			throw new InvalidRequestException("Password does not satisfy the current password policy.");
+		}
 	}
 
 	private void validateEmailIsAvailable(String email, UUID currentUserId) {

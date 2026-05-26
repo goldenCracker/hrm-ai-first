@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { UserAdministrationFormComponent } from './user-administration-form.component';
 import { UserAdministrationService } from './user-administration.service';
+import { UserAdministrationPasswordSetupMode } from './user-administration.models';
 
 interface UserAdministrationFormComponentTestHandle {
   readonly form: {
@@ -15,6 +16,7 @@ interface UserAdministrationFormComponentTestHandle {
       userTypeId: { setValue: (value: string) => void; disabled: boolean };
       tenantId: { setValue: (value: string) => void; disabled: boolean };
       companyProfileId: { setValue: (value: string) => void };
+      passwordSetupMode: { setValue: (value: UserAdministrationPasswordSetupMode) => void };
       initialPassword: { setValue: (value: string) => void };
       confirmPassword: { setValue: (value: string) => void };
     };
@@ -30,7 +32,7 @@ describe('UserAdministrationFormComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('renders create form with initial password fields and shared form controls', async () => {
+  it('renders create form with email invite selected by default and shared form controls', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const service = createService();
@@ -39,16 +41,37 @@ describe('UserAdministrationFormComponent', () => {
 
     expect(service.findFormOptions).toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Nuovo utente');
-    expect(fixture.nativeElement.textContent).toContain('Password iniziale');
+    expect(fixture.nativeElement.textContent).toContain('Accesso utente');
+    expect(fixture.nativeElement.textContent).toContain('Invia invito via email');
     expect(fixture.nativeElement.querySelector('app-email-field')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('app-lookup-select[formcontrolname="userTypeId"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('app-password-field').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.user-form-access-card').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('app-password-field').length).toBe(0);
     expect(fixture.nativeElement.querySelectorAll('app-input').length).toBeGreaterThan(0);
     const component = fixture.componentInstance as unknown as UserAdministrationFormComponentTestHandle;
     expect(component.form.getRawValue()['authenticationMethodLabel']).toBe('Email OTP');
+    expect(component.form.getRawValue()['passwordSetupMode']).toBe('EMAIL_INVITE');
     expect(fixture.nativeElement.querySelectorAll('app-checkbox').length).toBe(2);
     const readonlyCheckboxes = Array.from(fixture.nativeElement.querySelectorAll('app-checkbox input')) as HTMLInputElement[];
     expect(readonlyCheckboxes.every((checkbox) => checkbox.disabled)).toBe(true);
+  });
+
+  it('shows manual password fields below the access cards when manual mode is selected', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService());
+    fixture.detectChanges();
+    const manualRadio = fixture.nativeElement.querySelector(
+      'input[type="radio"][value="MANUAL"]'
+    ) as HTMLInputElement;
+
+    manualRadio.click();
+    manualRadio.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.user-form-access-card').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('app-password-field').length).toBe(2);
   });
 
   it('forces the authenticated tenant for tenant users', async () => {
@@ -86,7 +109,7 @@ describe('UserAdministrationFormComponent', () => {
     expect(filteredCompanyProfiles[0].tradeName).toBe('Company Two');
   });
 
-  it('submits create payload and navigates to detail', async () => {
+  it('submits manual create payload and navigates to detail', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const service = createService();
@@ -99,6 +122,8 @@ describe('UserAdministrationFormComponent', () => {
     component.form.controls.email.setValue('new@example.com');
     component.form.controls.userTypeId.setValue('type-tenant-admin');
     component.form.controls.companyProfileId.setValue('company-1');
+    component.form.controls.passwordSetupMode.setValue('MANUAL');
+    fixture.detectChanges();
     component.form.controls.initialPassword.setValue('TenantCreate1!');
     component.form.controls.confirmPassword.setValue('TenantCreate1!');
     component.submit();
@@ -108,9 +133,38 @@ describe('UserAdministrationFormComponent', () => {
       userTypeId: 'type-tenant-admin',
       tenantId: 'tenant-1',
       companyProfileId: 'company-1',
-      initialPassword: 'TenantCreate1!'
+      initialPassword: 'TenantCreate1!',
+      passwordSetupMode: 'MANUAL'
     });
     expect(navigateSpy).toHaveBeenCalledWith(['/admin/users', 'user-created']);
+  });
+
+  it('submits email invite payload without password and shows invite success message', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService();
+    const fixture = await createFixture(service);
+    fixture.detectChanges();
+    const notificationService = TestBed.inject(NotificationService);
+    const successSpy = vi.spyOn(notificationService, 'success');
+    const component = fixture.componentInstance as unknown as UserAdministrationFormComponentTestHandle;
+
+    component.form.controls.email.setValue('invite@example.com');
+    component.form.controls.userTypeId.setValue('type-tenant-admin');
+    component.submit();
+
+    expect(service.createUser).toHaveBeenCalledWith({
+      email: 'invite@example.com',
+      userTypeId: 'type-tenant-admin',
+      tenantId: 'tenant-1',
+      companyProfileId: null,
+      initialPassword: null,
+      passwordSetupMode: 'EMAIL_INVITE'
+    });
+    expect(successSpy).toHaveBeenCalledWith(
+      'Utente creato. Invito inviato via email.',
+      expect.objectContaining({ titleKey: 'alert.title.success' })
+    );
   });
 
   it('blocks create when password confirmation does not match', async () => {
@@ -123,6 +177,8 @@ describe('UserAdministrationFormComponent', () => {
 
     component.form.controls.email.setValue('new@example.com');
     component.form.controls.userTypeId.setValue('type-tenant-admin');
+    component.form.controls.passwordSetupMode.setValue('MANUAL');
+    fixture.detectChanges();
     component.form.controls.initialPassword.setValue('TenantCreate1!');
     component.form.controls.confirmPassword.setValue('Different1!');
     component.submit();
@@ -185,6 +241,8 @@ describe('UserAdministrationFormComponent', () => {
 
     component.form.controls.email.setValue('new@example.com');
     component.form.controls.userTypeId.setValue('type-tenant-admin');
+    component.form.controls.passwordSetupMode.setValue('MANUAL');
+    fixture.detectChanges();
     component.form.controls.initialPassword.setValue('TenantCreate1!');
     component.form.controls.confirmPassword.setValue('TenantCreate1!');
     component.submit();
@@ -212,7 +270,10 @@ async function createFixture(
   await TestBed.configureTestingModule({
     imports: [UserAdministrationFormComponent],
     providers: [
-      provideRouter([]),
+      provideRouter([
+        { path: 'admin/users', component: UserAdministrationFormComponent },
+        { path: 'admin/users/:id', component: UserAdministrationFormComponent }
+      ]),
       {
         provide: ActivatedRoute,
         useValue: {

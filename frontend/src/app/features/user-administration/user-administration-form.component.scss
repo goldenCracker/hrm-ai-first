@@ -66,6 +66,94 @@
   font-weight: 700;
 }
 
+.user-form-access,
+.user-form-access-passwords {
+  display: grid;
+  gap: 1rem;
+}
+
+.user-form-access-header {
+  display: flex;
+  justify-content: space-between;
+}
+
+.user-form-access-title {
+  color: var(--color-text-default, #0f172a);
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.user-form-access-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.user-form-access-card {
+  background: linear-gradient(180deg, #fff 0%, #f8faff 100%);
+  border: 1px solid #dbe3f2;
+  border-radius: 1rem;
+  cursor: pointer;
+  display: block;
+  min-height: 11rem;
+  padding: 1rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.user-form-access-card-selected {
+  border-color: #2080f0;
+  box-shadow: 0 0 0 2px rgb(32 128 240 / 14%);
+  transform: translateY(-1px);
+}
+
+.user-form-access-card-body {
+  display: grid;
+  gap: 0.85rem;
+  min-height: 100%;
+}
+
+.user-form-access-card-topline {
+  align-items: start;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  min-height: 2.25rem;
+}
+
+.user-form-access-card-title {
+  color: var(--color-text-default, #0f172a);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.user-form-access-card-badge {
+  background: #eef6ff;
+  border: 1px solid #b6d6fb;
+  border-radius: 999px;
+  color: #203070;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  white-space: nowrap;
+}
+
+.user-form-access-card-badge-placeholder {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.user-form-access-card-description {
+  color: var(--color-text-muted, #64748b);
+  margin: 0;
+}
+
+.user-form-access-radio {
+  left: -9999px;
+  position: absolute;
+}
+
 .user-form-field {
   display: grid;
   gap: 0.35rem;
@@ -116,7 +204,8 @@
   }
 
   .user-form-grid,
-  .user-form-summary-grid {
+  .user-form-summary-grid,
+  .user-form-access-grid {
     grid-template-columns: 1fr;
   }
 

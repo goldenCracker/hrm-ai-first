@@ -105,9 +105,10 @@
                     variant="secondary"
                     size="sm"
                     icon="ki-filled ki-sms"
-                    [label]="i18n.t(passwordChangeEmailChallenge() ? 'mySecurity.passwordChange.actions.resendEmailOtp' : 'mySecurity.passwordChange.actions.sendEmailOtp')"
+                    [label]="passwordChangeEmailOtpActionLabel()"
                     [loadingLabel]="i18n.t('mySecurity.passwordChange.actions.sendingEmailOtp')"
                     [loading]="passwordChangeOtpSending()"
+                    [disabled]="passwordChangeOtpSending() || passwordChangeEmailOtpCountdown() > 0"
                     (pressed)="requestPasswordChangeEmailOtp()" />
                 </div>
 

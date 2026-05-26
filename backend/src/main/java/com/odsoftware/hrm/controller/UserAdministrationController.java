@@ -16,6 +16,7 @@ import com.odsoftware.hrm.dto.useradministration.UserRoleAssignmentRequest;
 import com.odsoftware.hrm.service.UserAdministrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -64,8 +65,10 @@ public class UserAdministrationController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	@Operation(summary = "Create a user account for administration")
-	public UserAdministrationUserDetailResponse createUser(@Valid @RequestBody UserAdministrationUserCreateRequest request) {
-		return userAdministrationService.createUser(request);
+	public UserAdministrationUserDetailResponse createUser(
+			@Valid @RequestBody UserAdministrationUserCreateRequest request,
+			HttpServletRequest servletRequest) {
+		return userAdministrationService.createUser(request, servletRequest);
 	}
 
 	@GetMapping("/{userId}")

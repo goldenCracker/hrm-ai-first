@@ -1,6 +1,6 @@
 package com.odsoftware.hrm.service;
 
-public record PasswordResetEmailMessage(
+public record PasswordActionEmailMessage(
 		MfaEmailOtpLanguage language,
 		String subject,
 		String preheader,

@@ -12,6 +12,7 @@ vi.mock('qrcode', () => ({
 
 describe('MySecurityComponent', () => {
   afterEach(() => {
+    vi.useRealTimers();
     window.localStorage.removeItem('hrflow.language');
     TestBed.resetTestingModule();
   });
@@ -76,6 +77,42 @@ describe('MySecurityComponent', () => {
       otpCode: '123456',
       challengeId: 'challenge-1'
     });
+  });
+
+  it('disables the resend email OTP button and shows a 60 second countdown after sending', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const authService = createAuthServiceMock({
+      getMfaStatus: vi.fn(() => of({
+        ...createStatus(),
+        emailOtpEnabled: true,
+        canDisableEmailOtp: true
+      }))
+    });
+
+    const fixture = await createFixture(authService);
+    fixture.detectChanges();
+    vi.useFakeTimers();
+
+    clickButtonByText(fixture.nativeElement, 'Invia codice OTP');
+    fixture.detectChanges();
+
+    expect(authService.requestPasswordChangeEmailOtp).toHaveBeenCalledTimes(1);
+    const countdownButton = findButtonByText(fixture.nativeElement, 'Invia nuovo codice OTP (60s)');
+    expect(countdownButton).not.toBeNull();
+    expect(countdownButton?.disabled).toBe(true);
+
+    vi.advanceTimersByTime(1_000);
+    fixture.detectChanges();
+    expect(findButtonByText(fixture.nativeElement, 'Invia nuovo codice OTP (59s)')).not.toBeNull();
+
+    vi.advanceTimersByTime(59_000);
+    fixture.detectChanges();
+    const resendButton = findButtonByText(fixture.nativeElement, 'Invia nuovo codice OTP');
+    expect(resendButton).not.toBeNull();
+    expect(resendButton?.disabled).toBe(false);
+
+    fixture.destroy();
   });
 
   it('toggles email OTP and shows success feedback', async () => {
@@ -282,14 +319,18 @@ function createStatus() {
 }
 
 function clickButtonByText(container: HTMLElement, label: string): void {
-  const button = Array.from(container.querySelectorAll('button'))
-    .find((candidate) => candidate.textContent?.trim().includes(label)) as HTMLButtonElement | undefined;
+  const button = findButtonByText(container, label);
 
   if (!button) {
     throw new Error(`Button not found: ${label}`);
   }
 
   button.click();
+}
+
+function findButtonByText(container: HTMLElement, label: string): HTMLButtonElement | null {
+  return Array.from(container.querySelectorAll('button'))
+    .find((candidate) => candidate.textContent?.trim().includes(label)) as HTMLButtonElement | null;
 }
 
 function setInputValue(container: HTMLElement, selector: string, value: string): void {

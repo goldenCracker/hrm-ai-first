@@ -107,12 +107,15 @@ export interface UserPasswordResetRequest {
   readonly newPassword: string;
 }
 
+export type UserAdministrationPasswordSetupMode = 'MANUAL' | 'EMAIL_INVITE';
+
 export interface UserAdministrationUserCreateRequest {
   readonly email: string;
   readonly userTypeId: string;
   readonly tenantId: string;
   readonly companyProfileId: string | null;
-  readonly initialPassword: string;
+  readonly initialPassword: string | null;
+  readonly passwordSetupMode: UserAdministrationPasswordSetupMode;
 }
 
 export interface UserAdministrationUserUpdateRequest {

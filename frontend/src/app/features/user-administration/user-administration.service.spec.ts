@@ -103,7 +103,8 @@ describe('UserAdministrationService', () => {
       userTypeId: 'type-1',
       tenantId: 'tenant-1',
       companyProfileId: 'company-1',
-      initialPassword: 'TenantCreate1!'
+      initialPassword: 'TenantCreate1!',
+      passwordSetupMode: 'MANUAL'
     }).subscribe();
 
     const createRequest = httpTestingController.expectOne('/api/admin/users');
@@ -113,7 +114,8 @@ describe('UserAdministrationService', () => {
       userTypeId: 'type-1',
       tenantId: 'tenant-1',
       companyProfileId: 'company-1',
-      initialPassword: 'TenantCreate1!'
+      initialPassword: 'TenantCreate1!',
+      passwordSetupMode: 'MANUAL'
     });
     createRequest.flush({ id: 'user-2' });
 

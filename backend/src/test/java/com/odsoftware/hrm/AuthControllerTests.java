@@ -26,7 +26,7 @@ import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.PermissionRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
-import com.odsoftware.hrm.service.MfaEmailSender;
+import com.odsoftware.hrm.service.SecurityEmailSender;
 import com.odsoftware.hrm.service.MfaFoundationService;
 import com.odsoftware.hrm.service.OtpCodeGenerator;
 import com.odsoftware.hrm.service.TotpService;
@@ -166,14 +166,15 @@ class AuthControllerTests {
 	private OtpCodeGenerator otpCodeGenerator;
 
 	@MockitoBean
-	private MfaEmailSender mfaEmailSender;
+	private SecurityEmailSender securityEmailSender;
 
 	@BeforeEach
 	void setupMocks() {
 		when(otpCodeGenerator.generateNumericCode(anyInt())).thenReturn("123456");
-		doNothing().when(mfaEmailSender).sendLoginEmailOtp(any(UserAccount.class), any(String.class), any());
-		doNothing().when(mfaEmailSender).sendPasswordChangeEmailOtp(any(UserAccount.class), any(String.class), any());
-		doNothing().when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+		doNothing().when(securityEmailSender).sendLoginEmailOtp(any(UserAccount.class), any(String.class), any());
+		doNothing().when(securityEmailSender).sendPasswordChangeEmailOtp(any(UserAccount.class), any(String.class), any());
+		doNothing().when(securityEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+		doNothing().when(securityEmailSender).sendUserInvitePasswordSetupEmail(any(UserAccount.class), any(String.class), any());
 	}
 
 	@Test
@@ -623,7 +624,7 @@ class AuthControllerTests {
 			String resetUrl = invocation.getArgument(1, String.class);
 			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
 			return null;
-		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+		}).when(securityEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
 
 		mockMvc.perform(post("/api/auth/password-reset/request")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -657,7 +658,7 @@ class AuthControllerTests {
 			String resetUrl = invocation.getArgument(1, String.class);
 			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
 			return null;
-		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+		}).when(securityEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
 
 		mockMvc.perform(post("/api/auth/password-reset/request")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -717,7 +718,7 @@ class AuthControllerTests {
 			String resetUrl = invocation.getArgument(1, String.class);
 			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
 			return null;
-		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+		}).when(securityEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
 
 		mockMvc.perform(post("/api/auth/password-reset/request")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -766,7 +767,7 @@ class AuthControllerTests {
 			String resetUrl = invocation.getArgument(1, String.class);
 			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
 			return null;
-		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+		}).when(securityEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
 
 		mockMvc.perform(post("/api/auth/password-reset/request")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -801,7 +802,7 @@ class AuthControllerTests {
 			String resetUrl = invocation.getArgument(1, String.class);
 			resetTokenRef.set(extractTokenFromResetUrl(resetUrl));
 			return null;
-		}).when(mfaEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+		}).when(securityEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
 
 		mockMvc.perform(post("/api/auth/password-reset/request")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -2243,7 +2244,7 @@ class AuthControllerTests {
 	}
 
 	private String capturedResetUrl() {
-		return mockingDetails(mfaEmailSender).getInvocations().stream()
+		return mockingDetails(securityEmailSender).getInvocations().stream()
 				.filter(invocation -> "sendPasswordResetEmail".equals(invocation.getMethod().getName()))
 				.map(invocation -> invocation.getArgument(1, String.class))
 				.reduce((first, second) -> second)

@@ -65,27 +65,90 @@
             formControlName="authenticationMethodLabel"
             [label]="i18n.t('userAdministration.detail.authenticationMethod')" />
 
+          @if (mode() === 'create') {
+            <section class="user-form-access" aria-labelledby="user-form-access-title">
+              <div class="user-form-access-header">
+                <h3 id="user-form-access-title" class="user-form-access-title">
+                  {{ i18n.t('userAdministration.form.access.title') }}
+                </h3>
+              </div>
+
+              <div
+                class="user-form-access-grid"
+                role="radiogroup"
+                [attr.aria-label]="i18n.t('userAdministration.form.access.title')">
+                <label
+                  class="user-form-access-card"
+                  [class.user-form-access-card-selected]="form.controls.passwordSetupMode.value === 'EMAIL_INVITE'">
+                  <input
+                    class="user-form-access-radio"
+                    type="radio"
+                    formControlName="passwordSetupMode"
+                    value="EMAIL_INVITE" />
+                  <div class="user-form-access-card-body">
+                    <div class="user-form-access-card-topline">
+                      <span class="user-form-access-card-title">
+                        {{ i18n.t('userAdministration.form.access.invite.title') }}
+                      </span>
+                      <span class="user-form-access-card-badge">
+                        {{ i18n.t('userAdministration.form.access.invite.badge') }}
+                      </span>
+                    </div>
+                    <p class="user-form-access-card-description">
+                      {{ i18n.t('userAdministration.form.access.invite.description') }}
+                    </p>
+                  </div>
+                </label>
+
+                <label
+                  class="user-form-access-card"
+                  [class.user-form-access-card-selected]="form.controls.passwordSetupMode.value === 'MANUAL'">
+                  <input
+                    class="user-form-access-radio"
+                    type="radio"
+                    formControlName="passwordSetupMode"
+                    value="MANUAL" />
+                  <div class="user-form-access-card-body">
+                    <div class="user-form-access-card-topline">
+                      <span class="user-form-access-card-title">
+                        {{ i18n.t('userAdministration.form.access.manual.title') }}
+                      </span>
+                      <span class="user-form-access-card-badge user-form-access-card-badge-placeholder" aria-hidden="true">
+                        {{ i18n.t('userAdministration.form.access.invite.badge') }}
+                      </span>
+                    </div>
+                    <p class="user-form-access-card-description">
+                      {{ i18n.t('userAdministration.form.access.manual.description') }}
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              @if (isManualPasswordMode()) {
+                <div class="user-form-access-passwords">
+                  <app-password-field
+                    id="user-create-initial-password"
+                    [control]="form.controls.initialPassword"
+                    [label]="i18n.t('userAdministration.form.initialPassword')"
+                    autocomplete="new-password"
+                    [submitted]="submitted()" />
+
+                  <app-password-field
+                    id="user-create-confirm-password"
+                    [control]="form.controls.confirmPassword"
+                    [label]="i18n.t('userAdministration.password.confirmPassword')"
+                    [errorText]="confirmPasswordErrorText()"
+                    autocomplete="new-password"
+                    [submitted]="submitted()" />
+                </div>
+              }
+            </section>
+          }
+
           @if (mode() === 'edit' && shouldShowEmployee()) {
             <app-input
               formControlName="employeeLabel"
               [label]="i18n.t('userAdministration.detail.employee')" />
-          }
-
-          @if (mode() === 'create') {
-            <app-password-field
-              id="user-create-initial-password"
-              [control]="form.controls.initialPassword"
-              [label]="i18n.t('userAdministration.form.initialPassword')"
-              autocomplete="new-password"
-              [submitted]="submitted()" />
-
-            <app-password-field
-              id="user-create-confirm-password"
-              [control]="form.controls.confirmPassword"
-              [label]="i18n.t('userAdministration.password.confirmPassword')"
-              [errorText]="confirmPasswordErrorText()"
-              autocomplete="new-password"
-              [submitted]="submitted()" />
           }
         </section>
 

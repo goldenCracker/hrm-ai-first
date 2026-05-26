@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import * as QRCode from 'qrcode';
@@ -29,11 +29,14 @@ import { PasswordFieldComponent } from '../../shared/form-fields/password-field.
   templateUrl: './my-security.component.html',
   styleUrl: './my-security.component.scss'
 })
-export class MySecurityComponent {
+export class MySecurityComponent implements OnDestroy {
+  private static readonly passwordChangeEmailOtpResendSeconds = 60;
+
   private readonly authService = inject(AuthService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly notificationService = inject(NotificationService);
   protected readonly i18n = inject(I18nService);
+  private passwordChangeEmailOtpCountdownInterval: number | null = null;
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
@@ -45,6 +48,7 @@ export class MySecurityComponent {
   protected readonly passwordChangeOtpSending = signal(false);
   protected readonly passwordChangeSaving = signal(false);
   protected readonly passwordChangeSubmitted = signal(false);
+  protected readonly passwordChangeEmailOtpCountdown = signal(0);
   protected readonly selectedPasswordChangeMethod = signal<MfaMethod | null>(null);
   protected readonly passwordChangeEmailChallenge = signal<PasswordChangeEmailOtpResponse | null>(null);
   protected readonly totpQrCodeDataUrl = signal<string | null>(null);
@@ -65,6 +69,10 @@ export class MySecurityComponent {
 
   constructor() {
     this.loadStatus();
+  }
+
+  ngOnDestroy(): void {
+    this.clearPasswordChangeEmailOtpCountdown();
   }
 
   protected retry(): void {
@@ -153,6 +161,7 @@ export class MySecurityComponent {
     this.selectedPasswordChangeMethod.set(method);
     if (method !== 'EMAIL_OTP') {
       this.passwordChangeEmailChallenge.set(null);
+      this.clearPasswordChangeEmailOtpCountdown();
     }
   }
 
@@ -179,8 +188,22 @@ export class MySecurityComponent {
       : null;
   }
 
+  protected passwordChangeEmailOtpActionLabel(): string {
+    if (!this.passwordChangeEmailChallenge()) {
+      return this.i18n.t('mySecurity.passwordChange.actions.sendEmailOtp');
+    }
+
+    if (this.passwordChangeEmailOtpCountdown() > 0) {
+      return this.i18n.t('mySecurity.passwordChange.actions.resendEmailOtpCountdown', {
+        seconds: this.passwordChangeEmailOtpCountdown()
+      });
+    }
+
+    return this.i18n.t('mySecurity.passwordChange.actions.resendEmailOtp');
+  }
+
   protected requestPasswordChangeEmailOtp(): void {
-    if (this.selectedPasswordChangeMethod() !== 'EMAIL_OTP') {
+    if (this.selectedPasswordChangeMethod() !== 'EMAIL_OTP' || this.passwordChangeEmailOtpCountdown() > 0) {
       return;
     }
 
@@ -190,6 +213,7 @@ export class MySecurityComponent {
       .subscribe({
         next: (response) => {
           this.passwordChangeEmailChallenge.set(response);
+          this.startPasswordChangeEmailOtpCountdown();
           this.notificationService.success(this.i18n.t('mySecurity.passwordChange.feedback.emailOtpSent'), {
             titleKey: 'alert.title.success'
           });
@@ -504,6 +528,7 @@ export class MySecurityComponent {
 
     if (this.selectedPasswordChangeMethod() !== 'EMAIL_OTP') {
       this.passwordChangeEmailChallenge.set(null);
+      this.clearPasswordChangeEmailOtpCountdown();
     }
   }
 
@@ -537,6 +562,30 @@ export class MySecurityComponent {
     });
     this.passwordChangeSubmitted.set(false);
     this.passwordChangeEmailChallenge.set(null);
+    this.clearPasswordChangeEmailOtpCountdown();
+  }
+
+  private startPasswordChangeEmailOtpCountdown(): void {
+    this.clearPasswordChangeEmailOtpCountdown();
+    this.passwordChangeEmailOtpCountdown.set(MySecurityComponent.passwordChangeEmailOtpResendSeconds);
+    this.passwordChangeEmailOtpCountdownInterval = window.setInterval(() => {
+      const nextValue = this.passwordChangeEmailOtpCountdown() - 1;
+      if (nextValue <= 0) {
+        this.clearPasswordChangeEmailOtpCountdown();
+        return;
+      }
+
+      this.passwordChangeEmailOtpCountdown.set(nextValue);
+    }, 1000);
+  }
+
+  private clearPasswordChangeEmailOtpCountdown(): void {
+    if (this.passwordChangeEmailOtpCountdownInterval !== null) {
+      window.clearInterval(this.passwordChangeEmailOtpCountdownInterval);
+      this.passwordChangeEmailOtpCountdownInterval = null;
+    }
+
+    this.passwordChangeEmailOtpCountdown.set(0);
   }
 
   private renderTotpQrCode(provisioningUri: string): void {

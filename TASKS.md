@@ -8466,13 +8466,13 @@ Garantire un bootstrap minimo e stabile del ruolo self-service employee per evit
 
 Scope:
 - introdurre migration Flyway idempotente per ruolo system tenant-scoped `EMPLOYEE_SELF_SERVICE`;
-- assegnare al ruolo i permessi minimi `TENANT.LEAVE_REQUEST.READ`, `TENANT.LEAVE_REQUEST.CREATE`, `TENANT.LEAVE_REQUEST.UPDATE`;
+- assegnare al ruolo i permessi minimi self-service `TENANT.MY_DOCUMENT.READ`, `TENANT.LEAVE_REQUEST.READ`, `TENANT.LEAVE_REQUEST.CREATE`, `TENANT.LEAVE_REQUEST.UPDATE`;
 - evitare `TENANT.LEAVE_REQUEST.DELETE` e `TENANT.EMPLOYEE.READ`;
 - mantenere invariato il modello RBAC e non introdurre permessi `HOME`/`DASHBOARD`;
 - aggiungere test backend di verifica seed ruolo/permessi.
 
 Note:
-- introdotta migration `V61__seed_employee_self_service_role.sql` con upsert idempotente del ruolo e assignment idempotente dei tre permessi LeaveRequest minimi;
+- introdotte migration `V61__seed_employee_self_service_role.sql` e `V64__grant_my_document_read_to_employee_self_service_role.sql` con upsert idempotente del ruolo e assignment idempotente dei permessi minimi self-service;
 - confermato che la Home Employee continua a dipendere dal modulo `leave-requests` e non da un permesso dashboard dedicato;
 - follow-up frontend-only completato: visibilita separata tra self-service e admin tramite moduli frontend virtuali `my-leave-requests` e `leave-request-administration`, senza nuovi permission code backend;
 - bootstrap dev/QA riallineato al contratto minimo self-service: nessuna assegnazione di `TENANT.MASTER_DATA.READ` per il lookup `Tipo richiesta`, che resta servito da `/api/my/leave-requests/types`;
@@ -8863,7 +8863,80 @@ Implementazione completata:
 Assumption:
 - The `xlsx` dependency is acceptable only if no existing Excel/export utility is found in the project. If added, explain why and update package.json/package-lock.json.
 
-### TASK-084 - LeaveRequest duration units and hourly permissions
+### TASK-084 - Invito email impostazione password utenti
+
+Stato: TODO
+
+Tipo: Backend / Frontend / Security / Email / User Administration
+
+Obiettivo:
+Introdurre nella creazione amministrativa utenti una scelta esplicita tra password manuale e invito email sicuro per l impostazione password, senza inviare mai password in chiaro.
+
+Contesto:
+La UI `/admin/users` oggi richiede sempre una password iniziale impostata dall amministratore. Esiste gia nel progetto un flusso password recovery con token opaco, hash-only, monouso, a scadenza, email localizzata `it/fr/en` e pagina frontend `/reset-password`.
+
+Requisiti funzionali:
+- aggiungere nel form di creazione utente una sezione `Accesso utente`;
+- mostrare due radio-card simmetriche:
+  - `Invia invito via email`;
+  - `Imposta password manualmente`;
+- selezione di default: `Invia invito via email`;
+- in modalita `EMAIL_INVITE`:
+  - password manuale non obbligatoria;
+  - creare l utente in stato coerente con il modello esistente;
+  - generare token temporaneo sicuro;
+  - inviare email con link frontend per impostare la password;
+  - token monouso e con scadenza;
+  - non permettere autenticazione con password vuota o casuale prima del setup reale;
+- in modalita `MANUAL`:
+  - mantenere il comportamento attuale;
+  - password obbligatoria;
+  - conferma password e validazioni esistenti mantenute;
+- se l invio email fallisce:
+  - non deve restare un utente creato senza password e senza invito valido;
+  - preferire rollback transazionale di utente e token;
+- il messaggio di successo frontend deve distinguere il caso invito email dal caso manuale.
+
+Requisiti tecnici:
+- estendere il DTO backend/frontend con `passwordSetupMode = MANUAL | EMAIL_INVITE`;
+- riusare il flusso token password reset esistente invece di introdurre una seconda architettura di token;
+- riusare il sender SMTP comune e il layout email esistente;
+- non duplicare HTML, template renderer o configurazione SMTP;
+- se il rename del sender legacy e contenuto, usare un nome neutro;
+- mantenere invariato il consumo token sulla pagina/frontend route `reset-password`, salvo copy o test necessari;
+- nessun nuovo endpoint backend per il consumo finale password;
+- nessuna modifica RBAC fuori scope;
+- i18n `it/fr/en` obbligatoria per UI e messaggi frontend.
+
+Test richiesti:
+- backend:
+  - create user `MANUAL`;
+  - create user `EMAIL_INVITE`;
+  - password obbligatoria solo per `MANUAL`;
+  - token generato in `EMAIL_INVITE`;
+  - rollback se delivery email fallisce;
+  - utente `EMAIL_INVITE` con `password_hash = null` non autenticabile con password vuota o casuale prima del setup;
+  - template email invito coerente con layout esistente;
+  - nessuna regressione OTP/password recovery;
+- frontend:
+  - due radio-card visibili;
+  - `EMAIL_INVITE` default;
+  - campi password nascosti in `EMAIL_INVITE`;
+  - campi password mostrati sotto le card in `MANUAL`;
+  - payload `MANUAL`;
+  - payload `EMAIL_INVITE`;
+  - messaggio di successo dedicato per invito email;
+  - i18n `it/fr/en`.
+
+Vincoli:
+- non inviare password in chiaro via email;
+- non duplicare codice email;
+- non duplicare configurazione SMTP;
+- non cambiare backend auth/reset oltre il minimo riuso necessario;
+- non fare redesign globale;
+- nessun commit.
+
+### TASK-085 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -8905,17 +8978,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-084` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-085` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-085 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-086 - Security Admin UI completion/hardening
+### TASK-086 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-087 - UI Employee management enterprise
+### TASK-087 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-088 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -8930,25 +9003,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-088 - Implementare Platform Operator / Super Admin governance
+### TASK-089 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-089 - Implementare Cross-tenant admin UI
+### TASK-090 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-090 - Configurare logging, monitoring e observability enterprise
+### TASK-091 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-091 - Test integrato MVP enterprise completo
+### TASK-092 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-092 - A4 QR Asset Label Printing Initial Solution
+### TASK-093 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -8995,6 +9068,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.75 | 2026-05-26 | Inserito `TASK-084 - Invito email impostazione password utenti` come nuovo task cross-stack per onboarding password admin via `MANUAL` o `EMAIL_INVITE`; rinumerati i task top-level successivi da `TASK-084`..`TASK-092` a `TASK-085`..`TASK-093` e riallineati i riferimenti attivi correlati in `TASKS.md`. |
 | 3.74 | 2026-05-26 | Inserito e completato `TASK-083 - Export Excel matrice richieste ferie/congedi`: creato branch dedicato `task-083-leave-requests-matrix-excel-export`, rinumerati i task top-level successivi da `TASK-083`..`TASK-091` a `TASK-084`..`TASK-092`, aggiunto export `.xlsx` client-side in `/admin/leave-requests/overview` con fogli `Overview` e `By Type`, totale per dipendente, normalizzazione `4h -> 0.5`, i18n `it/fr/en` e validazione reale `npm.cmd test` + `npm.cmd run build`, senza modifiche backend e senza commit. |
 | 3.73 | 2026-05-25 | Completato `TASK-081.4 - Cambio password con password attuale e OTP`: aggiunti endpoint self-service autenticati per richiesta OTP email e cambio password con verifica password attuale + OTP, riuso del meccanismo MFA challenge-based esistente anche per TOTP, integrazione UI in `/my/security`, i18n `it/fr/en`, migration Flyway `V63`, test backend completi e build/test frontend reali verdi. |
 | 3.72 | 2026-05-25 | Inserito e completato `TASK-082 - Production readiness analysis and initial Docker Compose go-live checklist` come task documentale: analizzata la readiness produzione cross-stack (applicazione, backend, frontend, database, deploy, sicurezza e QA), creato `docs/deploy/PRODUCTION-READINESS-CHECKLIST.md`, evidenziati i gap bloccanti su Dockerfile/compose completo, HTTPS, segreti, backup/rollback e validazione pre-produzione, senza modifiche runtime. |
@@ -9007,9 +9081,9 @@ Output:
 | 3.65 | 2026-05-24 | Completato `TASK-077.7 - Validazione date richiesta ferie/permesso self-service`: introdotto enforcement backend autoritativo solo su `/api/my/leave-requests` con codice applicativo `LEAVE_REQUEST_SELF_SERVICE_START_DATE_AFTER_TODAY`, mantenuto invariato il CRUD admin, aggiornato il form Angular employee con `minDate = domani`, validazione i18n `it/fr/en` e test backend/frontend eseguiti. |
 | 3.64 | 2026-05-24 | Chiuso `TASK-077.5 - QA Home dashboard` con re-test post `TASK-077.6`: blocker privacy RBAC verificato come risolto, regressioni backend/frontend rieseguite (`.\mvnw.cmd test`, `npm.cmd run build`, `npm.cmd test -- --watch=false`) con esito positivo. |
 | 3.63 | 2026-05-24 | Completato `TASK-077.6 - Fix backend RBAC admin leave requests privacy`: `SecurityConfig` ora richiede permessi combinati `LEAVE_REQUEST` + `EMPLOYEE` per `/api/admin/leave-requests/**` e per i read endpoint admin collegati `/api/core-hr/leave-requests*`, chiudendo il varco privacy emerso in QA; test backend mirati e suite completa Maven eseguiti con esito positivo. |
-| 3.62 | 2026-05-24 | Hardening backend completato su `TASK-077.4.x`: il bootstrap dev/QA self-service non assegna piu `TENANT.MASTER_DATA.READ`, i test backend verificano che il ruolo system `EMPLOYEE_SELF_SERVICE` mantiene solo `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE` e non riceve privilegi `TENANT.EMPLOYEE.READ` o `TENANT.MASTER_DATA.READ`. |
+| 3.62 | 2026-05-24 | Hardening backend completato su `TASK-077.4.x`: il bootstrap dev/QA self-service non assegna piu `TENANT.MASTER_DATA.READ`, i test backend verificano che il ruolo system `EMPLOYEE_SELF_SERVICE` mantiene solo i permessi self-service `TENANT.MY_DOCUMENT.READ` e `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE` e non riceve privilegi `TENANT.EMPLOYEE.READ` o `TENANT.MASTER_DATA.READ`. |
 | 3.61 | 2026-05-24 | Completato il follow-up frontend di `TASK-077.4.x`: separata la visibility UX tra self-service e admin LeaveRequest con i moduli virtuali `my-leave-requests` e `leave-request-administration`, preservato il lookup self-service `/api/my/leave-requests/types`, test/build frontend verdi e nessuna modifica al modello RBAC backend. |
-| 3.60 | 2026-05-24 | Completato `TASK-077.4.x - Fix Employee Home permissions bootstrap`: aggiunta migration Flyway idempotente `V61` per il ruolo system tenant-scoped `EMPLOYEE_SELF_SERVICE` con permessi minimi `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE`, senza nuovo permesso dashboard e senza privilegi `TENANT.EMPLOYEE.READ`; aggiunti test backend di verifica seed/permessi. |
+| 3.60 | 2026-05-24 | Completato `TASK-077.4.x - Fix Employee Home permissions bootstrap`: aggiunte migration Flyway idempotenti `V61` e `V64` per il ruolo system tenant-scoped `EMPLOYEE_SELF_SERVICE` con permessi minimi self-service `TENANT.MY_DOCUMENT.READ` e `TENANT.LEAVE_REQUEST.READ/CREATE/UPDATE`, senza nuovo permesso dashboard e senza privilegi `TENANT.EMPLOYEE.READ`; aggiunti test backend di verifica seed/permessi. |
 | 3.59 | 2026-05-24 | Completato `TASK-077.4 - Frontend Home dashboard`: implementata Home Angular con modelli/service `/api/home/*`, componenti feature-local, widget Employee/Admin, RBAC frontend combinato su permessi `leave-requests` + `employees`, privacy Employee senza dati di altri dipendenti, i18n `it/fr/en` e test/build frontend verdi. |
 | 3.58 | 2026-05-24 | Completato `TASK-077.3 - Backend API Home dashboard`: introdotti endpoint `/api/home/employee/*` e `/api/home/admin/*` con DTO espliciti, service dedicato, query LeaveRequest tenant-safe, RBAC admin composto su permessi `LEAVE_REQUEST` + `EMPLOYEE`, privacy Employee solo personale, nessun saldo/residuo/budget ferie e test backend mirati. |
 | 3.57 | 2026-05-24 | Chiarito `TASK-077.2` come analisi tecnica frontend dei componenti Home dashboard e creato il documento `docs/analysis/TASK-077-home-dashboard-frontend-technical-design.md`, mantenendo fuori scope backend/API/security e il widget residuo ferie/budget ferie. |

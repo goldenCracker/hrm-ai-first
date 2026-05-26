@@ -103,7 +103,7 @@ public class AuthService {
 	private final MfaEmailOtpProperties mfaEmailOtpProperties;
 	private final MfaTotpProperties mfaTotpProperties;
 	private final OtpCodeGenerator otpCodeGenerator;
-	private final MfaEmailSender mfaEmailSender;
+	private final SecurityEmailSender securityEmailSender;
 	private final TotpService totpService;
 	private final TrustedDeviceService trustedDeviceService;
 
@@ -121,7 +121,7 @@ public class AuthService {
 			LoginSecurityProperties loginSecurityProperties,
 			MfaEmailOtpProperties mfaEmailOtpProperties,
 			OtpCodeGenerator otpCodeGenerator,
-			MfaEmailSender mfaEmailSender,
+			SecurityEmailSender securityEmailSender,
 			MfaTotpProperties mfaTotpProperties,
 			TotpService totpService,
 			TrustedDeviceService trustedDeviceService) {
@@ -138,7 +138,7 @@ public class AuthService {
 		this.loginSecurityProperties = loginSecurityProperties;
 		this.mfaEmailOtpProperties = mfaEmailOtpProperties;
 		this.otpCodeGenerator = otpCodeGenerator;
-		this.mfaEmailSender = mfaEmailSender;
+		this.securityEmailSender = securityEmailSender;
 		this.mfaTotpProperties = mfaTotpProperties;
 		this.totpService = totpService;
 		this.trustedDeviceService = trustedDeviceService;
@@ -332,7 +332,7 @@ public class AuthService {
 					now,
 					mfaEmailOtpProperties.maxResendCount(),
 					mfaEmailOtpProperties.resendCooldownSeconds());
-			mfaEmailSender.sendLoginEmailOtp(challenge.getUserAccount(), otpCode, expiresAt);
+			securityEmailSender.sendLoginEmailOtp(challenge.getUserAccount(), otpCode, expiresAt);
 			return mfaRequiredLoginResponse(
 					challenge,
 					MFA_METHOD_EMAIL_OTP,
@@ -413,7 +413,7 @@ public class AuthService {
 				expiresAt,
 				clientIp,
 				userAgent);
-		mfaEmailSender.sendLoginEmailOtp(userAccount, otpCode, expiresAt);
+		securityEmailSender.sendLoginEmailOtp(userAccount, otpCode, expiresAt);
 		securityAuditService.logMfaChallengeCreated(challenge, MFA_REASON_EMAIL_OTP, clientIp, userAgent);
 		return mfaRequiredLoginResponse(
 				challenge,

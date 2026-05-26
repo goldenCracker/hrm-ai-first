@@ -27,10 +27,12 @@ import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
 import com.odsoftware.hrm.service.MfaFoundationService;
+import com.odsoftware.hrm.service.SecurityEmailSender;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,12 +43,18 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -119,6 +127,17 @@ class UserAdministrationControllerTests {
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
+
+	@MockitoBean
+	private SecurityEmailSender securityEmailSender;
+
+	@BeforeEach
+	void setupMocks() {
+		doNothing().when(securityEmailSender).sendLoginEmailOtp(any(UserAccount.class), any(String.class), any());
+		doNothing().when(securityEmailSender).sendPasswordChangeEmailOtp(any(UserAccount.class), any(String.class), any());
+		doNothing().when(securityEmailSender).sendPasswordResetEmail(any(UserAccount.class), any(String.class), any());
+		doNothing().when(securityEmailSender).sendUserInvitePasswordSetupEmail(any(UserAccount.class), any(String.class), any());
+	}
 
 	@Test
 	@WithMockUser
@@ -316,6 +335,69 @@ class UserAdministrationControllerTests {
 						"weak")).with(userAdminCaller()))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value("Password does not satisfy the current password policy."));
+	}
+
+	@Test
+	@WithMockUser
+	void userAdministrationCreatesUserWithEmailInviteWithoutPasswordHashAndBlocksLoginUntilPasswordSetup() throws Exception {
+		mockMvc.perform(postJson("/api/admin/users", userCreateRequest(
+						"task084.invite@example.com",
+						TENANT_ADMIN_USER_TYPE_ID,
+						FOUNDATION_TENANT_ID,
+						FOUNDATION_COMPANY_PROFILE_ID,
+						null,
+						"EMAIL_INVITE")).with(userAdminCaller()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.email").value("task084.invite@example.com"))
+				.andExpect(jsonPath("$.passwordChangedAt").isEmpty())
+				.andExpect(jsonPath("$.authenticationMethod.code").value("EMAIL_OTP"));
+
+		UserAccount createdUser = userAccountRepository.findByEmailIgnoreCase("task084.invite@example.com").orElseThrow();
+		assertThat(createdUser.getPasswordHash()).isNull();
+		assertThat(createdUser.getPasswordChangedAt()).isNull();
+		List<PasswordResetToken> openTokens = passwordResetTokenRepository.findByUserAccount_IdAndConsumedAtIsNullAndInvalidatedAtIsNull(createdUser.getId());
+		assertThat(openTokens).hasSize(1);
+		assertThat(openTokens.getFirst().getExpiresAt()).isAfter(OffsetDateTime.now());
+		verify(securityEmailSender).sendUserInvitePasswordSetupEmail(
+				argThat(user -> user != null && createdUser.getId().equals(user.getId())),
+				argThat(resetUrl -> resetUrl != null && resetUrl.contains("/reset-password?token=")),
+				argThat(expiresAt -> expiresAt != null && expiresAt.isAfter(OffsetDateTime.now())));
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest("task084.invite@example.com", ""))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(loginRequest("task084.invite@example.com", "RandomPass1!"))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
+	}
+
+	@Test
+	@WithMockUser
+	void userAdministrationRollsBackEmailInviteCreationWhenEmailDeliveryFails() throws Exception {
+		doThrow(new RuntimeException("smtp down"))
+				.when(securityEmailSender)
+				.sendUserInvitePasswordSetupEmail(any(UserAccount.class), any(String.class), any());
+
+		mockMvc.perform(postJson("/api/admin/users", userCreateRequest(
+						"task084.invite.failure@example.com",
+						TENANT_ADMIN_USER_TYPE_ID,
+						FOUNDATION_TENANT_ID,
+						FOUNDATION_COMPANY_PROFILE_ID,
+						null,
+						"EMAIL_INVITE")).with(userAdminCaller()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Unable to deliver user invite email"));
+
+		assertThat(userAccountRepository.findByEmailIgnoreCase("task084.invite.failure@example.com")).isEmpty();
+		assertThat(passwordResetTokenRepository.findAll().stream()
+				.filter(token -> token.getUserAccount() != null
+						&& "task084.invite.failure@example.com".equalsIgnoreCase(token.getUserAccount().getEmail()))
+				.toList()).isEmpty();
 	}
 
 	@Test
@@ -1195,13 +1277,36 @@ class UserAdministrationControllerTests {
 		return request;
 	}
 
-	private java.util.Map<String, Object> userCreateRequest(String email, UUID userTypeId, UUID tenantId, UUID companyProfileId, String initialPassword) {
+	private java.util.Map<String, Object> userCreateRequest(
+			String email,
+			UUID userTypeId,
+			UUID tenantId,
+			UUID companyProfileId,
+			String initialPassword) {
+		return userCreateRequest(email, userTypeId, tenantId, companyProfileId, initialPassword, null);
+	}
+
+	private java.util.Map<String, Object> userCreateRequest(
+			String email,
+			UUID userTypeId,
+			UUID tenantId,
+			UUID companyProfileId,
+			String initialPassword,
+			String passwordSetupMode) {
 		java.util.Map<String, Object> request = new java.util.LinkedHashMap<>();
 		request.put("email", email);
 		request.put("userTypeId", userTypeId);
 		request.put("tenantId", tenantId);
 		request.put("companyProfileId", companyProfileId);
 		request.put("initialPassword", initialPassword);
+		request.put("passwordSetupMode", passwordSetupMode);
+		return request;
+	}
+
+	private java.util.Map<String, Object> loginRequest(String email, String password) {
+		java.util.Map<String, Object> request = new java.util.LinkedHashMap<>();
+		request.put("email", email);
+		request.put("password", password);
 		return request;
 	}
 

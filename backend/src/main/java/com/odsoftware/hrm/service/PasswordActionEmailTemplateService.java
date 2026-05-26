@@ -7,19 +7,23 @@ import java.time.format.DateTimeFormatter;
 import org.springframework.stereotype.Service;
 
 @Service
-public class PasswordResetEmailTemplateService {
+public class PasswordActionEmailTemplateService {
 
 	private static final DateTimeFormatter EXPIRY_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'");
 
 	private final PasswordRecoveryProperties passwordRecoveryProperties;
 
-	public PasswordResetEmailTemplateService(PasswordRecoveryProperties passwordRecoveryProperties) {
+	public PasswordActionEmailTemplateService(PasswordRecoveryProperties passwordRecoveryProperties) {
 		this.passwordRecoveryProperties = passwordRecoveryProperties;
 	}
 
-	public PasswordResetEmailMessage build(MfaEmailOtpLanguage language, String resetUrl, OffsetDateTime expiresAt) {
+	public PasswordActionEmailMessage build(
+			MfaEmailOtpLanguage language,
+			PasswordActionEmailType actionType,
+			String actionUrl,
+			OffsetDateTime expiresAt) {
 		MfaEmailOtpLanguage resolvedLanguage = language == null ? MfaEmailOtpLanguage.EN : language;
-		LocalizedText text = localizedText(resolvedLanguage);
+		LocalizedText text = localizedText(resolvedLanguage, actionType);
 		int minutes = validForMinutes();
 		String formattedExpiry = expiresAt.withOffsetSameInstant(ZoneOffset.UTC).format(EXPIRY_FORMATTER);
 		String preheader = text.preheader()
@@ -27,21 +31,21 @@ public class PasswordResetEmailTemplateService {
 		String expiryText = text.expiry()
 				.replace("{expiresAt}", formattedExpiry)
 				.replace("{minutes}", Integer.toString(minutes));
-		String plainText = buildPlainText(text, resetUrl, expiryText);
-		String htmlBody = buildHtml(resolvedLanguage, text, preheader, resetUrl, expiryText);
-		return new PasswordResetEmailMessage(resolvedLanguage, text.subject(), preheader, htmlBody, plainText);
+		String plainText = buildPlainText(text, actionUrl, expiryText);
+		String htmlBody = buildHtml(resolvedLanguage, text, preheader, actionUrl, expiryText);
+		return new PasswordActionEmailMessage(resolvedLanguage, text.subject(), preheader, htmlBody, plainText);
 	}
 
-	private String buildPlainText(LocalizedText text, String resetUrl, String expiryText) {
+	private String buildPlainText(LocalizedText text, String actionUrl, String expiryText) {
 		return text.title() + "\n\n"
 				+ text.body() + "\n\n"
-				+ text.buttonLabel() + ": " + resetUrl + "\n"
+				+ text.buttonLabel() + ": " + actionUrl + "\n"
 				+ expiryText + "\n\n"
 				+ text.warning() + "\n\n"
 				+ text.footer();
 	}
 
-	private String buildHtml(MfaEmailOtpLanguage language, LocalizedText text, String preheader, String resetUrl, String expiryText) {
+	private String buildHtml(MfaEmailOtpLanguage language, LocalizedText text, String preheader, String actionUrl, String expiryText) {
 		return """
 				<!DOCTYPE html>
 				<html lang="%s" xmlns="http://www.w3.org/1999/xhtml">
@@ -104,7 +108,7 @@ public class PasswordResetEmailTemplateService {
 				MfaEmailOtpTemplateService.LOGO_CONTENT_ID,
 				escapeHtml(text.title()),
 				escapeHtml(text.body()),
-				escapeHtml(resetUrl),
+				escapeHtml(actionUrl),
 				escapeHtml(text.buttonLabel()),
 				escapeHtml(expiryText),
 				escapeHtml(text.warning()),
@@ -115,7 +119,14 @@ public class PasswordResetEmailTemplateService {
 		return Math.max(1, (int) Math.ceil(passwordRecoveryProperties.ttlSeconds() / 60.0));
 	}
 
-	private LocalizedText localizedText(MfaEmailOtpLanguage language) {
+	private LocalizedText localizedText(MfaEmailOtpLanguage language, PasswordActionEmailType actionType) {
+		return switch (actionType) {
+			case PASSWORD_RESET -> localizedPasswordResetText(language);
+			case USER_INVITE_PASSWORD_SETUP -> localizedUserInviteText(language);
+		};
+	}
+
+	private LocalizedText localizedPasswordResetText(MfaEmailOtpLanguage language) {
 		return switch (language) {
 			case IT -> new LocalizedText(
 					"Reimposta la tua password HRFlow",
@@ -143,6 +154,38 @@ public class PasswordResetEmailTemplateService {
 					"Set new password",
 					"This link expires at {expiresAt} and is valid for {minutes} minutes.",
 					"If you did not request this operation, ignore this email.",
+					"This is an automated email. Please do not reply.");
+		};
+	}
+
+	private LocalizedText localizedUserInviteText(MfaEmailOtpLanguage language) {
+		return switch (language) {
+			case IT -> new LocalizedText(
+					"Attiva il tuo account HRFlow",
+					"Sei stato invitato in HRFlow. Link valido per {minutes} minuti.",
+					"Imposta la tua password",
+					"Un amministratore ha creato il tuo account HRFlow. Usa il pulsante qui sotto per impostare la tua password in modo sicuro e completare l attivazione.",
+					"Imposta password",
+					"Questo link scade il {expiresAt} ed e valido per {minutes} minuti.",
+					"Se non ti aspettavi questo invito, contatta il tuo amministratore di sistema prima di procedere.",
+					"Questa e un email automatica. Non rispondere a questo messaggio.");
+			case FR -> new LocalizedText(
+					"Activez votre compte HRFlow",
+					"Vous avez ete invite sur HRFlow. Lien valide pendant {minutes} minutes.",
+					"Definir votre mot de passe",
+					"Un administrateur a cree votre compte HRFlow. Utilisez le bouton ci-dessous pour definir votre mot de passe en toute securite et terminer l activation.",
+					"Definir le mot de passe",
+					"Ce lien expire le {expiresAt} et reste valable pendant {minutes} minutes.",
+					"Si vous n attendiez pas cette invitation, contactez votre administrateur systeme avant de continuer.",
+					"Ceci est un email automatique. Ne repondez pas a ce message.");
+			case EN -> new LocalizedText(
+					"Activate your HRFlow account",
+					"You have been invited to HRFlow. Link valid for {minutes} minutes.",
+					"Set your password",
+					"An administrator created your HRFlow account. Use the button below to set your password securely and complete activation.",
+					"Set password",
+					"This link expires at {expiresAt} and is valid for {minutes} minutes.",
+					"If you were not expecting this invitation, contact your system administrator before continuing.",
 					"This is an automated email. Please do not reply.");
 		};
 	}

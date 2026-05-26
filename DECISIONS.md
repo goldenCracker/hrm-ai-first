@@ -2804,8 +2804,49 @@ Impatto:
 
 ---
 
+### DEC-072 - User onboarding passwords must never be sent in clear text by email
+
+Data: 2026-05-26  
+Stato: Approvata
+
+Decisione:
+
+Nel flusso amministrativo di creazione utenti, la piattaforma non deve mai inviare password in chiaro via email.
+
+Quando l amministratore sceglie l onboarding via email:
+
+- il backend genera un token opaco crittograficamente sicuro;
+- il token viene persistito solo come hash server-side;
+- il link di setup password punta alla pagina frontend di impostazione password gia governata;
+- il token e monouso e soggetto a scadenza;
+- l utente imposta direttamente la password finale nel frontend tramite il token;
+- se il delivery email fallisce, la creazione admin con onboarding `EMAIL_INVITE` deve rollbackare in modo da non lasciare un account attivo senza password e senza invito valido.
+
+La modalita amministrativa con password manuale puo restare disponibile per casi operativi specifici, ma non modifica il divieto assoluto di invio password in chiaro via email.
+
+Motivazione:
+
+L invio di password in chiaro via email abbassa il livello di sicurezza del bootstrap account, espone credenziali a canali non affidabili e duplica una responsabilita gia coperta nel progetto dal flow sicuro di password recovery con token temporanei. Riusare quel boundary riduce rischio, duplicazioni e incoerenze tra onboarding e reset password.
+
+Alternative escluse:
+
+- inviare una password temporanea in chiaro via email;
+- creare un secondo sistema parallelo di token per il solo onboarding admin;
+- lasciare un account creato senza password nel caso di fallimento delivery email;
+- rendere opzionale il carattere monouso o la scadenza del link di setup password.
+
+Impatto:
+
+- i task futuri di user onboarding e security email devono riusare il boundary comune di token password setup/reset quando il comportamento utente finale e lo stesso;
+- sender SMTP, template renderer e layout email devono restare condivisi e non duplicati;
+- il frontend puo distinguere UX `EMAIL_INVITE` vs `MANUAL`, ma il consumo del token resta nel flow password setup/reset gia esistente;
+- il principio "mai password in chiaro via email" diventa vincolo durevole di progetto.
+
+---
+
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.75 | 2026-05-26 | Aggiunta `DEC-072` per formalizzare il vincolo durevole di onboarding utenti: password mai inviate in chiaro via email, preferenza per token opaco hash-only monouso a scadenza, riuso del flow password setup/reset esistente e rollback sicuro se il delivery email fallisce. |
 | 1.74 | 2026-05-25 | Aggiunta `DEC-071` per formalizzare la governance durevole dei font frontend: `typography.scss` come layer autoritativo, `Manrope` dichiarato ma non self-hosted finche non esistono asset locali approvati, icon font vendor esclusi dagli override, `monospace` tecnico ammesso e popup di stampa obbligate a dichiarare un font stack esplicito/self-contained. |
 | 1.73 | 2026-05-24 | Aggiunta `DEC-070` per formalizzare il principio durevole dei Master Data globali con codici tecnici stabili e label localizzate `name_it/name_fr/name_en`, con fallback UI `lingua corrente -> name -> code` e prima applicazione a `Gender` e `MaritalStatus`. |
 | 1.72 | 2026-05-24 | Aggiunta `DEC-069` per formalizzare la regola durevole LeaveRequest self-service: employee puo creare/aggiornare richieste solo con `startDate` da domani in poi, backend autoritativo, frontend allineato solo come UX e nessun blocco aggiuntivo sul CRUD admin storico. |

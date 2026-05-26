@@ -16,6 +16,7 @@ import { PasswordFieldComponent } from '../../shared/form-fields/password-field.
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { LookupOption } from '../../shared/lookup/lookup.models';
 import {
+  UserAdministrationPasswordSetupMode,
   UserAdministrationCompanyProfileOption,
   UserAdministrationFormOptions,
   UserAdministrationUserDetail
@@ -49,6 +50,7 @@ export class UserAdministrationFormComponent implements OnDestroy {
 
   private loadSubscription?: Subscription;
   private saveSubscription?: Subscription;
+  private passwordSetupModeSubscription?: Subscription;
 
   protected readonly mode = signal<UserAdministrationFormMode>(this.route.snapshot.paramMap.get('id') ? 'edit' : 'create');
   protected readonly loading = signal(false);
@@ -64,6 +66,7 @@ export class UserAdministrationFormComponent implements OnDestroy {
     userTypeId: ['', [Validators.required]],
     tenantId: ['', [Validators.required]],
     companyProfileId: [''],
+    passwordSetupMode: ['EMAIL_INVITE' as UserAdministrationPasswordSetupMode],
     initialPassword: [''],
     confirmPassword: [''],
     authenticationMethodLabel: [{ value: '', disabled: true }],
@@ -99,12 +102,16 @@ export class UserAdministrationFormComponent implements OnDestroy {
 
   constructor() {
     this.configureModeValidators();
+    this.passwordSetupModeSubscription = this.form.controls.passwordSetupMode.valueChanges.subscribe(() => {
+      this.configureModeValidators();
+    });
     this.load();
   }
 
   ngOnDestroy(): void {
     this.loadSubscription?.unsubscribe();
     this.saveSubscription?.unsubscribe();
+    this.passwordSetupModeSubscription?.unsubscribe();
   }
 
   protected titleKey(): I18nKey {
@@ -144,8 +151,12 @@ export class UserAdministrationFormComponent implements OnDestroy {
     return this.mode() === 'edit' && Boolean(this.user()?.employee);
   }
 
+  protected isManualPasswordMode(): boolean {
+    return this.mode() === 'create' && this.form.controls.passwordSetupMode.getRawValue() === 'MANUAL';
+  }
+
   protected hasPasswordConfirmationMismatch(): boolean {
-    if (this.mode() !== 'create') {
+    if (!this.isManualPasswordMode()) {
       return false;
     }
 
@@ -195,17 +206,22 @@ export class UserAdministrationFormComponent implements OnDestroy {
 
     if (this.mode() === 'create') {
       const formValue = this.form.getRawValue();
+      const passwordSetupMode = formValue.passwordSetupMode;
       this.saveSubscription = this.userAdministrationService.createUser({
         email: formValue.email,
         userTypeId: formValue.userTypeId,
         tenantId: formValue.tenantId,
         companyProfileId: formValue.companyProfileId || null,
-        initialPassword: formValue.initialPassword.trim()
+        initialPassword: passwordSetupMode === 'MANUAL' ? formValue.initialPassword.trim() : null,
+        passwordSetupMode
       })
         .pipe(finalize(() => this.saving.set(false)))
         .subscribe({
           next: (user) => {
-            this.notificationService.success(this.i18n.t('userAdministration.form.feedback.createSuccess'), {
+            const successKey = passwordSetupMode === 'EMAIL_INVITE'
+              ? 'userAdministration.form.feedback.createInviteSuccess'
+              : 'userAdministration.form.feedback.createSuccess';
+            this.notificationService.success(this.i18n.t(successKey), {
               titleKey: 'alert.title.success'
             });
             void this.router.navigate(['/admin/users', user.id]);
@@ -301,6 +317,7 @@ export class UserAdministrationFormComponent implements OnDestroy {
       userTypeId: '',
       tenantId,
       companyProfileId: '',
+      passwordSetupMode: 'EMAIL_INVITE',
       initialPassword: '',
       confirmPassword: '',
       authenticationMethodLabel: this.referenceName(options?.authenticationMethod ?? null),
@@ -330,6 +347,7 @@ export class UserAdministrationFormComponent implements OnDestroy {
       userTypeId: user.userType.id,
       tenantId: user.tenant.id,
       companyProfileId: user.companyProfile?.id ?? '',
+      passwordSetupMode: 'MANUAL',
       initialPassword: '',
       confirmPassword: '',
       authenticationMethodLabel: this.referenceName(user.authenticationMethod),
@@ -348,6 +366,16 @@ export class UserAdministrationFormComponent implements OnDestroy {
 
   private configureModeValidators(): void {
     if (this.mode() !== 'create') {
+      this.form.controls.initialPassword.clearValidators();
+      this.form.controls.confirmPassword.clearValidators();
+      this.form.controls.initialPassword.updateValueAndValidity();
+      this.form.controls.confirmPassword.updateValueAndValidity();
+      return;
+    }
+
+    if (this.form.controls.passwordSetupMode.getRawValue() === 'EMAIL_INVITE') {
+      this.form.controls.initialPassword.setValue('');
+      this.form.controls.confirmPassword.setValue('');
       this.form.controls.initialPassword.clearValidators();
       this.form.controls.confirmPassword.clearValidators();
       this.form.controls.initialPassword.updateValueAndValidity();

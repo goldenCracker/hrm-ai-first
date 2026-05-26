@@ -10,5 +10,6 @@ public record UserAdministrationUserCreateRequest(
 		@NotNull UUID userTypeId,
 		@NotNull UUID tenantId,
 		UUID companyProfileId,
-		@NotBlank @Size(max = 255) String initialPassword) {
+		@Size(max = 255) String initialPassword,
+		PasswordSetupMode passwordSetupMode) {
 }
