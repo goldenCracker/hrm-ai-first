@@ -43,10 +43,17 @@ Variabili principali:
 - `HRM_FRONTEND_PORT`
 - `HRM_FRONTEND_BASE_URL`
 - `HRM_PASSWORD_RECOVERY_RESET_URL`
+- `HRM_DOCUMENT_STORAGE_ROOT`
 - `HRM_JWT_SECRET`
 - `HRM_JWT_EXPIRES_IN`
+- `HRM_LOGIN_MAX_FAILED_ATTEMPTS`
+- `HRM_PASSWORD_RECOVERY_TTL_SECONDS`
+- `HRM_PASSWORD_RECOVERY_TOKEN_BYTES`
 - `HRM_MFA_SECRET_PROTECTION_KEY`
 - `HRM_MFA_SECRET_PROTECTION_KEY_VERSION`
+- `HRM_MFA_EMAIL_OTP_*`
+- `HRM_MFA_TOTP_*`
+- `HRM_MFA_TRUSTED_DEVICE_*`
 
 Il file `.env` non deve essere committato.
 
@@ -157,8 +164,7 @@ Usare `down -v` solo su ambienti locali sacrificabili.
 ## Limiti noti
 
 - HTTPS reale non e configurato.
-- Non esiste ancora una procedura backup/restore.
-- Non esiste ancora una procedura rollback applicativo/database.
+- Le procedure backup/restore e rollback sono documentate nei runbook produzione, ma non sono automatizzate nello stack locale.
 - Logging e metriche restano quelli standard dei container.
 - Lo stack usa secret da `.env`, ma la rotazione e la gestione segreti produzione restano da definire.
 - Il backend espone `/actuator/**` solo ad utenti autenticati.

@@ -10,7 +10,9 @@ Scopo:
 Stato complessivo:
 - Non pronto al go-live.
 - La base applicativa MVP e presente su backend/frontend.
-- La readiness operativa di produzione e ancora incompleta, soprattutto su deploy, segreti, backup, HTTPS, osservabilita e checklist QA pre-produzione.
+- `TASK-085` ha introdotto uno stack Docker Compose locale prod-like con PostgreSQL, backend, frontend, rete interna e volumi persistenti.
+- `TASK-086` aggiunge runbook produzione, matrice env, backup/restore e checklist QA pre-go-live.
+- La readiness operativa di produzione resta incompleta per go-live reale, soprattutto su HTTPS/reverse proxy, segreti reali, restore drill, rollback drill, logging/health production-grade e QA pre-produzione eseguita.
 
 ## 1. Checklist applicativa
 
@@ -38,14 +40,14 @@ Stato complessivo:
 | Voce | Stato | Evidenze / Note |
 |---|---|---|
 | Profilo `prod` | OK | Presente `backend/src/main/resources/application-prod.yml`. |
-| Configurazioni esterne / env | DA VERIFICARE | `TASK-085` introduce `.env.example` e runbook locale prod-like; restano da completare matrice segreti produzione, rotazione e valori reali fuori repository. |
+| Configurazioni esterne / env | DA VERIFICARE | `TASK-085` introduce `.env.example`; `TASK-086` introduce `docs/deploy/PRODUCTION-ENV-MATRIX.md` e placeholder mancanti gia supportati dal backend. Restano da inserire valori reali fuori repository e rotazione segreti. |
 | JWT secret | DA VERIFICARE | In prod e richiesto da env, ma in `application.yml` resta un fallback dev; il go-live deve garantire `prod` reale e secret forte esterno. |
-| CORS | MANCANTE | Non emerge una configurazione CORS esplicita lato backend. |
+| CORS | DA VERIFICARE | Il frontend prod-like usa path relativi e proxy Nginx `/api`; non emerge una configurazione CORS esplicita lato backend per scenari cross-origin. |
 | SMTP | DA VERIFICARE | Esiste il dominio `SmtpConfiguration` e il flusso email, ma manca verifica operativa su provider reale e parametri prod. |
 | Flyway | OK | Presente e attivo; migrazioni versionate fino a `V62`. |
 | Seed dati iniziali | DA VERIFICARE | Esistono seed tecnici/permessi; va definita la strategia prod per tenant iniziale, admin iniziale e assenza di bootstrap demo. |
-| Logging | DA VERIFICARE | Logging applicativo presente di default framework, ma non esiste strategia documentata per livelli, retention e raccolta container. |
-| Health check | DA VERIFICARE | Actuator `health,info` esposto, ma `/actuator/**` richiede autenticazione e non e ancora definita una probe strategy per Docker Compose / reverse proxy. |
+| Logging | DA VERIFICARE | Logging applicativo presente di default framework; manca configurazione esplicita di rotazione/retention/centralizzazione container. |
+| Health check | DA VERIFICARE | PostgreSQL ha healthcheck Compose e frontend espone `/healthz`; Actuator `health,info` esiste ma `/actuator/**` richiede autenticazione e manca una probe strategy backend production-grade. |
 | Test backend | DA VERIFICARE | La repository contiene molti test e QA report, ma non esiste ancora una checklist formale di suite backend pre-go-live su stack congelato. |
 
 ## 3. Checklist frontend
@@ -66,8 +68,8 @@ Stato complessivo:
 | Voce | Stato | Evidenze / Note |
 |---|---|---|
 | PostgreSQL produzione | DA VERIFICARE | Esiste un baseline Compose per PostgreSQL, ma non una configurazione prod hardening/completa. |
-| Backup / restore | MANCANTE | Nessuna procedura documentata trovata. |
-| Persistenza volume Docker | DA VERIFICARE | `TASK-085` introduce volumi named per PostgreSQL e document storage nello stack locale prod-like; restano procedure backup/restore e policy produzione. |
+| Backup / restore | DA VERIFICARE | `TASK-086` introduce `docs/deploy/BACKUP-RESTORE-RUNBOOK.md`; resta da eseguire e registrare drill reale su ambiente clone/staging. |
+| Persistenza volume Docker | DA VERIFICARE | `TASK-085` introduce volumi named per PostgreSQL e document storage; `TASK-086` documenta backup/restore, ma serve test reale. |
 | Migrazioni pulite | DA VERIFICARE | Flyway e presente, ma manca una validazione formalizzata da database vuoto su stack prod-like. |
 | Dati demo rimossi o controllati | DA VERIFICARE | I bootstrap demo sono `@Profile(\"dev\")`, ma va definita la procedura per i dati iniziali prod e i controlli post-deploy. |
 
@@ -77,20 +79,21 @@ Stato complessivo:
 |---|---|---|
 | Dockerfile backend | OK | `TASK-085` introduce `backend/Dockerfile` per Spring Boot / Java 21. |
 | Dockerfile frontend | OK | `TASK-085` introduce `frontend/Dockerfile` per Angular production servita da Nginx. |
-| Docker Compose produzione | DA VERIFICARE | `TASK-085` introduce `docker/docker-compose.prod-like.yml` come stack locale prod-like PostgreSQL/backend/frontend; non e ancora un runbook completo di produzione reale. |
+| Docker Compose produzione | DA VERIFICARE | `TASK-085` introduce `docker/docker-compose.prod-like.yml` come stack locale prod-like PostgreSQL/backend/frontend; `TASK-086` aggiunge runbook produzione, ma il compose non e ancora hardening completo server reale. |
 | Reverse proxy HTTPS | MANCANTE | Nessuna configurazione Nginx/Caddy/Traefik trovata. |
-| Domini / porte | MANCANTE | Non esiste una matrice documentata di hostnames, TLS e porte esposte. |
-| Variabili `.env` | DA VERIFICARE | `TASK-085` introduce `.env.example` senza segreti reali; i valori produzione e la gestione segreti restano fuori repository. |
-| Restart policy | DA VERIFICARE | Oggi solo PostgreSQL usa `restart: unless-stopped`; il comportamento dei futuri container app non e definito. |
-| Log container | DA VERIFICARE | Nessuna configurazione esplicita di logging/rotation/centralizzazione trovata. |
-| Procedura aggiornamento | MANCANTE | Nessuna runbook di deploy/update trovata. |
-| Rollback operativo | MANCANTE | Nessuna procedura rollback applicativo/database trovata. |
+| Domini / porte | DA VERIFICARE | `TASK-086` documenta prerequisiti dominio/DNS nel runbook; dominio, TLS e porte reali restano da decidere. |
+| Variabili `.env` | DA VERIFICARE | `TASK-086` estende `.env.example` e documenta la matrice; i valori produzione e la gestione segreti restano fuori repository. |
+| Restart policy | OK | `docker/docker-compose.prod-like.yml` usa `restart: unless-stopped` per PostgreSQL, backend e frontend. |
+| Log container | MANCANTE | Nessuna configurazione esplicita di logging driver, rotation o centralizzazione trovata. |
+| Procedura aggiornamento | DA VERIFICARE | `TASK-086` introduce `docs/deploy/PRODUCTION-DEPLOYMENT-RUNBOOK.md`; resta da validare su staging/release candidate. |
+| Rollback operativo | DA VERIFICARE | `TASK-086` documenta rollback applicativo e limiti DB; resta da eseguire drill reale. |
+| Verifiche minime prod-like | DA VERIFICARE | `TASK-085` documenta verifiche minime (`ps`, log, `/healthz`, OpenAPI, `pg_isready`); `TASK-086` non le considera sufficienti per go-live finche non sono registrate su release candidate. |
 
 ## 6. Checklist sicurezza
 
 | Voce | Stato | Evidenze / Note |
 |---|---|---|
-| Nessuna credenziale nel repository | MANCANTE | Presenti credenziali/dev defaults nel compose locale e fallback secret dev in config applicativa. |
+| Nessuna credenziale nel repository | DA VERIFICARE | `.env.example` contiene solo placeholder; restano fallback dev in `application.yml` non usati dal profilo `prod` se le env obbligatorie sono presenti. Go-live richiede controllo segreti reale. |
 | Password policy | DA VERIFICARE | Esiste `PasswordPolicy` (min 6, lettera+cifra+simbolo), ma va confermata l'adeguatezza rispetto alla policy produzione desiderata. |
 | Reset password sicuro | OK | Token hash-only monouso, TTL e conferma backend/frontend gia presenti. |
 | Permessi admin verificati | DA VERIFICARE | RBAC e presente, ma serve security regression finale sui ruoli amministrativi reali. |
@@ -102,39 +105,39 @@ Stato complessivo:
 
 | Voce | Stato | Evidenze / Note |
 |---|---|---|
-| Regression backend completa su release candidate | MANCANTE | Non formalizzata in un runbook go-live. |
-| Regression frontend completa su release candidate | MANCANTE | Non formalizzata in un runbook go-live. |
-| Smoke test Docker Compose prod-like | MANCANTE | Non esiste ancora lo stack completo da validare. |
+| Regression backend completa su release candidate | DA VERIFICARE | `TASK-086` introduce `docs/deploy/PRE-GO-LIVE-QA-CHECKLIST.md`; esecuzione reale non ancora registrata. |
+| Regression frontend completa su release candidate | DA VERIFICARE | `TASK-086` introduce checklist QA pre-go-live; esecuzione reale non ancora registrata. |
+| Smoke test Docker Compose prod-like | DA VERIFICARE | Stack prod-like presente da `TASK-085`; smoke test finale su release candidate ancora da registrare. |
 | Verifica login, reset password, MFA, logout | DA VERIFICARE | I flussi esistono ma serve esecuzione finale su ambiente prod-like. |
 | Verifica RBAC admin/self-service | DA VERIFICARE | Serve una matrice test finale per ruoli reali. |
 | Verifica i18n `it/fr/en` | DA VERIFICARE | Foundation presente, ma manca il pass finale su release candidate. |
 | Verifica responsive / browser principali | MANCANTE | Nessuna checklist manuale trovata. |
-| Drill backup / restore | MANCANTE | Nessuna evidenza documentata. |
-| Drill rollback | MANCANTE | Nessuna evidenza documentata. |
+| Drill backup / restore | DA VERIFICARE | Runbook presente da `TASK-086`; drill non ancora registrato. |
+| Drill rollback | DA VERIFICARE | Procedura presente da `TASK-086`; drill non ancora registrato. |
 | Verifica osservabilita / log operativi | MANCANTE | Nessuna evidenza documentata. |
 
 ## 8. Rischi principali
 
-1. Lo stack locale prod-like Docker Compose e stato avviato da `TASK-085`, ma mancano ancora reverse proxy HTTPS reale, hardening produzione, backup/restore e procedura rollback.
-2. La gestione dei segreti non e pronta per il go-live: sono presenti fallback/dev credentials in repository e manca una matrice env documentata.
-3. Mancano procedure operative essenziali: backup, restore, update, rollback, health probe e logging container.
-4. Non esiste ancora una validazione pre-produzione completa su ambiente prod-like per auth, MFA, email, RBAC, cross-tenant e responsive.
+1. Lo stack locale prod-like Docker Compose e presente da `TASK-085`, ma mancano ancora reverse proxy HTTPS reale e hardening produzione server-side.
+2. La gestione dei segreti non e pronta per il go-live: la matrice env e documentata, ma valori reali, rotazione e storage segreti restano fuori repository e da validare.
+3. Le procedure backup/restore/update/rollback sono ora documentate, ma non ancora provate con drill reale.
+4. Non esiste ancora una validazione pre-produzione completa registrata su release candidate per auth, MFA, email, RBAC, cross-tenant e responsive.
 5. Il modulo contratti non e pronto come funzionalita utente/admin dedicata, quindi va escluso formalmente dal primo go-live oppure implementato con task separato.
 6. Il frontend dipende ancora da Google Fonts remoto, scelta da validare per policy privacy/performance/disponibilita.
-7. La persistenza documentale applicativa non e ancora codificata in uno stack Docker Compose completo con volume/backup dedicati.
+7. La persistenza documentale applicativa ha volume dedicato nello stack prod-like, ma il backup/restore document storage deve essere provato.
 
 ## 9. Task tecnici consigliati
 
-1. Estendere gli artifact prod-like di `TASK-085` verso produzione reale: domini, HTTPS, hardening, backup/restore, rollback e procedure operative.
+1. Estendere gli artifact prod-like di `TASK-085` verso produzione reale: domini, HTTPS, hardening server, logging e probe backend.
 2. Introdurre reverse proxy HTTPS con configurazione domini, porte, certificati TLS e routing `/api` + frontend.
-3. Definire la matrice ambiente produzione: `.env.example`, secret richiesti, storage path documenti, variabili SMTP, JWT, MFA e URL frontend.
-4. Rimuovere o neutralizzare i fallback sensibili per produzione e formalizzare la policy segreti fuori repository.
+3. Validare la matrice ambiente produzione introdotta da `TASK-086` con valori reali custoditi fuori repository.
+4. Rimuovere o neutralizzare eventuali fallback sensibili non desiderati per produzione e formalizzare la policy segreti fuori repository.
 5. Definire health checks, restart policy e logging dei container per backend/frontend/database.
-6. Documentare ed eseguire backup/restore PostgreSQL e backup della document storage area.
+6. Eseguire e registrare backup/restore PostgreSQL e document storage usando il runbook `TASK-086`.
 7. Eseguire una validazione Flyway pulita su database vuoto in ambiente prod-like.
 8. Validare SMTP reale, password recovery e flussi MFA/trusted device su ambiente staging.
 9. Eseguire security regression finale su RBAC admin, self-service e accessi cross-tenant.
-10. Eseguire QA manuale pre-go-live su browser, responsive, i18n `it/fr/en` e flussi utente critici.
+10. Eseguire QA manuale pre-go-live usando `docs/deploy/PRE-GO-LIVE-QA-CHECKLIST.md`.
 11. Decidere formalmente il perimetro go-live del modulo contratti: esclusione esplicita dal primo rilascio oppure task dedicato.
 12. Decidere se mantenere Google Fonts remoto o passare a self-hosting approvato.
 
@@ -144,8 +147,8 @@ Stato complessivo:
 
 1. Stack Docker Compose completo con immagini backend/frontend validato e proxy HTTPS reale.
 2. Gestione segreti/env esterna e pulizia fallback sensibili.
-3. Backup/restore e rollback documentati.
-4. Health checks, logging operativo e persistenza storage documenti.
+3. Backup/restore e rollback provati con drill reale, non solo documentati.
+4. Health checks, logging operativo e persistenza storage documenti verificati.
 5. Smoke test prod-like con login, logout, reset password, MFA, RBAC e documenti.
 
 ### Necessari prima del primo tenant reale

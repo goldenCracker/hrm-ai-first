@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.76
+Versione: 3.77
 Ultimo aggiornamento: 2026-05-26
 Stato: In avanzamento
 
@@ -8962,7 +8962,45 @@ Vincoli rispettati:
 - nessuna modifica funzionale applicativa;
 - nessun commit.
 
-### TASK-086 - LeaveRequest duration units and hourly permissions
+### TASK-086 - Preparazione runbook produzione, env, backup/restore e hardening Docker Compose
+
+Stato: DONE
+
+Tipo: Deploy / Security / Documentation / Operations
+
+Obiettivo:
+Preparare documentazione operativa produzione per deploy Docker Compose, gestione env/segreti, backup/restore, rollback, hardening prod-like e QA pre-go-live, senza eseguire deploy reale e senza modificare funzionalita backend/frontend.
+
+Contesto:
+`TASK-085` ha introdotto uno stack Docker Compose locale prod-like con PostgreSQL, backend Spring Boot in profilo `prod`, frontend Angular servito da Nginx, proxy `/api`, rete interna e volumi persistenti per database e document storage.
+
+Analisi completata:
+- verificato lo stato dello stack prod-like introdotto da `TASK-085`;
+- censite variabili env gia presenti in `.env.example` e variabili operative mancanti gia supportate dal backend;
+- verificata l assenza di runbook dedicati per deploy produzione reale, env matrix, backup/restore, rollback e QA pre-go-live;
+- verificati punti sensibili: JWT secret, credenziali DB, SMTP data-level, document storage, URL frontend/backend, CORS, cookie trusted device, logging container, restart policy, health check, Google Fonts remoto e dati demo/dev.
+
+Implementazione documentale completata:
+- aggiornata `docs/deploy/PRODUCTION-READINESS-CHECKLIST.md` con stato post `TASK-085` e gap residui produzione reale;
+- creato `docs/deploy/PRODUCTION-DEPLOYMENT-RUNBOOK.md`;
+- creato `docs/deploy/PRODUCTION-ENV-MATRIX.md`;
+- creato `docs/deploy/BACKUP-RESTORE-RUNBOOK.md`;
+- creato `docs/deploy/PRE-GO-LIVE-QA-CHECKLIST.md`;
+- aggiornati `.env.example` e `docker/docker-compose.prod-like.yml` con placeholder/config mancanti gia supportati dal backend, senza segreti reali.
+
+Vincoli rispettati:
+- nessun deploy su server reale;
+- nessun certificato reale;
+- nessun segreto reale;
+- nessuna modifica funzionale backend/frontend;
+- nessuna nuova libreria;
+- nessun commit.
+
+Rinumerazione:
+- il precedente `TASK-086` diventa `TASK-087`;
+- i task top-level successivi slittano fino al precedente `TASK-094`, ora `TASK-095`.
+
+### TASK-087 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -9004,17 +9042,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-086` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-087` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-087 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-088 - Security Admin UI completion/hardening
+### TASK-088 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-089 - UI Employee management enterprise
+### TASK-089 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-090 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -9029,25 +9067,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-090 - Implementare Platform Operator / Super Admin governance
+### TASK-091 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-091 - Implementare Cross-tenant admin UI
+### TASK-092 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-092 - Configurare logging, monitoring e observability enterprise
+### TASK-093 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-093 - Test integrato MVP enterprise completo
+### TASK-094 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-094 - A4 QR Asset Label Printing Initial Solution
+### TASK-095 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -9094,6 +9132,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.77 | 2026-05-26 | Inserito e completato `TASK-086 - Preparazione runbook produzione, env, backup/restore e hardening Docker Compose`: creati runbook produzione, matrice env, backup/restore e QA pre-go-live; aggiornata la readiness checklist post `TASK-085`; estesi `.env.example` e compose prod-like con placeholder/config mancanti senza segreti reali; rinumerati i task top-level successivi da `TASK-086`..`TASK-094` a `TASK-087`..`TASK-095`. |
 | 3.76 | 2026-05-26 | Inserito e completato `TASK-085 - Docker Compose local prod-like stack`: aggiunti Dockerfile backend/frontend, Nginx frontend, compose prod-like PostgreSQL/backend/frontend, `.env.example`, runbook deploy locale e rinumerati i task top-level successivi da `TASK-085`..`TASK-093` a `TASK-086`..`TASK-094`. |
 | 3.75 | 2026-05-26 | Inserito `TASK-084 - Invito email impostazione password utenti` come nuovo task cross-stack per onboarding password admin via `MANUAL` o `EMAIL_INVITE`; rinumerati i task top-level successivi da `TASK-084`..`TASK-092` a `TASK-085`..`TASK-093` e riallineati i riferimenti attivi correlati in `TASKS.md`. |
 | 3.74 | 2026-05-26 | Inserito e completato `TASK-083 - Export Excel matrice richieste ferie/congedi`: creato branch dedicato `task-083-leave-requests-matrix-excel-export`, rinumerati i task top-level successivi da `TASK-083`..`TASK-091` a `TASK-084`..`TASK-092`, aggiunto export `.xlsx` client-side in `/admin/leave-requests/overview` con fogli `Overview` e `By Type`, totale per dipendente, normalizzazione `4h -> 0.5`, i18n `it/fr/en` e validazione reale `npm.cmd test` + `npm.cmd run build`, senza modifiche backend e senza commit. |
