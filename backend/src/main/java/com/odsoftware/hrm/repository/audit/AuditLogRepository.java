@@ -3,10 +3,17 @@ package com.odsoftware.hrm.repository.audit;
 import com.odsoftware.hrm.entity.audit.AuditLog;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
+public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSpecificationExecutor<AuditLog> {
+
+	@EntityGraph(attributePaths = {"tenant", "companyProfile", "userAccount", "auditActionType", "actingTenant", "targetTenant"})
+	Page<AuditLog> findAll(Specification<AuditLog> specification, Pageable pageable);
 
 	List<AuditLog> findByTenant_Id(UUID tenantId);
 

@@ -106,6 +106,12 @@ public class SecurityConfig {
 						.access(hasAnyAuthority(
 								"PLATFORM.TENANT.READ",
 								"PLATFORM.TENANT.MANAGE"))
+						.requestMatchers(HttpMethod.GET, "/api/admin/audit-logs", "/api/admin/audit-logs/")
+						.access(hasAnyAuthority(
+								"TENANT.PERMISSION.READ",
+								"TENANT.PERMISSION.MANAGE",
+								"PLATFORM.PERMISSION.READ",
+								"PLATFORM.PERMISSION.MANAGE"))
 						.requestMatchers(HttpMethod.POST, "/api/admin/tenants/**")
 						.access(hasAnyAuthority(
 								"PLATFORM.TENANT.CREATE",

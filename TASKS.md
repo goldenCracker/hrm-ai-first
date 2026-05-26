@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.80
+Versione: 3.81
 Ultimo aggiornamento: 2026-05-26
 Stato: In avanzamento
 
@@ -9141,7 +9141,7 @@ Gap tecnici / prerequisiti futuri:
 
 Subtask proposti:
 - `TASK-089.1` - Audit inventory e conferma scope compliance read-only - DONE;
-- `TASK-089.2` - Backend API read-only audit explorer con DTO dedicati, filtri e paginazione;
+- `TASK-089.2` - Backend API read-only audit explorer con DTO dedicati, filtri e paginazione - DONE;
 - `TASK-089.3` - Frontend lista audit events;
 - `TASK-089.4` - Frontend dettaglio evento audit;
 - `TASK-089.5` - Filtri UX, masking privacy e hardening tenant-scoped;
@@ -9199,6 +9199,30 @@ Impatti tecnici previsti:
 
 Nota backlog:
 `TASK-089` resta un epic di consolidamento audit/security e non deve assorbire osservabilita enterprise, cross-tenant forensics o redesign RBAC. Il primo step utile e `TASK-089.1`, con output documentale e decisionale prima di aprire API/UI.
+
+#### TASK-089.2 - Backend API read-only audit explorer con DTO dedicati, filtri e paginazione
+
+Stato: DONE
+
+Tipo: Backend / Security / Testing
+
+Output:
+- introdotto l endpoint canonico read-only `GET /api/admin/audit-logs`;
+- mantenuto fuori scope l endpoint storico `/api/core-hr/audit-logs`, che resta `denyAll` in `SecurityConfig`;
+- introdotti DTO dedicati `AuditLogListItemResponse` e `AuditLogReferenceResponse`, senza esposizione diretta della entity JPA;
+- aggiunto `AuditLogAdministrationService` con `MasterDataPageResponse`, ordinamento default `createdAt desc` e tenant scope coerente con i pattern admin esistenti;
+- esteso `AuditLogRepository` in modo minimale con `JpaSpecificationExecutor` + `EntityGraph` per paginazione/filtri read-only;
+- supportati i filtri query: `tenantId` opzionale per platform caller, intervallo `from/to`, `actionType`, `entityType`, `entityId`, `actorUserId`, `actor`, `search`, oltre a `page/size`;
+- riusata la permission governance/security esistente `PERMISSION.READ/MANAGE` per il nuovo GET admin, senza introdurre `AUDIT_LOG` o nuove resource RBAC;
+- aggiunti test reali su accesso autorizzato, accesso negato, paginazione, ordinamento default, filtri principali, tenant isolation, filtro platform per tenant e assenza di operazioni write;
+- eseguito `cd backend && .\mvnw.cmd test` con esito verde.
+
+Vincoli rispettati:
+- nessuna operazione create/update/delete sugli audit log;
+- nessuna modifica alla scrittura audit esistente;
+- nessuna nuova libreria;
+- nessuna migration;
+- nessun commit.
 
 ### TASK-090 - Security Admin UI completion/hardening
 
@@ -9284,6 +9308,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.81 | 2026-05-26 | Completato `TASK-089.2 - Backend API read-only audit explorer`: introdotto `GET /api/admin/audit-logs` con DTO dedicati, paginazione `MasterDataPageResponse`, filtri tenant/date/action/entity/actor/search, riuso minimale delle permission `PERMISSION.READ/MANAGE`, test backend dedicati e suite Maven completa verde, mantenendo `denyAll` l endpoint storico `/api/core-hr/audit-logs`. |
 | 3.80 | 2026-05-26 | Completato `TASK-089.1 - Audit inventory e conferma scope compliance read-only`: creato `docs/analysis/compliance-read-only-audit-inventory.md`, confermata base tecnica riutilizzabile `AuditLog`/`AuditActionType`/`SecurityAuditService`, confermato endpoint Core HR audit ancora `denyAll`, assenza di UI/RBAC audit dedicati e perimetro read-only tenant-scoped senza API, migration, UI, export o modifiche security. |
 | 3.79 | 2026-05-26 | Raffinato `TASK-089 - Audit UI / compliance explorer` da placeholder a epic operativo documentato: censiti modello audit persistente, eventi security gia registrati, limiti attuali su `createdBy/updatedBy`, gap di autorizzazione (`/api/core-hr/audit-logs` oggi `denyAll`), scope iniziale read-only tenant-scoped, fuori scope e subtasks `TASK-089.1`..`TASK-089.6`, senza modifiche applicative. |
 | 3.78 | 2026-05-26 | Inserito e completato `TASK-087 - Logging, health check e restart policy production-grade`: aggiunti healthcheck container per backend/frontend, confermato PostgreSQL `pg_isready`, introdotta logging policy Docker `json-file` con rotazione, aggiornati runbook/checklist deploy e rinumerati i task top-level successivi da `TASK-087`..`TASK-095` a `TASK-088`..`TASK-096`. |
