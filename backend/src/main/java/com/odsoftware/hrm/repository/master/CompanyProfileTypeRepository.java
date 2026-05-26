@@ -9,4 +9,6 @@ public interface CompanyProfileTypeRepository extends MasterDataRepository<Compa
 	boolean existsByTenantIdAndCode(UUID tenantId, String code);
 
 	boolean existsByTenantIdAndCodeAndIdNot(UUID tenantId, String code, UUID id);
+
+	void deleteByTenantId(UUID tenantId);
 }

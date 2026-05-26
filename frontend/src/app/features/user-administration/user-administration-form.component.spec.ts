@@ -85,6 +85,11 @@ describe('UserAdministrationFormComponent', () => {
     expect(component.form.getRawValue()['tenantId']).toBe('tenant-1');
     const tenantLabelInput = fixture.nativeElement.querySelector('app-input[formcontrolname="tenantLabel"] input') as HTMLInputElement;
     expect(tenantLabelInput.value).toBe('Tenant (TENANT)');
+    const companyProfileOptions = (fixture.componentInstance as unknown as {
+      companyProfileLookupOptions: () => readonly { id: string }[];
+    }).companyProfileLookupOptions();
+    expect(companyProfileOptions).toHaveLength(1);
+    expect(companyProfileOptions[0].id).toBe('company-1');
     expect(fixture.nativeElement.textContent).not.toContain('Tenant predefinito');
     expect(fixture.nativeElement.querySelector('app-input[formcontrolname="primaryTenantLabel"]')).toBeNull();
   });
@@ -98,15 +103,17 @@ describe('UserAdministrationFormComponent', () => {
 
     expect(component.form.controls.tenantId.disabled).toBe(false);
     expect(fixture.nativeElement.querySelector('app-lookup-select[formcontrolname="tenantId"]')).not.toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Azienda / societa');
+    expect(fixture.nativeElement.textContent).toContain('Azienda');
     expect(fixture.nativeElement.textContent).not.toContain('Tenant predefinito');
     component.selectTenant('tenant-2');
     fixture.detectChanges();
 
-    const filteredCompanyProfiles = (fixture.componentInstance as unknown as { filteredCompanyProfiles: () => readonly { tradeName: string }[] })
-      .filteredCompanyProfiles();
-    expect(filteredCompanyProfiles).toHaveLength(1);
-    expect(filteredCompanyProfiles[0].tradeName).toBe('Company Two');
+    const companyProfileOptions = (fixture.componentInstance as unknown as {
+      companyProfileLookupOptions: () => readonly { id: string; name: string }[];
+    }).companyProfileLookupOptions();
+    expect(companyProfileOptions).toHaveLength(1);
+    expect(companyProfileOptions[0].id).toBe('company-2');
+    expect(companyProfileOptions[0].name).toBe('Company Two');
   });
 
   it('submits manual create payload and navigates to detail', async () => {

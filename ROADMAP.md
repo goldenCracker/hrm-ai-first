@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.86
+Versione: 3.88
 Ultimo aggiornamento: 2026-05-26
 Stato: In avanzamento
 
@@ -161,6 +161,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - TASK-087 Logging, health check e restart policy production-grade
 - TASK-089.1 Audit inventory e conferma scope compliance read-only
 - TASK-089.2 Backend API read-only audit explorer con DTO dedicati, filtri e paginazione
+- TASK-089.3 Frontend lista audit events + estensione backend audit logging amministrativo
 
 ### Prossimo passo
 
@@ -405,7 +406,7 @@ Sequenza immediata Core HR UI post-TASK-064.11:
 - TASK-068: LeaveRequest / HolidayCalendar residuo in pausa dopo PR #144;
 - TASK-069: Employee administration CRUD foundation completata con lista sintetica, dettaglio completo tenant-scoped, create/edit admin e delete fisico protetto;
 - TASK-070 -> TASK-090: blocco operativo security/UI/CRUD piu circoscritto per consolidare auth, pattern e verifiche permessi prima di Employee enterprise;
-- TASK-089: epic audit/compliance explorer ridefinito come esperienza iniziale read-only tenant-scoped, dipendente da API audit dedicata e autorizzata prima di qualunque UI; `TASK-089.1` ha chiuso inventory/scope documentale e `TASK-089.2` ha introdotto la prima API backend dedicata/paginata tenant-aware, mentre UI, dettaglio, masking privacy e hardening RBAC restano nei subtasks successivi;
+- TASK-089: epic audit/compliance explorer ridefinito come esperienza iniziale read-only tenant-scoped; `TASK-089.1` ha chiuso inventory/scope documentale, `TASK-089.2` ha introdotto la prima API backend dedicata/paginata tenant-aware e `TASK-089.3` ha aggiunto la lista frontend read-only ed esteso la scrittura audit backend dai Master Data HR-business alle principali mutazioni amministrative residue, mentre dettaglio, masking privacy e hardening RBAC restano nei subtasks successivi;
 - TASK-091: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
 
 Sequenza funzionale prevista per il blocco Super Admin / permessi:
@@ -572,6 +573,9 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.89 | 2026-05-26 | Esteso ulteriormente `TASK-089.3 - Frontend lista audit events + estensione backend audit logging amministrativo`: mantenuta la lista read-only `/admin/audit-logs` sotto `Governance > Security` e ampliata la scrittura backend `audit_logs` dai Master Data HR-business a `Tenant`, `User`, `Role`, `Company Profile`, `Device`/`Device Assignment`, `Employee`, `Payroll Document`, `Leave Request`, `Holiday Calendar` e `Holiday`, con riuso degli action type esistenti e test backend/frontend verdi. |
+| 3.88 | 2026-05-26 | Esteso `TASK-089.3 - Frontend lista audit events + pilot backend audit Department / Master Data HR`: mantenuta la lista read-only `/admin/audit-logs` sotto `Governance > Security` con route/sidebar/filtri/i18n frontend gia introdotti e aggiunta la scrittura backend `audit_logs` per i Master Data HR-business del service condiviso, con pilot verificato su `Department` (create/update/deactivate/physical delete), snapshot old/new value e test backend/frontend verdi. |
+| 3.87 | 2026-05-26 | Completato `TASK-089.3 - Frontend lista audit events`: aggiunta lista read-only `/admin/audit-logs` sotto `Governance > Security`, service frontend verso `GET /api/admin/audit-logs`, filtri tenant/date/action/entity/actor, i18n `it/fr/en`, route/sidebar protette da `permissions/view` e test/build frontend verdi. |
 | 3.86 | 2026-05-26 | Completato `TASK-089.2 - Backend API read-only audit explorer`: aggiunto `GET /api/admin/audit-logs` con DTO dedicati, paginazione/filtri tenant-aware, riuso minimale dei permessi governance/security esistenti e test backend completi, lasciando invariato e `denyAll` l endpoint storico `/api/core-hr/audit-logs`. |
 | 3.85 | 2026-05-26 | Completato `TASK-089.1 - Audit inventory e conferma scope compliance read-only`: aggiunto inventory documentale in `docs/analysis/compliance-read-only-audit-inventory.md`, confermata base riusabile audit/security esistente, gap API/RBAC/UI audit dedicati e perimetro iniziale read-only senza modifiche runtime. |
 | 3.84 | 2026-05-26 | Raffinato `TASK-089 - Audit UI / compliance explorer` in roadmap come epic read-only tenant-scoped: chiariti i limiti dell audit attuale, il blocco autorizzativo dell endpoint esistente e la scomposizione futura nei subtasks `TASK-089.1`..`TASK-089.6`, senza modifiche runtime. |

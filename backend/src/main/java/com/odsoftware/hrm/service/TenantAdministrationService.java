@@ -8,20 +8,25 @@ import com.odsoftware.hrm.dto.tenantadministration.TenantAdministrationTenantDet
 import com.odsoftware.hrm.dto.tenantadministration.TenantAdministrationTenantListItemResponse;
 import com.odsoftware.hrm.dto.tenantadministration.TenantAdministrationTenantUpdateRequest;
 import com.odsoftware.hrm.entity.core.Tenant;
+import com.odsoftware.hrm.entity.master.CompanyProfileType;
 import com.odsoftware.hrm.entity.master.Country;
 import com.odsoftware.hrm.entity.master.Currency;
 import com.odsoftware.hrm.exception.ResourceConflictException;
 import com.odsoftware.hrm.exception.ResourceNotFoundException;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
+import com.odsoftware.hrm.security.CurrentCaller;
 import com.odsoftware.hrm.security.CurrentCallerService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import jakarta.persistence.criteria.Predicate;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
@@ -40,20 +45,26 @@ public class TenantAdministrationService {
 	private final TenantRepository tenantRepository;
 	private final CountryRepository countryRepository;
 	private final CurrencyRepository currencyRepository;
+	private final CompanyProfileTypeRepository companyProfileTypeRepository;
 	private final CurrentCallerService currentCallerService;
 	private final EntityManager entityManager;
+	private final AdministrativeAuditService administrativeAuditService;
 
 	public TenantAdministrationService(
 			TenantRepository tenantRepository,
 			CountryRepository countryRepository,
 			CurrencyRepository currencyRepository,
+			CompanyProfileTypeRepository companyProfileTypeRepository,
 			CurrentCallerService currentCallerService,
-			EntityManager entityManager) {
+			EntityManager entityManager,
+			AdministrativeAuditService administrativeAuditService) {
 		this.tenantRepository = tenantRepository;
 		this.countryRepository = countryRepository;
 		this.currencyRepository = currencyRepository;
+		this.companyProfileTypeRepository = companyProfileTypeRepository;
 		this.currentCallerService = currentCallerService;
 		this.entityManager = entityManager;
+		this.administrativeAuditService = administrativeAuditService;
 	}
 
 	public MasterDataPageResponse<TenantAdministrationTenantListItemResponse> findTenants(Integer page, Integer size, String search) {
@@ -97,7 +108,18 @@ public class TenantAdministrationService {
 		tenant.setMfaRequired(booleanOrDefault(request.mfaRequired()));
 		tenant.setActive(activeOrDefault(request.active()));
 		try {
-			return toTenantDetailResponse(tenantRepository.saveAndFlush(tenant));
+			Tenant savedTenant = tenantRepository.saveAndFlush(tenant);
+			bootstrapTenantCompanyProfileTypes(savedTenant.getId());
+			TenantAdministrationTenantDetailResponse response = toTenantDetailResponse(savedTenant);
+			administrativeAuditService.logCreate(
+					savedTenant.getId(),
+					savedTenant.getId(),
+					"TENANT",
+					savedTenant.getId(),
+					tenantDisplayName(savedTenant),
+					"Tenant created",
+					response);
+			return response;
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException("Tenant code generation collision. Retry create operation.");
@@ -108,42 +130,88 @@ public class TenantAdministrationService {
 	public TenantAdministrationTenantDetailResponse updateTenant(UUID tenantId, TenantAdministrationTenantUpdateRequest request) {
 		assertPlatformCaller();
 		Tenant tenant = findTenant(tenantId);
+		TenantAdministrationTenantDetailResponse previousState = toTenantDetailResponse(tenant);
 		tenant.setName(clean(request.name()));
 		tenant.setLegalName(clean(request.legalName()));
 		tenant.setDefaultCountry(findCountry(request.defaultCountryId()));
 		tenant.setDefaultCurrency(findCurrency(request.defaultCurrencyId()));
 		tenant.setMfaRequired(booleanOrDefault(request.mfaRequired()));
-		return toTenantDetailResponse(tenantRepository.saveAndFlush(tenant));
+		Tenant savedTenant = tenantRepository.saveAndFlush(tenant);
+		TenantAdministrationTenantDetailResponse response = toTenantDetailResponse(savedTenant);
+		administrativeAuditService.logUpdate(
+				savedTenant.getId(),
+				savedTenant.getId(),
+				"TENANT",
+				savedTenant.getId(),
+				tenantDisplayName(savedTenant),
+				"Tenant updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public TenantAdministrationTenantDetailResponse activateTenant(UUID tenantId) {
 		assertPlatformCaller();
 		Tenant tenant = findTenant(tenantId);
+		TenantAdministrationTenantDetailResponse previousState = toTenantDetailResponse(tenant);
 		tenant.setActive(true);
-		return toTenantDetailResponse(tenantRepository.saveAndFlush(tenant));
+		Tenant savedTenant = tenantRepository.saveAndFlush(tenant);
+		TenantAdministrationTenantDetailResponse response = toTenantDetailResponse(savedTenant);
+		administrativeAuditService.logUpdate(
+				savedTenant.getId(),
+				savedTenant.getId(),
+				"TENANT",
+				savedTenant.getId(),
+				tenantDisplayName(savedTenant),
+				"Tenant activated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public TenantAdministrationTenantDetailResponse deactivateTenant(UUID tenantId) {
 		assertPlatformCaller();
 		Tenant tenant = findTenant(tenantId);
+		TenantAdministrationTenantDetailResponse previousState = toTenantDetailResponse(tenant);
 		tenant.setActive(false);
-		return toTenantDetailResponse(tenantRepository.saveAndFlush(tenant));
+		Tenant savedTenant = tenantRepository.saveAndFlush(tenant);
+		TenantAdministrationTenantDetailResponse response = toTenantDetailResponse(savedTenant);
+		administrativeAuditService.logUpdate(
+				savedTenant.getId(),
+				savedTenant.getId(),
+				"TENANT",
+				savedTenant.getId(),
+				tenantDisplayName(savedTenant),
+				"Tenant deactivated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public void deleteTenant(UUID tenantId) {
 		assertPlatformCaller();
 		Tenant tenant = findTenant(tenantId);
+		Map<String, Object> previousState = tenantDeleteSnapshot(tenant);
 		if (FOUNDATION_TENANT_ID.equals(tenant.getId())) {
 			throw new ResourceConflictException("Foundation tenant cannot be deleted");
 		}
 		if (isTenantReferenced(tenantId)) {
 			throw new ResourceConflictException("Tenant cannot be deleted because it is referenced by one or more records");
 		}
+		deleteTenantBootstrapMasterData(tenantId);
 		tenantRepository.delete(tenant);
 		tenantRepository.flush();
+		administrativeAuditService.logDelete(
+				currentCaller().tenantId(),
+				null,
+				"TENANT",
+				tenant.getId(),
+				tenantDisplayName(tenant),
+				"Tenant deleted",
+				previousState);
 	}
 
 	private Specification<Tenant> tenantSpecification(String search) {
@@ -247,11 +315,42 @@ public class TenantAdministrationService {
 				|| existsByTenantColumn("device_types", "tenant_id", tenantId)
 				|| existsByTenantColumn("device_brands", "tenant_id", tenantId)
 				|| existsByTenantColumn("device_statuses", "tenant_id", tenantId)
-				|| existsByTenantColumn("company_profile_types", "tenant_id", tenantId)
 				|| existsByTenantColumn("office_location_types", "tenant_id", tenantId)
 				|| existsByTenantColumn("regions", "tenant_id", tenantId)
 				|| existsByTenantColumn("areas", "tenant_id", tenantId)
 				|| existsByTenantColumn("global_zip_codes", "tenant_id", tenantId);
+	}
+
+	private void bootstrapTenantCompanyProfileTypes(UUID tenantId) {
+		List<CompanyProfileType> foundationTypes = companyProfileTypeRepository.findAll().stream()
+				.filter(type -> FOUNDATION_TENANT_ID.equals(type.getTenantId()))
+				.filter(type -> Boolean.TRUE.equals(type.getActive()))
+				.sorted(Comparator.comparing(CompanyProfileType::getCode))
+				.toList();
+		if (foundationTypes.isEmpty()) {
+			return;
+		}
+		List<CompanyProfileType> clonedTypes = foundationTypes.stream()
+				.map(type -> cloneCompanyProfileType(type, tenantId))
+				.toList();
+		companyProfileTypeRepository.saveAllAndFlush(clonedTypes);
+	}
+
+	private CompanyProfileType cloneCompanyProfileType(CompanyProfileType source, UUID tenantId) {
+		CompanyProfileType clone = new CompanyProfileType();
+		clone.setTenantId(tenantId);
+		clone.setCode(source.getCode());
+		clone.setName(source.getName());
+		clone.setNameIt(source.getNameIt());
+		clone.setNameFr(source.getNameFr());
+		clone.setNameEn(source.getNameEn());
+		clone.setActive(source.getActive());
+		return clone;
+	}
+
+	private void deleteTenantBootstrapMasterData(UUID tenantId) {
+		companyProfileTypeRepository.deleteByTenantId(tenantId);
+		companyProfileTypeRepository.flush();
 	}
 
 	private boolean existsByTenantColumn(String tableName, String columnName, UUID tenantId) {
@@ -266,9 +365,13 @@ public class TenantAdministrationService {
 	}
 
 	private void assertPlatformCaller() {
-		if (!currentCallerService.requireCurrentCaller().isPlatformUser()) {
+		if (!currentCaller().isPlatformUser()) {
 			throw new AccessDeniedException("Tenant administration is restricted to platform callers");
 		}
+	}
+
+	private CurrentCaller currentCaller() {
+		return currentCallerService.requireCurrentCaller();
 	}
 
 	private Boolean activeOrDefault(Boolean active) {
@@ -324,5 +427,22 @@ public class TenantAdministrationService {
 		}
 		String cleaned = value.trim();
 		return cleaned.isEmpty() ? null : cleaned;
+	}
+
+	private String tenantDisplayName(Tenant tenant) {
+		return tenant.getCode() + " - " + tenant.getName();
+	}
+
+	private Map<String, Object> tenantDeleteSnapshot(Tenant tenant) {
+		Map<String, Object> snapshot = new LinkedHashMap<>();
+		snapshot.put("id", tenant.getId());
+		snapshot.put("code", tenant.getCode());
+		snapshot.put("name", tenant.getName());
+		snapshot.put("legalName", tenant.getLegalName());
+		snapshot.put("defaultCountryId", tenant.getDefaultCountry() == null ? null : tenant.getDefaultCountry().getId());
+		snapshot.put("defaultCurrencyId", tenant.getDefaultCurrency() == null ? null : tenant.getDefaultCurrency().getId());
+		snapshot.put("mfaRequired", tenant.getMfaRequired());
+		snapshot.put("active", tenant.getActive());
+		return snapshot;
 	}
 }

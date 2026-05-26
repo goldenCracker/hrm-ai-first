@@ -1,5 +1,6 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.master.AuthenticationMethod;
@@ -8,6 +9,7 @@ import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.entity.master.UserType;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
 import com.odsoftware.hrm.entity.rbac.UserRole;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
@@ -84,6 +86,9 @@ class RoleAdministrationControllerTests {
 	@Autowired
 	private AuthenticationMethodRepository authenticationMethodRepository;
 
+	@Autowired
+	private AuditLogRepository auditLogRepository;
+
 	@Test
 	@WithMockUser
 	void roleAdministrationListsRolesWithTenantFilterAndSearch() throws Exception {
@@ -156,6 +161,25 @@ class RoleAdministrationControllerTests {
 		List<RolePermission> assignments = rolePermissionRepository.findByTenant_IdAndRole_IdOrderByPermission_CodeAsc(FOUNDATION_TENANT_ID, role.getId());
 		assertThat(assignments).extracting(assignment -> assignment.getPermission().getId())
 				.containsExactly(newPermissionA.getId(), newPermissionB.getId());
+	}
+
+	@Test
+	@WithMockUser
+	void roleAdministrationCreatesAuditLogForRoleCreate() throws Exception {
+		UserAccount caller = saveUser("task089.role.audit@example.com");
+
+		mockMvc.perform(postJson("/api/admin/roles", createRoleRequest(FOUNDATION_TENANT_ID, "Task 089 Role Audit", "Audit role", true))
+						.with(roleAdminCaller(caller.getId())))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.tenant.id").value(FOUNDATION_TENANT_ID.toString()));
+
+		Role createdRole = roleRepository.findAll().stream()
+				.filter(role -> "Task 089 Role Audit".equals(role.getName()))
+				.findFirst()
+				.orElseThrow();
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "ROLE", createdRole.getId(), "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(caller.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
 	}
 
 	@Test
@@ -499,6 +523,10 @@ class RoleAdministrationControllerTests {
 	}
 
 	private RequestPostProcessor roleAdminCaller(String... authorities) {
+		return roleAdminCaller(CALLER_USER_ID, authorities);
+	}
+
+	private RequestPostProcessor roleAdminCaller(UUID userId, String... authorities) {
 		String[] effectiveAuthorities = authorities.length == 0
 				? new String[] {"TENANT.ROLE.READ", "TENANT.ROLE.CREATE", "TENANT.ROLE.UPDATE", "TENANT.ROLE.DELETE"}
 				: authorities;
@@ -510,7 +538,7 @@ class RoleAdministrationControllerTests {
 				.toList();
 		return jwt().jwt(jwt -> jwt
 						.subject("role.admin@example.com")
-						.claim("userId", CALLER_USER_ID.toString())
+						.claim("userId", userId.toString())
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "TENANT_ADMIN"))
 				.authorities(grantedAuthorities);
@@ -532,5 +560,15 @@ class RoleAdministrationControllerTests {
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "PLATFORM_SUPER_ADMIN"))
 				.authorities(grantedAuthorities);
+	}
+
+	private AuditLog findAuditLog(UUID tenantId, String entityType, UUID entityId, String actionCode) {
+		return auditLogRepository.findByTenant_IdAndAuditActionType_Id(
+						tenantId,
+						UUID.fromString("72000000-0000-0000-0000-000000000001"))
+				.stream()
+				.filter(auditLog -> entityType.equals(auditLog.getEntityType()) && entityId.equals(auditLog.getEntityId()))
+				.findFirst()
+				.orElseThrow();
 	}
 }

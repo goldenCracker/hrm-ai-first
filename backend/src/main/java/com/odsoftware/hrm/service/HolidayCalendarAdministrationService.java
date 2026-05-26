@@ -24,6 +24,7 @@ import com.odsoftware.hrm.repository.calendar.HolidayRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
+import com.odsoftware.hrm.security.CurrentCallerService;
 import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDate;
 import java.util.List;
@@ -54,18 +55,24 @@ public class HolidayCalendarAdministrationService {
 	private final CountryRepository countryRepository;
 	private final TenantRepository tenantRepository;
 	private final CompanyProfileRepository companyProfileRepository;
+	private final CurrentCallerService currentCallerService;
+	private final AdministrativeAuditService administrativeAuditService;
 
 	public HolidayCalendarAdministrationService(
 			HolidayCalendarRepository holidayCalendarRepository,
 			HolidayRepository holidayRepository,
 			CountryRepository countryRepository,
 			TenantRepository tenantRepository,
-			CompanyProfileRepository companyProfileRepository) {
+			CompanyProfileRepository companyProfileRepository,
+			CurrentCallerService currentCallerService,
+			AdministrativeAuditService administrativeAuditService) {
 		this.holidayCalendarRepository = holidayCalendarRepository;
 		this.holidayRepository = holidayRepository;
 		this.countryRepository = countryRepository;
 		this.tenantRepository = tenantRepository;
 		this.companyProfileRepository = companyProfileRepository;
+		this.currentCallerService = currentCallerService;
+		this.administrativeAuditService = administrativeAuditService;
 	}
 
 	public MasterDataPageResponse<HolidayCalendarAdministrationCalendarListItemResponse> findHolidayCalendars(
@@ -116,7 +123,17 @@ public class HolidayCalendarAdministrationService {
 		holidayCalendar.setTenant(context.tenant());
 		holidayCalendar.setCompanyProfile(context.companyProfile());
 		holidayCalendar.setActive(true);
-		return toCalendarDetailResponse(holidayCalendarRepository.saveAndFlush(holidayCalendar));
+		HolidayCalendar savedHolidayCalendar = holidayCalendarRepository.saveAndFlush(holidayCalendar);
+		HolidayCalendarAdministrationCalendarDetailResponse response = toCalendarDetailResponse(savedHolidayCalendar);
+		administrativeAuditService.logCreate(
+				auditTenantId(savedHolidayCalendar),
+				targetTenantId(savedHolidayCalendar),
+				"HOLIDAY_CALENDAR",
+				savedHolidayCalendar.getId(),
+				holidayCalendarDisplayName(savedHolidayCalendar),
+				"Holiday calendar created",
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -124,6 +141,7 @@ public class HolidayCalendarAdministrationService {
 			UUID calendarId,
 			HolidayCalendarAdministrationCalendarUpdateRequest request) {
 		HolidayCalendar holidayCalendar = findHolidayCalendar(calendarId);
+		HolidayCalendarAdministrationCalendarDetailResponse previousState = toCalendarDetailResponse(holidayCalendar);
 		Country country = findCountry(request.countryId());
 		validateYear(request.year());
 		HolidayCalendarContext context = resolveCalendarContext(request.scope(), request.tenantId(), request.companyProfileId());
@@ -136,30 +154,74 @@ public class HolidayCalendarAdministrationService {
 		holidayCalendar.setScope(context.scope());
 		holidayCalendar.setTenant(context.tenant());
 		holidayCalendar.setCompanyProfile(context.companyProfile());
-		return toCalendarDetailResponse(holidayCalendarRepository.saveAndFlush(holidayCalendar));
+		HolidayCalendar savedHolidayCalendar = holidayCalendarRepository.saveAndFlush(holidayCalendar);
+		HolidayCalendarAdministrationCalendarDetailResponse response = toCalendarDetailResponse(savedHolidayCalendar);
+		administrativeAuditService.logUpdate(
+				auditTenantId(savedHolidayCalendar),
+				targetTenantId(savedHolidayCalendar),
+				"HOLIDAY_CALENDAR",
+				savedHolidayCalendar.getId(),
+				holidayCalendarDisplayName(savedHolidayCalendar),
+				"Holiday calendar updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public HolidayCalendarAdministrationCalendarDetailResponse activateHolidayCalendar(UUID calendarId) {
 		HolidayCalendar holidayCalendar = findHolidayCalendar(calendarId);
 		assertCountryCompatibleWithExistingCalendar(holidayCalendar);
+		HolidayCalendarAdministrationCalendarDetailResponse previousState = toCalendarDetailResponse(holidayCalendar);
 		holidayCalendar.setActive(true);
-		return toCalendarDetailResponse(holidayCalendarRepository.saveAndFlush(holidayCalendar));
+		HolidayCalendar savedHolidayCalendar = holidayCalendarRepository.saveAndFlush(holidayCalendar);
+		HolidayCalendarAdministrationCalendarDetailResponse response = toCalendarDetailResponse(savedHolidayCalendar);
+		administrativeAuditService.logUpdate(
+				auditTenantId(savedHolidayCalendar),
+				targetTenantId(savedHolidayCalendar),
+				"HOLIDAY_CALENDAR",
+				savedHolidayCalendar.getId(),
+				holidayCalendarDisplayName(savedHolidayCalendar),
+				"Holiday calendar activated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public HolidayCalendarAdministrationCalendarDetailResponse deactivateHolidayCalendar(UUID calendarId) {
 		HolidayCalendar holidayCalendar = findHolidayCalendar(calendarId);
+		HolidayCalendarAdministrationCalendarDetailResponse previousState = toCalendarDetailResponse(holidayCalendar);
 		holidayCalendar.setActive(false);
-		return toCalendarDetailResponse(holidayCalendarRepository.saveAndFlush(holidayCalendar));
+		HolidayCalendar savedHolidayCalendar = holidayCalendarRepository.saveAndFlush(holidayCalendar);
+		HolidayCalendarAdministrationCalendarDetailResponse response = toCalendarDetailResponse(savedHolidayCalendar);
+		administrativeAuditService.logUpdate(
+				auditTenantId(savedHolidayCalendar),
+				targetTenantId(savedHolidayCalendar),
+				"HOLIDAY_CALENDAR",
+				savedHolidayCalendar.getId(),
+				holidayCalendarDisplayName(savedHolidayCalendar),
+				"Holiday calendar deactivated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public void deleteHolidayCalendar(UUID calendarId) {
 		HolidayCalendar holidayCalendar = findHolidayCalendar(calendarId);
+		HolidayCalendarAdministrationCalendarDetailResponse previousState = toCalendarDetailResponse(holidayCalendar);
 		try {
 			holidayCalendarRepository.delete(holidayCalendar);
 			holidayCalendarRepository.flush();
+			administrativeAuditService.logDelete(
+					auditTenantId(holidayCalendar),
+					targetTenantId(holidayCalendar),
+					"HOLIDAY_CALENDAR",
+					holidayCalendar.getId(),
+					holidayCalendarDisplayName(holidayCalendar),
+					"Holiday calendar deleted",
+					previousState);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException("Holiday calendar cannot be deleted because it is referenced by one or more records");
@@ -176,7 +238,17 @@ public class HolidayCalendarAdministrationService {
 		Holiday holiday = new Holiday();
 		holiday.setHolidayCalendar(holidayCalendar);
 		applyHoliday(holiday, request.name(), request.startDate(), request.endDate(), request.type(), request.generationRule(), request.description());
-		return toHolidayDetailResponse(holidayRepository.saveAndFlush(holiday));
+		Holiday savedHoliday = holidayRepository.saveAndFlush(holiday);
+		HolidayCalendarAdministrationHolidayDetailResponse response = toHolidayDetailResponse(savedHoliday);
+		administrativeAuditService.logCreate(
+				auditTenantId(holidayCalendar),
+				targetTenantId(holidayCalendar),
+				"HOLIDAY",
+				savedHoliday.getId(),
+				savedHoliday.getName(),
+				"Holiday created",
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -186,17 +258,38 @@ public class HolidayCalendarAdministrationService {
 			HolidayCalendarAdministrationHolidayUpdateRequest request) {
 		HolidayCalendar holidayCalendar = findHolidayCalendar(calendarId);
 		Holiday holiday = findHoliday(calendarId, holidayId);
+		HolidayCalendarAdministrationHolidayDetailResponse previousState = toHolidayDetailResponse(holiday);
 		validateHolidayRequest(holidayCalendar, request.startDate(), request.endDate(), holidayId);
 		applyHoliday(holiday, request.name(), request.startDate(), request.endDate(), request.type(), request.generationRule(), request.description());
-		return toHolidayDetailResponse(holidayRepository.saveAndFlush(holiday));
+		Holiday savedHoliday = holidayRepository.saveAndFlush(holiday);
+		HolidayCalendarAdministrationHolidayDetailResponse response = toHolidayDetailResponse(savedHoliday);
+		administrativeAuditService.logUpdate(
+				auditTenantId(holidayCalendar),
+				targetTenantId(holidayCalendar),
+				"HOLIDAY",
+				savedHoliday.getId(),
+				savedHoliday.getName(),
+				"Holiday updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public void deleteHoliday(UUID calendarId, UUID holidayId) {
 		findHolidayCalendar(calendarId);
 		Holiday holiday = findHoliday(calendarId, holidayId);
+		HolidayCalendarAdministrationHolidayDetailResponse previousState = toHolidayDetailResponse(holiday);
 		holidayRepository.delete(holiday);
 		holidayRepository.flush();
+		administrativeAuditService.logDelete(
+				auditTenantId(holiday.getHolidayCalendar()),
+				targetTenantId(holiday.getHolidayCalendar()),
+				"HOLIDAY",
+				holiday.getId(),
+				holiday.getName(),
+				"Holiday deleted",
+				previousState);
 	}
 
 	private Specification<HolidayCalendar> holidayCalendarSpecification(
@@ -497,6 +590,20 @@ public class HolidayCalendarAdministrationService {
 		}
 		String cleaned = value.trim();
 		return cleaned.isEmpty() ? null : cleaned;
+	}
+
+	private UUID auditTenantId(HolidayCalendar holidayCalendar) {
+		return holidayCalendar.getTenant() == null
+				? currentCallerService.requireCurrentCaller().tenantId()
+				: holidayCalendar.getTenant().getId();
+	}
+
+	private UUID targetTenantId(HolidayCalendar holidayCalendar) {
+		return holidayCalendar.getTenant() == null ? null : holidayCalendar.getTenant().getId();
+	}
+
+	private String holidayCalendarDisplayName(HolidayCalendar holidayCalendar) {
+		return holidayCalendar.getName() + " (" + holidayCalendar.getYear() + ")";
 	}
 
 	private record HolidayCalendarContext(

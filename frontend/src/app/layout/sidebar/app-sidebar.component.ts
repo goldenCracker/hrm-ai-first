@@ -144,6 +144,12 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
             titleKey: 'nav.permissions',
             route: '/admin/permissions',
             permissionModule: 'permissions'
+          },
+          {
+            id: 'governance-security-audit-logs',
+            titleKey: 'nav.auditLogs',
+            route: '/admin/audit-logs',
+            permissionModule: 'permissions'
           }
         ]
       }

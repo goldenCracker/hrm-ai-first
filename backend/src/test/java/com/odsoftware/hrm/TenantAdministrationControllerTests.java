@@ -1,15 +1,23 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
+import com.odsoftware.hrm.entity.identity.UserAccount;
+import com.odsoftware.hrm.entity.master.AuthenticationMethod;
 import com.odsoftware.hrm.entity.master.CompanyProfileType;
 import com.odsoftware.hrm.entity.master.Country;
 import com.odsoftware.hrm.entity.master.Currency;
+import com.odsoftware.hrm.entity.master.UserType;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.identity.UserAccountRepository;
+import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
+import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -48,6 +56,8 @@ class TenantAdministrationControllerTests {
 	private static final UUID PLATFORM_CALLER_USER_ID = UUID.fromString("90000000-0000-0000-0000-000000000010");
 	private static final UUID TENANT_CALLER_USER_ID = UUID.fromString("90000000-0000-0000-0000-000000000011");
 	private static final UUID COMPANY_PROFILE_TYPE_ID = UUID.fromString("73000000-0000-0000-0000-000000000008");
+	private static final UUID PLATFORM_SUPER_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000001");
+	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -69,6 +79,18 @@ class TenantAdministrationControllerTests {
 
 	@Autowired
 	private CompanyProfileTypeRepository companyProfileTypeRepository;
+
+	@Autowired
+	private AuditLogRepository auditLogRepository;
+
+	@Autowired
+	private UserAccountRepository userAccountRepository;
+
+	@Autowired
+	private UserTypeRepository userTypeRepository;
+
+	@Autowired
+	private AuthenticationMethodRepository authenticationMethodRepository;
 
 	@Test
 	@WithMockUser
@@ -131,6 +153,58 @@ class TenantAdministrationControllerTests {
 				.andExpect(jsonPath("$.active").value(true));
 
 		assertThat(tenantRepository.existsByCode(expectedCode)).isTrue();
+	}
+
+	@Test
+	@WithMockUser
+	void tenantAdministrationBootstrapsCompanyProfileTypesForCreatedTenant() throws Exception {
+		String expectedCode = nextTenantAutoCode();
+
+		mockMvc.perform(postJson("/api/admin/tenants", tenantRequest("Task 089 Bootstrap Tenant")).with(platformTenantAdminCaller()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.code").value(expectedCode));
+
+		Tenant createdTenant = tenantRepository.findAll().stream()
+				.filter(tenant -> expectedCode.equals(tenant.getCode()))
+				.findFirst()
+				.orElseThrow();
+
+		var foundationTypeCodes = companyProfileTypeRepository.findAll().stream()
+				.filter(type -> FOUNDATION_TENANT_ID.equals(type.getTenantId()))
+				.filter(type -> Boolean.TRUE.equals(type.getActive()))
+				.map(CompanyProfileType::getCode)
+				.toList();
+		var createdTenantTypes = companyProfileTypeRepository.findAll().stream()
+				.filter(type -> createdTenant.getId().equals(type.getTenantId()))
+				.toList();
+
+		assertThat(createdTenantTypes)
+				.extracting(CompanyProfileType::getCode)
+				.containsExactlyElementsOf(foundationTypeCodes);
+		assertThat(createdTenantTypes)
+				.allSatisfy(type -> {
+					assertThat(type.getName()).isNotBlank();
+					assertThat(type.getActive()).isTrue();
+				});
+	}
+
+	@Test
+	@WithMockUser
+	void tenantAdministrationCreatesAuditLogForTenantCreate() throws Exception {
+		UserAccount caller = saveCallerUser("task089.tenant.audit@example.com");
+		String expectedCode = nextTenantAutoCode();
+
+		mockMvc.perform(postJson("/api/admin/tenants", tenantRequest("Task 089 Tenant Audit")).with(platformTenantAdminCaller(caller.getId())))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.code").value(expectedCode));
+
+		Tenant createdTenant = tenantRepository.findAll().stream()
+				.filter(tenant -> expectedCode.equals(tenant.getCode()))
+				.findFirst()
+				.orElseThrow();
+		AuditLog auditLog = findAuditLog(createdTenant.getId(), "TENANT", createdTenant.getId(), "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(caller.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(createdTenant.getId());
 	}
 
 	@Test
@@ -227,6 +301,29 @@ class TenantAdministrationControllerTests {
 				.andExpect(status().isNoContent());
 
 		assertThat(tenantRepository.findById(tenant.getId())).isEmpty();
+	}
+
+	@Test
+	@WithMockUser
+	void tenantAdministrationDeletesApiCreatedTenantAfterBootstrapCleanup() throws Exception {
+		String expectedCode = nextTenantAutoCode();
+
+		mockMvc.perform(postJson("/api/admin/tenants", tenantRequest("Task 089 Delete Bootstrap Tenant")).with(platformTenantAdminCaller()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.code").value(expectedCode));
+
+		Tenant createdTenant = tenantRepository.findAll().stream()
+				.filter(tenant -> expectedCode.equals(tenant.getCode()))
+				.findFirst()
+				.orElseThrow();
+
+		mockMvc.perform(delete("/api/admin/tenants/{tenantId}", createdTenant.getId()).with(platformTenantAdminCaller()))
+				.andExpect(status().isNoContent());
+
+		assertThat(tenantRepository.findById(createdTenant.getId())).isEmpty();
+		assertThat(companyProfileTypeRepository.findAll().stream()
+				.filter(type -> createdTenant.getId().equals(type.getTenantId()))
+				.toList()).isEmpty();
 	}
 
 	@Test
@@ -364,6 +461,10 @@ class TenantAdministrationControllerTests {
 	}
 
 	private RequestPostProcessor platformTenantAdminCaller(String... authorities) {
+		return platformTenantAdminCaller(PLATFORM_CALLER_USER_ID, authorities);
+	}
+
+	private RequestPostProcessor platformTenantAdminCaller(UUID userId, String... authorities) {
 		String[] effectiveAuthorities = authorities.length == 0
 				? new String[] {"PLATFORM.TENANT.READ", "PLATFORM.TENANT.CREATE", "PLATFORM.TENANT.UPDATE", "PLATFORM.TENANT.DELETE"}
 				: authorities;
@@ -375,7 +476,7 @@ class TenantAdministrationControllerTests {
 				.toList();
 		return jwt().jwt(jwt -> jwt
 						.subject("platform.tenant.admin@example.com")
-						.claim("userId", PLATFORM_CALLER_USER_ID.toString())
+						.claim("userId", userId.toString())
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "PLATFORM_SUPER_ADMIN"))
 				.authorities(grantedAuthorities);
@@ -392,5 +493,29 @@ class TenantAdministrationControllerTests {
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "TENANT_ADMIN"))
 				.authorities(grantedAuthorities);
+	}
+
+	private UserAccount saveCallerUser(String email) {
+		UserType userType = userTypeRepository.findById(PLATFORM_SUPER_ADMIN_USER_TYPE_ID).orElseThrow();
+		AuthenticationMethod authenticationMethod = authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow();
+		UserAccount userAccount = new UserAccount();
+		userAccount.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		userAccount.setPrimaryTenant(userAccount.getTenant());
+		userAccount.setUserType(userType);
+		userAccount.setAuthenticationMethod(authenticationMethod);
+		userAccount.setEmail(email);
+		userAccount.setActive(true);
+		userAccount.setLocked(false);
+		return userAccountRepository.saveAndFlush(userAccount);
+	}
+
+	private AuditLog findAuditLog(UUID tenantId, String entityType, UUID entityId, String actionCode) {
+		return auditLogRepository.findByTenant_IdAndAuditActionType_Id(
+						tenantId,
+						UUID.fromString("72000000-0000-0000-0000-000000000001"))
+				.stream()
+				.filter(auditLog -> entityType.equals(auditLog.getEntityType()) && entityId.equals(auditLog.getEntityId()))
+				.findFirst()
+				.orElseThrow();
 	}
 }

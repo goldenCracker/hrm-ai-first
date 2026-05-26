@@ -1,5 +1,6 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.calendar.Holiday;
 import com.odsoftware.hrm.entity.calendar.HolidayCalendar;
 import com.odsoftware.hrm.entity.calendar.HolidayCalendarScope;
@@ -15,6 +16,7 @@ import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
 import com.odsoftware.hrm.entity.rbac.UserRole;
 import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
 import com.odsoftware.hrm.repository.calendar.HolidayRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
@@ -125,6 +127,9 @@ class HolidayCalendarAdministrationControllerTests {
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
+
+	@Autowired
+	private AuditLogRepository auditLogRepository;
 
 	@Test
 	@WithMockUser
@@ -451,6 +456,48 @@ class HolidayCalendarAdministrationControllerTests {
 	}
 
 	@Test
+	void holidayCalendarAdministrationCreatesAuditLogForCalendarCreate() throws Exception {
+		UserAccount userAccount = saveTenantAdminUser(
+				"task089.holiday.calendar.audit@example.com",
+				VALID_PASSWORD,
+				"TENANT.HOLIDAY_CALENDAR.CREATE");
+		String accessToken = issueToken(userAccount);
+
+		MvcResult result = mockMvc.perform(postJson("/api/admin/holiday-calendars", calendarRequest(ITALY_COUNTRY_ID, 2031, "Task 089 Calendar"))
+					.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID calendarId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "HOLIDAY_CALENDAR", calendarId, "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(userAccount.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
+	}
+
+	@Test
+	void holidayCalendarAdministrationCreatesAuditLogForHolidayCreate() throws Exception {
+		UserAccount userAccount = saveTenantAdminUser(
+				"task089.holiday.day.audit@example.com",
+				VALID_PASSWORD,
+				"TENANT.HOLIDAY_CALENDAR.CREATE",
+				"TENANT.HOLIDAY_CALENDAR.UPDATE");
+		String accessToken = issueToken(userAccount);
+		HolidayCalendar holidayCalendar = saveCalendar(2032, "Task 089 Holiday Calendar");
+
+		MvcResult result = mockMvc.perform(postJson(
+						"/api/admin/holiday-calendars/" + holidayCalendar.getId() + "/holidays",
+						holidayRequest("Task 089 Day", "2032-06-02", "2032-06-02", "FIXED", "FIXED_DATE"))
+					.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID holidayId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "HOLIDAY", holidayId, "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(userAccount.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
+	}
+
+	@Test
 	void holidayCalendarAdministrationRejectsCreateWithTenantJwtWhenCallerHasOnlyReadPermission() throws Exception {
 		UserAccount userAccount = saveTenantAdminUser(
 				"task0672.holiday.readonly@example.com",
@@ -688,5 +735,15 @@ class HolidayCalendarAdministrationControllerTests {
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "PLATFORM_SUPER_ADMIN"))
 				.authorities(grantedAuthorities);
+	}
+
+	private AuditLog findAuditLog(UUID tenantId, String entityType, UUID entityId, String actionCode) {
+		return auditLogRepository.findByTenant_IdAndAuditActionType_Id(
+						tenantId,
+						UUID.fromString("72000000-0000-0000-0000-000000000001"))
+				.stream()
+				.filter(auditLog -> entityType.equals(auditLog.getEntityType()) && entityId.equals(auditLog.getEntityId()))
+				.findFirst()
+				.orElseThrow();
 	}
 }

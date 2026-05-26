@@ -66,7 +66,8 @@ describe('AppSidebarComponent', () => {
               { path: 'company-profiles', component: DummyRouteComponent },
               { path: 'roles', component: DummyRouteComponent },
               { path: 'users', component: DummyRouteComponent },
-              { path: 'permissions', component: DummyRouteComponent }
+              { path: 'permissions', component: DummyRouteComponent },
+              { path: 'audit-logs', component: DummyRouteComponent }
             ]
           }
         ])
@@ -125,6 +126,7 @@ describe('AppSidebarComponent', () => {
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/roles"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/users"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/permissions"]')).toBeTruthy();
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/audit-logs"]')).toBeTruthy();
   }, 15000);
 
   it('filters the navigation tree', () => {
@@ -226,7 +228,8 @@ describe('AppSidebarComponent', () => {
               { path: 'company-profiles', component: DummyRouteComponent },
               { path: 'roles', component: DummyRouteComponent },
               { path: 'users', component: DummyRouteComponent },
-              { path: 'permissions', component: DummyRouteComponent }
+              { path: 'permissions', component: DummyRouteComponent },
+              { path: 'audit-logs', component: DummyRouteComponent }
             ]
           }
         ])
@@ -322,25 +325,32 @@ describe('AppSidebarComponent', () => {
     const rolesLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/roles"]');
     const usersLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/users"]');
     const permissionsLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/permissions"]');
+    const auditLogsLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/audit-logs"]');
     const securityButton = Array.from(compiled.querySelectorAll('button'))
       .find((button) => button.textContent?.includes('Sicurezza')) as HTMLButtonElement | undefined;
 
     expect(rolesLink).toBeTruthy();
     expect(usersLink).toBeTruthy();
     expect(permissionsLink).toBeTruthy();
+    expect(auditLogsLink).toBeTruthy();
     expect(securityButton?.classList.contains('app-sidebar-link--branch-active')).toBe(true);
     expect(rolesLink?.classList.contains('app-sidebar-link--deep')).toBe(true);
     expect(permissionsLink?.classList.contains('app-sidebar-link--deep')).toBe(true);
+    expect(auditLogsLink?.classList.contains('app-sidebar-link--deep')).toBe(true);
     expect(rolesLink?.getAttribute('data-sidebar-level')).toBe('2');
     expect(usersLink?.getAttribute('data-sidebar-level')).toBe('2');
     expect(permissionsLink?.getAttribute('data-sidebar-level')).toBe('2');
+    expect(auditLogsLink?.getAttribute('data-sidebar-level')).toBe('2');
     expect(rolesLink?.closest('.app-sidebar-subtree--level-2')).toBe(usersLink?.closest('.app-sidebar-subtree--level-2'));
     expect(rolesLink?.closest('.app-sidebar-subtree--level-2')).toBe(permissionsLink?.closest('.app-sidebar-subtree--level-2'));
+    expect(rolesLink?.closest('.app-sidebar-subtree--level-2')).toBe(auditLogsLink?.closest('.app-sidebar-subtree--level-2'));
     expect(rolesLink?.parentElement?.parentElement).toBe(usersLink?.parentElement?.parentElement);
     expect(rolesLink?.parentElement?.parentElement).toBe(permissionsLink?.parentElement?.parentElement);
+    expect(rolesLink?.parentElement?.parentElement).toBe(auditLogsLink?.parentElement?.parentElement);
     expect(rolesLink?.classList.contains('app-sidebar-link--active')).toBe(true);
     expect(usersLink?.classList.contains('app-sidebar-link--active')).toBe(false);
     expect(permissionsLink?.classList.contains('app-sidebar-link--active')).toBe(false);
+    expect(auditLogsLink?.classList.contains('app-sidebar-link--active')).toBe(false);
   });
 
   it('keeps roles users and permissions as sibling links when permissions is active', async () => {
@@ -354,24 +364,48 @@ describe('AppSidebarComponent', () => {
     const rolesLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/roles"]');
     const usersLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/users"]');
     const permissionsLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/permissions"]');
+    const auditLogsLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/audit-logs"]');
     const securityButton = Array.from(compiled.querySelectorAll('button'))
       .find((button) => button.textContent?.includes('Sicurezza')) as HTMLButtonElement | undefined;
 
     expect(rolesLink).toBeTruthy();
     expect(usersLink).toBeTruthy();
     expect(permissionsLink).toBeTruthy();
+    expect(auditLogsLink).toBeTruthy();
     expect(securityButton?.classList.contains('app-sidebar-link--branch-active')).toBe(true);
     expect(rolesLink?.classList.contains('app-sidebar-link--deep')).toBe(true);
     expect(permissionsLink?.classList.contains('app-sidebar-link--deep')).toBe(true);
+    expect(auditLogsLink?.classList.contains('app-sidebar-link--deep')).toBe(true);
     expect(rolesLink?.getAttribute('data-sidebar-level')).toBe('2');
     expect(usersLink?.getAttribute('data-sidebar-level')).toBe('2');
     expect(permissionsLink?.getAttribute('data-sidebar-level')).toBe('2');
+    expect(auditLogsLink?.getAttribute('data-sidebar-level')).toBe('2');
     expect(rolesLink?.closest('.app-sidebar-subtree--level-2')).toBe(usersLink?.closest('.app-sidebar-subtree--level-2'));
     expect(rolesLink?.closest('.app-sidebar-subtree--level-2')).toBe(permissionsLink?.closest('.app-sidebar-subtree--level-2'));
+    expect(rolesLink?.closest('.app-sidebar-subtree--level-2')).toBe(auditLogsLink?.closest('.app-sidebar-subtree--level-2'));
     expect(rolesLink?.parentElement?.parentElement).toBe(usersLink?.parentElement?.parentElement);
     expect(rolesLink?.parentElement?.parentElement).toBe(permissionsLink?.parentElement?.parentElement);
+    expect(rolesLink?.parentElement?.parentElement).toBe(auditLogsLink?.parentElement?.parentElement);
     expect(rolesLink?.classList.contains('app-sidebar-link--active')).toBe(false);
     expect(usersLink?.classList.contains('app-sidebar-link--active')).toBe(false);
     expect(permissionsLink?.classList.contains('app-sidebar-link--active')).toBe(true);
+    expect(auditLogsLink?.classList.contains('app-sidebar-link--active')).toBe(false);
+  });
+
+  it('keeps audit logs visible with permission read access and active under security', async () => {
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/admin/audit-logs');
+    const fixture = TestBed.createComponent(AppSidebarComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const auditLogsLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/audit-logs"]');
+    const securityButton = Array.from(compiled.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Sicurezza')) as HTMLButtonElement | undefined;
+
+    expect(auditLogsLink).toBeTruthy();
+    expect(auditLogsLink?.classList.contains('app-sidebar-link--active')).toBe(true);
+    expect(securityButton?.classList.contains('app-sidebar-link--branch-active')).toBe(true);
   });
 });

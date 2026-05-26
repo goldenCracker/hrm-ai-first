@@ -60,6 +60,7 @@ export class UserAdministrationFormComponent implements OnDestroy {
   protected readonly formOptions = signal<UserAdministrationFormOptions | null>(null);
   protected readonly user = signal<UserAdministrationUserDetail | null>(null);
   protected readonly platformScope = signal(false);
+  private readonly selectedTenantId = signal('');
 
   protected readonly form = this.formBuilder.group({
     email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
@@ -139,7 +140,7 @@ export class UserAdministrationFormComponent implements OnDestroy {
   }
 
   protected filteredCompanyProfiles(): readonly UserAdministrationCompanyProfileOption[] {
-    const tenantId = this.form.controls.tenantId.getRawValue();
+    const tenantId = this.selectedTenantId();
     return this.formOptions()?.companyProfiles.filter((companyProfile) => companyProfile.tenantId === tenantId) ?? [];
   }
 
@@ -190,6 +191,7 @@ export class UserAdministrationFormComponent implements OnDestroy {
   protected selectTenant(value: string | Event): void {
     const tenantId = this.lookupValue(value);
     this.form.controls.tenantId.setValue(tenantId);
+    this.selectedTenantId.set(tenantId);
     this.form.controls.companyProfileId.setValue('');
     this.updateTenantDisplayFields();
   }
@@ -312,6 +314,7 @@ export class UserAdministrationFormComponent implements OnDestroy {
     const tenantId = this.platformScope()
       ? ''
       : authenticatedTenantId;
+    this.selectedTenantId.set(tenantId);
     this.form.reset({
       email: '',
       userTypeId: '',
@@ -357,6 +360,7 @@ export class UserAdministrationFormComponent implements OnDestroy {
         ? `${user.employee.employeeCode} - ${user.employee.firstName} ${user.employee.lastName}`
         : this.i18n.t('userAdministration.values.none')
     });
+    this.selectedTenantId.set(user.tenant.id);
 
     this.form.controls.email.enable();
     this.form.controls.companyProfileId.enable();

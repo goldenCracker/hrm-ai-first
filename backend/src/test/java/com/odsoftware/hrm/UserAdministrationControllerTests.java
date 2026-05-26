@@ -1,5 +1,6 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.employee.Employee;
@@ -14,6 +15,7 @@ import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.entity.master.UserType;
 import com.odsoftware.hrm.entity.rbac.UserRole;
 import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
@@ -128,6 +130,9 @@ class UserAdministrationControllerTests {
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
+	@Autowired
+	private AuditLogRepository auditLogRepository;
+
 	@MockitoBean
 	private SecurityEmailSender securityEmailSender;
 
@@ -168,6 +173,30 @@ class UserAdministrationControllerTests {
 				.andExpect(jsonPath("$.content[?(@.email=='task0534.other@example.com')]").isEmpty())
 				.andExpect(jsonPath("$.page").value(0))
 				.andExpect(jsonPath("$.size").value(25));
+	}
+
+	@Test
+	@WithMockUser
+	void userAdministrationCreatesAuditLogForUserCreate() throws Exception {
+		UserAccount adminCaller = saveUser("task089.user.admin@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+		saveUserTenantAccess(adminCaller, "TENANT_ADMIN");
+
+		MvcResult result = mockMvc.perform(postJson(
+						"/api/admin/users",
+						userCreateRequest(
+								"task089.user.created@example.com",
+								EMPLOYEE_USER_TYPE_ID,
+								FOUNDATION_TENANT_ID,
+								FOUNDATION_COMPANY_PROFILE_ID,
+								"Secret1!"))
+					.with(userAdminCallerForUser(adminCaller.getId())))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID createdUserId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "USER_ACCOUNT", createdUserId, "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(adminCaller.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
 	}
 
 	@Test
@@ -382,6 +411,7 @@ class UserAdministrationControllerTests {
 		doThrow(new RuntimeException("smtp down"))
 				.when(securityEmailSender)
 				.sendUserInvitePasswordSetupEmail(any(UserAccount.class), any(String.class), any());
+		long passwordResetTokenCountBefore = passwordResetTokenRepository.count();
 
 		mockMvc.perform(postJson("/api/admin/users", userCreateRequest(
 						"task084.invite.failure@example.com",
@@ -394,10 +424,7 @@ class UserAdministrationControllerTests {
 				.andExpect(jsonPath("$.message").value("Unable to deliver user invite email"));
 
 		assertThat(userAccountRepository.findByEmailIgnoreCase("task084.invite.failure@example.com")).isEmpty();
-		assertThat(passwordResetTokenRepository.findAll().stream()
-				.filter(token -> token.getUserAccount() != null
-						&& "task084.invite.failure@example.com".equalsIgnoreCase(token.getUserAccount().getEmail()))
-				.toList()).isEmpty();
+		assertThat(passwordResetTokenRepository.count()).isEqualTo(passwordResetTokenCountBefore);
 	}
 
 	@Test
@@ -1067,6 +1094,88 @@ class UserAdministrationControllerTests {
 	}
 
 	@Test
+	void userAdministrationDeletesInviteUserWhenAuditLogsAreTheOnlyRemainingReference() throws Exception {
+		UserAccount adminCaller = saveUser("task089.delete.audit.admin@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+		saveUserTenantAccess(adminCaller, "TENANT_ADMIN");
+
+		mockMvc.perform(postJson("/api/admin/users", userCreateRequest(
+						"task089.delete.audit.target@example.com",
+						EMPLOYEE_USER_TYPE_ID,
+						FOUNDATION_TENANT_ID,
+						FOUNDATION_COMPANY_PROFILE_ID,
+						null,
+						"EMAIL_INVITE"))
+					.with(userAdminCallerForUser(adminCaller.getId())))
+				.andExpect(status().isCreated());
+
+		UserAccount createdUser = userAccountRepository.findByEmailIgnoreCase("task089.delete.audit.target@example.com").orElseThrow();
+		AuditLog passwordResetAudit = auditLogRepository.findByUserAccount_Id(createdUser.getId())
+				.stream()
+				.filter(auditLog -> "AUTH".equals(auditLog.getEntityType()))
+				.filter(auditLog -> "INVITE_REQUESTED".equals(auditLog.getDescription()))
+				.findFirst()
+				.orElseThrow();
+		assertThat(passwordResetAudit.getUserAccount()).extracting(UserAccount::getId).isEqualTo(createdUser.getId());
+		assertThat(passwordResetAudit.getEntityType()).isEqualTo("AUTH");
+		assertThat(passwordResetAudit.getEntityId()).isEqualTo(createdUser.getId());
+		assertThat(passwordResetAudit.getEntityDisplayName()).isEqualTo("task089.delete.audit.target@example.com");
+		assertThat(passwordResetAudit.getDescription()).isEqualTo("INVITE_REQUESTED");
+		assertThat(passwordResetAudit.getCreatedAt()).isNotNull();
+
+		mockMvc.perform(delete("/api/admin/users/{userId}", createdUser.getId())
+						.with(userAdminCallerForUser(adminCaller.getId())))
+				.andExpect(status().isNoContent());
+
+		assertThat(userAccountRepository.findById(createdUser.getId())).isEmpty();
+		assertThat(auditLogRepository.existsByUserAccount_Id(createdUser.getId())).isFalse();
+
+		List<AuditLog> remainingAuditLogs = auditLogRepository.findByTenant_IdAndEntityTypeAndEntityId(FOUNDATION_TENANT_ID, "AUTH", createdUser.getId());
+		assertThat(remainingAuditLogs).isNotEmpty();
+		assertThat(remainingAuditLogs)
+				.filteredOn(auditLog -> "INVITE_REQUESTED".equals(auditLog.getDescription()))
+				.singleElement()
+				.satisfies(auditLog -> {
+					assertThat(auditLog.getUserAccount()).isNull();
+					assertThat(auditLog.getEntityType()).isEqualTo("AUTH");
+					assertThat(auditLog.getEntityId()).isEqualTo(createdUser.getId());
+					assertThat(auditLog.getEntityDisplayName()).isEqualTo("task089.delete.audit.target@example.com");
+					assertThat(auditLog.getDescription()).isEqualTo("INVITE_REQUESTED");
+					assertThat(auditLog.getCreatedAt()).isNotNull();
+				});
+	}
+
+	@Test
+	void userAdministrationStillBlocksDeleteWhenNonAuditReferencesExist() throws Exception {
+		UserAccount adminCaller = saveUser("task089.delete.blocked.admin@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
+		saveUserTenantAccess(adminCaller, "TENANT_ADMIN");
+
+		mockMvc.perform(postJson("/api/admin/users", userCreateRequest(
+						"task089.delete.blocked.target@example.com",
+						EMPLOYEE_USER_TYPE_ID,
+						FOUNDATION_TENANT_ID,
+						FOUNDATION_COMPANY_PROFILE_ID,
+						null,
+						"EMAIL_INVITE"))
+					.with(userAdminCallerForUser(adminCaller.getId())))
+				.andExpect(status().isCreated());
+
+		UserAccount createdUser = userAccountRepository.findByEmailIgnoreCase("task089.delete.blocked.target@example.com").orElseThrow();
+		UserAccount createdRecord = baseUser(createdUser.getTenant(), "task089.delete.blocked.child@example.com", EMPLOYEE_USER_TYPE_ID);
+		createdRecord.setCreatedBy(createdUser);
+		userAccountRepository.saveAndFlush(createdRecord);
+
+		mockMvc.perform(delete("/api/admin/users/{userId}", createdUser.getId())
+						.with(userAdminCallerForUser(adminCaller.getId())))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("User account cannot be deleted because it is referenced by historical or functional records."))
+				.andExpect(jsonPath("$.code").value("USER_ADMIN_DELETE_BLOCKED"))
+				.andExpect(jsonPath("$.details.createdOrUpdatedRecords").value("true"))
+				.andExpect(jsonPath("$.details.auditLogs").doesNotExist());
+
+		assertThat(userAccountRepository.findById(createdUser.getId())).isPresent();
+	}
+
+	@Test
 	void userAdministrationDeactivatesUserSuccessfully() throws Exception {
 		UserAccount user = saveUser("task055.deactivate.success@example.com", EMPLOYEE_USER_TYPE_ID, null);
 
@@ -1373,5 +1482,15 @@ class UserAdministrationControllerTests {
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "PLATFORM_SUPER_ADMIN"))
 				.authorities(grantedAuthorities);
+	}
+
+	private AuditLog findAuditLog(UUID tenantId, String entityType, UUID entityId, String actionCode) {
+		return auditLogRepository.findByTenant_IdAndAuditActionType_Id(
+						tenantId,
+						UUID.fromString("72000000-0000-0000-0000-000000000001"))
+				.stream()
+				.filter(auditLog -> entityType.equals(auditLog.getEntityType()) && entityId.equals(auditLog.getEntityId()))
+				.findFirst()
+				.orElseThrow();
 	}
 }

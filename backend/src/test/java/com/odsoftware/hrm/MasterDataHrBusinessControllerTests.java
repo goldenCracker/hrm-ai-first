@@ -1,5 +1,6 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.contract.Contract;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
@@ -14,6 +15,10 @@ import com.odsoftware.hrm.entity.master.DeviceStatus;
 import com.odsoftware.hrm.entity.master.DeviceType;
 import com.odsoftware.hrm.entity.master.DocumentType;
 import com.odsoftware.hrm.entity.master.LeaveRequestType;
+import com.odsoftware.hrm.entity.identity.UserAccount;
+import com.odsoftware.hrm.entity.master.AuthenticationMethod;
+import com.odsoftware.hrm.entity.master.UserType;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.OfficeLocationRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
@@ -35,11 +40,15 @@ import com.odsoftware.hrm.repository.master.DocumentTypeRepository;
 import com.odsoftware.hrm.repository.master.EmploymentStatusRepository;
 import com.odsoftware.hrm.repository.master.JobTitleRepository;
 import com.odsoftware.hrm.repository.master.LeaveRequestTypeRepository;
+import com.odsoftware.hrm.repository.identity.UserAccountRepository;
+import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
+import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import com.odsoftware.hrm.repository.master.WorkModeRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -48,14 +57,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -80,6 +94,8 @@ class MasterDataHrBusinessControllerTests {
 	private static final UUID SECONDARY_COMPANY_ID = UUID.fromString("80000000-0000-0000-0000-000000000201");
 	private static final UUID MISSING_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
 	private static final UUID MONTHLY_PAYROLL_DOCUMENT_TYPE_ID = UUID.fromString("61100000-0000-0000-0000-000000000001");
+	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
+	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
 
 	private static final String[] RESOURCE_PATHS = {
 			"/api/master-data/hr-business/departments",
@@ -165,6 +181,18 @@ class MasterDataHrBusinessControllerTests {
 
 	@Autowired
 	private CompanyProfileTypeRepository companyProfileTypeRepository;
+
+	@Autowired
+	private AuditLogRepository auditLogRepository;
+
+	@Autowired
+	private UserAccountRepository userAccountRepository;
+
+	@Autowired
+	private UserTypeRepository userTypeRepository;
+
+	@Autowired
+	private AuthenticationMethodRepository authenticationMethodRepository;
 
 	@Test
 	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
@@ -490,6 +518,43 @@ class MasterDataHrBusinessControllerTests {
 				.andReturn();
 
 		assertThat(responseCode(result)).startsWith("DE").isNotEqualTo("MANUAL_DEPARTMENT");
+	}
+
+	@Test
+	@Transactional
+	void departmentCrudMutationsWriteAuditLogs() throws Exception {
+		UserAccount actor = saveAuditActor("task0893.department.audit@example.com");
+
+		MvcResult createResult = mockMvc.perform(
+						postJson(
+								"/api/master-data/hr-business/departments",
+								tenantMasterAutoCodeRequest(FOUNDATION_TENANT_ID, "Task 089.3 Audit Department"))
+								.with(tenantMasterCaller(actor)))
+				.andExpect(status().isCreated())
+				.andReturn();
+		UUID departmentId = responseId(createResult);
+
+		mockMvc.perform(
+						putJson(
+								"/api/master-data/hr-business/departments/" + departmentId,
+								tenantMasterAutoCodeRequest(FOUNDATION_TENANT_ID, "Task 089.3 Audit Department Updated"))
+								.with(tenantMasterCaller(actor)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("Task 089.3 Audit Department Updated"));
+
+		mockMvc.perform(delete("/api/master-data/hr-business/departments/{id}", departmentId).with(csrf()).with(tenantMasterCaller(actor)))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(delete("/api/master-data/hr-business/departments/{id}/physical", departmentId).with(csrf()).with(tenantMasterCaller(actor)))
+				.andExpect(status().isNoContent());
+
+		assertAuditLog(departmentId, actor.getId(), "CREATE", "Department created");
+		assertAuditLog(departmentId, actor.getId(), "UPDATE", "Department updated");
+		assertAuditLog(departmentId, actor.getId(), "UPDATE", "Department deactivated");
+		AuditLog deleteLog = assertAuditLog(departmentId, actor.getId(), "DELETE", "Department deleted");
+
+		assertThat(deleteLog.getOldValueJson()).contains("\"active\":false");
+		assertThat(deleteLog.getNewValueJson()).isNull();
 	}
 
 	@Test
@@ -891,6 +956,28 @@ class MasterDataHrBusinessControllerTests {
 				.content(objectMapper.writeValueAsString(request));
 	}
 
+	private AuditLog assertAuditLog(UUID entityId, UUID actorId, String actionCode, String descriptionFragment) {
+		List<AuditLog> matches = auditLogRepository.findByTenant_IdAndEntityTypeAndEntityId(FOUNDATION_TENANT_ID, "DEPARTMENT", entityId).stream()
+				.filter(auditLog -> actionCode.equals(auditLog.getAuditActionType().getCode()))
+				.filter(auditLog -> auditLog.getDescription().contains(descriptionFragment))
+				.toList();
+		assertThat(matches).hasSize(1);
+		AuditLog auditLog = matches.getFirst();
+		assertThat(auditLog.getEntityId()).isEqualTo(entityId);
+		assertThat(auditLog.getEntityType()).isEqualTo("DEPARTMENT");
+		assertThat(auditLog.getEntityDisplayName()).contains("Task 089.3 Audit Department");
+		assertThat(auditLog.getUserAccount().getId()).isEqualTo(actorId);
+		assertThat(auditLog.getTenant().getId()).isEqualTo(FOUNDATION_TENANT_ID);
+		assertThat(auditLog.getActingTenant().getId()).isEqualTo(FOUNDATION_TENANT_ID);
+		assertThat(auditLog.getTargetTenant().getId()).isEqualTo(FOUNDATION_TENANT_ID);
+		assertThat(auditLog.getSuccess()).isTrue();
+		assertThat(auditLog.getSeverityLevel()).isNotBlank();
+		if (!"DELETE".equals(actionCode)) {
+			assertThat(auditLog.getNewValueJson()).isNotBlank();
+		}
+		return auditLog;
+	}
+
 	private UUID responseId(MvcResult result) throws Exception {
 		return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
 	}
@@ -901,6 +988,39 @@ class MasterDataHrBusinessControllerTests {
 
 	private boolean isAutoCodeResource(String path) {
 		return expectedAutoCodePrefix(path) != null;
+	}
+
+	private UserAccount saveAuditActor(String email) {
+		UserType userType = userTypeRepository.findById(TENANT_ADMIN_USER_TYPE_ID).orElseThrow();
+		AuthenticationMethod authenticationMethod = authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow();
+		UserAccount userAccount = new UserAccount();
+		userAccount.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		userAccount.setPrimaryTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		userAccount.setCompanyProfile(companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow());
+		userAccount.setUserType(userType);
+		userAccount.setAuthenticationMethod(authenticationMethod);
+		userAccount.setEmail(email);
+		userAccount.setActive(true);
+		userAccount.setLocked(false);
+		return userAccountRepository.saveAndFlush(userAccount);
+	}
+
+	private RequestPostProcessor tenantMasterCaller(UserAccount actor, String... authorities) {
+		String[] effectiveAuthorities = authorities.length == 0
+				? new String[] {"TENANT.MASTER_DATA.READ", "TENANT.MASTER_DATA.CREATE", "TENANT.MASTER_DATA.UPDATE", "TENANT.MASTER_DATA.DELETE", "TENANT.MASTER_DATA.MANAGE"}
+				: authorities;
+		List<GrantedAuthority> grantedAuthorities = java.util.stream.Stream.concat(
+						java.util.stream.Stream.of("USER_TYPE_TENANT_ADMIN"),
+						java.util.stream.Stream.of(effectiveAuthorities))
+				.map(SimpleGrantedAuthority::new)
+				.map(authority -> (GrantedAuthority) authority)
+				.toList();
+		return jwt().jwt(jwt -> jwt
+						.subject(actor.getEmail())
+						.claim("userId", actor.getId().toString())
+						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
+						.claim("userType", "TENANT_ADMIN"))
+				.authorities(grantedAuthorities);
 	}
 
 	private String expectedAutoCodePrefix(String path) {

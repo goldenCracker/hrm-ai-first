@@ -27,13 +27,16 @@ import com.odsoftware.hrm.entity.master.WorkMode;
 import com.odsoftware.hrm.exception.InvalidRequestException;
 import com.odsoftware.hrm.exception.ResourceConflictException;
 import com.odsoftware.hrm.exception.ResourceNotFoundException;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.device.DeviceRepository;
 import com.odsoftware.hrm.repository.contract.ContractRepository;
 import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
 import com.odsoftware.hrm.repository.document.PayrollDocumentTypeRepository;
+import com.odsoftware.hrm.repository.identity.UserAccountRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
+import com.odsoftware.hrm.repository.master.AuditActionTypeRepository;
 import com.odsoftware.hrm.repository.master.ContractTypeRepository;
 import com.odsoftware.hrm.repository.master.DepartmentRepository;
 import com.odsoftware.hrm.repository.master.DeviceBrandRepository;
@@ -44,8 +47,15 @@ import com.odsoftware.hrm.repository.master.EmploymentStatusRepository;
 import com.odsoftware.hrm.repository.master.JobTitleRepository;
 import com.odsoftware.hrm.repository.master.LeaveRequestTypeRepository;
 import com.odsoftware.hrm.repository.master.WorkModeRepository;
+import com.odsoftware.hrm.security.CurrentCaller;
+import com.odsoftware.hrm.security.CurrentCallerService;
+import com.odsoftware.hrm.entity.audit.AuditLog;
+import com.odsoftware.hrm.entity.identity.UserAccount;
+import com.odsoftware.hrm.entity.master.AuditActionType;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
@@ -53,12 +63,18 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @Transactional(readOnly = true)
 public class MasterDataHrBusinessService {
+
+	private static final String AUDIT_ACTION_CREATE = "CREATE";
+	private static final String AUDIT_ACTION_UPDATE = "UPDATE";
+	private static final String AUDIT_ACTION_DELETE = "DELETE";
 
 	private final TenantRepository tenantRepository;
 	private final EmployeeRepository employeeRepository;
@@ -77,6 +93,11 @@ public class MasterDataHrBusinessService {
 	private final DeviceTypeRepository deviceTypeRepository;
 	private final DeviceBrandRepository deviceBrandRepository;
 	private final DeviceStatusRepository deviceStatusRepository;
+	private final AuditLogRepository auditLogRepository;
+	private final AuditActionTypeRepository auditActionTypeRepository;
+	private final UserAccountRepository userAccountRepository;
+	private final CurrentCallerService currentCallerService;
+	private final ObjectMapper objectMapper;
 
 	public MasterDataHrBusinessService(
 			TenantRepository tenantRepository,
@@ -95,7 +116,12 @@ public class MasterDataHrBusinessService {
 			DocumentTypeRepository documentTypeRepository,
 			DeviceTypeRepository deviceTypeRepository,
 			DeviceBrandRepository deviceBrandRepository,
-			DeviceStatusRepository deviceStatusRepository) {
+			DeviceStatusRepository deviceStatusRepository,
+			AuditLogRepository auditLogRepository,
+			AuditActionTypeRepository auditActionTypeRepository,
+			UserAccountRepository userAccountRepository,
+			CurrentCallerService currentCallerService,
+			ObjectMapper objectMapper) {
 		this.tenantRepository = tenantRepository;
 		this.employeeRepository = employeeRepository;
 		this.contractRepository = contractRepository;
@@ -113,6 +139,11 @@ public class MasterDataHrBusinessService {
 		this.deviceTypeRepository = deviceTypeRepository;
 		this.deviceBrandRepository = deviceBrandRepository;
 		this.deviceStatusRepository = deviceStatusRepository;
+		this.auditLogRepository = auditLogRepository;
+		this.auditActionTypeRepository = auditActionTypeRepository;
+		this.userAccountRepository = userAccountRepository;
+		this.currentCallerService = currentCallerService;
+		this.objectMapper = objectMapper;
 	}
 
 	public MasterDataPageResponse<TenantMasterDataResponse> findDepartments(Integer page, Integer size, String search) {
@@ -125,22 +156,22 @@ public class MasterDataHrBusinessService {
 
 	@Transactional
 	public TenantMasterDataResponse createDepartment(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, Department::new, departmentRepository, "Department", "DE");
+		return createAutoCode(request, Department::new, departmentRepository, "Department", "DE", "DEPARTMENT");
 	}
 
 	@Transactional
 	public TenantMasterDataResponse updateDepartment(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, departmentRepository, departmentRepository::existsByTenantIdAndCodeAndIdNot, "Department");
+		return updateAutoCode(id, request, departmentRepository, departmentRepository::existsByTenantIdAndCodeAndIdNot, "Department", "DEPARTMENT");
 	}
 
 	@Transactional
 	public void disableDepartment(UUID id) {
-		disable(id, departmentRepository, "Department");
+		disable(id, departmentRepository, "Department", "DEPARTMENT");
 	}
 
 	@Transactional
 	public void deletePhysicalDepartment(UUID id) {
-		deletePhysical(id, departmentRepository, this::isDepartmentReferenced, "Department");
+		deletePhysical(id, departmentRepository, this::isDepartmentReferenced, "Department", "DEPARTMENT");
 	}
 
 	public MasterDataPageResponse<TenantMasterDataResponse> findJobTitles(Integer page, Integer size, String search) {
@@ -153,22 +184,22 @@ public class MasterDataHrBusinessService {
 
 	@Transactional
 	public TenantMasterDataResponse createJobTitle(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, JobTitle::new, jobTitleRepository, "Job title", "JO");
+		return createAutoCode(request, JobTitle::new, jobTitleRepository, "Job title", "JO", "JOB_TITLE");
 	}
 
 	@Transactional
 	public TenantMasterDataResponse updateJobTitle(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, jobTitleRepository, jobTitleRepository::existsByTenantIdAndCodeAndIdNot, "Job title");
+		return updateAutoCode(id, request, jobTitleRepository, jobTitleRepository::existsByTenantIdAndCodeAndIdNot, "Job title", "JOB_TITLE");
 	}
 
 	@Transactional
 	public void disableJobTitle(UUID id) {
-		disable(id, jobTitleRepository, "Job title");
+		disable(id, jobTitleRepository, "Job title", "JOB_TITLE");
 	}
 
 	@Transactional
 	public void deletePhysicalJobTitle(UUID id) {
-		deletePhysical(id, jobTitleRepository, this::isJobTitleReferenced, "Job title");
+		deletePhysical(id, jobTitleRepository, this::isJobTitleReferenced, "Job title", "JOB_TITLE");
 	}
 
 	public MasterDataPageResponse<TenantMasterDataResponse> findContractTypes(Integer page, Integer size, String search) {
@@ -181,22 +212,22 @@ public class MasterDataHrBusinessService {
 
 	@Transactional
 	public TenantMasterDataResponse createContractType(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, ContractType::new, contractTypeRepository, "Contract type", "CO");
+		return createAutoCode(request, ContractType::new, contractTypeRepository, "Contract type", "CO", "CONTRACT_TYPE");
 	}
 
 	@Transactional
 	public TenantMasterDataResponse updateContractType(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, contractTypeRepository, contractTypeRepository::existsByTenantIdAndCodeAndIdNot, "Contract type");
+		return updateAutoCode(id, request, contractTypeRepository, contractTypeRepository::existsByTenantIdAndCodeAndIdNot, "Contract type", "CONTRACT_TYPE");
 	}
 
 	@Transactional
 	public void disableContractType(UUID id) {
-		disable(id, contractTypeRepository, "Contract type");
+		disable(id, contractTypeRepository, "Contract type", "CONTRACT_TYPE");
 	}
 
 	@Transactional
 	public void deletePhysicalContractType(UUID id) {
-		deletePhysical(id, contractTypeRepository, this::isContractTypeReferenced, "Contract type");
+		deletePhysical(id, contractTypeRepository, this::isContractTypeReferenced, "Contract type", "CONTRACT_TYPE");
 	}
 
 	public MasterDataPageResponse<TenantMasterDataResponse> findEmploymentStatuses(Integer page, Integer size, String search) {
@@ -209,22 +240,22 @@ public class MasterDataHrBusinessService {
 
 	@Transactional
 	public TenantMasterDataResponse createEmploymentStatus(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, EmploymentStatus::new, employmentStatusRepository, "Employment status", "ES");
+		return createAutoCode(request, EmploymentStatus::new, employmentStatusRepository, "Employment status", "ES", "EMPLOYMENT_STATUS");
 	}
 
 	@Transactional
 	public TenantMasterDataResponse updateEmploymentStatus(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, employmentStatusRepository, employmentStatusRepository::existsByTenantIdAndCodeAndIdNot, "Employment status");
+		return updateAutoCode(id, request, employmentStatusRepository, employmentStatusRepository::existsByTenantIdAndCodeAndIdNot, "Employment status", "EMPLOYMENT_STATUS");
 	}
 
 	@Transactional
 	public void disableEmploymentStatus(UUID id) {
-		disable(id, employmentStatusRepository, "Employment status");
+		disable(id, employmentStatusRepository, "Employment status", "EMPLOYMENT_STATUS");
 	}
 
 	@Transactional
 	public void deletePhysicalEmploymentStatus(UUID id) {
-		deletePhysical(id, employmentStatusRepository, this::isEmploymentStatusReferenced, "Employment status");
+		deletePhysical(id, employmentStatusRepository, this::isEmploymentStatusReferenced, "Employment status", "EMPLOYMENT_STATUS");
 	}
 
 	public MasterDataPageResponse<TenantMasterDataResponse> findWorkModes(Integer page, Integer size, String search) {
@@ -237,22 +268,22 @@ public class MasterDataHrBusinessService {
 
 	@Transactional
 	public TenantMasterDataResponse createWorkMode(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, WorkMode::new, workModeRepository, "Work mode", "WO");
+		return createAutoCode(request, WorkMode::new, workModeRepository, "Work mode", "WO", "WORK_MODE");
 	}
 
 	@Transactional
 	public TenantMasterDataResponse updateWorkMode(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, workModeRepository, workModeRepository::existsByTenantIdAndCodeAndIdNot, "Work mode");
+		return updateAutoCode(id, request, workModeRepository, workModeRepository::existsByTenantIdAndCodeAndIdNot, "Work mode", "WORK_MODE");
 	}
 
 	@Transactional
 	public void disableWorkMode(UUID id) {
-		disable(id, workModeRepository, "Work mode");
+		disable(id, workModeRepository, "Work mode", "WORK_MODE");
 	}
 
 	@Transactional
 	public void deletePhysicalWorkMode(UUID id) {
-		deletePhysical(id, workModeRepository, this::isWorkModeReferenced, "Work mode");
+		deletePhysical(id, workModeRepository, this::isWorkModeReferenced, "Work mode", "WORK_MODE");
 	}
 
 	public MasterDataPageResponse<LeaveRequestTypeMasterDataResponse> findLeaveRequestTypes(Integer page, Integer size, String search) {
@@ -277,7 +308,9 @@ public class MasterDataHrBusinessService {
 		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.nameIt(), request.nameFr(), request.nameEn(), request.active());
 		applyLeaveRequestTypePolicy(entity, request, false);
 		try {
-			return toLeaveRequestTypeResponse(leaveRequestTypeRepository.save(entity));
+			LeaveRequestType savedEntity = leaveRequestTypeRepository.save(entity);
+			logAuditCreate(savedEntity, "Leave request type", "LEAVE_REQUEST_TYPE");
+			return toLeaveRequestTypeResponse(savedEntity);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException(
@@ -288,6 +321,8 @@ public class MasterDataHrBusinessService {
 	@Transactional
 	public LeaveRequestTypeMasterDataResponse updateLeaveRequestType(UUID id, LeaveRequestTypeMasterDataRequest request) {
 		LeaveRequestType entity = findEntity(id, leaveRequestTypeRepository, "Leave request type");
+		String previousState = snapshot(entity);
+		boolean wasActive = Boolean.TRUE.equals(entity.getActive());
 		validateTenant(request.tenantId());
 		String code = cleanUpper(entity.getCode());
 		if (leaveRequestTypeRepository.existsByTenantIdAndCodeAndIdNot(request.tenantId(), code, id)) {
@@ -304,7 +339,9 @@ public class MasterDataHrBusinessService {
 				request.active() != null ? request.active() : entity.getActive());
 		applyLeaveRequestTypePolicy(entity, request, true);
 		try {
-			return toLeaveRequestTypeResponse(leaveRequestTypeRepository.save(entity));
+			LeaveRequestType savedEntity = leaveRequestTypeRepository.save(entity);
+			logAuditUpdate(savedEntity, "Leave request type", "LEAVE_REQUEST_TYPE", previousState, wasActive);
+			return toLeaveRequestTypeResponse(savedEntity);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException("Leave request type code already exists for tenant: " + code);
@@ -313,12 +350,12 @@ public class MasterDataHrBusinessService {
 
 	@Transactional
 	public void disableLeaveRequestType(UUID id) {
-		disable(id, leaveRequestTypeRepository, "Leave request type");
+		disable(id, leaveRequestTypeRepository, "Leave request type", "LEAVE_REQUEST_TYPE");
 	}
 
 	@Transactional
 	public void deletePhysicalLeaveRequestType(UUID id) {
-		deletePhysical(id, leaveRequestTypeRepository, this::isLeaveRequestTypeReferenced, "Leave request type");
+		deletePhysical(id, leaveRequestTypeRepository, this::isLeaveRequestTypeReferenced, "Leave request type", "LEAVE_REQUEST_TYPE");
 	}
 
 	public MasterDataPageResponse<DocumentTypeMasterDataResponse> findDocumentTypes(Integer page, Integer size, String search) {
@@ -346,7 +383,9 @@ public class MasterDataHrBusinessService {
 		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.nameIt(), request.nameFr(), request.nameEn(), request.active());
 		applyDocumentTypePolicy(entity, request, false);
 		try {
-			return toDocumentTypeResponse(documentTypeRepository.save(entity));
+			DocumentType savedEntity = documentTypeRepository.save(entity);
+			logAuditCreate(savedEntity, "Document type", "DOCUMENT_TYPE");
+			return toDocumentTypeResponse(savedEntity);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException(
@@ -357,6 +396,8 @@ public class MasterDataHrBusinessService {
 	@Transactional
 	public DocumentTypeMasterDataResponse updateDocumentType(UUID id, DocumentTypeMasterDataRequest request) {
 		DocumentType entity = findEntity(id, documentTypeRepository, "Document type");
+		String previousState = snapshot(entity);
+		boolean wasActive = Boolean.TRUE.equals(entity.getActive());
 		validateTenant(request.tenantId());
 		String code = cleanUpper(entity.getCode());
 		if (documentTypeRepository.existsByTenantIdAndCodeAndIdNot(request.tenantId(), code, id)) {
@@ -373,7 +414,9 @@ public class MasterDataHrBusinessService {
 				request.active() != null ? request.active() : entity.getActive());
 		applyDocumentTypePolicy(entity, request, true);
 		try {
-			return toDocumentTypeResponse(documentTypeRepository.save(entity));
+			DocumentType savedEntity = documentTypeRepository.save(entity);
+			logAuditUpdate(savedEntity, "Document type", "DOCUMENT_TYPE", previousState, wasActive);
+			return toDocumentTypeResponse(savedEntity);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException("Document type code already exists for tenant: " + code);
@@ -386,8 +429,10 @@ public class MasterDataHrBusinessService {
 		if (Boolean.TRUE.equals(entity.getSystemDefault())) {
 			throw new ResourceConflictException("Document type system defaults cannot be disabled");
 		}
+		String previousState = snapshot(entity);
 		entity.setActive(false);
-		documentTypeRepository.save(entity);
+		DocumentType savedEntity = documentTypeRepository.save(entity);
+		logAudit(savedEntity, "Document type", "DOCUMENT_TYPE", AUDIT_ACTION_UPDATE, "Document type deactivated", previousState, snapshot(savedEntity));
 	}
 
 	@Transactional
@@ -396,7 +441,7 @@ public class MasterDataHrBusinessService {
 		if (Boolean.TRUE.equals(entity.getSystemDefault())) {
 			throw new ResourceConflictException("Document type system defaults cannot be physically deleted");
 		}
-		deletePhysical(id, documentTypeRepository, this::isDocumentTypeReferenced, "Document type");
+		deletePhysical(id, documentTypeRepository, this::isDocumentTypeReferenced, "Document type", "DOCUMENT_TYPE");
 	}
 
 	public MasterDataPageResponse<TenantMasterDataResponse> findDeviceTypes(Integer page, Integer size, String search) {
@@ -409,22 +454,22 @@ public class MasterDataHrBusinessService {
 
 	@Transactional
 	public TenantMasterDataResponse createDeviceType(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, DeviceType::new, deviceTypeRepository, "Device type", "DV");
+		return createAutoCode(request, DeviceType::new, deviceTypeRepository, "Device type", "DV", "DEVICE_TYPE");
 	}
 
 	@Transactional
 	public TenantMasterDataResponse updateDeviceType(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, deviceTypeRepository, deviceTypeRepository::existsByTenantIdAndCodeAndIdNot, "Device type");
+		return updateAutoCode(id, request, deviceTypeRepository, deviceTypeRepository::existsByTenantIdAndCodeAndIdNot, "Device type", "DEVICE_TYPE");
 	}
 
 	@Transactional
 	public void disableDeviceType(UUID id) {
-		disable(id, deviceTypeRepository, "Device type");
+		disable(id, deviceTypeRepository, "Device type", "DEVICE_TYPE");
 	}
 
 	@Transactional
 	public void deletePhysicalDeviceType(UUID id) {
-		deletePhysical(id, deviceTypeRepository, this::isDeviceTypeReferenced, "Device type");
+		deletePhysical(id, deviceTypeRepository, this::isDeviceTypeReferenced, "Device type", "DEVICE_TYPE");
 	}
 
 	public MasterDataPageResponse<TenantMasterDataResponse> findDeviceBrands(Integer page, Integer size, String search) {
@@ -437,22 +482,22 @@ public class MasterDataHrBusinessService {
 
 	@Transactional
 	public TenantMasterDataResponse createDeviceBrand(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, DeviceBrand::new, deviceBrandRepository, "Device brand", "DB");
+		return createAutoCode(request, DeviceBrand::new, deviceBrandRepository, "Device brand", "DB", "DEVICE_BRAND");
 	}
 
 	@Transactional
 	public TenantMasterDataResponse updateDeviceBrand(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, deviceBrandRepository, deviceBrandRepository::existsByTenantIdAndCodeAndIdNot, "Device brand");
+		return updateAutoCode(id, request, deviceBrandRepository, deviceBrandRepository::existsByTenantIdAndCodeAndIdNot, "Device brand", "DEVICE_BRAND");
 	}
 
 	@Transactional
 	public void disableDeviceBrand(UUID id) {
-		disable(id, deviceBrandRepository, "Device brand");
+		disable(id, deviceBrandRepository, "Device brand", "DEVICE_BRAND");
 	}
 
 	@Transactional
 	public void deletePhysicalDeviceBrand(UUID id) {
-		deletePhysical(id, deviceBrandRepository, this::isDeviceBrandReferenced, "Device brand");
+		deletePhysical(id, deviceBrandRepository, this::isDeviceBrandReferenced, "Device brand", "DEVICE_BRAND");
 	}
 
 	public MasterDataPageResponse<TenantMasterDataResponse> findDeviceStatuses(Integer page, Integer size, String search) {
@@ -465,22 +510,22 @@ public class MasterDataHrBusinessService {
 
 	@Transactional
 	public TenantMasterDataResponse createDeviceStatus(TenantMasterDataAutoCodeRequest request) {
-		return createAutoCode(request, DeviceStatus::new, deviceStatusRepository, "Device status", "DS");
+		return createAutoCode(request, DeviceStatus::new, deviceStatusRepository, "Device status", "DS", "DEVICE_STATUS");
 	}
 
 	@Transactional
 	public TenantMasterDataResponse updateDeviceStatus(UUID id, TenantMasterDataAutoCodeRequest request) {
-		return updateAutoCode(id, request, deviceStatusRepository, deviceStatusRepository::existsByTenantIdAndCodeAndIdNot, "Device status");
+		return updateAutoCode(id, request, deviceStatusRepository, deviceStatusRepository::existsByTenantIdAndCodeAndIdNot, "Device status", "DEVICE_STATUS");
 	}
 
 	@Transactional
 	public void disableDeviceStatus(UUID id) {
-		disable(id, deviceStatusRepository, "Device status");
+		disable(id, deviceStatusRepository, "Device status", "DEVICE_STATUS");
 	}
 
 	@Transactional
 	public void deletePhysicalDeviceStatus(UUID id) {
-		deletePhysical(id, deviceStatusRepository, this::isDeviceStatusReferenced, "Device status");
+		deletePhysical(id, deviceStatusRepository, this::isDeviceStatusReferenced, "Device status", "DEVICE_STATUS");
 	}
 
 	private <T extends BaseTenantMasterEntity> MasterDataPageResponse<TenantMasterDataResponse> findAll(
@@ -551,14 +596,17 @@ public class MasterDataHrBusinessService {
 			Supplier<T> factory,
 			com.odsoftware.hrm.repository.master.MasterDataRepository<T> repository,
 			String label,
-			String codePrefix) {
+			String codePrefix,
+			String entityType) {
 		validateTenant(request.tenantId());
 		String code = generateNextCode(request.tenantId(), codePrefix, repository, label);
 		T entity = factory.get();
 		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
 		applyLocalizedNames(entity, request);
 		try {
-			return toResponse(repository.save(entity));
+			T savedEntity = repository.save(entity);
+			logAuditCreate(savedEntity, label, entityType);
+			return toResponse(savedEntity);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException(
@@ -571,8 +619,11 @@ public class MasterDataHrBusinessService {
 			TenantMasterDataAutoCodeRequest request,
 			com.odsoftware.hrm.repository.master.MasterDataRepository<T> repository,
 			TenantCodeExcludingIdExists existsByTenantIdAndCodeAndIdNot,
-			String label) {
+			String label,
+			String entityType) {
 		T entity = findEntity(id, repository, label);
+		String previousState = snapshot(entity);
+		boolean wasActive = Boolean.TRUE.equals(entity.getActive());
 		validateTenant(request.tenantId());
 		String code = cleanUpper(entity.getCode());
 		if (existsByTenantIdAndCodeAndIdNot.exists(request.tenantId(), code, id)) {
@@ -581,7 +632,9 @@ public class MasterDataHrBusinessService {
 		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.active());
 		applyLocalizedNames(entity, request);
 		try {
-			return toResponse(repository.save(entity));
+			T savedEntity = repository.save(entity);
+			logAuditUpdate(savedEntity, label, entityType, previousState, wasActive);
+			return toResponse(savedEntity);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException(label + " code already exists for tenant: " + code);
@@ -591,28 +644,153 @@ public class MasterDataHrBusinessService {
 	private <T extends BaseTenantMasterEntity> void disable(
 			UUID id,
 			org.springframework.data.jpa.repository.JpaRepository<T, UUID> repository,
-			String label) {
+			String label,
+			String entityType) {
 		T entity = findEntity(id, repository, label);
+		String previousState = snapshot(entity);
 		entity.setActive(false);
-		repository.save(entity);
+		T savedEntity = repository.save(entity);
+		logAudit(savedEntity, label, entityType, AUDIT_ACTION_UPDATE, label + " deactivated", previousState, snapshot(savedEntity));
 	}
 
 	private <T extends BaseTenantMasterEntity> void deletePhysical(
 			UUID id,
 			org.springframework.data.jpa.repository.JpaRepository<T, UUID> repository,
 			Predicate<T> isReferenced,
-			String label) {
+			String label,
+			String entityType) {
 		T entity = findEntity(id, repository, label);
+		String previousState = snapshot(entity);
 		if (isReferenced.test(entity)) {
 			throw physicalDeleteConflict(label);
 		}
 		try {
 			repository.delete(entity);
 			repository.flush();
+			logAudit(entity, label, entityType, AUDIT_ACTION_DELETE, label + " deleted", previousState, null);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw physicalDeleteConflict(label);
 		}
+	}
+
+	private <T extends BaseTenantMasterEntity> void logAuditCreate(T entity, String label, String entityType) {
+		logAudit(entity, label, entityType, AUDIT_ACTION_CREATE, label + " created", null, snapshot(entity));
+	}
+
+	private <T extends BaseTenantMasterEntity> void logAuditUpdate(
+			T entity,
+			String label,
+			String entityType,
+			String previousState,
+			boolean wasActive) {
+		String description = label + " updated";
+		if (!wasActive && Boolean.TRUE.equals(entity.getActive())) {
+			description = label + " reactivated";
+		}
+		else if (wasActive && Boolean.FALSE.equals(entity.getActive())) {
+			description = label + " deactivated";
+		}
+		logAudit(entity, label, entityType, AUDIT_ACTION_UPDATE, description, previousState, snapshot(entity));
+	}
+
+	private <T extends BaseTenantMasterEntity> void logAudit(
+			T entity,
+			String label,
+			String entityType,
+			String actionCode,
+			String description,
+			String oldValueJson,
+			String newValueJson) {
+		AuditActorContext auditActorContext = resolveAuditActorContext();
+		if (auditActorContext == null) {
+			return;
+		}
+		AuditActionType actionType = auditActionTypeRepository.findByCode(actionCode)
+				.orElseThrow(() -> new InvalidRequestException("Audit action type not found: " + actionCode));
+		AuditLog auditLog = new AuditLog();
+		auditLog.setTenant(tenantRepository.getReferenceById(entity.getTenantId()));
+		auditLog.setCompanyProfile(auditActorContext.actor().getCompanyProfile());
+		auditLog.setUserAccount(auditActorContext.actor());
+		auditLog.setAuditActionType(actionType);
+		auditLog.setActingTenant(auditActorContext.actingTenant());
+		auditLog.setTargetTenant(tenantRepository.getReferenceById(entity.getTenantId()));
+		auditLog.setEntityType(entityType);
+		auditLog.setEntityId(entity.getId());
+		auditLog.setEntityDisplayName(entityDisplayName(entity));
+		auditLog.setDescription(descriptionForAudit(label, description, entity));
+		auditLog.setOldValueJson(oldValueJson);
+		auditLog.setNewValueJson(newValueJson);
+		auditLog.setSuccess(true);
+		auditLog.setSeverityLevel(actionType.getSeverityLevel());
+		auditLogRepository.save(auditLog);
+	}
+
+	private AuditActorContext resolveAuditActorContext() {
+		CurrentCaller caller;
+		try {
+			caller = currentCallerService.requireCurrentCaller();
+		}
+		catch (AccessDeniedException exception) {
+			return null;
+		}
+		UserAccount actor = userAccountRepository.findById(caller.userId())
+				.orElseThrow(() -> new InvalidRequestException("Current caller user account not found: " + caller.userId()));
+		return new AuditActorContext(actor, tenantRepository.getReferenceById(caller.tenantId()));
+	}
+
+	private String entityDisplayName(BaseTenantMasterEntity entity) {
+		if (entity == null) {
+			return null;
+		}
+		return (entity.getCode() + " - " + entity.getName()).trim();
+	}
+
+	private String descriptionForAudit(String label, String actionDescription, BaseTenantMasterEntity entity) {
+		return actionDescription + ": " + entityDisplayName(entity) + " [" + label + "]";
+	}
+
+	private String snapshot(BaseTenantMasterEntity entity) {
+		if (entity == null) {
+			return null;
+		}
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("id", entity.getId());
+		payload.put("tenantId", entity.getTenantId());
+		payload.put("code", entity.getCode());
+		payload.put("name", entity.getName());
+		payload.put("active", entity.getActive());
+		if (entity instanceof LocalizedTenantMasterEntity localizedEntity) {
+			payload.put("nameIt", localizedEntity.getNameIt());
+			payload.put("nameFr", localizedEntity.getNameFr());
+			payload.put("nameEn", localizedEntity.getNameEn());
+		}
+		if (entity instanceof LeaveRequestType leaveRequestType) {
+			payload.put("calculationMode", leaveRequestType.getCalculationMode());
+			payload.put("excludeHolidays", leaveRequestType.getExcludeHolidays());
+			payload.put("excludeWeeklyNonWorkingDays", leaveRequestType.getExcludeWeeklyNonWorkingDays());
+			payload.put("affectsBalance", leaveRequestType.getAffectsBalance());
+			payload.put("unitType", leaveRequestType.getUnitType());
+			payload.put("requiresReason", leaveRequestType.getRequiresReason());
+			payload.put("requiresAttachment", leaveRequestType.getRequiresAttachment());
+			payload.put("requiresApproval", leaveRequestType.getRequiresApproval());
+		}
+		if (entity instanceof DocumentType documentType) {
+			payload.put("documentArea", documentType.getDocumentArea());
+			payload.put("employeeVisibleDefault", documentType.getEmployeeVisibleDefault());
+			payload.put("downloadableDefault", documentType.getDownloadableDefault());
+			payload.put("systemDefault", documentType.getSystemDefault());
+			payload.put("sortOrder", documentType.getSortOrder());
+		}
+		try {
+			return objectMapper.writeValueAsString(payload);
+		}
+		catch (Exception exception) {
+			throw new InvalidRequestException("Unable to serialize master data audit snapshot");
+		}
+	}
+
+	private record AuditActorContext(UserAccount actor, com.odsoftware.hrm.entity.core.Tenant actingTenant) {
 	}
 
 	private <T extends BaseTenantMasterEntity> T findEntity(
@@ -894,7 +1072,7 @@ public class MasterDataHrBusinessService {
 				size,
 				search,
 				specification,
-				MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("code")),
+				MasterDataQuerySupport.defaultNewestFirstSort(Sort.by(Sort.Order.desc("code"))),
 				mapper);
 	}
 

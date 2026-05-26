@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.81
+Versione: 3.83
 Ultimo aggiornamento: 2026-05-26
 Stato: In avanzamento
 
@@ -9142,7 +9142,7 @@ Gap tecnici / prerequisiti futuri:
 Subtask proposti:
 - `TASK-089.1` - Audit inventory e conferma scope compliance read-only - DONE;
 - `TASK-089.2` - Backend API read-only audit explorer con DTO dedicati, filtri e paginazione - DONE;
-- `TASK-089.3` - Frontend lista audit events;
+- `TASK-089.3` - Frontend lista audit events + estensione backend audit logging amministrativo - DONE;
 - `TASK-089.4` - Frontend dettaglio evento audit;
 - `TASK-089.5` - Filtri UX, masking privacy e hardening tenant-scoped;
 - `TASK-089.6` - RBAC, QA, regression e documentazione operativa.
@@ -9222,6 +9222,38 @@ Vincoli rispettati:
 - nessuna modifica alla scrittura audit esistente;
 - nessuna nuova libreria;
 - nessuna migration;
+- nessun commit.
+
+#### TASK-089.3 - Frontend lista audit events + estensione backend audit logging amministrativo
+
+Stato: DONE
+
+Tipo: Frontend / Backend / Admin UI / Security visibility / Audit logging / Testing
+
+Output:
+- introdotta la route amministrativa read-only `/admin/audit-logs`, protetta con `permissionModule: 'permissions'` e `requiredAction: 'view'`;
+- aggiunta la voce sidebar `Governance > Security > Eventi audit`, visibile tramite la permission frontend esistente `permissions`;
+- creati DTO frontend dedicati `AuditLogListItemResponse`, `AuditLogReferenceResponse` e `AuditLogPageResponse`, senza esposizione di entity JPA;
+- creato `AuditLogAdministrationService` con il solo metodo read `findAuditLogs()` verso `GET /api/admin/audit-logs`;
+- creata la lista read-only con `DataTableComponent`, colonne data/ora, action type, entity type/id, actor, tenant e riferimento sintetico;
+- implementati filtri `tenantId` solo per platform caller, `from`, `to`, `actionType`, `entityType`, `entityId` e `actorUserId`;
+- applicato tenant scope frontend coerente: tenant caller invia il proprio `tenantId`, platform caller puo filtrare opzionalmente per tenant;
+- aggiunte traduzioni `it/fr/en` per pagina, sidebar, colonne, filtri e stati loading/empty/error;
+- aggiunti/aggiornati test frontend per service, component, route read-only e sidebar visibility;
+- estesa la scrittura backend `audit_logs` per i Master Data HR-business gestiti da `MasterDataHrBusinessService`, con copertura pilota certa su `Department` e riuso lineare anche per `Job Title`, `Contract Type`, `Employment Status`, `Work Mode`, `Leave Request Type`, `Document Type`, `Device Type`, `Device Brand` e `Device Status`;
+- agganciati i flussi create/update/deactivate/physical delete ai pattern audit esistenti (`AuditLog`, `AuditActionType`, repository esistenti) senza nuovo framework, con `entity_type`, `entity_id`, `entity_display_name`, `actor`, `tenant`, `actingTenant`, `targetTenant`, `success`, `severityLevel` e snapshot `old_value_json/new_value_json`;
+- aggiunti test backend dedicati per verificare che create/update/deactivate/delete fisico di `Department` generino record audit coerenti;
+- estesa inoltre la copertura audit backend alle principali entita amministrative residue compatibili con patch minima: `Tenant`, `User Administration`, `Role Administration`, `Company Profile`, `Device`, `Device Assignment`, `Employee`, `Payroll Document`, `Leave Request`, `Holiday Calendar` e `Holiday`;
+- riusati i soli action type esistenti `CREATE` / `UPDATE` / `DELETE` / `PASSWORD_RESET`, senza nuove migration RBAC o framework paralleli;
+- lasciati fuori scope in questo task `Permission Administration` e `Contract`, che richiedono un follow-up separato o risultano non applicabili all attuale perimetro CRUD;
+- eseguiti `cd backend && .\\mvnw.cmd test`, `cd frontend && npm.cmd run build` e `cd frontend && npm.cmd test` con esito verde.
+
+Vincoli rispettati:
+- nessuna operazione create/update/delete sugli audit log;
+- nessuna UI di dettaglio audit avanzata;
+- nessun export;
+- nessuna modifica security/RBAC o nuova resource `AUDIT_LOG`;
+- nessuna nuova libreria;
 - nessun commit.
 
 ### TASK-090 - Security Admin UI completion/hardening
@@ -9308,6 +9340,9 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.84 | 2026-05-26 | Esteso ulteriormente `TASK-089.3 - Frontend lista audit events + estensione backend audit logging amministrativo`: mantenuta la UI read-only `/admin/audit-logs` e ampliata la scrittura backend `audit_logs` dai Master Data HR-business a `Tenant`, `User`, `Role`, `Company Profile`, `Device`/`Device Assignment`, `Employee`, `Payroll Document`, `Leave Request`, `Holiday Calendar` e `Holiday`, con riuso degli action type esistenti, test backend mirati e suite backend/frontend verdi. |
+| 3.83 | 2026-05-26 | Esteso `TASK-089.3 - Frontend lista audit events + pilot backend audit Department / Master Data HR`: mantenuta la UI read-only `/admin/audit-logs` con route/sidebar/filtri/i18n frontend gia introdotti e aggiunta la scrittura backend `audit_logs` per i Master Data HR-business del service condiviso, con pilot verificato su `Department` (create/update/deactivate/physical delete), snapshot old/new value e test backend/frontend verdi. |
+| 3.82 | 2026-05-26 | Completato `TASK-089.3 - Frontend lista audit events`: aggiunta route `/admin/audit-logs`, voce `Governance > Security > Eventi audit`, service read-only verso `GET /api/admin/audit-logs`, DTO frontend dedicati, filtri tenant/date/action/entity/actor, i18n `it/fr/en` e test/build frontend verdi. |
 | 3.81 | 2026-05-26 | Completato `TASK-089.2 - Backend API read-only audit explorer`: introdotto `GET /api/admin/audit-logs` con DTO dedicati, paginazione `MasterDataPageResponse`, filtri tenant/date/action/entity/actor/search, riuso minimale delle permission `PERMISSION.READ/MANAGE`, test backend dedicati e suite Maven completa verde, mantenendo `denyAll` l endpoint storico `/api/core-hr/audit-logs`. |
 | 3.80 | 2026-05-26 | Completato `TASK-089.1 - Audit inventory e conferma scope compliance read-only`: creato `docs/analysis/compliance-read-only-audit-inventory.md`, confermata base tecnica riutilizzabile `AuditLog`/`AuditActionType`/`SecurityAuditService`, confermato endpoint Core HR audit ancora `denyAll`, assenza di UI/RBAC audit dedicati e perimetro read-only tenant-scoped senza API, migration, UI, export o modifiche security. |
 | 3.79 | 2026-05-26 | Raffinato `TASK-089 - Audit UI / compliance explorer` da placeholder a epic operativo documentato: censiti modello audit persistente, eventi security gia registrati, limiti attuali su `createdBy/updatedBy`, gap di autorizzazione (`/api/core-hr/audit-logs` oggi `denyAll`), scope iniziale read-only tenant-scoped, fuori scope e subtasks `TASK-089.1`..`TASK-089.6`, senza modifiche applicative. |

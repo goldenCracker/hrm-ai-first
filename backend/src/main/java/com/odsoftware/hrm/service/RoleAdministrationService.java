@@ -51,6 +51,7 @@ public class RoleAdministrationService {
 	private final UserRoleRepository userRoleRepository;
 	private final TenantRepository tenantRepository;
 	private final CurrentCallerService currentCallerService;
+	private final AdministrativeAuditService administrativeAuditService;
 
 	public RoleAdministrationService(
 			RoleRepository roleRepository,
@@ -58,13 +59,15 @@ public class RoleAdministrationService {
 			RolePermissionRepository rolePermissionRepository,
 			UserRoleRepository userRoleRepository,
 			TenantRepository tenantRepository,
-			CurrentCallerService currentCallerService) {
+			CurrentCallerService currentCallerService,
+			AdministrativeAuditService administrativeAuditService) {
 		this.roleRepository = roleRepository;
 		this.permissionRepository = permissionRepository;
 		this.rolePermissionRepository = rolePermissionRepository;
 		this.userRoleRepository = userRoleRepository;
 		this.tenantRepository = tenantRepository;
 		this.currentCallerService = currentCallerService;
+		this.administrativeAuditService = administrativeAuditService;
 	}
 
 	public MasterDataPageResponse<RoleAdministrationRoleListItemResponse> findRoles(UUID tenantId, Integer page, Integer size, String search) {
@@ -100,7 +103,17 @@ public class RoleAdministrationService {
 		role.setSystemRole(false);
 		role.setActive(activeOrDefault(request.active()));
 		try {
-			return toRoleDetailResponse(roleRepository.save(role), tenant);
+			Role savedRole = roleRepository.save(role);
+			RoleAdministrationRoleDetailResponse response = toRoleDetailResponse(savedRole, tenant);
+			administrativeAuditService.logCreate(
+					savedRole.getTenantId(),
+					savedRole.getTenantId(),
+					"ROLE",
+					savedRole.getId(),
+					roleDisplayName(savedRole),
+					"Role created",
+					response);
+			return response;
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException("Role code generation collision for tenant. Retry create operation.");
@@ -110,9 +123,21 @@ public class RoleAdministrationService {
 	@Transactional
 	public RoleAdministrationRoleDetailResponse updateRole(UUID roleId, RoleAdministrationRoleUpdateRequest request) {
 		Role role = findMutableCustomRole(roleId);
+		RoleAdministrationRoleDetailResponse previousState = toRoleDetailResponse(role, findTenant(role.getTenantId()));
 		role.setName(clean(request.name()));
 		role.setDescription(clean(request.description()));
-		return toRoleDetailResponse(roleRepository.save(role), findTenant(role.getTenantId()));
+		Role savedRole = roleRepository.save(role);
+		RoleAdministrationRoleDetailResponse response = toRoleDetailResponse(savedRole, findTenant(savedRole.getTenantId()));
+		administrativeAuditService.logUpdate(
+				savedRole.getTenantId(),
+				savedRole.getTenantId(),
+				"ROLE",
+				savedRole.getId(),
+				roleDisplayName(savedRole),
+				"Role updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -140,6 +165,7 @@ public class RoleAdministrationService {
 		validatePermissionsBelongToRoleTenant(role, permissions);
 
 		List<RolePermission> existingAssignments = rolePermissionRepository.findByTenant_IdAndRole_Id(tenant.getId(), role.getId());
+		RolePermissionAssignmentResponse previousState = toAssignmentResponse(role, existingAssignments);
 		rolePermissionRepository.deleteAll(existingAssignments);
 		rolePermissionRepository.flush();
 
@@ -147,13 +173,23 @@ public class RoleAdministrationService {
 				.map(permission -> newRolePermission(tenant, role, permission))
 				.toList();
 		rolePermissionRepository.saveAll(newAssignments);
-
-		return toAssignmentResponse(role, newAssignments);
+		RolePermissionAssignmentResponse response = toAssignmentResponse(role, newAssignments);
+		administrativeAuditService.logUpdate(
+				tenant.getId(),
+				tenant.getId(),
+				"ROLE",
+				role.getId(),
+				roleDisplayName(role),
+				"Role permissions updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public void deleteRole(UUID roleId) {
 		Role role = findMutableCustomRole(roleId);
+		RoleAdministrationRoleDetailResponse previousState = toRoleDetailResponse(role, findTenant(role.getTenantId()));
 		if (userRoleRepository.existsByTenant_IdAndRole_Id(role.getTenantId(), role.getId())) {
 			throw new ResourceConflictException("Role cannot be deleted because it is assigned to one or more users");
 		}
@@ -163,6 +199,14 @@ public class RoleAdministrationService {
 		rolePermissionRepository.flush();
 		roleRepository.delete(role);
 		roleRepository.flush();
+		administrativeAuditService.logDelete(
+				role.getTenantId(),
+				role.getTenantId(),
+				"ROLE",
+				role.getId(),
+				roleDisplayName(role),
+				"Role deleted",
+				previousState);
 	}
 
 	private Specification<Role> roleSpecification(UUID tenantId, String search) {
@@ -234,8 +278,20 @@ public class RoleAdministrationService {
 
 	private RoleAdministrationRoleDetailResponse updateRoleActive(UUID roleId, boolean active) {
 		Role role = findMutableCustomRole(roleId);
+		RoleAdministrationRoleDetailResponse previousState = toRoleDetailResponse(role, findTenant(role.getTenantId()));
 		role.setActive(active);
-		return toRoleDetailResponse(roleRepository.save(role), findTenant(role.getTenantId()));
+		Role savedRole = roleRepository.save(role);
+		RoleAdministrationRoleDetailResponse response = toRoleDetailResponse(savedRole, findTenant(savedRole.getTenantId()));
+		administrativeAuditService.logUpdate(
+				savedRole.getTenantId(),
+				savedRole.getTenantId(),
+				"ROLE",
+				savedRole.getId(),
+				roleDisplayName(savedRole),
+				active ? "Role activated" : "Role deactivated",
+				previousState,
+				response);
+		return response;
 	}
 
 	private RolePermission newRolePermission(Tenant tenant, Role role, Permission permission) {
@@ -367,5 +423,9 @@ public class RoleAdministrationService {
 
 	private CurrentCaller currentCaller() {
 		return currentCallerService.requireCurrentCaller();
+	}
+
+	private String roleDisplayName(Role role) {
+		return role.getCode() + " - " + role.getName();
 	}
 }

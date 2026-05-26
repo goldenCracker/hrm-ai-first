@@ -1,20 +1,28 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.calendar.HolidayCalendar;
 import com.odsoftware.hrm.entity.calendar.HolidayCalendarScope;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
+import com.odsoftware.hrm.entity.identity.UserAccount;
+import com.odsoftware.hrm.entity.master.AuthenticationMethod;
 import com.odsoftware.hrm.entity.master.CompanyProfileType;
 import com.odsoftware.hrm.entity.master.Country;
 import com.odsoftware.hrm.entity.master.GlobalZipCode;
 import com.odsoftware.hrm.entity.master.GlobalZipCodeSourceType;
+import com.odsoftware.hrm.entity.master.UserType;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
 import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.repository.identity.UserAccountRepository;
+import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
 import com.odsoftware.hrm.repository.master.GlobalZipCodeRepository;
+import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +37,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -53,6 +62,8 @@ class CompanyProfileAdministrationControllerTests {
 	private static final UUID MISSING_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
 	private static final UUID TENANT_CALLER_USER_ID = UUID.fromString("90000000-0000-0000-0000-000000000021");
 	private static final UUID PLATFORM_CALLER_USER_ID = UUID.fromString("90000000-0000-0000-0000-000000000022");
+	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
+	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -80,6 +91,18 @@ class CompanyProfileAdministrationControllerTests {
 
 	@Autowired
 	private HolidayCalendarRepository holidayCalendarRepository;
+
+	@Autowired
+	private AuditLogRepository auditLogRepository;
+
+	@Autowired
+	private UserAccountRepository userAccountRepository;
+
+	@Autowired
+	private UserTypeRepository userTypeRepository;
+
+	@Autowired
+	private AuthenticationMethodRepository authenticationMethodRepository;
 
 	@Test
 	@WithMockUser
@@ -168,6 +191,25 @@ class CompanyProfileAdministrationControllerTests {
 				.andExpect(jsonPath("$.globalZipCodes[?(@.id=='" + zipCode.getId() + "')].name").value(org.hamcrest.Matchers.hasItem("Palombara Sabina")))
 				.andExpect(jsonPath("$.globalZipCodes[?(@.id=='" + zipCode.getId() + "')].provinceName").value(org.hamcrest.Matchers.hasItem("Roma")))
 				.andExpect(jsonPath("$.globalZipCodes[?(@.id=='" + zipCode.getId() + "')].provinceCode").value(org.hamcrest.Matchers.hasItem("RM")));
+	}
+
+	@Test
+	@WithMockUser
+	void companyProfileAdministrationCreatesAuditLogForCompanyProfileCreate() throws Exception {
+		UserAccount caller = saveCallerUser("task089.company.audit@example.com");
+		CompanyProfileType type = foundFirstCompanyProfileType(FOUNDATION_TENANT_ID);
+
+		MvcResult result = mockMvc.perform(postJson(
+						"/api/admin/company-profiles",
+						companyProfileCreateRequest(FOUNDATION_TENANT_ID, type.getId(), null, "Task 089 Company Audit"))
+					.with(companyProfileTenantCaller(caller.getId())))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID companyProfileId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "COMPANY_PROFILE", companyProfileId, "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(caller.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
 	}
 
 	@Test
@@ -710,6 +752,10 @@ class CompanyProfileAdministrationControllerTests {
 	}
 
 	private RequestPostProcessor companyProfileTenantCaller(String... authorities) {
+		return companyProfileTenantCaller(TENANT_CALLER_USER_ID, authorities);
+	}
+
+	private RequestPostProcessor companyProfileTenantCaller(UUID userId, String... authorities) {
 		String[] effectiveAuthorities = authorities.length == 0
 				? new String[] {"TENANT.COMPANY_PROFILE.READ", "TENANT.COMPANY_PROFILE.CREATE", "TENANT.COMPANY_PROFILE.UPDATE", "TENANT.COMPANY_PROFILE.DELETE"}
 				: authorities;
@@ -721,9 +767,33 @@ class CompanyProfileAdministrationControllerTests {
 				.toList();
 		return jwt().jwt(jwt -> jwt
 						.subject("tenant.company.admin@example.com")
-						.claim("userId", TENANT_CALLER_USER_ID.toString())
+						.claim("userId", userId.toString())
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "TENANT_ADMIN"))
 				.authorities(grantedAuthorities);
+	}
+
+	private UserAccount saveCallerUser(String email) {
+		UserType userType = userTypeRepository.findById(TENANT_ADMIN_USER_TYPE_ID).orElseThrow();
+		AuthenticationMethod authenticationMethod = authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow();
+		UserAccount userAccount = new UserAccount();
+		userAccount.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		userAccount.setPrimaryTenant(userAccount.getTenant());
+		userAccount.setUserType(userType);
+		userAccount.setAuthenticationMethod(authenticationMethod);
+		userAccount.setEmail(email);
+		userAccount.setActive(true);
+		userAccount.setLocked(false);
+		return userAccountRepository.saveAndFlush(userAccount);
+	}
+
+	private AuditLog findAuditLog(UUID tenantId, String entityType, UUID entityId, String actionCode) {
+		return auditLogRepository.findByTenant_IdAndAuditActionType_Id(
+						tenantId,
+						UUID.fromString("72000000-0000-0000-0000-000000000001"))
+				.stream()
+				.filter(auditLog -> entityType.equals(auditLog.getEntityType()) && entityId.equals(auditLog.getEntityId()))
+				.findFirst()
+				.orElseThrow();
 	}
 }

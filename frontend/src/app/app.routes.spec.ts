@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 
 import { routes } from './app.routes';
 import { AccessDeniedComponent } from './features/access-denied/access-denied.component';
+import { AuditLogAdministrationComponent } from './features/audit-log-administration/audit-log-administration.component';
 import { LeaveRequestAbsenceOverviewComponent } from './features/leave-request-administration/leave-request-absence-overview.component';
 import { LeaveRequestAdministrationDetailComponent } from './features/leave-request-administration/leave-request-administration-detail.component';
 import { MyProfileComponent } from './features/my-profile/my-profile.component';
@@ -158,6 +159,21 @@ describe('app routes', () => {
     expect(passwordRecoveryRoute?.canActivate).toBeUndefined();
     expect(resetPasswordRoute?.component).toBe(PasswordRecoveryResetComponent);
     expect(resetPasswordRoute?.canActivate).toBeUndefined();
+  });
+
+  it('registers read-only audit log administration route with permission governance read access', () => {
+    const rootChildren = findChildren(routes, '');
+    const adminChildren = findChildren(rootChildren, 'admin');
+    const auditLogsRoute = findRoute(adminChildren, 'audit-logs');
+
+    expect(auditLogsRoute?.component).toBe(AuditLogAdministrationComponent);
+    expect(auditLogsRoute?.data).toEqual({
+      permissionModule: 'permissions',
+      requiredAction: 'view'
+    });
+    expect(findRoute(adminChildren, 'audit-logs/new')).toBeUndefined();
+    expect(findRoute(adminChildren, 'audit-logs/:id/edit')).toBeUndefined();
+    expect(findRoute(adminChildren, 'audit-logs/:id')).toBeUndefined();
   });
 });
 

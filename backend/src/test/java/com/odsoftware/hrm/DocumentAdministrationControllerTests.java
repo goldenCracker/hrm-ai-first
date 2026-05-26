@@ -1,5 +1,6 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.disciplinary.EmployeeDisciplinaryAction;
@@ -11,6 +12,7 @@ import com.odsoftware.hrm.entity.document.PayrollDocumentType;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.entity.master.DocumentType;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
@@ -45,6 +47,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,6 +128,9 @@ class DocumentAdministrationControllerTests {
 
 	@Autowired
 	private DocumentStorageProperties documentStorageProperties;
+
+	@Autowired
+	private AuditLogRepository auditLogRepository;
 
 	@Test
 	@WithMockUser
@@ -228,6 +234,36 @@ class DocumentAdministrationControllerTests {
 		assertThat(documents).hasSize(1);
 		assertThat(documents.getFirst().getStoredFilename()).endsWith(".pdf");
 		assertThat(documents.getFirst().getStoragePath()).contains(tenant.getId().toString());
+	}
+
+	@Test
+	@WithMockUser
+	void documentAdministrationCreatesAuditLogForUpload() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		UserAccount adminCaller = saveUserAccount(tenant, null, "task089.document.audit@example.com");
+		Employee employee = saveEmployee(
+				tenant,
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK089_DOCUMENT_EMPLOYEE",
+				"Task",
+				"Document");
+
+		MvcResult result = mockMvc.perform(multipart("/api/admin/documents/upload")
+						.file(new MockMultipartFile("file", "task089-upload.pdf", "application/pdf", pdfBytes("task089")))
+						.param("employeeId", employee.getId().toString())
+						.param("documentTypeId", PAYSLIP_DOCUMENT_TYPE_ID.toString())
+						.param("payrollDocumentTypeId", MONTHLY_PAYROLL_DOCUMENT_TYPE_ID.toString())
+						.param("periodYear", "2026")
+						.param("periodMonth", "5")
+						.with(csrf())
+						.with(tenantAdminCaller(adminCaller)))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID documentId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "DOCUMENT", documentId, "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(adminCaller.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
 	}
 
 	@Test
@@ -903,5 +939,15 @@ class DocumentAdministrationControllerTests {
 	private byte[] pdfBytes(String label) {
 		return ("%PDF-1.7\n%task0714 " + label + "\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF")
 				.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+	}
+
+	private AuditLog findAuditLog(UUID tenantId, String entityType, UUID entityId, String actionCode) {
+		return auditLogRepository.findByTenant_IdAndAuditActionType_Id(
+						tenantId,
+						UUID.fromString("72000000-0000-0000-0000-000000000001"))
+				.stream()
+				.filter(auditLog -> entityType.equals(auditLog.getEntityType()) && entityId.equals(auditLog.getEntityId()))
+				.findFirst()
+				.orElseThrow();
 	}
 }

@@ -68,6 +68,7 @@ public class CompanyProfileAdministrationService {
 	private final HolidayCalendarRepository holidayCalendarRepository;
 	private final CurrentCallerService currentCallerService;
 	private final EntityManager entityManager;
+	private final AdministrativeAuditService administrativeAuditService;
 
 	public CompanyProfileAdministrationService(
 			CompanyProfileRepository companyProfileRepository,
@@ -79,7 +80,8 @@ public class CompanyProfileAdministrationService {
 			GlobalZipCodeRepository globalZipCodeRepository,
 			HolidayCalendarRepository holidayCalendarRepository,
 			CurrentCallerService currentCallerService,
-			EntityManager entityManager) {
+			EntityManager entityManager,
+			AdministrativeAuditService administrativeAuditService) {
 		this.companyProfileRepository = companyProfileRepository;
 		this.tenantRepository = tenantRepository;
 		this.companyProfileTypeRepository = companyProfileTypeRepository;
@@ -90,6 +92,7 @@ public class CompanyProfileAdministrationService {
 		this.holidayCalendarRepository = holidayCalendarRepository;
 		this.currentCallerService = currentCallerService;
 		this.entityManager = entityManager;
+		this.administrativeAuditService = administrativeAuditService;
 	}
 
 	public MasterDataPageResponse<CompanyProfileAdministrationCompanyProfileListItemResponse> findCompanyProfiles(
@@ -192,7 +195,17 @@ public class CompanyProfileAdministrationService {
 		applyWorkingWeek(companyProfile, resolveCreateWorkingWeek(request));
 		companyProfile.setActive(true);
 		try {
-			return toDetailResponse(companyProfileRepository.saveAndFlush(companyProfile));
+			CompanyProfile savedCompanyProfile = companyProfileRepository.saveAndFlush(companyProfile);
+			CompanyProfileAdministrationCompanyProfileDetailResponse response = toDetailResponse(savedCompanyProfile);
+			administrativeAuditService.logCreate(
+					savedCompanyProfile.getTenant().getId(),
+					savedCompanyProfile.getTenant().getId(),
+					"COMPANY_PROFILE",
+					savedCompanyProfile.getId(),
+					companyProfileDisplayName(savedCompanyProfile),
+					"Company profile created",
+					response);
+			return response;
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException("Company profile code generation collision for tenant. Retry create operation.");
@@ -204,6 +217,7 @@ public class CompanyProfileAdministrationService {
 			UUID companyProfileId,
 			CompanyProfileAdministrationCompanyProfileUpdateRequest request) {
 		CompanyProfile companyProfile = findCompanyProfileForAdministration(companyProfileId);
+		CompanyProfileAdministrationCompanyProfileDetailResponse previousState = toDetailResponse(companyProfile);
 		Tenant tenant = companyProfile.getTenant();
 		CompanyProfileType companyProfileType = findCompanyProfileTypeForTenant(request.companyProfileTypeId(), tenant.getId());
 		Country country = findCountry(request.countryId());
@@ -230,31 +244,75 @@ public class CompanyProfileAdministrationService {
 		companyProfile.setStreet(clean(request.street()));
 		companyProfile.setStreetNumber(clean(request.streetNumber()));
 		applyWorkingWeek(companyProfile, resolveUpdateWorkingWeek(companyProfile, request));
-		return toDetailResponse(companyProfileRepository.saveAndFlush(companyProfile));
+		CompanyProfile savedCompanyProfile = companyProfileRepository.saveAndFlush(companyProfile);
+		CompanyProfileAdministrationCompanyProfileDetailResponse response = toDetailResponse(savedCompanyProfile);
+		administrativeAuditService.logUpdate(
+				savedCompanyProfile.getTenant().getId(),
+				savedCompanyProfile.getTenant().getId(),
+				"COMPANY_PROFILE",
+				savedCompanyProfile.getId(),
+				companyProfileDisplayName(savedCompanyProfile),
+				"Company profile updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public CompanyProfileAdministrationCompanyProfileDetailResponse activateCompanyProfile(UUID companyProfileId) {
 		CompanyProfile companyProfile = findCompanyProfileForAdministration(companyProfileId);
+		CompanyProfileAdministrationCompanyProfileDetailResponse previousState = toDetailResponse(companyProfile);
 		companyProfile.setActive(true);
-		return toDetailResponse(companyProfileRepository.saveAndFlush(companyProfile));
+		CompanyProfile savedCompanyProfile = companyProfileRepository.saveAndFlush(companyProfile);
+		CompanyProfileAdministrationCompanyProfileDetailResponse response = toDetailResponse(savedCompanyProfile);
+		administrativeAuditService.logUpdate(
+				savedCompanyProfile.getTenant().getId(),
+				savedCompanyProfile.getTenant().getId(),
+				"COMPANY_PROFILE",
+				savedCompanyProfile.getId(),
+				companyProfileDisplayName(savedCompanyProfile),
+				"Company profile activated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public CompanyProfileAdministrationCompanyProfileDetailResponse deactivateCompanyProfile(UUID companyProfileId) {
 		CompanyProfile companyProfile = findCompanyProfileForAdministration(companyProfileId);
+		CompanyProfileAdministrationCompanyProfileDetailResponse previousState = toDetailResponse(companyProfile);
 		companyProfile.setActive(false);
-		return toDetailResponse(companyProfileRepository.saveAndFlush(companyProfile));
+		CompanyProfile savedCompanyProfile = companyProfileRepository.saveAndFlush(companyProfile);
+		CompanyProfileAdministrationCompanyProfileDetailResponse response = toDetailResponse(savedCompanyProfile);
+		administrativeAuditService.logUpdate(
+				savedCompanyProfile.getTenant().getId(),
+				savedCompanyProfile.getTenant().getId(),
+				"COMPANY_PROFILE",
+				savedCompanyProfile.getId(),
+				companyProfileDisplayName(savedCompanyProfile),
+				"Company profile deactivated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public void deleteCompanyProfile(UUID companyProfileId) {
 		CompanyProfile companyProfile = findCompanyProfileForAdministration(companyProfileId);
+		CompanyProfileAdministrationCompanyProfileDetailResponse previousState = toDetailResponse(companyProfile);
 		if (isCompanyProfileReferenced(companyProfileId)) {
 			throw new ResourceConflictException("Company profile cannot be deleted because it is referenced by one or more records");
 		}
 		companyProfileRepository.delete(companyProfile);
 		companyProfileRepository.flush();
+		administrativeAuditService.logDelete(
+				companyProfile.getTenant().getId(),
+				companyProfile.getTenant().getId(),
+				"COMPANY_PROFILE",
+				companyProfile.getId(),
+				companyProfileDisplayName(companyProfile),
+				"Company profile deleted",
+				previousState);
 	}
 
 	private Specification<CompanyProfile> companyProfileSpecification(UUID tenantId, String search) {
@@ -695,6 +753,13 @@ public class CompanyProfileAdministrationService {
 	private String cleanLower(String value) {
 		String cleaned = clean(value);
 		return cleaned == null ? null : cleaned.toLowerCase(Locale.ROOT);
+	}
+
+	private String companyProfileDisplayName(CompanyProfile companyProfile) {
+		String displayName = companyProfile.getTradeName() == null || companyProfile.getTradeName().isBlank()
+				? companyProfile.getLegalName()
+				: companyProfile.getTradeName();
+		return companyProfile.getCode() + " - " + displayName;
 	}
 
 	private String clean(String value) {

@@ -38,8 +38,10 @@ import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -67,6 +69,7 @@ public class DeviceAdministrationService {
 	private final EmployeeRepository employeeRepository;
 	private final UserAccountRepository userAccountRepository;
 	private final CurrentCallerService currentCallerService;
+	private final AdministrativeAuditService administrativeAuditService;
 
 	public DeviceAdministrationService(
 			DeviceRepository deviceRepository,
@@ -78,7 +81,8 @@ public class DeviceAdministrationService {
 			DeviceStatusRepository deviceStatusRepository,
 			EmployeeRepository employeeRepository,
 			UserAccountRepository userAccountRepository,
-			CurrentCallerService currentCallerService) {
+			CurrentCallerService currentCallerService,
+			AdministrativeAuditService administrativeAuditService) {
 		this.deviceRepository = deviceRepository;
 		this.deviceAssignmentRepository = deviceAssignmentRepository;
 		this.tenantRepository = tenantRepository;
@@ -89,6 +93,7 @@ public class DeviceAdministrationService {
 		this.employeeRepository = employeeRepository;
 		this.userAccountRepository = userAccountRepository;
 		this.currentCallerService = currentCallerService;
+		this.administrativeAuditService = administrativeAuditService;
 	}
 
 	public MasterDataPageResponse<DeviceAdministrationDeviceListItemResponse> findDevices(
@@ -216,7 +221,16 @@ public class DeviceAdministrationService {
 		if (assignedEmployee != null) {
 			createOpenAssignment(savedDevice, assignedEmployee, effectiveAssignedFrom, resolveAssignedByUserOrNull(), null, null);
 		}
-		return toDetailResponse(savedDevice);
+		DeviceAdministrationDeviceDetailResponse response = toDetailResponse(savedDevice);
+		administrativeAuditService.logCreate(
+				savedDevice.getTenant().getId(),
+				savedDevice.getTenant().getId(),
+				"DEVICE",
+				savedDevice.getId(),
+				deviceDisplayName(savedDevice),
+				"Device created",
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -224,6 +238,7 @@ public class DeviceAdministrationService {
 			UUID deviceId,
 			DeviceAdministrationDeviceUpdateRequest request) {
 		Device device = lockDeviceForAdministration(deviceId);
+		DeviceAdministrationDeviceDetailResponse previousState = toDetailResponse(device);
 		UUID tenantId = device.getTenant().getId();
 		CompanyProfile companyProfile = findCompanyProfileForTenant(request.companyProfileId(), tenantId);
 		DeviceType deviceType = findDeviceTypeForTenant(request.deviceTypeId(), tenantId);
@@ -248,7 +263,18 @@ public class DeviceAdministrationService {
 		} else {
 			assignOrReassignDevice(device, assignedEmployee, request.assignedAt(), null, null);
 		}
-		return toDetailResponse(deviceRepository.saveAndFlush(device));
+		Device savedDevice = deviceRepository.saveAndFlush(device);
+		DeviceAdministrationDeviceDetailResponse response = toDetailResponse(savedDevice);
+		administrativeAuditService.logUpdate(
+				savedDevice.getTenant().getId(),
+				savedDevice.getTenant().getId(),
+				"DEVICE",
+				savedDevice.getId(),
+				deviceDisplayName(savedDevice),
+				"Device updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -267,7 +293,16 @@ public class DeviceAdministrationService {
 				request.conditionOnAssign(),
 				request.notes());
 		deviceRepository.saveAndFlush(device);
-		return toAssignmentResponse(assignment);
+		DeviceAdministrationAssignmentResponse response = toAssignmentResponse(assignment);
+		administrativeAuditService.logCreate(
+				device.getTenant().getId(),
+				device.getTenant().getId(),
+				"DEVICE_ASSIGNMENT",
+				assignment.getId(),
+				deviceAssignmentDisplayName(device, employee),
+				"Device assigned",
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -275,31 +310,76 @@ public class DeviceAdministrationService {
 			UUID deviceId,
 			DeviceAdministrationReturnRequest request) {
 		Device device = lockDeviceForAdministration(deviceId);
+		DeviceAssignment openAssignment = ensureCurrentOpenAssignment(device);
+		Map<String, Object> previousState = deviceAssignmentSnapshot(device, openAssignment);
 		DeviceAssignment assignment = returnAssignedDevice(device, request);
 		deviceRepository.saveAndFlush(device);
-		return toAssignmentResponse(assignment);
+		DeviceAdministrationAssignmentResponse response = toAssignmentResponse(assignment);
+		administrativeAuditService.logUpdate(
+				device.getTenant().getId(),
+				device.getTenant().getId(),
+				"DEVICE_ASSIGNMENT",
+				assignment.getId(),
+				deviceAssignmentDisplayName(device, assignment.getEmployee()),
+				"Device returned",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public DeviceAdministrationDeviceDetailResponse activateDevice(UUID deviceId) {
 		Device device = findDeviceForAdministration(deviceId);
+		DeviceAdministrationDeviceDetailResponse previousState = toDetailResponse(device);
 		device.setActive(true);
-		return toDetailResponse(deviceRepository.saveAndFlush(device));
+		Device savedDevice = deviceRepository.saveAndFlush(device);
+		DeviceAdministrationDeviceDetailResponse response = toDetailResponse(savedDevice);
+		administrativeAuditService.logUpdate(
+				savedDevice.getTenant().getId(),
+				savedDevice.getTenant().getId(),
+				"DEVICE",
+				savedDevice.getId(),
+				deviceDisplayName(savedDevice),
+				"Device activated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public DeviceAdministrationDeviceDetailResponse deactivateDevice(UUID deviceId) {
 		Device device = findDeviceForAdministration(deviceId);
+		DeviceAdministrationDeviceDetailResponse previousState = toDetailResponse(device);
 		device.setActive(false);
-		return toDetailResponse(deviceRepository.saveAndFlush(device));
+		Device savedDevice = deviceRepository.saveAndFlush(device);
+		DeviceAdministrationDeviceDetailResponse response = toDetailResponse(savedDevice);
+		administrativeAuditService.logUpdate(
+				savedDevice.getTenant().getId(),
+				savedDevice.getTenant().getId(),
+				"DEVICE",
+				savedDevice.getId(),
+				deviceDisplayName(savedDevice),
+				"Device deactivated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public void deleteDevice(UUID deviceId) {
 		Device device = findDeviceForAdministration(deviceId);
+		DeviceAdministrationDeviceDetailResponse previousState = toDetailResponse(device);
 		try {
 			deviceRepository.delete(device);
 			deviceRepository.flush();
+			administrativeAuditService.logDelete(
+					device.getTenant().getId(),
+					device.getTenant().getId(),
+					"DEVICE",
+					device.getId(),
+					deviceDisplayName(device),
+					"Device deleted",
+					previousState);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException("Device cannot be deleted because it is referenced by one or more records");
@@ -714,6 +794,30 @@ public class DeviceAdministrationService {
 		return displayName.isEmpty() ? employee.getEmployeeCode() : displayName;
 	}
 
+	private String deviceDisplayName(Device device) {
+		return firstNonBlank(device.getAssetCode(), device.getName(), device.getId().toString());
+	}
+
+	private String deviceAssignmentDisplayName(Device device, Employee employee) {
+		return deviceDisplayName(device) + " -> " + employeeDisplayName(employee);
+	}
+
+	private Map<String, Object> deviceAssignmentSnapshot(Device device, DeviceAssignment assignment) {
+		Map<String, Object> snapshot = new LinkedHashMap<>();
+		snapshot.put("id", assignment == null ? null : assignment.getId());
+		snapshot.put("deviceId", device.getId());
+		snapshot.put("deviceAssetCode", device.getAssetCode());
+		snapshot.put("employeeId", assignment == null ? null : assignment.getEmployee().getId());
+		snapshot.put("employeeDisplayName", assignment == null ? null : employeeDisplayName(assignment.getEmployee()));
+		snapshot.put("assignedFrom", assignment == null ? null : assignment.getAssignedFrom());
+		snapshot.put("assignedTo", assignment == null ? null : assignment.getAssignedTo());
+		snapshot.put("returnedAt", assignment == null ? null : assignment.getReturnedAt());
+		snapshot.put("conditionOnAssign", assignment == null ? null : assignment.getConditionOnAssign());
+		snapshot.put("conditionOnReturn", assignment == null ? null : assignment.getConditionOnReturn());
+		snapshot.put("notes", assignment == null ? null : assignment.getNotes());
+		return snapshot;
+	}
+
 	private void validateAssignment(OffsetDateTime assignedAt, Employee assignedEmployee) {
 		if (assignedEmployee == null && assignedAt != null) {
 			throw new InvalidRequestException("Assigned at requires an assigned employee");
@@ -800,6 +904,15 @@ public class DeviceAdministrationService {
 	private String cleanUpper(String value) {
 		String cleaned = clean(value);
 		return cleaned == null ? null : cleaned.toUpperCase(Locale.ROOT);
+	}
+
+	private String firstNonBlank(String... values) {
+		for (String value : values) {
+			if (value != null && !value.isBlank()) {
+				return value;
+			}
+		}
+		return null;
 	}
 
 	@SafeVarargs

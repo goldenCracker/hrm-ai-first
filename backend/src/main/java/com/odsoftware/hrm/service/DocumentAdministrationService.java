@@ -77,6 +77,7 @@ public class DocumentAdministrationService {
 	private final CurrentCallerService currentCallerService;
 	private final SelfServiceContextService selfServiceContextService;
 	private final LocalDocumentStorageService localDocumentStorageService;
+	private final AdministrativeAuditService administrativeAuditService;
 
 	public DocumentAdministrationService(
 			EmployeeDocumentRepository employeeDocumentRepository,
@@ -90,7 +91,8 @@ public class DocumentAdministrationService {
 			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
 			CurrentCallerService currentCallerService,
 			SelfServiceContextService selfServiceContextService,
-			LocalDocumentStorageService localDocumentStorageService) {
+			LocalDocumentStorageService localDocumentStorageService,
+			AdministrativeAuditService administrativeAuditService) {
 		this.employeeDocumentRepository = employeeDocumentRepository;
 		this.employeeRepository = employeeRepository;
 		this.documentTypeRepository = documentTypeRepository;
@@ -103,6 +105,7 @@ public class DocumentAdministrationService {
 		this.currentCallerService = currentCallerService;
 		this.selfServiceContextService = selfServiceContextService;
 		this.localDocumentStorageService = localDocumentStorageService;
+		this.administrativeAuditService = administrativeAuditService;
 	}
 
 	public MasterDataPageResponse<DocumentAdministrationDocumentListItemResponse> findDocuments(
@@ -229,31 +232,77 @@ public class DocumentAdministrationService {
 			payrollDetail.setPeriodMonth(periodMonth);
 			document.setPayrollDetail(payrollDetail);
 		}
-		return toAdminListItem(employeeDocumentRepository.saveAndFlush(document));
+		EmployeeDocument savedDocument = employeeDocumentRepository.saveAndFlush(document);
+		DocumentAdministrationDocumentListItemResponse response = toAdminListItem(savedDocument);
+		administrativeAuditService.logCreate(
+				savedDocument.getTenant().getId(),
+				savedDocument.getTenant().getId(),
+				"DOCUMENT",
+				savedDocument.getId(),
+				documentDisplayName(savedDocument),
+				"Document uploaded",
+				response);
+		return response;
 	}
 
 	@Transactional
 	public DocumentAdministrationDocumentListItemResponse publishDocument(UUID documentId) {
 		EmployeeDocument document = findDocumentForAdministration(documentId);
+		DocumentAdministrationDocumentListItemResponse previousState = toAdminListItem(document);
 		document.setStatus(EmployeeDocumentStatus.PUBLISHED);
 		document.setPublishedAt(OffsetDateTime.now());
-		return toAdminListItem(employeeDocumentRepository.saveAndFlush(document));
+		EmployeeDocument savedDocument = employeeDocumentRepository.saveAndFlush(document);
+		DocumentAdministrationDocumentListItemResponse response = toAdminListItem(savedDocument);
+		administrativeAuditService.logUpdate(
+				savedDocument.getTenant().getId(),
+				savedDocument.getTenant().getId(),
+				"DOCUMENT",
+				savedDocument.getId(),
+				documentDisplayName(savedDocument),
+				"Document published",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public DocumentAdministrationDocumentListItemResponse unpublishDocument(UUID documentId) {
 		EmployeeDocument document = findDocumentForAdministration(documentId);
+		DocumentAdministrationDocumentListItemResponse previousState = toAdminListItem(document);
 		document.setStatus(EmployeeDocumentStatus.DRAFT);
 		document.setPublishedAt(null);
-		return toAdminListItem(employeeDocumentRepository.saveAndFlush(document));
+		EmployeeDocument savedDocument = employeeDocumentRepository.saveAndFlush(document);
+		DocumentAdministrationDocumentListItemResponse response = toAdminListItem(savedDocument);
+		administrativeAuditService.logUpdate(
+				savedDocument.getTenant().getId(),
+				savedDocument.getTenant().getId(),
+				"DOCUMENT",
+				savedDocument.getId(),
+				documentDisplayName(savedDocument),
+				"Document unpublished",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public DocumentAdministrationDocumentListItemResponse updateAccess(UUID documentId, Boolean employeeVisible, Boolean downloadable) {
 		EmployeeDocument document = findDocumentForAdministration(documentId);
+		DocumentAdministrationDocumentListItemResponse previousState = toAdminListItem(document);
 		document.setEmployeeVisible(Boolean.TRUE.equals(employeeVisible));
 		document.setDownloadable(Boolean.TRUE.equals(downloadable));
-		return toAdminListItem(employeeDocumentRepository.saveAndFlush(document));
+		EmployeeDocument savedDocument = employeeDocumentRepository.saveAndFlush(document);
+		DocumentAdministrationDocumentListItemResponse response = toAdminListItem(savedDocument);
+		administrativeAuditService.logUpdate(
+				savedDocument.getTenant().getId(),
+				savedDocument.getTenant().getId(),
+				"DOCUMENT",
+				savedDocument.getId(),
+				documentDisplayName(savedDocument),
+				"Document access updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -267,6 +316,7 @@ public class DocumentAdministrationService {
 			Integer periodYear,
 			Integer periodMonth) {
 		EmployeeDocument document = findDocumentForAdministration(documentId);
+		DocumentAdministrationDocumentListItemResponse previousState = toAdminListItem(document);
 		DocumentType documentType = findDocumentTypeForTenant(documentTypeId, document.getTenant().getId());
 		PayrollDocumentType payrollDocumentType = findPayrollDocumentTypeForTenantOrNull(payrollDocumentTypeId, document.getTenant().getId());
 		validatePayrollDetailParameters(documentType, payrollDocumentType, periodYear, periodMonth);
@@ -290,7 +340,18 @@ public class DocumentAdministrationService {
 			payrollDetail.setPeriodYear(periodYear);
 			payrollDetail.setPeriodMonth(periodMonth);
 		}
-		return toAdminListItem(employeeDocumentRepository.saveAndFlush(document));
+		EmployeeDocument savedDocument = employeeDocumentRepository.saveAndFlush(document);
+		DocumentAdministrationDocumentListItemResponse response = toAdminListItem(savedDocument);
+		administrativeAuditService.logUpdate(
+				savedDocument.getTenant().getId(),
+				savedDocument.getTenant().getId(),
+				"DOCUMENT",
+				savedDocument.getId(),
+				documentDisplayName(savedDocument),
+				"Document updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	public ResponseEntity<InputStreamResource> downloadForAdministration(UUID documentId) {
@@ -301,10 +362,19 @@ public class DocumentAdministrationService {
 	@Transactional
 	public void deleteDocument(UUID documentId) {
 		EmployeeDocument document = findDocumentForAdministration(documentId);
+		DocumentAdministrationDocumentListItemResponse previousState = toAdminListItem(document);
 		assertDocumentIsNotReferenced(document);
 		try {
 			employeeDocumentRepository.delete(document);
 			employeeDocumentRepository.flush();
+			administrativeAuditService.logDelete(
+					document.getTenant().getId(),
+					document.getTenant().getId(),
+					"DOCUMENT",
+					document.getId(),
+					documentDisplayName(document),
+					"Document deleted",
+					previousState);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException(DELETE_BLOCKED_MESSAGE);
@@ -694,6 +764,10 @@ public class DocumentAdministrationService {
 				joinName(employee.getFirstName(), employee.getLastName()),
 				employee.getEmployeeCode(),
 				employee.getId().toString());
+	}
+
+	private String documentDisplayName(EmployeeDocument document) {
+		return firstNonBlank(document.getTitle(), document.getOriginalFilename(), document.getStoredFilename(), document.getId().toString());
 	}
 
 	private String joinName(String firstName, String lastName) {

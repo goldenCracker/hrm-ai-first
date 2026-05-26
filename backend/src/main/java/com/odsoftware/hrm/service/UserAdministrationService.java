@@ -103,6 +103,7 @@ public class UserAdministrationService {
 	private final TrustedDeviceService trustedDeviceService;
 	private final MfaManagementService mfaManagementService;
 	private final PasswordRecoveryService passwordRecoveryService;
+	private final AdministrativeAuditService administrativeAuditService;
 
 	public UserAdministrationService(
 			UserAccountRepository userAccountRepository,
@@ -126,7 +127,8 @@ public class UserAdministrationService {
 			MfaFoundationService mfaFoundationService,
 			TrustedDeviceService trustedDeviceService,
 			MfaManagementService mfaManagementService,
-			PasswordRecoveryService passwordRecoveryService) {
+			PasswordRecoveryService passwordRecoveryService,
+			AdministrativeAuditService administrativeAuditService) {
 		this.userAccountRepository = userAccountRepository;
 		this.roleRepository = roleRepository;
 		this.tenantRepository = tenantRepository;
@@ -149,6 +151,7 @@ public class UserAdministrationService {
 		this.trustedDeviceService = trustedDeviceService;
 		this.mfaManagementService = mfaManagementService;
 		this.passwordRecoveryService = passwordRecoveryService;
+		this.administrativeAuditService = administrativeAuditService;
 	}
 
 	public MasterDataPageResponse<UserAdministrationUserListItemResponse> findUsers(UUID tenantId, Integer page, Integer size, String search) {
@@ -231,13 +234,24 @@ public class UserAdministrationService {
 			UserAdministrationUserEmployeeAssociateRequest request) {
 		UserAccount user = findUserForAdministrationForUpdate(userId);
 		assertUserNotDeleted(user);
+		UserAdministrationUserDetailResponse previousState = userDetailForAudit(user);
 		Employee employee = findEmployeeForUserTenant(request.employeeId(), user.getTenant().getId());
 		if (userAccountRepository.existsByTenant_IdAndEmployee_IdAndIdNot(user.getTenant().getId(), employee.getId(), user.getId())) {
 			throw employeeAlreadyLinkedConflict(user, employee);
 		}
 		user.setEmployee(employee);
 		userAccountRepository.saveAndFlush(user);
-		return findUserById(user.getId());
+		UserAdministrationUserDetailResponse response = findUserById(user.getId());
+		administrativeAuditService.logUpdate(
+				user.getTenant().getId(),
+				user.getTenant().getId(),
+				"USER_ACCOUNT",
+				user.getId(),
+				userDisplayName(user),
+				"User employee association updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -247,9 +261,20 @@ public class UserAdministrationService {
 		if (user.getEmployee() == null) {
 			return findUserById(user.getId());
 		}
+		UserAdministrationUserDetailResponse previousState = userDetailForAudit(user);
 		user.setEmployee(null);
 		userAccountRepository.saveAndFlush(user);
-		return findUserById(user.getId());
+		UserAdministrationUserDetailResponse response = findUserById(user.getId());
+		administrativeAuditService.logUpdate(
+				user.getTenant().getId(),
+				user.getTenant().getId(),
+				"USER_ACCOUNT",
+				user.getId(),
+				userDisplayName(user),
+				"User employee association removed",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -298,13 +323,23 @@ public class UserAdministrationService {
 			passwordRecoveryService.sendPasswordSetupInvite(savedUser, servletRequest);
 		}
 
-		return findUserById(savedUser.getId());
+		UserAdministrationUserDetailResponse response = findUserById(savedUser.getId());
+		administrativeAuditService.logCreate(
+				savedUser.getTenant().getId(),
+				savedUser.getTenant().getId(),
+				"USER_ACCOUNT",
+				savedUser.getId(),
+				userDisplayName(savedUser),
+				"User created",
+				response);
+		return response;
 	}
 
 	@Transactional
 	public UserAdministrationUserDetailResponse updateUser(UUID userId, UserAdministrationUserUpdateRequest request) {
 		UserAccount user = findUserForAdministration(userId);
 		assertUserNotDeleted(user);
+		UserAdministrationUserDetailResponse previousState = userDetailForAudit(user);
 		String email = normalizeAndValidateEmail(request.email());
 		validateEmailIsAvailable(email, user.getId());
 		CompanyProfile companyProfile = request.companyProfileId() == null
@@ -314,7 +349,17 @@ public class UserAdministrationService {
 		user.setEmail(email);
 		user.setCompanyProfile(companyProfile);
 		UserAccount savedUser = userAccountRepository.saveAndFlush(user);
-		return findUserById(savedUser.getId());
+		UserAdministrationUserDetailResponse response = findUserById(savedUser.getId());
+		administrativeAuditService.logUpdate(
+				savedUser.getTenant().getId(),
+				savedUser.getTenant().getId(),
+				"USER_ACCOUNT",
+				savedUser.getId(),
+				userDisplayName(savedUser),
+				"User updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -383,7 +428,15 @@ public class UserAdministrationService {
 		userRole.setTenant(tenant);
 		userRole.setUserAccount(user);
 		userRole.setRole(role);
-		userRoleRepository.saveAndFlush(userRole);
+		UserRole savedUserRole = userRoleRepository.saveAndFlush(userRole);
+		administrativeAuditService.logCreate(
+				tenant.getId(),
+				tenant.getId(),
+				"USER_ROLE_ASSIGNMENT",
+				savedUserRole.getId(),
+				userRoleAssignmentDisplayName(user, role),
+				"User role assigned",
+				userRoleAuditSnapshot(savedUserRole));
 
 		return findAssignedRoles(userId, tenant.getId());
 	}
@@ -393,6 +446,7 @@ public class UserAdministrationService {
 		UserAccount user = findUser(userId);
 		assertUserNotDeleted(user);
 		Tenant tenant = requireAuthorizedTenantAccessForCallerAndTarget(user, request.tenantId());
+		Map<String, Object> previousState = userPasswordResetAuditSnapshot(user);
 		if (!passwordPolicy.isValid(request.newPassword())) {
 			throw new InvalidRequestException("Password does not satisfy the current password policy.");
 		}
@@ -401,18 +455,30 @@ public class UserAdministrationService {
 		user.setPasswordChangedAt(OffsetDateTime.now());
 		trustedDeviceService.revokeAllTrustedDevices(user.getId(), trustedDeviceService.passwordChangedReason(), user.getPasswordChangedAt());
 		UserAccount savedUser = userAccountRepository.saveAndFlush(user);
-		return new UserPasswordResetResponse(
+		UserPasswordResetResponse response = new UserPasswordResetResponse(
 				savedUser.getId(),
 				tenant.getId(),
 				savedUser.getPasswordChangedAt(),
 				savedUser.getLocked(),
 				savedUser.getFailedLoginAttempts());
+		administrativeAuditService.logAction(
+				"PASSWORD_RESET",
+				tenant.getId(),
+				tenant.getId(),
+				"USER_ACCOUNT",
+				savedUser.getId(),
+				userDisplayName(savedUser),
+				"User password reset",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public MfaStatusResponse resetUserMfa(UUID userId) {
 		UserAccount user = findUser(userId);
 		assertUserNotDeleted(user);
+		MfaStatusResponse previousState = mfaManagementService.toStatusResponse(user);
 
 		UserAccount lockedUser = userAccountRepository.findByIdForUpdate(userId)
 				.orElseThrow(() -> new ResourceNotFoundException("User account not found: " + userId));
@@ -422,7 +488,17 @@ public class UserAdministrationService {
 		mfaFoundationService.resetTotpState(lockedUser.getId(), now, currentCaller().userId());
 		mfaFoundationService.invalidateOpenChallenges(lockedUser.getId(), now);
 		trustedDeviceService.revokeAllTrustedDevices(lockedUser.getId(), trustedDeviceService.mfaResetReason(), now);
-		return mfaManagementService.toStatusResponse(lockedUser);
+		MfaStatusResponse response = mfaManagementService.toStatusResponse(lockedUser);
+		administrativeAuditService.logUpdate(
+				lockedUser.getTenant().getId(),
+				lockedUser.getTenant().getId(),
+				"USER_ACCOUNT",
+				lockedUser.getId(),
+				userDisplayName(lockedUser),
+				"User MFA reset",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -435,13 +511,23 @@ public class UserAdministrationService {
 
 		UserRole userRole = userRoleRepository.findByTenant_IdAndUserAccount_IdAndRole_Id(tenant.getId(), user.getId(), role.getId())
 				.orElseThrow(() -> new ResourceNotFoundException("User role assignment not found: " + roleId));
+		Map<String, Object> previousState = userRoleAuditSnapshot(userRole);
 		userRoleRepository.delete(userRole);
 		userRoleRepository.flush();
+		administrativeAuditService.logDelete(
+				tenant.getId(),
+				tenant.getId(),
+				"USER_ROLE_ASSIGNMENT",
+				userRole.getId(),
+				userRoleAssignmentDisplayName(user, role),
+				"User role removed",
+				previousState);
 	}
 
 	@Transactional
 	public void deleteUser(UUID userId) {
 		UserAccount user = findUser(userId);
+		UserAdministrationUserDetailResponse previousState = userDetailForAudit(user);
 		CurrentCaller caller = currentCaller();
 		if (caller.userId().equals(user.getId())) {
 			throw new AccessDeniedException("Caller cannot delete its own user account");
@@ -451,9 +537,18 @@ public class UserAdministrationService {
 		if (!blockingReferences.isEmpty()) {
 			throw userDeleteConflict(blockingReferences);
 		}
+		clearUserAuditActorReferences(user.getId());
 		try {
 			userAccountRepository.delete(user);
 			userAccountRepository.flush();
+			administrativeAuditService.logDelete(
+					user.getTenant().getId(),
+					user.getTenant().getId(),
+					"USER_ACCOUNT",
+					user.getId(),
+					userDisplayName(user),
+					"User deleted",
+					previousState);
 		}
 		catch (DataIntegrityViolationException exception) {
 			Map<String, String> fallbackBlockingReferences = userDeleteBlockingReferences(user);
@@ -736,9 +831,20 @@ public class UserAdministrationService {
 
 	private UserAdministrationUserDetailResponse updateUserActive(UUID userId, boolean active) {
 		UserAccount user = findUser(userId);
+		UserAdministrationUserDetailResponse previousState = userDetailForAudit(user);
 		user.setActive(active);
 		UserAccount savedUser = userAccountRepository.saveAndFlush(user);
-		return findUserById(savedUser.getId());
+		UserAdministrationUserDetailResponse response = findUserById(savedUser.getId());
+		administrativeAuditService.logUpdate(
+				savedUser.getTenant().getId(),
+				savedUser.getTenant().getId(),
+				"USER_ACCOUNT",
+				savedUser.getId(),
+				userDisplayName(savedUser),
+				active ? "User activated" : "User deactivated",
+				previousState,
+				response);
+		return response;
 	}
 
 	private Map<String, String> userDeleteBlockingReferences(UserAccount user) {
@@ -746,9 +852,6 @@ public class UserAdministrationService {
 		Map<String, String> details = new LinkedHashMap<>();
 		if (user.getEmployee() != null) {
 			details.put("employee", "true");
-		}
-		if (auditLogRepository.existsByUserAccount_Id(userId)) {
-			details.put("auditLogs", "true");
 		}
 		if (employeeDocumentRepository.existsByUploadedBy_Id(userId)) {
 			details.put("uploadedDocuments", "true");
@@ -773,11 +876,26 @@ public class UserAdministrationService {
 		passwordResetTokenRepository.deleteByUserAccount_Id(userId);
 	}
 
+	private void clearUserAuditActorReferences(UUID userId) {
+		auditLogRepository.clearUserAccountReference(userId);
+	}
+
 	private UserAdministrationUserDetailResponse updateUserLocked(UUID userId, boolean locked) {
 		UserAccount user = findUser(userId);
+		UserAdministrationUserDetailResponse previousState = userDetailForAudit(user);
 		user.setLocked(locked);
 		UserAccount savedUser = userAccountRepository.saveAndFlush(user);
-		return findUserById(savedUser.getId());
+		UserAdministrationUserDetailResponse response = findUserById(savedUser.getId());
+		administrativeAuditService.logUpdate(
+				savedUser.getTenant().getId(),
+				savedUser.getTenant().getId(),
+				"USER_ACCOUNT",
+				savedUser.getId(),
+				userDisplayName(savedUser),
+				locked ? "User locked" : "User unlocked",
+				previousState,
+				response);
+		return response;
 	}
 
 	private boolean isPlatformUserType(UserType userType) {
@@ -903,6 +1021,11 @@ public class UserAdministrationService {
 		return employeeDisplayName == null ? user.getEmail() : employeeDisplayName;
 	}
 
+	private String userDisplayName(UserAccount user) {
+		String displayName = displayName(user);
+		return displayName == null ? user.getEmail() : displayName;
+	}
+
 	private String employeeDisplayName(Employee employee) {
 		if (employee == null) {
 			return null;
@@ -980,5 +1103,40 @@ public class UserAdministrationService {
 
 	private CurrentCaller currentCaller() {
 		return currentCallerService.requireCurrentCaller();
+	}
+
+	private UserAdministrationUserDetailResponse userDetailForAudit(UserAccount user) {
+		List<UserAdministrationRoleResponse> roles = userRoleRepository.findWithRoleAndTenantByUserAccountId(user.getId()).stream()
+				.map(this::toRoleResponse)
+				.toList();
+		List<UserAdministrationTenantAccessResponse> tenantAccesses = userTenantAccessRepository.findWithTenantByUserAccountId(user.getId()).stream()
+				.map(this::toTenantAccessResponse)
+				.toList();
+		return toDetailResponse(user, roles, tenantAccesses);
+	}
+
+	private Map<String, Object> userRoleAuditSnapshot(UserRole userRole) {
+		Map<String, Object> snapshot = new LinkedHashMap<>();
+		snapshot.put("id", userRole.getId());
+		snapshot.put("tenantId", userRole.getTenant().getId());
+		snapshot.put("userId", userRole.getUserAccount().getId());
+		snapshot.put("userDisplayName", userDisplayName(userRole.getUserAccount()));
+		snapshot.put("roleId", userRole.getRole().getId());
+		snapshot.put("roleCode", userRole.getRole().getCode());
+		snapshot.put("roleName", userRole.getRole().getName());
+		return snapshot;
+	}
+
+	private Map<String, Object> userPasswordResetAuditSnapshot(UserAccount user) {
+		Map<String, Object> snapshot = new LinkedHashMap<>();
+		snapshot.put("userId", user.getId());
+		snapshot.put("passwordChangedAt", user.getPasswordChangedAt());
+		snapshot.put("locked", user.getLocked());
+		snapshot.put("failedLoginAttempts", user.getFailedLoginAttempts());
+		return snapshot;
+	}
+
+	private String userRoleAssignmentDisplayName(UserAccount user, Role role) {
+		return userDisplayName(user) + " -> " + role.getCode();
 	}
 }

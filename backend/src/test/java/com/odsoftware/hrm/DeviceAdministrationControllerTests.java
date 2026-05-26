@@ -1,5 +1,6 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.device.Device;
@@ -16,6 +17,7 @@ import com.odsoftware.hrm.entity.master.UserType;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
 import com.odsoftware.hrm.entity.rbac.UserRole;
 import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.device.DeviceAssignmentRepository;
@@ -162,6 +164,9 @@ class DeviceAdministrationControllerTests {
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
+	@Autowired
+	private AuditLogRepository auditLogRepository;
+
 	@PersistenceContext
 	private EntityManager entityManager;
 
@@ -208,6 +213,73 @@ class DeviceAdministrationControllerTests {
 				.andExpect(jsonPath("$.content[0].barcodeValue").value(foundationDevice.getBarcodeValue()))
 				.andExpect(jsonPath("$.content[0].serialNumber").value("TASK0662-SERIAL-001"))
 				.andExpect(jsonPath("$.content[0].deviceStatus.code").value("DS002"));
+	}
+
+	@Test
+	void deviceAdministrationCreatesAuditLogForDeviceCreate() throws Exception {
+		UserAccount userAccount = saveTenantAdminUser(
+				"task089.device.create@example.com",
+				"Secret1!",
+				"TENANT.DEVICE.CREATE");
+		String accessToken = issueToken(userAccount);
+		String serialNumber = "TASK089-DEVICE-AUDIT-CREATE";
+
+		mockMvc.perform(postJson(
+						"/api/admin/devices",
+						deviceCreateRequest(
+								FOUNDATION_TENANT_ID,
+								FOUNDATION_COMPANY_PROFILE_ID,
+								FOUNDATION_DEVICE_TYPE_ID,
+								FOUNDATION_DEVICE_BRAND_ID,
+								FOUNDATION_AVAILABLE_DEVICE_STATUS_ID,
+								null,
+								serialNumber))
+					.header("Authorization", "Bearer " + accessToken))
+				.andExpect(status().isCreated());
+
+		Device createdDevice = deviceRepository.findAll().stream()
+				.filter(device -> serialNumber.equals(device.getSerialNumber()))
+				.findFirst()
+				.orElseThrow();
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "DEVICE", createdDevice.getId(), "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(userAccount.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
+	}
+
+	@Test
+	void deviceAdministrationCreatesAuditLogForAssignmentCreate() throws Exception {
+		UserAccount userAccount = saveTenantAdminUser(
+				"task089.device.assign@example.com",
+				"Secret1!",
+				"TENANT.DEVICE.UPDATE");
+		String accessToken = issueToken(userAccount);
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK089_ASSIGN_EMPLOYEE",
+				"Task",
+				"Assign");
+		Device device = saveDevice(
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"Task 089 Assign Device",
+				"TASK089-ASSIGN-SERIAL",
+				deviceTypeRepository.findById(FOUNDATION_DEVICE_TYPE_ID).orElseThrow(),
+				deviceBrandRepository.findById(FOUNDATION_DEVICE_BRAND_ID).orElseThrow(),
+				deviceStatusRepository.findById(FOUNDATION_AVAILABLE_DEVICE_STATUS_ID).orElseThrow(),
+				null,
+				null);
+
+		MvcResult result = mockMvc.perform(postJson(
+						"/api/admin/devices/" + device.getId() + "/assignments",
+						assignmentRequest(employee.getId(), "2026-05-20T08:00:00Z", "Good", "Assigned for audit"))
+					.header("Authorization", "Bearer " + accessToken))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID assignmentId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "DEVICE_ASSIGNMENT", assignmentId, "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(userAccount.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
 	}
 
 	@Test
@@ -1398,5 +1470,15 @@ class DeviceAdministrationControllerTests {
 
 	private String nextTestAssetCode() {
 		return "DEV" + String.format(Locale.ROOT, "%06d", TEST_DEVICE_SEQUENCE.incrementAndGet());
+	}
+
+	private AuditLog findAuditLog(UUID tenantId, String entityType, UUID entityId, String actionCode) {
+		return auditLogRepository.findByTenant_IdAndAuditActionType_Id(
+						tenantId,
+						UUID.fromString("72000000-0000-0000-0000-000000000001"))
+				.stream()
+				.filter(auditLog -> entityType.equals(auditLog.getEntityType()) && entityId.equals(auditLog.getEntityId()))
+				.findFirst()
+				.orElseThrow();
 	}
 }

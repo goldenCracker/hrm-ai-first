@@ -1,0 +1,136 @@
+<section class="kt-container-fixed py-4 audit-log-admin-page" aria-labelledby="audit-log-admin-title">
+  <div class="audit-log-admin-layout">
+    <header class="audit-log-admin-header">
+      <div class="audit-log-admin-heading">
+        <span class="audit-log-admin-eyebrow">{{ i18n.t('nav.governanceSecurity') }}</span>
+        <h1 id="audit-log-admin-title" class="audit-log-admin-title text-xl font-semibold text-mono">
+          {{ i18n.t('auditLogAdministration.title') }}
+        </h1>
+        <p class="audit-log-admin-subtitle">{{ i18n.t('auditLogAdministration.subtitle') }}</p>
+        <p class="audit-log-admin-scope">{{ i18n.t(scopeMessageKey()) }}</p>
+      </div>
+    </header>
+
+    <section class="kt-card audit-log-admin-list-card" aria-labelledby="audit-log-admin-list-title">
+      <div class="audit-log-admin-list-toolbar">
+        <div class="audit-log-admin-list-heading">
+          <h2 id="audit-log-admin-list-title" class="audit-log-admin-list-title">
+            {{ i18n.t('auditLogAdministration.list.title') }}
+          </h2>
+          <div class="audit-log-admin-list-meta-row">
+            <p class="audit-log-admin-list-meta">{{ i18n.t('auditLogAdministration.list.subtitle') }}</p>
+            <span class="audit-log-admin-record-count">
+              {{ pageData().totalElements }} {{ i18n.t('dataTable.pagination.results') }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <app-filter-panel [activeFilterCount]="activeFilterCount()" [disabled]="loading()">
+        <div class="audit-log-admin-filters-panel">
+          <div class="audit-log-admin-filters">
+            @if (platformScope()) {
+              <div class="audit-log-admin-filter-item">
+                <app-input
+                  id="auditLogTenantFilter"
+                  [label]="i18n.t('auditLogAdministration.filters.tenantId')"
+                  [disabled]="loading()"
+                  [placeholder]="i18n.t('auditLogAdministration.filters.placeholders.tenantId')"
+                  [ngModel]="tenantFilter()"
+                  (ngModelChange)="updateTenantFilter($event)" />
+              </div>
+            }
+
+            <div class="audit-log-admin-filter-item">
+              <app-date-time-field
+                id="auditLogFromFilter"
+                mode="date"
+                [label]="i18n.t('auditLogAdministration.filters.from')"
+                [disabled]="loading()"
+                [ngModel]="fromFilter()"
+                (ngModelChange)="updateFromFilter($event)" />
+            </div>
+
+            <div class="audit-log-admin-filter-item">
+              <app-date-time-field
+                id="auditLogToFilter"
+                mode="date"
+                [label]="i18n.t('auditLogAdministration.filters.to')"
+                [disabled]="loading()"
+                [ngModel]="toFilter()"
+                (ngModelChange)="updateToFilter($event)" />
+            </div>
+
+            <div class="audit-log-admin-filter-item">
+              <app-input
+                id="auditLogActionTypeFilter"
+                [label]="i18n.t('auditLogAdministration.filters.actionType')"
+                [disabled]="loading()"
+                [placeholder]="i18n.t('auditLogAdministration.filters.placeholders.actionType')"
+                [ngModel]="actionTypeFilter()"
+                (ngModelChange)="updateActionTypeFilter($event)" />
+            </div>
+
+            <div class="audit-log-admin-filter-item">
+              <app-input
+                id="auditLogEntityTypeFilter"
+                [label]="i18n.t('auditLogAdministration.filters.entityType')"
+                [disabled]="loading()"
+                [placeholder]="i18n.t('auditLogAdministration.filters.placeholders.entityType')"
+                [ngModel]="entityTypeFilter()"
+                (ngModelChange)="updateEntityTypeFilter($event)" />
+            </div>
+
+            <div class="audit-log-admin-filter-item">
+              <app-input
+                id="auditLogEntityIdFilter"
+                [label]="i18n.t('auditLogAdministration.filters.entityId')"
+                [disabled]="loading()"
+                [placeholder]="i18n.t('auditLogAdministration.filters.placeholders.entityId')"
+                [ngModel]="entityIdFilter()"
+                (ngModelChange)="updateEntityIdFilter($event)" />
+            </div>
+
+            <div class="audit-log-admin-filter-item">
+              <app-input
+                id="auditLogActorUserIdFilter"
+                [label]="i18n.t('auditLogAdministration.filters.actorUserId')"
+                [disabled]="loading()"
+                [placeholder]="i18n.t('auditLogAdministration.filters.placeholders.actorUserId')"
+                [ngModel]="actorUserIdFilter()"
+                (ngModelChange)="updateActorUserIdFilter($event)" />
+            </div>
+          </div>
+
+          @if (hasActiveFilters()) {
+            <div class="audit-log-admin-filter-actions">
+              <app-button
+                variant="outline"
+                size="sm"
+                icon="ki-filled ki-cross"
+                [label]="i18n.t('auditLogAdministration.filters.reset')"
+                [disabled]="loading()"
+                (pressed)="resetFilters()" />
+            </div>
+          }
+        </div>
+      </app-filter-panel>
+
+      <app-data-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [rowActions]="rowActions"
+        [pageData]="pageData()"
+        [pageSizeOptions]="pageSizeOptions"
+        [loading]="loading()"
+        [hasError]="hasError()"
+        [loadingMessageKey]="'auditLogAdministration.table.loading'"
+        [errorMessageKey]="'auditLogAdministration.errors.load'"
+        [emptyMessageKey]="tableEmptyMessageKey()"
+        (previousPage)="goToPreviousPage()"
+        (nextPage)="goToNextPage()"
+        (pageChange)="goToPage($event)"
+        (pageSizeChange)="updatePageSize($event)" />
+    </section>
+  </div>
+</section>

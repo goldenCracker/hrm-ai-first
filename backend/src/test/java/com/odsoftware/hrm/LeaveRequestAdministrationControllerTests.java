@@ -1,5 +1,6 @@
 package com.odsoftware.hrm;
 
+import com.odsoftware.hrm.entity.audit.AuditLog;
 import com.odsoftware.hrm.entity.calendar.Holiday;
 import com.odsoftware.hrm.entity.calendar.HolidayCalendar;
 import com.odsoftware.hrm.entity.calendar.HolidayCalendarScope;
@@ -20,6 +21,7 @@ import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
 import com.odsoftware.hrm.entity.rbac.UserRole;
 import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
+import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
@@ -158,6 +160,9 @@ class LeaveRequestAdministrationControllerTests {
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
+
+	@Autowired
+	private AuditLogRepository auditLogRepository;
 
 	@Test
 	@WithMockUser
@@ -1534,6 +1539,40 @@ class LeaveRequestAdministrationControllerTests {
 	}
 
 	@Test
+	void leaveRequestAdministrationCreatesAuditLogForCreate() throws Exception {
+		Employee employee = saveEmployee(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow(),
+				"TASK089_LEAVE_EMPLOYEE",
+				"Task",
+				"Leave",
+				true);
+		LeaveRequestType leaveRequestType = saveLeaveRequestType(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				"TASK089_LEAVE_TYPE",
+				"Task 089 Leave Type",
+				true);
+		UserAccount userAccount = saveTenantAdminUser(
+				"task089.leave.audit@example.com",
+				VALID_PASSWORD,
+				"TENANT.LEAVE_REQUEST.CREATE",
+				"TENANT.EMPLOYEE.READ");
+		String accessToken = issueToken(userAccount);
+
+		MvcResult result = mockMvc.perform(postJson(
+						"/api/admin/leave-requests",
+						createRequest(FOUNDATION_TENANT_ID, employee.getId(), leaveRequestType.getId(), null))
+					.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		UUID leaveRequestId = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "LEAVE_REQUEST", leaveRequestId, "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(userAccount.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
+	}
+
+	@Test
 	void leaveRequestAdministrationRejectsCreateWithTenantJwtWhenCallerHasOnlyReadPermission() throws Exception {
 		Employee employee = saveEmployee(
 				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
@@ -2019,5 +2058,15 @@ class LeaveRequestAdministrationControllerTests {
 						.claim("tenantId", userAccount.getTenant().getId().toString())
 						.claim("userType", "EMPLOYEE"))
 				.authorities(grantedAuthorities);
+	}
+
+	private AuditLog findAuditLog(UUID tenantId, String entityType, UUID entityId, String actionCode) {
+		return auditLogRepository.findByTenant_IdAndAuditActionType_Id(
+						tenantId,
+						UUID.fromString("72000000-0000-0000-0000-000000000001"))
+				.stream()
+				.filter(auditLog -> entityType.equals(auditLog.getEntityType()) && entityId.equals(auditLog.getEntityId()))
+				.findFirst()
+				.orElseThrow();
 	}
 }

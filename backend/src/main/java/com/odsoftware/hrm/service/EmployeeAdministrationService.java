@@ -81,6 +81,7 @@ public class EmployeeAdministrationService {
 	private final MaritalStatusRepository maritalStatusRepository;
 	private final NationalIdentifierTypeRepository nationalIdentifierTypeRepository;
 	private final CurrentCallerService currentCallerService;
+	private final AdministrativeAuditService administrativeAuditService;
 
 	public EmployeeAdministrationService(
 			EmployeeRepository employeeRepository,
@@ -102,7 +103,8 @@ public class EmployeeAdministrationService {
 			GenderRepository genderRepository,
 			MaritalStatusRepository maritalStatusRepository,
 			NationalIdentifierTypeRepository nationalIdentifierTypeRepository,
-			CurrentCallerService currentCallerService) {
+			CurrentCallerService currentCallerService,
+			AdministrativeAuditService administrativeAuditService) {
 		this.employeeRepository = employeeRepository;
 		this.companyProfileRepository = companyProfileRepository;
 		this.officeLocationRepository = officeLocationRepository;
@@ -123,6 +125,7 @@ public class EmployeeAdministrationService {
 		this.maritalStatusRepository = maritalStatusRepository;
 		this.nationalIdentifierTypeRepository = nationalIdentifierTypeRepository;
 		this.currentCallerService = currentCallerService;
+		this.administrativeAuditService = administrativeAuditService;
 	}
 
 	public EmployeeAdministrationFormOptionsResponse findFormOptions() {
@@ -223,7 +226,17 @@ public class EmployeeAdministrationService {
 		employee.setEmployeeCode(generateNextEmployeeCode(tenantId));
 		applyRequest(employee, request);
 		try {
-			return toEmployeeDetailResponse(employeeRepository.saveAndFlush(employee));
+			Employee savedEmployee = employeeRepository.saveAndFlush(employee);
+			EmployeeDetailResponse response = toEmployeeDetailResponse(savedEmployee);
+			administrativeAuditService.logCreate(
+					savedEmployee.getTenant().getId(),
+					savedEmployee.getTenant().getId(),
+					"EMPLOYEE",
+					savedEmployee.getId(),
+					employeeDisplayName(savedEmployee),
+					"Employee created",
+					response);
+			return response;
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException("Employee code generation collision for tenant. Retry create operation.");
@@ -237,13 +250,25 @@ public class EmployeeAdministrationService {
 		UUID tenantId = currentTenantId();
 		Employee employee = employeeRepository.findByIdAndTenant_Id(employeeId, tenantId)
 				.orElseThrow(() -> new ResourceNotFoundException("Employee not found: " + employeeId));
+		EmployeeDetailResponse previousState = toEmployeeDetailResponse(employee);
 		CompanyProfile companyProfile = findCompanyProfileForTenant(request.companyProfileId(), tenantId);
 		OfficeLocation office = findOfficeForTenantAndCompany(request.officeId(), tenantId, companyProfile.getId());
 
 		employee.setCompany(companyProfile);
 		employee.setOffice(office);
 		applyRequest(employee, request);
-		return toEmployeeDetailResponse(employeeRepository.saveAndFlush(employee));
+		Employee savedEmployee = employeeRepository.saveAndFlush(employee);
+		EmployeeDetailResponse response = toEmployeeDetailResponse(savedEmployee);
+		administrativeAuditService.logUpdate(
+				savedEmployee.getTenant().getId(),
+				savedEmployee.getTenant().getId(),
+				"EMPLOYEE",
+				savedEmployee.getId(),
+				employeeDisplayName(savedEmployee),
+				"Employee updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -251,12 +276,21 @@ public class EmployeeAdministrationService {
 		UUID tenantId = currentTenantId();
 		Employee employee = employeeRepository.findByIdAndTenant_Id(employeeId, tenantId)
 				.orElseThrow(() -> new ResourceNotFoundException("Employee not found: " + employeeId));
+		EmployeeDetailResponse previousState = toEmployeeDetailResponse(employee);
 		if (isEmployeeReferenced(tenantId, employeeId)) {
 			throw new ResourceConflictException(DELETE_BLOCKED_MESSAGE);
 		}
 		try {
 			employeeRepository.delete(employee);
 			employeeRepository.flush();
+			administrativeAuditService.logDelete(
+					tenantId,
+					tenantId,
+					"EMPLOYEE",
+					employee.getId(),
+					employeeDisplayName(employee),
+					"Employee deleted",
+					previousState);
 		}
 		catch (DataIntegrityViolationException exception) {
 			throw new ResourceConflictException(DELETE_BLOCKED_MESSAGE);
@@ -594,6 +628,16 @@ public class EmployeeAdministrationService {
 
 	private CoreHrReferenceResponse toReference(UUID id, String code, String name) {
 		return new CoreHrReferenceResponse(id, code, name, null, null, null);
+	}
+
+	private String employeeDisplayName(Employee employee) {
+		String firstName = clean(employee.getFirstName());
+		String lastName = clean(employee.getLastName());
+		String fullName = ((firstName == null ? "" : firstName) + " " + (lastName == null ? "" : lastName)).trim();
+		if (!fullName.isBlank()) {
+			return employee.getEmployeeCode() + " - " + fullName;
+		}
+		return employee.getEmployeeCode();
 	}
 
 	private UUID currentTenantId() {

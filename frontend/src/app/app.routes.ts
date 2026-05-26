@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { authGuard, loginRedirectGuard } from './core/auth/auth.guard';
 import { permissionGuard } from './core/authorization/permission.guard';
 import { AccessDeniedComponent } from './features/access-denied/access-denied.component';
+import { AuditLogAdministrationComponent } from './features/audit-log-administration/audit-log-administration.component';
 import { HomeComponent } from './features/home/home.component';
 import { LoginComponent } from './features/login/login.component';
 import { PasswordRecoveryRequestComponent } from './features/password-recovery/password-recovery-request.component';
@@ -413,6 +414,15 @@ export const routes: Routes = [
           {
             path: 'permissions',
             component: RolePermissionMatrixComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'permissions',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'audit-logs',
+            component: AuditLogAdministrationComponent,
             canActivate: [permissionGuard],
             data: {
               permissionModule: 'permissions',

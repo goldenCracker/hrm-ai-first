@@ -1581,19 +1581,43 @@ class HrmBackendApplicationTests {
 
 	@Test
 	void employeeAdministrationCreateAutoGeneratesTenantScopedCode() throws Exception {
-		employeeRepository.saveAndFlush(newEmployee("EM001"));
-		employeeRepository.saveAndFlush(newEmployee("EM002"));
+		int currentProgressive = currentEmployeeAutoCodeProgressive();
+		String firstExistingCode = employeeAutoCode(currentProgressive + 1);
+		String secondExistingCode = employeeAutoCode(currentProgressive + 2);
+		String expectedCreatedCode = employeeAutoCode(currentProgressive + 3);
+		employeeRepository.saveAndFlush(newEmployee(firstExistingCode));
+		employeeRepository.saveAndFlush(newEmployee(secondExistingCode));
 
 		mockMvc.perform(post("/api/admin/employees")
 						.with(coreHrTenantCaller("TENANT.EMPLOYEE.CREATE"))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(employeeCreateRequestJson(FOUNDATION_COMPANY_ID, FOUNDATION_OFFICE_ID)))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.employeeCode").value("EM003"))
+				.andExpect(jsonPath("$.employeeCode").value(expectedCreatedCode))
 				.andExpect(jsonPath("$.tenant.code").value("TE001"))
 				.andExpect(jsonPath("$.companyProfile.code").value("CP001"));
 
-		assertThat(employeeRepository.findByTenant_IdAndEmployeeCode(FOUNDATION_TENANT_ID, "EM003")).isPresent();
+		assertThat(employeeRepository.findByTenant_IdAndEmployeeCode(FOUNDATION_TENANT_ID, expectedCreatedCode)).isPresent();
+	}
+
+	@Test
+	void employeeAdministrationCreateWritesAuditLogWhenCallerExists() throws Exception {
+		UserAccount caller = userAccountRepository.saveAndFlush(newUserAccount("task089.employee.audit@example.com"));
+
+		mockMvc.perform(post("/api/admin/employees")
+						.with(coreHrTenantCaller(caller.getId(), "TENANT.EMPLOYEE.CREATE"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(employeeCreateRequestJson(FOUNDATION_COMPANY_ID, FOUNDATION_OFFICE_ID)))
+				.andExpect(status().isCreated());
+
+		UUID employeeId = employeeRepository.findAll().stream()
+				.filter(employee -> "ada.lovelace@example.com".equals(employee.getEmail()))
+				.map(Employee::getId)
+				.findFirst()
+				.orElseThrow();
+		AuditLog auditLog = findAuditLog(FOUNDATION_TENANT_ID, "EMPLOYEE", employeeId, "CREATE");
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(caller.getId());
+		assertThat(auditLog.getTenant()).extracting(Tenant::getId).isEqualTo(FOUNDATION_TENANT_ID);
 	}
 
 	@Test
@@ -2104,6 +2128,33 @@ class HrmBackendApplicationTests {
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "TENANT_ADMIN"))
 				.authorities(grantedAuthorities);
+	}
+
+	private AuditLog findAuditLog(UUID tenantId, String entityType, UUID entityId, String actionCode) {
+		return auditLogRepository.findByTenant_IdAndAuditActionType_Id(tenantId, CREATE_AUDIT_ACTION_TYPE_ID).stream()
+				.filter(auditLog -> entityType.equals(auditLog.getEntityType()) && entityId.equals(auditLog.getEntityId()))
+				.findFirst()
+				.orElseThrow();
+	}
+
+	private int currentEmployeeAutoCodeProgressive() {
+		int maxProgressive = 0;
+		for (Employee employee : employeeRepository.findAll()) {
+			String code = employee.getEmployeeCode();
+			if (code == null || !code.startsWith("EM") || code.length() != 5) {
+				continue;
+			}
+			String progressive = code.substring(2);
+			if (!progressive.chars().allMatch(Character::isDigit)) {
+				continue;
+			}
+			maxProgressive = Math.max(maxProgressive, Integer.parseInt(progressive));
+		}
+		return maxProgressive;
+	}
+
+	private String employeeAutoCode(int progressive) {
+		return "EM" + String.format(Locale.ROOT, "%03d", progressive);
 	}
 
 	private String employeeCreateRequestJson(UUID companyProfileId, UUID officeId) {

@@ -33,18 +33,21 @@ public class LeaveRequestAdministrationService {
 	private final LeaveRequestTypeRepository leaveRequestTypeRepository;
 	private final CurrentCallerService currentCallerService;
 	private final LeaveRequestDurationResolutionService leaveRequestDurationResolutionService;
+	private final AdministrativeAuditService administrativeAuditService;
 
 	public LeaveRequestAdministrationService(
 			LeaveRequestRepository leaveRequestRepository,
 			EmployeeRepository employeeRepository,
 			LeaveRequestTypeRepository leaveRequestTypeRepository,
 			CurrentCallerService currentCallerService,
-			LeaveRequestDurationResolutionService leaveRequestDurationResolutionService) {
+			LeaveRequestDurationResolutionService leaveRequestDurationResolutionService,
+			AdministrativeAuditService administrativeAuditService) {
 		this.leaveRequestRepository = leaveRequestRepository;
 		this.employeeRepository = employeeRepository;
 		this.leaveRequestTypeRepository = leaveRequestTypeRepository;
 		this.currentCallerService = currentCallerService;
 		this.leaveRequestDurationResolutionService = leaveRequestDurationResolutionService;
+		this.administrativeAuditService = administrativeAuditService;
 	}
 
 	public LeaveRequestAdministrationDetailResponse findLeaveRequestById(UUID leaveRequestId) {
@@ -89,7 +92,17 @@ public class LeaveRequestAdministrationService {
 		leaveRequest.setComments(clean(request.comments()));
 		leaveRequest.setUrgent(request.urgent());
 		leaveRequest.setUrgentReason(urgentReason);
-		return toDetailResponse(leaveRequestRepository.saveAndFlush(leaveRequest));
+		LeaveRequest savedLeaveRequest = leaveRequestRepository.saveAndFlush(leaveRequest);
+		LeaveRequestAdministrationDetailResponse response = toDetailResponse(savedLeaveRequest);
+		administrativeAuditService.logCreate(
+				savedLeaveRequest.getTenant().getId(),
+				savedLeaveRequest.getTenant().getId(),
+				"LEAVE_REQUEST",
+				savedLeaveRequest.getId(),
+				leaveRequestDisplayName(savedLeaveRequest),
+				"Leave request created",
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -98,6 +111,7 @@ public class LeaveRequestAdministrationService {
 			LeaveRequestAdministrationUpdateRequest request) {
 		LeaveRequest leaveRequest = lockLeaveRequestForAdministration(leaveRequestId);
 		assertLeaveRequestIsMutable(leaveRequest);
+		LeaveRequestAdministrationDetailResponse previousState = toDetailResponse(leaveRequest);
 		UUID tenantId = leaveRequest.getTenant().getId();
 		Employee employee = findActiveEmployeeForTenant(request.employeeId(), tenantId);
 		LeaveRequestType leaveRequestType = findActiveLeaveRequestTypeForTenant(request.leaveRequestTypeId(), tenantId);
@@ -132,15 +146,38 @@ public class LeaveRequestAdministrationService {
 		leaveRequest.setComments(clean(request.comments()));
 		leaveRequest.setUrgent(request.urgent());
 		leaveRequest.setUrgentReason(urgentReason);
-		return toDetailResponse(leaveRequestRepository.saveAndFlush(leaveRequest));
+		LeaveRequest savedLeaveRequest = leaveRequestRepository.saveAndFlush(leaveRequest);
+		LeaveRequestAdministrationDetailResponse response = toDetailResponse(savedLeaveRequest);
+		administrativeAuditService.logUpdate(
+				savedLeaveRequest.getTenant().getId(),
+				savedLeaveRequest.getTenant().getId(),
+				"LEAVE_REQUEST",
+				savedLeaveRequest.getId(),
+				leaveRequestDisplayName(savedLeaveRequest),
+				"Leave request updated",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public LeaveRequestAdministrationDetailResponse approveLeaveRequest(UUID leaveRequestId) {
 		LeaveRequest leaveRequest = lockLeaveRequestForAdministration(leaveRequestId);
 		assertLeaveRequestIsSubmittedForWorkflow(leaveRequest, "approved");
+		LeaveRequestAdministrationDetailResponse previousState = toDetailResponse(leaveRequest);
 		leaveRequest.setStatus(LeaveRequestStatus.APPROVED);
-		return toDetailResponse(leaveRequestRepository.saveAndFlush(leaveRequest));
+		LeaveRequest savedLeaveRequest = leaveRequestRepository.saveAndFlush(leaveRequest);
+		LeaveRequestAdministrationDetailResponse response = toDetailResponse(savedLeaveRequest);
+		administrativeAuditService.logUpdate(
+				savedLeaveRequest.getTenant().getId(),
+				savedLeaveRequest.getTenant().getId(),
+				"LEAVE_REQUEST",
+				savedLeaveRequest.getId(),
+				leaveRequestDisplayName(savedLeaveRequest),
+				"Leave request approved",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
@@ -149,17 +186,39 @@ public class LeaveRequestAdministrationService {
 			LeaveRequestAdministrationRejectRequest request) {
 		LeaveRequest leaveRequest = lockLeaveRequestForAdministration(leaveRequestId);
 		assertLeaveRequestIsSubmittedForWorkflow(leaveRequest, "rejected");
+		LeaveRequestAdministrationDetailResponse previousState = toDetailResponse(leaveRequest);
 		leaveRequest.setStatus(LeaveRequestStatus.REJECTED);
 		leaveRequest.setRejectionNote(clean(request.rejectionNote()));
-		return toDetailResponse(leaveRequestRepository.saveAndFlush(leaveRequest));
+		LeaveRequest savedLeaveRequest = leaveRequestRepository.saveAndFlush(leaveRequest);
+		LeaveRequestAdministrationDetailResponse response = toDetailResponse(savedLeaveRequest);
+		administrativeAuditService.logUpdate(
+				savedLeaveRequest.getTenant().getId(),
+				savedLeaveRequest.getTenant().getId(),
+				"LEAVE_REQUEST",
+				savedLeaveRequest.getId(),
+				leaveRequestDisplayName(savedLeaveRequest),
+				"Leave request rejected",
+				previousState,
+				response);
+		return response;
 	}
 
 	@Transactional
 	public void cancelLeaveRequest(UUID leaveRequestId) {
 		LeaveRequest leaveRequest = lockLeaveRequestForAdministration(leaveRequestId);
 		assertLeaveRequestIsMutable(leaveRequest);
+		LeaveRequestAdministrationDetailResponse previousState = toDetailResponse(leaveRequest);
 		leaveRequest.setStatus(LeaveRequestStatus.CANCELLED);
-		leaveRequestRepository.saveAndFlush(leaveRequest);
+		LeaveRequest savedLeaveRequest = leaveRequestRepository.saveAndFlush(leaveRequest);
+		administrativeAuditService.logUpdate(
+				savedLeaveRequest.getTenant().getId(),
+				savedLeaveRequest.getTenant().getId(),
+				"LEAVE_REQUEST",
+				savedLeaveRequest.getId(),
+				leaveRequestDisplayName(savedLeaveRequest),
+				"Leave request cancelled",
+				previousState,
+				toDetailResponse(savedLeaveRequest));
 	}
 
 	private LeaveRequest findLeaveRequestForAdministration(UUID leaveRequestId) {
@@ -311,6 +370,10 @@ public class LeaveRequestAdministrationService {
 	private String employeeDisplayName(Employee employee) {
 		String displayName = (safe(employee.getFirstName()) + " " + safe(employee.getLastName())).trim();
 		return displayName.isEmpty() ? employee.getEmployeeCode() : displayName;
+	}
+
+	private String leaveRequestDisplayName(LeaveRequest leaveRequest) {
+		return employeeDisplayName(leaveRequest.getEmployee()) + " " + leaveRequest.getStartDate() + " -> " + leaveRequest.getEndDate();
 	}
 
 	private void assertCallerCanManageTenant(UUID tenantId) {

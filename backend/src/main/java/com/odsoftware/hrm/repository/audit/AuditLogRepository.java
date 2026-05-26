@@ -9,6 +9,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSpecificationExecutor<AuditLog> {
 
@@ -18,6 +21,14 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSp
 	List<AuditLog> findByTenant_Id(UUID tenantId);
 
 	boolean existsByUserAccount_Id(UUID userAccountId);
+
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("""
+			update AuditLog auditLog
+			set auditLog.userAccount = null
+			where auditLog.userAccount.id = :userAccountId
+			""")
+	int clearUserAccountReference(@Param("userAccountId") UUID userAccountId);
 
 	@EntityGraph(attributePaths = {"auditActionType", "userAccount"})
 	List<AuditLog> findByUserAccount_Id(UUID userAccountId);
