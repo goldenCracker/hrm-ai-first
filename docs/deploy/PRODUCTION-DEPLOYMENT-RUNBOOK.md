@@ -104,6 +104,57 @@ docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs backe
 docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs frontend
 ```
 
+## Health, log e restart operativi
+
+Health post-deploy:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml ps
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml ps --format "table {{.Name}}\t{{.Service}}\t{{.State}}\t{{.Health}}\t{{.Ports}}"
+```
+
+Se un container e `unhealthy`, controllare prima i dettagli health e poi i log:
+
+```powershell
+docker inspect hrm-prod-like-postgres-1 --format "{{json .State.Health}}"
+docker inspect hrm-prod-like-backend-1 --format "{{json .State.Health}}"
+docker inspect hrm-prod-like-frontend-1 --format "{{json .State.Health}}"
+
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs --tail=100 postgres
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs --tail=100 backend
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs --tail=100 frontend
+```
+
+Verifiche applicative minime:
+
+```powershell
+curl.exe http://localhost:18080/healthz
+curl.exe -i http://localhost:18080/api/auth/me
+```
+
+Esito atteso per `/api/auth/me` senza token: `401 Unauthorized`.
+
+Restart controllato di un container:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml restart backend
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml ps
+```
+
+Verifica logging driver:
+
+```powershell
+docker inspect hrm-prod-like-backend-1 --format "{{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}"
+```
+
+Quando valutare rollback:
+
+- backend resta `unhealthy` dopo restart controllato e log indicano errore applicativo della nuova release;
+- Flyway fallisce su migrazione della release candidata;
+- frontend e healthy ma proxy `/api` non raggiunge backend dopo verifica rete/container;
+- smoke test auth/documenti/RBAC falliscono su funzionalita gia stabili;
+- i log mostrano regressioni ripetute non correggibili con configurazione/env.
+
 ## Update applicativo
 
 1. Annunciare finestra di manutenzione se l'ambiente contiene dati reali.

@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.82
+Versione: 3.83
 Ultimo aggiornamento: 2026-05-26
 Stato: In avanzamento
 
@@ -158,11 +158,12 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - TASK-079 Global font loading and override cleanup
 - TASK-080 Prova visiva Plus Jakarta Sans come font globale
 - TASK-086 Production deployment runbooks, env matrix, backup/restore and pre-go-live QA checklist
+- TASK-087 Logging, health check e restart policy production-grade
 
 ### Prossimo passo
 
 - Prossimo step del blocco profilo utente: `TASK-081.5 - Logout, regressioni navigazione e QA`.
-- `TASK-095` completato come task documentale: formalizzata la scelta iniziale di stampa QR asset su formato A4 con fogli adesivi idonei e registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli.
+- `TASK-096` completato come task documentale: formalizzata la scelta iniziale di stampa QR asset su formato A4 con fogli adesivi idonei e registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli.
 - TASK-066.7 completato: label print Device validata con build/test frontend e verifica manuale browser.
 - TASK-066.8 completato: `DetailActionBar` consolidato come pattern shared ufficiale delle action bar di dettaglio, applicato solo a Device, con follow-up migrazione completa demandato a `TASK-066.10`.
 - TASK-066.10 completato: `DetailActionBar` applicato a `User Detail` e `Company Profile Detail`, con fix regressivo sulle azioni `activate` / `deactivate` / `deletePhysical` di `User Detail` e adozione di `app-confirm-dialog` shared per `deactivate` e `deletePhysical`.
@@ -212,7 +213,8 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - `TASK-084` aggiunto come nuovo focus cross-stack per onboarding password utenti admin con scelta `EMAIL_INVITE` / `MANUAL`, riuso del flow reset password esistente, email sicura e nessuna password in chiaro.
 - `TASK-085` completato come primo stack locale prod-like: Dockerfile backend/frontend, Nginx per Angular production e proxy `/api`, compose separato PostgreSQL/backend/frontend con rete interna e volumi persistenti, `.env.example` senza segreti reali e runbook `docs/deploy/DOCKER-LOCAL-PROD-LIKE.md`.
 - `TASK-086` completato come task documentale/preparatorio produzione: creati runbook deploy/update/rollback, matrice env, backup/restore e checklist QA pre-go-live; aggiornata la readiness checklist post `TASK-085`; estesi `.env.example` e compose prod-like con placeholder/config mancanti senza segreti reali.
-- `TASK-087` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
+- `TASK-087` completato come hardening locale prod-like: healthcheck container per PostgreSQL/backend/frontend, logging Docker `json-file` con rotazione, restart policy verificabile e documentazione operativa health/log/restart/troubleshooting.
+- `TASK-088` resta pianificato come evoluzione autonoma futura del modulo LeaveRequest per gestire unita di durata a giorni o ore guidate dalla configurazione di `LeaveRequestType`, ma resta sospeso finche la pausa LeaveRequest e attiva.
 - `TASK-070.5` completato lato frontend: login Angular riallineato al flow `MFA_REQUIRED` senza token/sessione pre-verify, secondo step integrato nella login card con verify `EMAIL_OTP` / `TOTP`, resend email OTP, stato MFA solo in memoria, i18n `it` / `fr` / `en` e test/build frontend verdi.
 - `TASK-070.6` completato cross-stack: introdotti self-service MFA `/api/my/mfa` e pagina `/my/security`, trusted device `30` giorni con cookie `HttpOnly`/`SameSite` e hash server-side, permessi dedicati `USER_MFA`, card MFA nel dettaglio utente admin, policy runtime che impedisce di lasciare l utente senza metodi MFA, default/fallback `EMAIL_OTP` su create/reset e test reali backend/frontend verdi.
 - `TASK-070.6` affinato lato backend: template Email OTP MFA HTML/plain text localizzato tramite regola temporanea `CompanyProfile.country` (Tunisia/TN -> fr, Italia/Italy/IT -> it, altri/fallback -> en), logo applicativo inline, SMTP esistente invariato, nessun placeholder demo/link fittizio/immagine remota e suite backend Maven verde (`495` test).
@@ -250,7 +252,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
 - `TASK-071.2` completato backend-only: introdotta la foundation documentale generale con migration `V54`, rename `payroll_documents -> documents`, dettaglio payroll 1:1, `payroll_document_types`, seed default, refactor JPA/repository/service e compatibilita read preservata su `/api/core-hr/payroll-documents`.
-- Sequenza backlog successiva aggiornata: `TASK-071` My Documents foundation, `TASK-072` Uniform RBAC frontend visibility and access-denied UX, `TASK-073` Standard Detail View Card Layout, `TASK-074` Password Recovery Flow, `TASK-075` Ritorni vari (primo blocco), `TASK-076` Ritorni vari (nuovo contenitore incrementale), `TASK-077` Home dashboard employee e tenant, `TASK-078` Localizzazione valori Master Data globali per Genere e Stato civile (DONE), `TASK-079` Global font loading and override cleanup (DONE), `TASK-080` Prova visiva Plus Jakarta Sans come font globale (DONE), `TASK-081` Consolidamento profilo personale utente (contenitore documentale DONE; prossimo step `TASK-081.5`), `TASK-082` Production readiness analysis and initial Docker Compose go-live checklist (DONE), `TASK-083` Export Excel matrice richieste ferie/congedi (DONE), `TASK-084` Invito email impostazione password utenti, `TASK-085` Docker Compose local prod-like stack (DONE), `TASK-086` Production deployment runbooks, env matrix, backup/restore and pre-go-live QA checklist (DONE), `TASK-087` LeaveRequest duration units and hourly permissions, `TASK-088` Audit UI / compliance explorer, `TASK-089` Security Admin UI completion/hardening, `TASK-090` UI Employee management enterprise, `TASK-091` Platform Operator / Super Admin governance, `TASK-092` Cross-tenant admin UI, `TASK-093` logging/monitoring/observability, `TASK-094` test integrato MVP enterprise completo, `TASK-095` documentazione scelta iniziale A4 per stampa QR asset (DONE).
+- Sequenza backlog successiva aggiornata: `TASK-071` My Documents foundation, `TASK-072` Uniform RBAC frontend visibility and access-denied UX, `TASK-073` Standard Detail View Card Layout, `TASK-074` Password Recovery Flow, `TASK-075` Ritorni vari (primo blocco), `TASK-076` Ritorni vari (nuovo contenitore incrementale), `TASK-077` Home dashboard employee e tenant, `TASK-078` Localizzazione valori Master Data globali per Genere e Stato civile (DONE), `TASK-079` Global font loading and override cleanup (DONE), `TASK-080` Prova visiva Plus Jakarta Sans come font globale (DONE), `TASK-081` Consolidamento profilo personale utente (contenitore documentale DONE; prossimo step `TASK-081.5`), `TASK-082` Production readiness analysis and initial Docker Compose go-live checklist (DONE), `TASK-083` Export Excel matrice richieste ferie/congedi (DONE), `TASK-084` Invito email impostazione password utenti, `TASK-085` Docker Compose local prod-like stack (DONE), `TASK-086` Production deployment runbooks, env matrix, backup/restore and pre-go-live QA checklist (DONE), `TASK-087` Logging, health check e restart policy production-grade (DONE), `TASK-088` LeaveRequest duration units and hourly permissions, `TASK-089` Audit UI / compliance explorer, `TASK-090` Security Admin UI completion/hardening, `TASK-091` UI Employee management enterprise, `TASK-092` Platform Operator / Super Admin governance, `TASK-093` Cross-tenant admin UI, `TASK-094` logging/monitoring/observability, `TASK-095` test integrato MVP enterprise completo, `TASK-096` documentazione scelta iniziale A4 per stampa QR asset (DONE).
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
@@ -369,7 +371,7 @@ TASK-064.8 completed the guided foreign geography creation flow on `CompanyProfi
 TASK-064.9 completed the dedicated `CompanyProfile` phone persistence normalization by introducing `phoneDialCode` and `phoneNationalNumber` at DB/API level, keeping `phone` as a temporary compatibility bridge, applying a conservative legacy backfill strategy and formalizing the reusable standard for future contact entities in `DEC-041`.
 TASK-064.10 completed the progressive adoption of `app-lookup-select` on existing admin forms by covering `UserAdministrationForm` (`userTypeId`, `tenantId`, `companyProfileId`), `UserAdministrationDetail` (tenant and assignable role selectors) and `CompanyProfileAdministrationForm` (`tenantId`, `companyProfileTypeId`, `countryId`), while preserving API contracts/security, keeping `TenantAdministration.defaultCurrencyId` local for lack of a compatible lookup endpoint, and leaving `MasterDataAdmin` category/entity as static frontend filters.
 TASK-064.11 completed the dedicated `Region` and `Area` administrative CRUD in Master Data by extending the existing `/api/master-data/global` APIs, adding safe physical-delete constraints on references, backend-side auto-code (`RE###`/`AR###`), tenant-aware filters/lookups and Angular CRUD reuse without changes to tenant/security/RBAC or the approved geography model.
-TASK-065 completed the Core HR UI backlog reorganization by moving Employee enterprise to `TASK-090` and prioritizing smaller CRUD/UI modules first; `TASK-069` now introduces the narrower Employee detail profile foundation first.
+TASK-065 completed the Core HR UI backlog reorganization by moving Employee enterprise to `TASK-091` and prioritizing smaller CRUD/UI modules first; `TASK-069` now introduces the narrower Employee detail profile foundation first.
 TASK-066.1 completed the Device governance backlog refinement by splitting `TASK-066` into backend, frontend, asset-code/barcode, assignment-history, label-print and QA subtask slices without code changes.
 TASK-066.2 completed the backend Device administration CRUD by reusing the existing `Device` model, exposing `/api/admin/devices` list/detail/create/update/activate/deactivate/delete plus lookup form-options, enforcing tenant-scoped validations and reusing existing `DEVICE` permissions already seeded in `V18`.
 TASK-066.3 completed the backend-only Device asset identity foundation by adding tenant-scoped `assetCode` format `DEV000001`, `barcodeValue = assetCode`, vendor-specific Flyway `V35` backfill/unique constraints, admin API exposure on list/detail only and full backend test validation.
@@ -400,8 +402,8 @@ Sequenza immediata Core HR UI post-TASK-064.11:
 - TASK-067: Holiday Calendar governance raffinato in `TASK-067.1`..`TASK-067.8`, con backend operational foundation, BusinessDayService foundation, workflow `git worktree`, frontend UI foundation base, CRUD calendario frontend, gestione festivita frontend e QA;
 - TASK-068: LeaveRequest / HolidayCalendar residuo in pausa dopo PR #144;
 - TASK-069: Employee administration CRUD foundation completata con lista sintetica, dettaglio completo tenant-scoped, create/edit admin e delete fisico protetto;
-- TASK-070 -> TASK-089: blocco operativo security/UI/CRUD piu circoscritto per consolidare auth, pattern e verifiche permessi prima di Employee enterprise;
-- TASK-090: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
+- TASK-070 -> TASK-090: blocco operativo security/UI/CRUD piu circoscritto per consolidare auth, pattern e verifiche permessi prima di Employee enterprise;
+- TASK-091: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
 
 Sequenza funzionale prevista per il blocco Super Admin / permessi:
 
@@ -536,7 +538,7 @@ Profili Spring Boot configurati:
 
 ### Fase 2H - Geography / Frontend Shell / UI Admin / Operations
 
-- TASK-036 -> TASK-090
+- TASK-036 -> TASK-091
 
 Nota Holiday Calendar:
 
@@ -547,11 +549,11 @@ Nota Holiday Calendar:
 
 ### Fase 2I - Platform Operations
 
-- TASK-091 -> TASK-092
+- TASK-092 -> TASK-093
 
 ### Fase 3 - Stabilization
 
-- TASK-093 -> TASK-095
+- TASK-094 -> TASK-096
 
 ---
 
@@ -567,6 +569,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.83 | 2026-05-26 | Inserito e completato `TASK-087 - Logging, health check e restart policy production-grade`: aggiunti healthcheck container per backend/frontend, confermato PostgreSQL `pg_isready`, introdotta logging policy Docker `json-file` con rotazione, aggiornati runbook/checklist deploy e rinumerati i task top-level successivi da `TASK-087`..`TASK-095` a `TASK-088`..`TASK-096`. |
 | 3.82 | 2026-05-26 | Inserito e completato `TASK-086 - Preparazione runbook produzione, env, backup/restore e hardening Docker Compose`: creati runbook produzione, matrice env, backup/restore e QA pre-go-live; aggiornata la readiness checklist post `TASK-085`; estesi `.env.example` e compose prod-like con placeholder/config mancanti senza segreti reali; rinumerati i task top-level successivi da `TASK-086`..`TASK-094` a `TASK-087`..`TASK-095`. |
 | 3.81 | 2026-05-26 | Inserito e completato `TASK-085 - Docker Compose local prod-like stack`: aggiunti Dockerfile backend/frontend, Nginx frontend, compose prod-like PostgreSQL/backend/frontend, `.env.example`, runbook deploy locale e rinumerati i task top-level successivi da `TASK-085`..`TASK-093` a `TASK-086`..`TASK-094`. |
 | 3.80 | 2026-05-26 | Inserito `TASK-084 - Invito email impostazione password utenti` come nuovo task cross-stack per onboarding password admin via invito email sicuro o password manuale; rinumerati i task top-level successivi da `TASK-084`..`TASK-092` a `TASK-085`..`TASK-093` e riallineata la sequenza backlog attiva. |

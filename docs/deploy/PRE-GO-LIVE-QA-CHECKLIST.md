@@ -153,8 +153,16 @@ Esito ammesso:
 | Verifica | Esito | Note |
 |---|---|---|
 | `docker compose ps` mostra servizi attesi |  |  |
+| `docker compose ps --format` mostra health `healthy` per `postgres`, `backend`, `frontend` |  |  |
 | PostgreSQL `pg_isready` OK |  |  |
 | Frontend `/healthz` OK |  |  |
+| `/api/auth/me` via frontend proxy risponde `401` senza token |  |  |
+| Health detail Docker non mostra errori ripetuti |  |  |
+| Log PostgreSQL ultimi 50 record verificati |  |  |
+| Log backend ultimi 50 record verificati |  |  |
+| Log frontend ultimi 50 record verificati |  |  |
+| Restart manuale backend completato e container torna healthy |  |  |
+| Restart manuale frontend completato e container torna healthy |  |  |
 | Backend log senza errori ripetuti post-startup |  |  |
 | Flyway completa senza repair manuale |  |  |
 | Log non contengono password, token, JWT, OTP o secret |  |  |

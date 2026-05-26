@@ -15,7 +15,9 @@ Non contiene segreti reali. Tutti gli esempi sono placeholder.
 | `POSTGRES_DB` | Si | `hrm_prod` | PostgreSQL / backend | Nome database PostgreSQL. | Non usare nomi che rivelano clienti reali se i log sono condivisi. |
 | `POSTGRES_USER` | Si | `hrm_app` | PostgreSQL / backend | Utente applicativo database. | Non usare superuser PostgreSQL. |
 | `POSTGRES_PASSWORD` | Si | `replace-with-prod-db-password` | PostgreSQL / backend | Password utente database. | Segreto reale solo su server/secret manager, mai in Git. |
-| `HRM_FRONTEND_PORT` | Si per compose attuale | `8080` | Frontend | Porta host pubblicata dal container Nginx frontend. | In produzione reale preferire reverse proxy HTTPS davanti al compose. |
+| `HRM_FRONTEND_PORT` | Si per compose attuale | `18080` | Frontend | Porta host pubblicata dal container Nginx frontend. | In produzione reale preferire reverse proxy HTTPS davanti al compose. |
+| `HRM_DOCKER_LOG_MAX_SIZE` | Consigliata | `10m` | Docker | Dimensione massima di ogni file log container `json-file`. | Evita crescita non controllata dei log locali. |
+| `HRM_DOCKER_LOG_MAX_FILE` | Consigliata | `5` | Docker | Numero file log mantenuti per container. | Aumentare solo con spazio disco e retention approvati. |
 | `HRM_FRONTEND_BASE_URL` | Si | `https://hrm.example.com` | Backend | Base URL usata da email e link applicativi. | Deve essere HTTPS in produzione reale. |
 | `HRM_PASSWORD_RECOVERY_RESET_URL` | Si | `https://hrm.example.com/reset-password` | Backend | URL frontend per reset/setup password. | Deve puntare al dominio reale e non a localhost. |
 | `HRM_DOCUMENT_STORAGE_ROOT` | Si | `/var/lib/hrm/documents` | Backend | Path interno container per storage documenti. | Deve corrispondere a volume persistente e backup. |
@@ -61,8 +63,6 @@ Queste variabili non sono ancora consumate dallo stack corrente, ma vanno consid
 | `HRM_PUBLIC_HOSTNAME` | Si | Reverse proxy | Hostname pubblico unico. |
 | `HRM_TLS_EMAIL` | Si se Let's Encrypt | Reverse proxy | Email contatto certificati. |
 | `HRM_BACKUP_RETENTION_DAYS` | Consigliata | Backup job | Retention backup automatizzati. |
-| `HRM_LOG_MAX_SIZE` | Consigliata | Docker logging | Rotazione log container. |
-| `HRM_LOG_MAX_FILE` | Consigliata | Docker logging | Numero file log conservati. |
 
 ## Regole operative
 

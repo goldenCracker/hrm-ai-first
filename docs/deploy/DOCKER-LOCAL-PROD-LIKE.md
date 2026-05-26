@@ -14,6 +14,9 @@ Lo stack include:
 - proxy Nginx verso backend per path relativi `/api`;
 - rete Docker interna condivisa;
 - volume persistente per document storage applicativo.
+- health check container per PostgreSQL, backend e frontend;
+- restart policy `unless-stopped` su tutti i servizi;
+- logging Docker `json-file` con rotazione configurabile.
 
 Non include:
 
@@ -54,6 +57,8 @@ Variabili principali:
 - `HRM_MFA_EMAIL_OTP_*`
 - `HRM_MFA_TOTP_*`
 - `HRM_MFA_TRUSTED_DEVICE_*`
+- `HRM_DOCKER_LOG_MAX_SIZE`
+- `HRM_DOCKER_LOG_MAX_FILE`
 
 Il file `.env` non deve essere committato.
 
@@ -99,7 +104,7 @@ http://localhost:${HRM_FRONTEND_PORT}
 Con `.env.example`, la porta predefinita e:
 
 ```text
-http://localhost:8080
+http://localhost:18080
 ```
 
 ## Verifica stack
@@ -110,34 +115,98 @@ Stato container:
 docker compose --env-file .env -f docker/docker-compose.prod-like.yml ps
 ```
 
+Stato dettagliato health:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml ps --format "table {{.Name}}\t{{.Service}}\t{{.State}}\t{{.Health}}\t{{.Ports}}"
+```
+
+Health PostgreSQL dal container:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml exec postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Health frontend/Nginx:
+
+```powershell
+curl.exe http://localhost:18080/healthz
+```
+
+Smoke test backend via proxy frontend:
+
+```powershell
+curl.exe -i http://localhost:18080/api/auth/me
+```
+
+Esito atteso per `/api/auth/me` senza token: `401 Unauthorized`. Questo conferma che frontend proxy e backend rispondono senza esporre dati protetti.
+
+## Log e restart policy
+
 Log backend:
 
 ```powershell
 docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs backend
 ```
 
-Verifica frontend/Nginx:
+Log recenti per tutti i servizi:
 
 ```powershell
-curl.exe http://localhost:8080/healthz
-curl.exe http://localhost:8080/
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs --tail=50 postgres
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs --tail=50 backend
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs --tail=50 frontend
 ```
 
-Verifica API pubblica via proxy frontend:
+Verifica restart policy dichiarata:
 
 ```powershell
-curl.exe http://localhost:8080/v3/api-docs
+docker inspect hrm-prod-like-postgres-1 --format "{{.HostConfig.RestartPolicy.Name}}"
+docker inspect hrm-prod-like-backend-1 --format "{{.HostConfig.RestartPolicy.Name}}"
+docker inspect hrm-prod-like-frontend-1 --format "{{.HostConfig.RestartPolicy.Name}}"
 ```
 
-Nota: `/actuator/**` richiede autenticazione nel backend corrente, quindi non e usato come health check pubblico in questo primo stack prod-like.
+Esito atteso: `unless-stopped`.
 
-Verifica database PostgreSQL dal container:
+Verifica logging driver e rotazione:
 
 ```powershell
+docker inspect hrm-prod-like-backend-1 --format "{{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}"
+```
+
+Esito atteso: `json-file` con `max-size` e `max-file`.
+
+Nota: `/actuator/**` richiede autenticazione nel backend corrente, quindi non e usato come health check pubblico in questo stack prod-like. Il backend container health check verifica che Spring Boot stia ascoltando sulla porta interna `8080`; lo smoke test HTTP applicativo resta `/api/auth/me` con `401` atteso.
+
+## Troubleshooting base
+
+Container unhealthy:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml ps
+docker inspect hrm-prod-like-backend-1 --format "{{json .State.Health}}"
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs --tail=100 backend
+```
+
+Riavvio controllato di un servizio:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml restart backend
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml ps
+```
+
+Se PostgreSQL non diventa healthy:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs --tail=100 postgres
 docker compose --env-file .env -f docker/docker-compose.prod-like.yml exec postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
-In alternativa, usare i valori espliciti presenti nel proprio `.env`.
+Se il frontend non diventa healthy:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.prod-like.yml logs --tail=100 frontend
+curl.exe http://localhost:18080/healthz
+```
 
 ## Rebuild e riavvio
 

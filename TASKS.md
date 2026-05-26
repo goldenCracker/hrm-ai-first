@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.77
+Versione: 3.78
 Ultimo aggiornamento: 2026-05-26
 Stato: In avanzamento
 
@@ -9000,7 +9000,47 @@ Rinumerazione:
 - il precedente `TASK-086` diventa `TASK-087`;
 - i task top-level successivi slittano fino al precedente `TASK-094`, ora `TASK-095`.
 
-### TASK-087 - LeaveRequest duration units and hourly permissions
+### TASK-087 - Logging, health check e restart policy production-grade
+
+Stato: DONE
+
+Tipo: Deploy / Docker Compose / Observability / Documentation
+
+Obiettivo:
+Rafforzare lo stack Docker Compose locale prod-like con health check container, restart policy coerente, logging Docker con rotazione e documentazione operativa di verifica, senza configurare deploy server reale o osservabilita esterna.
+
+Contesto:
+`TASK-085` ha introdotto lo stack prod-like locale. `TASK-086` ha preparato runbook produzione, env matrix, backup/restore e checklist pre-go-live. Questo task aggiunge una base operativa locale per verificare rapidamente stato, health e log dei container.
+
+Analisi completata:
+- PostgreSQL aveva gia healthcheck `pg_isready` e restart policy `unless-stopped`;
+- backend e frontend avevano restart policy, ma non healthcheck;
+- frontend espone gia `/healthz` tramite Nginx;
+- backend Actuator e disponibile ma protetto da autenticazione su `/actuator/**`, quindi non viene aperto pubblicamente in questo task;
+- logging Docker non aveva policy esplicita di rotazione.
+
+Implementazione completata:
+- aggiunto logging Docker `json-file` con `max-size` e `max-file` parametrizzati da `.env.example`;
+- confermato `restart: unless-stopped` per PostgreSQL, backend e frontend;
+- esteso healthcheck PostgreSQL con `start_period`;
+- aggiunto healthcheck backend non invasivo su porta interna `8080` in ascolto;
+- aggiunto healthcheck frontend su `/healthz`;
+- aggiornato `depends_on` frontend per attendere backend `service_healthy`;
+- aggiornata documentazione operativa con comandi health, log, restart e troubleshooting.
+
+Vincoli rispettati:
+- nessun deploy su server reale;
+- nessun HTTPS reale;
+- nessun servizio Prometheus/Grafana/ELK;
+- nessuna modifica funzionale backend/frontend;
+- nessun segreto reale;
+- nessun commit.
+
+Rinumerazione:
+- il precedente `TASK-087` diventa `TASK-088`;
+- i task top-level successivi slittano fino al precedente `TASK-095`, ora `TASK-096`.
+
+### TASK-088 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -9042,17 +9082,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-087` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-088` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-088 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-089 - Security Admin UI completion/hardening
+### TASK-089 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-090 - UI Employee management enterprise
+### TASK-090 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-091 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -9067,25 +9107,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-091 - Implementare Platform Operator / Super Admin governance
+### TASK-092 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-092 - Implementare Cross-tenant admin UI
+### TASK-093 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-093 - Configurare logging, monitoring e observability enterprise
+### TASK-094 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-094 - Test integrato MVP enterprise completo
+### TASK-095 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-095 - A4 QR Asset Label Printing Initial Solution
+### TASK-096 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -9132,6 +9172,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.78 | 2026-05-26 | Inserito e completato `TASK-087 - Logging, health check e restart policy production-grade`: aggiunti healthcheck container per backend/frontend, confermato PostgreSQL `pg_isready`, introdotta logging policy Docker `json-file` con rotazione, aggiornati runbook/checklist deploy e rinumerati i task top-level successivi da `TASK-087`..`TASK-095` a `TASK-088`..`TASK-096`. |
 | 3.77 | 2026-05-26 | Inserito e completato `TASK-086 - Preparazione runbook produzione, env, backup/restore e hardening Docker Compose`: creati runbook produzione, matrice env, backup/restore e QA pre-go-live; aggiornata la readiness checklist post `TASK-085`; estesi `.env.example` e compose prod-like con placeholder/config mancanti senza segreti reali; rinumerati i task top-level successivi da `TASK-086`..`TASK-094` a `TASK-087`..`TASK-095`. |
 | 3.76 | 2026-05-26 | Inserito e completato `TASK-085 - Docker Compose local prod-like stack`: aggiunti Dockerfile backend/frontend, Nginx frontend, compose prod-like PostgreSQL/backend/frontend, `.env.example`, runbook deploy locale e rinumerati i task top-level successivi da `TASK-085`..`TASK-093` a `TASK-086`..`TASK-094`. |
 | 3.75 | 2026-05-26 | Inserito `TASK-084 - Invito email impostazione password utenti` come nuovo task cross-stack per onboarding password admin via `MANUAL` o `EMAIL_INVITE`; rinumerati i task top-level successivi da `TASK-084`..`TASK-092` a `TASK-085`..`TASK-093` e riallineati i riferimenti attivi correlati in `TASKS.md`. |
