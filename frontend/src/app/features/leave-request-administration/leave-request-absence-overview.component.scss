@@ -206,15 +206,6 @@
   color: #b91c1c;
 }
 
-:host ::ng-deep .spreadsheet-matrix-today-column.spreadsheet-matrix-header,
-:host ::ng-deep .spreadsheet-matrix-today-column.spreadsheet-matrix-data-cell {
-  background: #fff8d6;
-}
-
-:host ::ng-deep .spreadsheet-matrix-today-column.spreadsheet-matrix-data-cell {
-  box-shadow: inset 1px 0 0 rgba(202, 138, 4, 0.16), inset -1px 0 0 rgba(202, 138, 4, 0.16);
-}
-
 :host ::ng-deep app-spreadsheet-matrix .spreadsheet-matrix-corner,
 :host ::ng-deep app-spreadsheet-matrix .spreadsheet-matrix-row-header {
   min-width: 9.75rem;

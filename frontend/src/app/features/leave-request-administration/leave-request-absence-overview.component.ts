@@ -10,6 +10,7 @@ import { I18nKey } from '../../core/i18n/i18n.messages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AppButtonComponent } from '../../shared/components/button/app-button.component';
 import { FilterPanelComponent } from '../../shared/components/filter-panel/filter-panel.component';
+import { NotificationService } from '../../shared/feedback/notification.service';
 import { LookupSelectComponent } from '../../shared/components/lookup-select/lookup-select.component';
 import { AppStatusBadgeComponent } from '../../shared/components/status-badge/app-status-badge.component';
 import {
@@ -37,6 +38,8 @@ import {
   LeaveRequestAdministrationListItem,
   LeaveRequestAdministrationStatus
 } from './leave-request-administration.models';
+import { LeaveRequestOverviewExcelExportService } from './leave-request-overview-excel-export.service';
+import { buildLeaveRequestOverviewExportWorkbook } from './leave-request-overview-excel-export.util';
 import { LeaveRequestAdministrationService } from './leave-request-administration.service';
 
 interface PositionedLeaveRequest {
@@ -84,10 +87,13 @@ export class LeaveRequestAbsenceOverviewComponent {
   private readonly router = inject(Router);
   private readonly leaveRequestCalendarService = inject(LeaveRequestCalendarService);
   private readonly leaveRequestAdministrationService = inject(LeaveRequestAdministrationService);
+  private readonly leaveRequestOverviewExcelExportService = inject(LeaveRequestOverviewExcelExportService);
+  private readonly notificationService = inject(NotificationService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly matrixOptions = MATRIX_OPTIONS;
   protected readonly loading = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly hasError = signal(false);
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly leaveRequests = signal<readonly LeaveRequestAdministrationListItem[]>([]);
@@ -154,16 +160,18 @@ export class LeaveRequestAbsenceOverviewComponent {
       const isoDate = toIsoDate(date);
       const dayLabel = String(index + 1);
       const weekdayLabel = this.formatWeekday(date);
+      const columnSemantic = this.columnSemanticForDate(isoDate);
       const isToday = isoDate === todayIsoDate;
 
       return {
         key: isoDate,
         label: dayLabel,
         subtitle: weekdayLabel,
+        title: columnSemantic.title,
         type: 'custom',
         width: '4.75rem',
         date: isoDate,
-        cssClass: [isToday ? 'spreadsheet-matrix-today-column' : '']
+        cssClass: [columnSemantic.cssClass, isToday ? 'spreadsheet-matrix-today-column' : '']
           .filter(Boolean)
           .join(' ')
       };
@@ -260,6 +268,37 @@ export class LeaveRequestAbsenceOverviewComponent {
     }
 
     void this.router.navigate(['/admin/leave-requests/new']);
+  }
+
+  protected async exportOverview(): Promise<void> {
+    if (this.loading() || this.exporting() || this.matrixRows().length === 0) {
+      return;
+    }
+
+    this.exporting.set(true);
+
+    try {
+      const workbook = buildLeaveRequestOverviewExportWorkbook({
+        monthColumns: this.monthColumns(),
+        employees: this.visibleEmployees(),
+        requestMapByEmployeeId: this.requestMapByEmployeeId(),
+        companyProfileNonWorkingDays: this.companyProfileNonWorkingDays(),
+        labels: {
+          employee: this.i18n.t('leaveRequestOverview.matrix.employee'),
+          total: this.i18n.t('leaveRequestOverview.export.total'),
+          requestFallback: this.i18n.t('leaveRequestOverview.matrix.itemFallback')
+        }
+      });
+
+      await this.leaveRequestOverviewExcelExportService.export(workbook);
+    } catch {
+      this.notificationService.error(this.i18n.t('leaveRequestOverview.export.error'), {
+        titleKey: 'alert.title.danger',
+        dismissible: true
+      });
+    } finally {
+      this.exporting.set(false);
+    }
   }
 
   protected updateEmployeeFilterFromEvent(event: Event): void {
@@ -481,6 +520,32 @@ export class LeaveRequestAbsenceOverviewComponent {
     return this.companyProfileNonWorkingDays()[companyProfileId]?.[isoDate] ?? null;
   }
 
+  private columnSemanticForDate(isoDate: string): { cssClass?: string; title?: string } {
+    const matchingNonWorkingDays = this.visibleEmployees()
+      .map((employee) => this.nonWorkingDayForEmployee(employee, isoDate))
+      .filter((nonWorkingDay): nonWorkingDay is NonWorkingDaySummary => nonWorkingDay !== null);
+
+    const holiday = matchingNonWorkingDays.find((nonWorkingDay) => nonWorkingDay.type === 'HOLIDAY');
+    if (holiday) {
+      return {
+        cssClass: 'spreadsheet-matrix-holiday-column',
+        title: holiday.name?.trim() || this.i18n.t('leaveRequest.overview.holidayDay')
+      };
+    }
+
+    const hasWeeklyNonWorkingDay = matchingNonWorkingDays.some(
+      (nonWorkingDay) => nonWorkingDay.type === 'WEEKLY_NON_WORKING_DAY'
+    );
+    if (hasWeeklyNonWorkingDay || isWeekendIsoDate(isoDate)) {
+      return {
+        cssClass: 'spreadsheet-matrix-weekly-non-working-column',
+        title: this.i18n.t('leaveRequest.preview.nonWorkingDay')
+      };
+    }
+
+    return {};
+  }
+
   private loadCompanyProfileNonWorkingDays(
     employees: readonly LeaveRequestAdministrationEmployeeOption[],
     startDate: string,
@@ -560,9 +625,15 @@ function employeeMatches(employee: LeaveRequestAdministrationEmployeeOption, sea
 
 function indexNonWorkingDays(nonWorkingDays: readonly NonWorkingDaySummary[]): Record<string, NonWorkingDaySummary> {
   return nonWorkingDays.reduce<Record<string, NonWorkingDaySummary>>((accumulator, day) => {
-    if (day?.date && !accumulator[day.date]) {
+    if (!day?.date) {
+      return accumulator;
+    }
+
+    const current = accumulator[day.date];
+    if (!current || (current.type !== 'HOLIDAY' && day.type === 'HOLIDAY')) {
       accumulator[day.date] = day;
     }
+
     return accumulator;
   }, {});
 }
@@ -657,4 +728,9 @@ function toLocalIsoDate(date: Date): string {
     String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0')
   ].join('-');
+}
+
+function isWeekendIsoDate(value: string): boolean {
+  const weekday = parseIsoDate(value).getUTCDay();
+  return weekday === 0 || weekday === 6;
 }

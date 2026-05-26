@@ -238,10 +238,16 @@ public class BusinessDayService {
 		if (!tenant.getId().equals(companyProfile.getTenant().getId())) {
 			throw new InvalidRequestException("Company profile does not belong to tenant: " + companyProfileId);
 		}
-		return new CalendarResolutionContext(tenant, companyProfile, companyProfile.getCountry());
+		Country country = companyProfile.getCountry() != null
+				? companyProfile.getCountry()
+				: tenant.getDefaultCountry();
+		return new CalendarResolutionContext(tenant, companyProfile, country);
 	}
 
 	private Optional<HolidayCalendar> resolveActiveCalendar(LocalDate date, CalendarResolutionContext context) {
+		if (context.country() == null) {
+			return Optional.empty();
+		}
 		UUID countryId = context.country().getId();
 		int year = date.getYear();
 		if (context.companyProfile() != null) {

@@ -292,32 +292,44 @@ export class SpreadsheetMatrixComponent implements OnChanges, AfterViewChecked {
   }
 
   protected cellTitle(row: SpreadsheetMatrixRow, column: SpreadsheetMatrixColumn, cell: SpreadsheetMatrixCell): string | null {
+    const semanticLabel = cell.semanticLabel?.trim() || column.title?.trim() || '';
+
     if (cell.readonlyReason?.trim()) {
-      return cell.readonlyReason.trim();
+      return this.composeTitle(cell.readonlyReason.trim(), semanticLabel);
     }
 
     const item = cell.items?.[0];
     if (item) {
-      return [row.label, column.label, cell.semanticLabel, item.label, item.description, item.statusLabel].filter(Boolean).join(' • ');
+      return this.composeTitle(row.label, column.label, semanticLabel, item.label, item.description, item.statusLabel);
     }
 
-    if (cell.semanticLabel?.trim()) {
-      return [row.label, column.label, cell.semanticLabel].filter(Boolean).join(' • ');
+    if (semanticLabel) {
+      return this.composeTitle(row.label, column.label, semanticLabel);
     }
 
     if (this.cellDisplayValue(cell).trim()) {
-      return [row.label, column.label, this.cellDisplayValue(cell)].filter(Boolean).join(' • ');
+      return this.composeTitle(row.label, column.label, this.cellDisplayValue(cell));
     }
 
     return null;
   }
 
-  protected itemTitle(item: SpreadsheetMatrixCellItem): string {
+  protected itemTitle(
+    row: SpreadsheetMatrixRow,
+    column: SpreadsheetMatrixColumn,
+    cell: SpreadsheetMatrixCell,
+    item: SpreadsheetMatrixCellItem
+  ): string {
     if (item.placeholder) {
       return '';
     }
 
-    return [item.label, item.description, item.statusLabel].filter(Boolean).join(' • ');
+    return this.composeTitle(
+      item.label,
+      item.description,
+      item.statusLabel,
+      cell.semanticLabel?.trim() || column.title?.trim() || ''
+    ) ?? '';
   }
 
   protected itemHasVisibleLabel(item: SpreadsheetMatrixCellItem): boolean {
@@ -350,6 +362,15 @@ export class SpreadsheetMatrixComponent implements OnChanges, AfterViewChecked {
 
   protected columnStyles(column: SpreadsheetMatrixColumn): Record<string, string> {
     return column.width ? { width: column.width, minWidth: column.width } : {};
+  }
+
+  private composeTitle(...parts: Array<string | null | undefined>): string | null {
+    const normalizedParts = parts
+      .map((part) => part?.trim() || '')
+      .filter((part) => part.length > 0)
+      .filter((part, index, collection) => collection.indexOf(part) === index);
+
+    return normalizedParts.length > 0 ? normalizedParts.join(' • ') : null;
   }
 
   private ensureSelectionState(): void {

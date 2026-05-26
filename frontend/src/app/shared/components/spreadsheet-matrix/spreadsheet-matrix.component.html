@@ -23,6 +23,7 @@
                 [ngClass]="column.cssClass"
                 [ngStyle]="columnStyles(column)"
                 [attr.data-column-key]="column.key"
+                [attr.title]="column.title?.trim() || null"
               >
                 <span class="spreadsheet-matrix-header-label">{{ column.label }}</span>
                 @if (column.subtitle?.trim()) {
@@ -84,7 +85,7 @@
                               [class.spreadsheet-matrix-item--success]="cellTone(item) === 'success'"
                               [class.spreadsheet-matrix-item--danger]="cellTone(item) === 'danger'"
                               [class.spreadsheet-matrix-item--warning]="cellTone(item) === 'warning'"
-                              [attr.title]="itemTitle(item)"
+                              [attr.title]="itemTitle(row, column, cell, item)"
                               (click)="handleItemClick($event, row, column, cell, item)"
                             >
                               @if (itemHasVisibleLabel(item)) {

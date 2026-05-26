@@ -8838,7 +8838,32 @@ Output:
 - aggiornamento di `TASKS.md` e `ROADMAP.md` con registrazione del task documentale;
 - elenco task tecnici successivi separati dall'analisi.
 
-### TASK-083 - LeaveRequest duration units and hourly permissions
+### TASK-083 - Export Excel matrice richieste ferie/congedi
+
+Stato: DONE
+
+Tipo: Frontend / Export / Leave Requests / Shared Component
+
+Obiettivo:
+Aggiungere un esportazione Excel client-side alla matrice riepilogativa di `/admin/leave-requests/overview`, mantenendo riuso della pagina e del componente shared esistenti senza introdurre backend o redesign paralleli.
+
+Contesto:
+La pagina overview usa `spreadsheet-matrix` come vista mensile per dipendente/giorno. L export deve rispettare mese e filtri correnti della vista, produrre un file `.xlsx` leggibile e normalizzare le richieste orarie in giornate quando necessario.
+
+Implementazione completata:
+- aggiunta azione `Export Excel` nella toolbar della matrice overview;
+- export frontend-only/client-side con fogli `Overview` e `By Type`;
+- colonna `Totale` per dipendente in entrambi i fogli;
+- normalizzazione durata con regola `8h = 1`, quindi `4h = 0.5`;
+- riuso dei dati gia caricati dalla overview senza nuovi endpoint backend;
+- i18n `it/fr/en` per azione e messaggi export;
+- test frontend dedicati su azione UI, payload export, conversione ore/giorni, totali e breakdown per tipologia;
+- build e test frontend eseguiti realmente.
+
+Assumption:
+- The `xlsx` dependency is acceptable only if no existing Excel/export utility is found in the project. If added, explain why and update package.json/package-lock.json.
+
+### TASK-084 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -8880,17 +8905,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-083` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-084` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-084 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-085 - Security Admin UI completion/hardening
+### TASK-085 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-086 - UI Employee management enterprise
+### TASK-086 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-087 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -8905,25 +8930,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-087 - Implementare Platform Operator / Super Admin governance
+### TASK-088 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-088 - Implementare Cross-tenant admin UI
+### TASK-089 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-089 - Configurare logging, monitoring e observability enterprise
+### TASK-090 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-090 - Test integrato MVP enterprise completo
+### TASK-091 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-091 - A4 QR Asset Label Printing Initial Solution
+### TASK-092 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -8970,6 +8995,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.74 | 2026-05-26 | Inserito e completato `TASK-083 - Export Excel matrice richieste ferie/congedi`: creato branch dedicato `task-083-leave-requests-matrix-excel-export`, rinumerati i task top-level successivi da `TASK-083`..`TASK-091` a `TASK-084`..`TASK-092`, aggiunto export `.xlsx` client-side in `/admin/leave-requests/overview` con fogli `Overview` e `By Type`, totale per dipendente, normalizzazione `4h -> 0.5`, i18n `it/fr/en` e validazione reale `npm.cmd test` + `npm.cmd run build`, senza modifiche backend e senza commit. |
 | 3.73 | 2026-05-25 | Completato `TASK-081.4 - Cambio password con password attuale e OTP`: aggiunti endpoint self-service autenticati per richiesta OTP email e cambio password con verifica password attuale + OTP, riuso del meccanismo MFA challenge-based esistente anche per TOTP, integrazione UI in `/my/security`, i18n `it/fr/en`, migration Flyway `V63`, test backend completi e build/test frontend reali verdi. |
 | 3.72 | 2026-05-25 | Inserito e completato `TASK-082 - Production readiness analysis and initial Docker Compose go-live checklist` come task documentale: analizzata la readiness produzione cross-stack (applicazione, backend, frontend, database, deploy, sicurezza e QA), creato `docs/deploy/PRODUCTION-READINESS-CHECKLIST.md`, evidenziati i gap bloccanti su Dockerfile/compose completo, HTTPS, segreti, backup/rollback e validazione pre-produzione, senza modifiche runtime. |
 | 3.71 | 2026-05-25 | Completato `TASK-081.3 - Dati generici, sicurezza account e preferenze lingua`: estesa `/my/profile` con dati utente gia disponibili da sessione/auth me, card sicurezza con accesso coerente a `/my/security`, selettore lingua basato su `I18nService`/`localStorage`, sidebar amministrativa confermata senza duplicazioni personali e validazione frontend reale (`npm.cmd test -- --watch=false`, `npm.cmd run build`). |

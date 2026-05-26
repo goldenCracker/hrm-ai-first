@@ -302,6 +302,32 @@ class LeaveRequestAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void coreHrNonWorkingDaysEndpointAllowsLeaveOverviewReaderAndRejectsUnrelatedAuthorities() throws Exception {
+		HolidayCalendar calendar = saveGlobalCalendar(2127);
+		saveHoliday(calendar, "Overview Calendar Holiday", LocalDate.of(2127, 5, 3), LocalDate.of(2127, 5, 3));
+
+		mockMvc.perform(get("/api/core-hr/calendars/non-working-days")
+						.param("startDate", "2127-05-03")
+						.param("endDate", "2127-05-03")
+						.param("companyProfileId", FOUNDATION_COMPANY_PROFILE_ID.toString())
+						.with(leaveRequestTenantCaller("TENANT.LEAVE_REQUEST.READ", "TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nonWorkingDays[0].date").value("2127-05-03"))
+				.andExpect(jsonPath("$.nonWorkingDays[0].type").value("HOLIDAY"))
+				.andExpect(jsonPath("$.nonWorkingDays[0].name").value("Overview Calendar Holiday"));
+
+		mockMvc.perform(get("/api/core-hr/calendars/non-working-days")
+						.param("startDate", "2127-05-03")
+						.param("endDate", "2127-05-03")
+						.param("companyProfileId", FOUNDATION_COMPANY_PROFILE_ID.toString())
+						.with(leaveRequestTenantCaller("TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"))
+				.andExpect(jsonPath("$.path").value("/api/core-hr/calendars/non-working-days"));
+	}
+
+	@Test
+	@WithMockUser
 	void coreHrNonWorkingDaysEndpointRejectsForeignCompanyProfileAndInvalidRange() throws Exception {
 		Tenant otherTenant = saveTenant("TASK06820_OTHER_TENANT");
 		CompanyProfile foreignCompanyProfile = saveCompanyProfile(otherTenant, "TASK06820_FOREIGN_CP");

@@ -87,7 +87,10 @@ describe('I18nService', () => {
       'leaveRequest.preview.weeklyNonWorkingDaysCount',
       'leaveRequest.preview.holidayDaysCount',
       'leaveRequestOverview.legend.holiday',
-      'leaveRequest.overview.holidayDay'
+      'leaveRequest.overview.holidayDay',
+      'leaveRequestOverview.actions.exportExcel',
+      'leaveRequestOverview.export.total',
+      'leaveRequestOverview.export.error'
     ] as const;
 
     for (const language of ['it', 'fr', 'en'] as const) {

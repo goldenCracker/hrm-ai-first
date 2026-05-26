@@ -7,6 +7,8 @@ import { LeaveRequestCalendarService } from '../leave-request/shared/leave-reque
 import { LeaveRequestAbsenceOverviewComponent } from './leave-request-absence-overview.component';
 import { LeaveRequestAdministrationEmployeeOption, LeaveRequestAdministrationListItem } from './leave-request-administration.models';
 import { LeaveRequestAdministrationService } from './leave-request-administration.service';
+import { LeaveRequestOverviewExcelExportService } from './leave-request-overview-excel-export.service';
+import { LeaveRequestOverviewExportFormulaCell } from './leave-request-overview-excel-export.util';
 
 describe('LeaveRequestAbsenceOverviewComponent', () => {
   beforeEach(() => {
@@ -34,8 +36,75 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('EMP001');
     expect(fixture.nativeElement.textContent).not.toContain('Headquarters');
     expect(fixture.nativeElement.textContent).toContain('FER');
+    expect(fixture.nativeElement.textContent).toContain('Export Excel');
     expect(fixture.nativeElement.querySelector('app-spreadsheet-matrix')).toBeTruthy();
   }, 15000);
+
+  it('exports the currently filtered overview payload', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const exportService = { export: vi.fn() };
+    const fixture = await createFixture(createService({
+      findLeaveRequests: vi.fn(() => of([
+        ...createLeaveRequests(),
+        {
+          id: 'leave-3',
+          tenant: { id: 'tenant-1', code: 'TEN', name: 'Tenant' },
+          companyProfile: { id: 'company-1', code: 'CP001', name: 'Headquarters' },
+          employee: { id: 'employee-1', code: 'EMP001', name: 'Mario Rossi' },
+          leaveRequestType: { id: 'type-2', code: 'ROL', name: 'Permesso' },
+          startDate: '2026-05-04',
+          endDate: '2026-05-04',
+          durationMode: 'HOURLY' as const,
+          halfDayPeriod: null,
+          startTime: '08:00',
+          endTime: '12:00',
+          durationDays: null,
+          durationHours: 4,
+          deductFromBalance: false,
+          deductedDays: 0,
+          reason: 'Morning permit',
+          status: 'APPROVED' as const,
+          approver: null,
+          urgent: false,
+          requestedAt: '2026-05-03T10:30:00Z'
+        }
+      ]))
+    }), undefined, createCalendarService(), exportService);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      updateEmployeeFilterFromEvent: (event: Event) => void;
+      updateStatusFilter: (value: string) => void;
+      exportOverview: () => Promise<void>;
+    };
+
+    const input = document.createElement('input');
+    input.value = 'mario';
+    component.updateEmployeeFilterFromEvent({ target: input } as unknown as Event);
+    component.updateStatusFilter('APPROVED');
+    fixture.detectChanges();
+
+    await component.exportOverview();
+
+    expect(exportService.export).toHaveBeenCalledTimes(1);
+    const workbook = exportService.export.mock.calls[0]?.[0];
+    expect(workbook.fileName).toBe('leave-requests-overview-2026-05-17.xlsx');
+    expect(workbook.sheets[0]?.rows).toHaveLength(1);
+    const overviewRow = workbook.sheets[0]?.rows[0] as (string | number | null | LeaveRequestOverviewExportFormulaCell)[] | undefined;
+    expect(overviewRow?.[0]).toBe('Mario Rossi');
+    expect(overviewRow?.at(-1)).toEqual({
+      type: 'formula',
+      formula: 'SUM(B2:AF2)',
+      value: 3.5
+    });
+    expect(overviewRow?.filter((value) => value === 1)).toHaveLength(3);
+    expect(overviewRow).toContain(0.5);
+    expect(workbook.sheets[1]?.header).toEqual(['Dipendente', 'Ferie', 'Permesso', 'Totale']);
+    expect(workbook.sheets[1]?.rows).toEqual([
+      ['Mario Rossi', 3, 0.5, { type: 'formula', formula: 'SUM(B2:C2)', value: 3.5 }]
+    ]);
+  });
 
   it('moves to the next month and rebuilds the day columns', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
@@ -73,6 +142,36 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
     expect(component.matrixRows()[0].cells['2026-05-10']?.semanticType).not.toBe('holiday');
   });
 
+  it('passes holiday and non-working metadata to matrix columns and renders the header highlight', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService(), undefined, createCalendarService());
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      monthColumns: () => readonly { key: string; cssClass?: string; title?: string }[];
+    };
+
+    expect(component.monthColumns()[0]).toEqual(expect.objectContaining({
+      key: '2026-05-01',
+      cssClass: expect.stringContaining('spreadsheet-matrix-holiday-column'),
+      title: 'Labour Day'
+    }));
+    expect(component.monthColumns()[1]).toEqual(expect.objectContaining({
+      key: '2026-05-02',
+      cssClass: expect.stringContaining('spreadsheet-matrix-weekly-non-working-column'),
+      title: 'Giorno non lavorativo'
+    }));
+
+    const holidayHeader = fixture.nativeElement.querySelector('[data-column-key="2026-05-01"]') as HTMLElement | null;
+    const weeklyNonWorkingHeader = fixture.nativeElement.querySelector('[data-column-key="2026-05-02"]') as HTMLElement | null;
+
+    expect(holidayHeader?.classList.contains('spreadsheet-matrix-holiday-column')).toBe(true);
+    expect(holidayHeader?.getAttribute('title')).toBe('Labour Day');
+    expect(weeklyNonWorkingHeader?.classList.contains('spreadsheet-matrix-weekly-non-working-column')).toBe(true);
+    expect(weeklyNonWorkingHeader?.getAttribute('title')).toBe('Giorno non lavorativo');
+  });
+
   it('lets a holiday win visually even when the date would otherwise be a weekly non-working day', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
@@ -91,6 +190,33 @@ describe('LeaveRequestAbsenceOverviewComponent', () => {
 
     expect(component.matrixRows()[0].cells['2026-05-02']?.semanticType).toBe('holiday');
     expect(component.matrixRows()[0].cells['2026-05-02']?.semanticLabel).toBe('Weekend holiday');
+  });
+
+  it('prefers holiday metadata when the calendar payload contains both weekly non-working and holiday entries for the same date', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture(createService(), undefined, createCalendarService({
+      getNonWorkingDays: vi.fn(() => of({
+        nonWorkingDays: [
+          { date: '2026-05-02', type: 'WEEKLY_NON_WORKING_DAY' as const, name: null },
+          { date: '2026-05-02', type: 'HOLIDAY' as const, name: 'Weekend holiday' }
+        ]
+      }))
+    }));
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as unknown as {
+      matrixRows: () => readonly { cells: Record<string, { semanticType?: string; semanticLabel?: string }> }[];
+      monthColumns: () => readonly { key: string; cssClass?: string; title?: string }[];
+    };
+
+    expect(component.matrixRows()[0].cells['2026-05-02']?.semanticType).toBe('holiday');
+    expect(component.matrixRows()[0].cells['2026-05-02']?.semanticLabel).toBe('Weekend holiday');
+    expect(component.monthColumns()[1]).toEqual(expect.objectContaining({
+      key: '2026-05-02',
+      cssClass: expect.stringContaining('spreadsheet-matrix-holiday-column'),
+      title: 'Weekend holiday'
+    }));
   });
 
   it('renders a holiday cell class even when an absence item is present on the same day', async () => {
@@ -235,7 +361,8 @@ async function createFixture(
     navigate: vi.fn(() => Promise.resolve(true)),
     navigateByUrl: vi.fn(() => Promise.resolve(true))
   },
-  calendarService: LeaveRequestCalendarService = createCalendarService()
+  calendarService: LeaveRequestCalendarService = createCalendarService(),
+  exportService: { export: ReturnType<typeof vi.fn> } = { export: vi.fn() }
 ) {
   await TestBed.configureTestingModule({
     imports: [LeaveRequestAbsenceOverviewComponent],
@@ -269,6 +396,10 @@ async function createFixture(
       {
         provide: LeaveRequestCalendarService,
         useValue: calendarService
+      },
+      {
+        provide: LeaveRequestOverviewExcelExportService,
+        useValue: exportService
       }
     ]
   }).compileComponents();

@@ -47,6 +47,14 @@
           <app-button
             variant="outline"
             size="sm"
+            icon="ki-filled ki-file-down"
+            [label]="i18n.t('leaveRequestOverview.actions.exportExcel')"
+            [disabled]="loading() || exporting() || matrixRows().length === 0"
+            [loading]="exporting()"
+            (pressed)="exportOverview()" />
+          <app-button
+            variant="outline"
+            size="sm"
             icon="ki-filled ki-left"
             [label]="i18n.t('leaveRequestOverview.actions.previousMonth')"
             [disabled]="loading()"

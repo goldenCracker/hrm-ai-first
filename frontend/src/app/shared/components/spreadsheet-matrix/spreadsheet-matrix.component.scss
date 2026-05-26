@@ -166,6 +166,25 @@
   box-shadow: inset 0 0 0 2px rgba(29, 78, 216, 0.45);
 }
 
+.spreadsheet-matrix-header.spreadsheet-matrix-today-column,
+.spreadsheet-matrix-data-cell.spreadsheet-matrix-today-column .spreadsheet-matrix-cell {
+  background: #fff8d6;
+}
+
+.spreadsheet-matrix-data-cell.spreadsheet-matrix-today-column {
+  box-shadow: inset 1px 0 0 rgba(202, 138, 4, 0.16), inset -1px 0 0 rgba(202, 138, 4, 0.16);
+}
+
+.spreadsheet-matrix-header.spreadsheet-matrix-weekly-non-working-column,
+.spreadsheet-matrix-data-cell.spreadsheet-matrix-weekly-non-working-column .spreadsheet-matrix-cell {
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.08) 0%, rgba(185, 28, 28, 0.04) 100%);
+}
+
+.spreadsheet-matrix-header.spreadsheet-matrix-holiday-column,
+.spreadsheet-matrix-data-cell.spreadsheet-matrix-holiday-column .spreadsheet-matrix-cell {
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.12) 0%, rgba(217, 119, 6, 0.06) 100%);
+}
+
 .spreadsheet-matrix-cell--weekly-non-working {
   background: linear-gradient(180deg, rgba(185, 28, 28, 0.08) 0%, rgba(185, 28, 28, 0.04) 100%);
 }

@@ -17,6 +17,7 @@ export interface SpreadsheetMatrixColumn {
   key: string;
   label: string;
   subtitle?: string;
+  title?: string;
   type?: 'text' | 'number' | 'date' | 'select' | 'badge' | 'readonly' | 'custom';
   editable?: boolean;
   width?: string;
