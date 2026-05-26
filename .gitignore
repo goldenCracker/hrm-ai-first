@@ -8,3 +8,8 @@ docs/design/stitch-templates/
 docs/data-sources/italian-zip-codes/.claude/
 /data-sources/italian-zip-codes/
 docs/data-sources/italian-zip-codes/
+
+# Local environment secrets
+/.env
+/.env.*
+!/.env.example

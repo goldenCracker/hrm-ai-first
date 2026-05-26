@@ -38,7 +38,7 @@ Stato complessivo:
 | Voce | Stato | Evidenze / Note |
 |---|---|---|
 | Profilo `prod` | OK | Presente `backend/src/main/resources/application-prod.yml`. |
-| Configurazioni esterne / env | DA VERIFICARE | Il backend supporta env per DB/JWT/MFA, ma non esiste ancora una matrice completa `.env` o documentazione operativa deploy. |
+| Configurazioni esterne / env | DA VERIFICARE | `TASK-085` introduce `.env.example` e runbook locale prod-like; restano da completare matrice segreti produzione, rotazione e valori reali fuori repository. |
 | JWT secret | DA VERIFICARE | In prod e richiesto da env, ma in `application.yml` resta un fallback dev; il go-live deve garantire `prod` reale e secret forte esterno. |
 | CORS | MANCANTE | Non emerge una configurazione CORS esplicita lato backend. |
 | SMTP | DA VERIFICARE | Esiste il dominio `SmtpConfiguration` e il flusso email, ma manca verifica operativa su provider reale e parametri prod. |
@@ -54,7 +54,7 @@ Stato complessivo:
 |---|---|---|
 | Build production | DA VERIFICARE | `ng build` e la build di default e production, ma serve validazione finale su branch/release candidata e gestione warning residui. |
 | Environment prod | DA VERIFICARE | Non emergono file environment dedicati; il frontend sembra assumere integrazione via path relativo `/api` dietro proxy. |
-| URL API | DA VERIFICARE | In dev esiste solo `proxy.conf.json`; in prod manca ancora la strategia documentata di reverse proxy/API base path. |
+| URL API | DA VERIFICARE | `TASK-085` introduce Nginx locale prod-like con proxy `/api` verso backend; resta da definire la strategia finale con dominio/HTTPS reale. |
 | Gestione errori auth / sessione | OK | `AuthService` e `auth.interceptor` gestiscono timer expiry, `401` e forced logout. |
 | Route protette | OK | Presenti `authGuard`, `permissionGuard` e route self-service/admin protette. |
 | Test frontend | DA VERIFICARE | Esistono test Angular/Vitest, ma serve un giro finale pre-produzione su release candidate. |
@@ -67,7 +67,7 @@ Stato complessivo:
 |---|---|---|
 | PostgreSQL produzione | DA VERIFICARE | Esiste un baseline Compose per PostgreSQL, ma non una configurazione prod hardening/completa. |
 | Backup / restore | MANCANTE | Nessuna procedura documentata trovata. |
-| Persistenza volume Docker | DA VERIFICARE | Il DB usa un volume named nel compose attuale, ma manca ancora il compose completo applicativo e la strategia per document storage. |
+| Persistenza volume Docker | DA VERIFICARE | `TASK-085` introduce volumi named per PostgreSQL e document storage nello stack locale prod-like; restano procedure backup/restore e policy produzione. |
 | Migrazioni pulite | DA VERIFICARE | Flyway e presente, ma manca una validazione formalizzata da database vuoto su stack prod-like. |
 | Dati demo rimossi o controllati | DA VERIFICARE | I bootstrap demo sono `@Profile(\"dev\")`, ma va definita la procedura per i dati iniziali prod e i controlli post-deploy. |
 
@@ -75,12 +75,12 @@ Stato complessivo:
 
 | Voce | Stato | Evidenze / Note |
 |---|---|---|
-| Dockerfile backend | MANCANTE | Non trovato nel repository. |
-| Dockerfile frontend | MANCANTE | Non trovato nel repository. |
-| Docker Compose produzione | MANCANTE | `docker/docker-compose.yml` oggi contiene solo PostgreSQL. |
+| Dockerfile backend | OK | `TASK-085` introduce `backend/Dockerfile` per Spring Boot / Java 21. |
+| Dockerfile frontend | OK | `TASK-085` introduce `frontend/Dockerfile` per Angular production servita da Nginx. |
+| Docker Compose produzione | DA VERIFICARE | `TASK-085` introduce `docker/docker-compose.prod-like.yml` come stack locale prod-like PostgreSQL/backend/frontend; non e ancora un runbook completo di produzione reale. |
 | Reverse proxy HTTPS | MANCANTE | Nessuna configurazione Nginx/Caddy/Traefik trovata. |
 | Domini / porte | MANCANTE | Non esiste una matrice documentata di hostnames, TLS e porte esposte. |
-| Variabili `.env` | MANCANTE | Nessun `.env.example` o documento equivalente trovato per lo stack completo. |
+| Variabili `.env` | DA VERIFICARE | `TASK-085` introduce `.env.example` senza segreti reali; i valori produzione e la gestione segreti restano fuori repository. |
 | Restart policy | DA VERIFICARE | Oggi solo PostgreSQL usa `restart: unless-stopped`; il comportamento dei futuri container app non e definito. |
 | Log container | DA VERIFICARE | Nessuna configurazione esplicita di logging/rotation/centralizzazione trovata. |
 | Procedura aggiornamento | MANCANTE | Nessuna runbook di deploy/update trovata. |
@@ -115,7 +115,7 @@ Stato complessivo:
 
 ## 8. Rischi principali
 
-1. Lo stack di produzione Docker Compose non esiste ancora: mancano Dockerfile backend/frontend, compose completo e reverse proxy HTTPS.
+1. Lo stack locale prod-like Docker Compose e stato avviato da `TASK-085`, ma mancano ancora reverse proxy HTTPS reale, hardening produzione, backup/restore e procedura rollback.
 2. La gestione dei segreti non e pronta per il go-live: sono presenti fallback/dev credentials in repository e manca una matrice env documentata.
 3. Mancano procedure operative essenziali: backup, restore, update, rollback, health probe e logging container.
 4. Non esiste ancora una validazione pre-produzione completa su ambiente prod-like per auth, MFA, email, RBAC, cross-tenant e responsive.
@@ -125,7 +125,7 @@ Stato complessivo:
 
 ## 9. Task tecnici consigliati
 
-1. Preparare gli artifact di deploy: `Dockerfile` backend, `Dockerfile` frontend e `docker-compose` completo per app + database.
+1. Estendere gli artifact prod-like di `TASK-085` verso produzione reale: domini, HTTPS, hardening, backup/restore, rollback e procedure operative.
 2. Introdurre reverse proxy HTTPS con configurazione domini, porte, certificati TLS e routing `/api` + frontend.
 3. Definire la matrice ambiente produzione: `.env.example`, secret richiesti, storage path documenti, variabili SMTP, JWT, MFA e URL frontend.
 4. Rimuovere o neutralizzare i fallback sensibili per produzione e formalizzare la policy segreti fuori repository.
@@ -142,7 +142,7 @@ Stato complessivo:
 
 ### Bloccanti prima di qualsiasi produzione
 
-1. Stack Docker Compose completo con immagini backend/frontend e proxy HTTPS.
+1. Stack Docker Compose completo con immagini backend/frontend validato e proxy HTTPS reale.
 2. Gestione segreti/env esterna e pulizia fallback sensibili.
 3. Backup/restore e rollback documentati.
 4. Health checks, logging operativo e persistenza storage documenti.

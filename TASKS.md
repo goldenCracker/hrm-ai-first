@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.73
-Ultimo aggiornamento: 2026-05-25
+Versione: 3.76
+Ultimo aggiornamento: 2026-05-26
 Stato: In avanzamento
 
 ---
@@ -8865,7 +8865,7 @@ Assumption:
 
 ### TASK-084 - Invito email impostazione password utenti
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend / Security / Email / User Administration
 
@@ -8936,7 +8936,33 @@ Vincoli:
 - non fare redesign globale;
 - nessun commit.
 
-### TASK-085 - LeaveRequest duration units and hourly permissions
+### TASK-085 - Docker Compose local prod-like stack
+
+Stato: DONE
+
+Tipo: Backend / Frontend / Deploy / Documentation
+
+Obiettivo:
+Creare il primo stack locale prod-like basato su Docker Compose, usando la readiness checklist produzione come base operativa.
+
+Implementazione completata:
+- aggiunto `backend/Dockerfile` per Spring Boot 4 / Java 21 con build Maven e runtime Java 21;
+- aggiunto `frontend/Dockerfile` per build Angular production servita da Nginx;
+- aggiunta configurazione Nginx frontend con SPA fallback, `/healthz` e proxy verso backend per `/api`, OpenAPI e Swagger UI;
+- aggiunto `docker/docker-compose.prod-like.yml` con PostgreSQL, backend, frontend, rete interna, volume persistente DB e volume document storage;
+- aggiunto `.env.example` senza segreti reali;
+- aggiunti `.dockerignore` backend/frontend e ignorato `.env` locale;
+- documentato runbook in `docs/deploy/DOCKER-LOCAL-PROD-LIKE.md`.
+
+Vincoli rispettati:
+- nessuna credenziale reale nel repository;
+- setup dev locale esistente non modificato;
+- nessun Kubernetes;
+- nessuna configurazione HTTPS reale o Let's Encrypt;
+- nessuna modifica funzionale applicativa;
+- nessun commit.
+
+### TASK-086 - LeaveRequest duration units and hourly permissions
 
 Stato: TODO
 
@@ -8978,17 +9004,17 @@ Note:
 Il sistema deve usare la configurazione del LeaveRequestType, non label hardcoded come �Permesso� o �Ferie�.
 
 Nota backlog:
-I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-085` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
+I follow-up operativi emersi dopo `TASK-068.20` sono ora articolati nei subtasks `TASK-068.21`..`TASK-068.27`; `TASK-086` resta un task top-level futuro correlato allo stesso asse evolutivo, ma non e il prossimo focus finche la pausa LeaveRequest resta attiva.
 
-### TASK-086 - Audit UI / compliance explorer
-
-Stato: TODO
-
-### TASK-087 - Security Admin UI completion/hardening
+### TASK-087 - Audit UI / compliance explorer
 
 Stato: TODO
 
-### TASK-088 - UI Employee management enterprise
+### TASK-088 - Security Admin UI completion/hardening
+
+Stato: TODO
+
+### TASK-089 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -9003,25 +9029,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-089 - Implementare Platform Operator / Super Admin governance
+### TASK-090 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-090 - Implementare Cross-tenant admin UI
+### TASK-091 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-091 - Configurare logging, monitoring e observability enterprise
+### TASK-092 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-092 - Test integrato MVP enterprise completo
+### TASK-093 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-093 - A4 QR Asset Label Printing Initial Solution
+### TASK-094 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -9068,6 +9094,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.76 | 2026-05-26 | Inserito e completato `TASK-085 - Docker Compose local prod-like stack`: aggiunti Dockerfile backend/frontend, Nginx frontend, compose prod-like PostgreSQL/backend/frontend, `.env.example`, runbook deploy locale e rinumerati i task top-level successivi da `TASK-085`..`TASK-093` a `TASK-086`..`TASK-094`. |
 | 3.75 | 2026-05-26 | Inserito `TASK-084 - Invito email impostazione password utenti` come nuovo task cross-stack per onboarding password admin via `MANUAL` o `EMAIL_INVITE`; rinumerati i task top-level successivi da `TASK-084`..`TASK-092` a `TASK-085`..`TASK-093` e riallineati i riferimenti attivi correlati in `TASKS.md`. |
 | 3.74 | 2026-05-26 | Inserito e completato `TASK-083 - Export Excel matrice richieste ferie/congedi`: creato branch dedicato `task-083-leave-requests-matrix-excel-export`, rinumerati i task top-level successivi da `TASK-083`..`TASK-091` a `TASK-084`..`TASK-092`, aggiunto export `.xlsx` client-side in `/admin/leave-requests/overview` con fogli `Overview` e `By Type`, totale per dipendente, normalizzazione `4h -> 0.5`, i18n `it/fr/en` e validazione reale `npm.cmd test` + `npm.cmd run build`, senza modifiche backend e senza commit. |
 | 3.73 | 2026-05-25 | Completato `TASK-081.4 - Cambio password con password attuale e OTP`: aggiunti endpoint self-service autenticati per richiesta OTP email e cambio password con verifica password attuale + OTP, riuso del meccanismo MFA challenge-based esistente anche per TOTP, integrazione UI in `/my/security`, i18n `it/fr/en`, migration Flyway `V63`, test backend completi e build/test frontend reali verdi. |

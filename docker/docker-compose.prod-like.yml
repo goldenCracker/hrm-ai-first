@@ -1,0 +1,64 @@
+name: hrm-prod-like
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - hrm_postgres_data:/var/lib/postgresql/data
+    networks:
+      - hrm_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      HRM_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      HRM_DB_USERNAME: ${POSTGRES_USER}
+      HRM_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      HRM_JWT_SECRET: ${HRM_JWT_SECRET}
+      HRM_JWT_EXPIRES_IN: ${HRM_JWT_EXPIRES_IN}
+      HRM_FRONTEND_BASE_URL: ${HRM_FRONTEND_BASE_URL}
+      HRM_PASSWORD_RECOVERY_RESET_URL: ${HRM_PASSWORD_RECOVERY_RESET_URL}
+      HRM_MFA_SECRET_PROTECTION_KEY: ${HRM_MFA_SECRET_PROTECTION_KEY}
+      HRM_MFA_SECRET_PROTECTION_KEY_VERSION: ${HRM_MFA_SECRET_PROTECTION_KEY_VERSION}
+      HRM_DOCUMENT_STORAGE_ROOT: /var/lib/hrm/documents
+    volumes:
+      - hrm_document_storage:/var/lib/hrm/documents
+    networks:
+      - hrm_internal
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${HRM_FRONTEND_PORT}:80"
+    networks:
+      - hrm_internal
+
+networks:
+  hrm_internal:
+    driver: bridge
+
+volumes:
+  hrm_postgres_data:
+  hrm_document_storage:
