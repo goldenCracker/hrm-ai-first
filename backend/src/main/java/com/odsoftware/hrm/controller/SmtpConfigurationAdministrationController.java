@@ -4,6 +4,7 @@ import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationCreateRequest;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationDetailResponse;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationListItemResponse;
+import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationTestEmailRequest;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationUpdateRequest;
 import com.odsoftware.hrm.dto.foundation.FoundationReferenceResponse;
 import com.odsoftware.hrm.service.SmtpConfigurationAdministrationService;
@@ -86,6 +87,15 @@ public class SmtpConfigurationAdministrationController {
 	@Operation(summary = "Deactivate SMTP configuration")
 	public SmtpConfigurationAdministrationDetailResponse deactivateSmtpConfiguration(@PathVariable UUID smtpConfigurationId) {
 		return smtpConfigurationAdministrationService.deactivateSmtpConfiguration(smtpConfigurationId);
+	}
+
+	@PostMapping("/{smtpConfigurationId}/test-email")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(summary = "Send a test email using the selected SMTP configuration")
+	public void sendTestEmail(
+			@PathVariable UUID smtpConfigurationId,
+			@Valid @RequestBody SmtpConfigurationAdministrationTestEmailRequest request) {
+		smtpConfigurationAdministrationService.sendTestEmail(smtpConfigurationId, request);
 	}
 
 	@DeleteMapping("/{smtpConfigurationId}")

@@ -64,6 +64,10 @@ export interface SmtpConfigurationAdministrationUpdateRequest {
   readonly active: boolean;
 }
 
+export interface SmtpConfigurationAdministrationTestEmailRequest {
+  readonly recipientEmail: string;
+}
+
 export interface SmtpConfigurationAdministrationPage<T> extends DataTablePage {
   readonly content: readonly T[];
 }

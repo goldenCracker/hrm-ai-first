@@ -6,6 +6,45 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-090.4 - QA SMTP test email action
+
+- Data: 2026-05-27
+- Branch: `task-090-4-smtp-test-email-action`
+- Task: `TASK-090.4 - SMTP test email action`
+- Agente/Modello usato:
+  - QA/regressione: Codex nel contesto corrente
+- Aree/file verificati:
+  - backend endpoint/action: `SmtpConfigurationAdministrationController`, `SmtpConfigurationAdministrationService`, `SecurityConfig`, `SecurityEmailSender`, `SmtpEmailSender`, DTO `SmtpConfigurationAdministrationTestEmailRequest`
+  - test backend correlati: `SmtpConfigurationAdministrationControllerTests`, `SmtpEmailSenderTests`, `HrmBackendApplicationTests`
+  - frontend detail/dialog/service/i18n SMTP: `smtp-configuration-administration-detail.component.*`, `smtp-configuration-test-email-dialog.component.*`, `smtp-configuration-administration.service.*`, `smtp-configuration-administration.models.ts`, `i18n.messages.ts`
+  - documentazione avanzamento: `TASKS.md`, `ROADMAP.md`
+- Analisi eseguita:
+  - verificato `git status --short --branch` sul branch atteso e analizzato il diff del perimetro toccato;
+  - verificato che il backend esponga `POST /api/admin/smtp-configurations/{id}/test-email` con request DTO validato su `recipientEmail`;
+  - verificato che il tenant scope riusi il path amministrativo esistente `findSmtpConfigurationForAdministration(...)`, quindi blocchi cross-tenant per caller tenant e consenta il filtering platform coerente ai pattern SMTP admin gia presenti;
+  - verificato che il matcher security del nuovo endpoint richieda `TENANT|PLATFORM.SMTP_CONFIGURATION.UPDATE|MANAGE`, senza allargare a `MASTER_DATA`;
+  - verificato che il service normalizzi gli errori SMTP sul messaggio sicuro `SMTP test email could not be delivered. Verify the configuration and try again.`;
+  - verificato che response API, payload audit e UI non espongano `password` o `passwordEncrypted`, mantenendo solo `passwordConfigured` dove previsto;
+  - verificato che l'audit della test email non contenga secret e salvi solo `recipientEmail` come dato operativo dell'azione;
+  - verificato che il frontend usi il dialog dedicato con validazione email obbligatoria, normalizzazione `trim().toLowerCase()`, messaggi i18n `it/fr/en` e action visibile solo con permessi coerenti.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch `task-090-4-smtp-test-email-action`
+  - `cd backend && .\mvnw.cmd --% -Dtest=SmtpConfigurationAdministrationControllerTests,SmtpEmailSenderTests,HrmBackendApplicationTests test` -> OK, `BUILD SUCCESS`, `99` test eseguiti, `0` failure, `0` error, `0` skipped
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `91` file test passed, `764` test passed
+  - `cd frontend && npm.cmd run build` -> OK con warning noti/non bloccanti su bundle budget iniziale, lieve superamento budget SCSS `my-leave-requests.component.scss` e dependency CommonJS `qrcode`
+- Findings:
+  - `MINOR` - la branch include anche alcune patch UI successive di allineamento visivo/copy su lista, dettaglio e form SMTP oltre al perimetro stretto della sola `test email action`. Non emergono regressioni dai test e le patch risultano coerenti con richieste esplicite successive, ma per disciplina di PR/task conviene segnalarlo come scope ampliato rispetto al cuore originale di `TASK-090.4`.
+  - `NOTE` - il backend test run resta verde ma mostra warning ambiente gia noti/non bloccanti (`'D' n’est pas reconnu...`, warning Flyway su H2 piu recente della versione verificata, warning Mockito/ByteBuddy dynamic agent).
+- Esito verifiche QA:
+  - endpoint backend, tenant isolation, RBAC, validazione request ed error normalization risultano coerenti con `TASK-090.4`;
+  - nessun secret/password esposto in response, audit o UI della feature;
+  - dialog frontend, validazione email, feedback utente e i18n risultano completi;
+  - `TASKS.md` e `ROADMAP.md` risultano coerenti con `TASK-090.4` segnato come completato e `TASK-090.5` lasciato aperto come QA finale separata.
+- Patch applicata:
+  - nessuna modifica runtime/backend/frontend;
+  - aggiornato solo il registro QA `docs/qa/QA-REPORTS.md`.
+- Stato finale: PASS WITH NOTES
+
 ### TASK-090.2 - QA backend SMTP configuration admin API
 
 - Data: 2026-05-27

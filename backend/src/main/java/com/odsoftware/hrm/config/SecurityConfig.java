@@ -235,7 +235,8 @@ public class SecurityConfig {
 								"PLATFORM.SMTP_CONFIGURATION.MANAGE"))
 						.requestMatchers(
 								PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/admin/smtp-configurations/{smtpConfigurationId}/activate"),
-								PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/admin/smtp-configurations/{smtpConfigurationId}/deactivate"))
+								PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/admin/smtp-configurations/{smtpConfigurationId}/deactivate"),
+								PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/admin/smtp-configurations/{smtpConfigurationId}/test-email"))
 						.access(hasAnyAuthority(
 								"TENANT.SMTP_CONFIGURATION.UPDATE",
 								"TENANT.SMTP_CONFIGURATION.MANAGE",

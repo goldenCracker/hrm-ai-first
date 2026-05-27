@@ -145,20 +145,25 @@ describe('SmtpConfigurationAdministrationService', () => {
   it('uses post lifecycle endpoints and delete', () => {
     service.activateSmtpConfiguration('smtp-1').subscribe();
     service.deactivateSmtpConfiguration('smtp-1').subscribe();
+    service.sendTestEmail('smtp-1', { recipientEmail: 'qa@example.com' }).subscribe();
     service.deleteSmtpConfiguration('smtp-1').subscribe();
 
     const activateRequest = httpTestingController.expectOne('/api/admin/smtp-configurations/smtp-1/activate');
     const deactivateRequest = httpTestingController.expectOne('/api/admin/smtp-configurations/smtp-1/deactivate');
+    const testEmailRequest = httpTestingController.expectOne('/api/admin/smtp-configurations/smtp-1/test-email');
     const deleteRequest = httpTestingController.expectOne('/api/admin/smtp-configurations/smtp-1');
 
     expect(activateRequest.request.method).toBe('POST');
     expect(activateRequest.request.body).toEqual({});
     expect(deactivateRequest.request.method).toBe('POST');
     expect(deactivateRequest.request.body).toEqual({});
+    expect(testEmailRequest.request.method).toBe('POST');
+    expect(testEmailRequest.request.body).toEqual({ recipientEmail: 'qa@example.com' });
     expect(deleteRequest.request.method).toBe('DELETE');
 
     activateRequest.flush({ id: 'smtp-1' });
     deactivateRequest.flush({ id: 'smtp-1' });
+    testEmailRequest.flush(null);
     deleteRequest.flush(null);
   });
 });

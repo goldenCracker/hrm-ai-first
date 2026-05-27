@@ -103,6 +103,40 @@ public class SmtpEmailSender implements SecurityEmailSender {
 				"Unable to deliver user invite email");
 	}
 
+	@Override
+	public void sendTestEmail(SmtpConfiguration smtpConfiguration, String recipientEmail) {
+		String normalizedFailureMessage = "SMTP test email could not be delivered. Verify the configuration and try again.";
+		String subject = "HRM AI-first SMTP test email";
+		String plainText = """
+				This is a test email for the SMTP configuration %s.
+
+				If you received this message, the selected SMTP configuration can deliver email successfully.
+				""".formatted(smtpConfiguration.getCode());
+		String htmlBody = """
+				<p>This is a test email for the SMTP configuration <strong>%s</strong>.</p>
+				<p>If you received this message, the selected SMTP configuration can deliver email successfully.</p>
+				""".formatted(escapeHtml(smtpConfiguration.getCode()));
+		try {
+			JavaMailSenderImpl mailSender = buildMailSender(smtpConfiguration);
+			MimeMessage mimeMessage = buildMessage(
+					mailSender,
+					smtpConfiguration,
+					recipientEmail,
+					subject,
+					plainText,
+					htmlBody,
+					normalizedFailureMessage);
+			mailSender.send(mimeMessage);
+		} catch (RuntimeException exception) {
+			log.error(
+					"SMTP test email delivery failed for tenant {} using config {}",
+					smtpConfiguration.getTenant().getId(),
+					smtpConfiguration.getCode(),
+					exception);
+			throw new InvalidRequestException(normalizedFailureMessage);
+		}
+	}
+
 	private void sendMail(
 			UserAccount userAccount,
 			String subject,
@@ -115,7 +149,14 @@ public class SmtpEmailSender implements SecurityEmailSender {
 				.orElseThrow(() -> new InvalidRequestException("Email delivery configuration is unavailable"));
 		JavaMailSenderImpl mailSender = buildMailSender(smtpConfiguration);
 		try {
-			MimeMessage mimeMessage = buildMessage(mailSender, smtpConfiguration, userAccount, subject, plainText, htmlBody, prepareErrorMessage);
+			MimeMessage mimeMessage = buildMessage(
+					mailSender,
+					smtpConfiguration,
+					userAccount.getEmail(),
+					subject,
+					plainText,
+					htmlBody,
+					prepareErrorMessage);
 			mailSender.send(mimeMessage);
 		} catch (RuntimeException exception) {
 			log.error(
@@ -132,7 +173,7 @@ public class SmtpEmailSender implements SecurityEmailSender {
 	private MimeMessage buildMessage(
 			JavaMailSenderImpl mailSender,
 			SmtpConfiguration smtpConfiguration,
-			UserAccount userAccount,
+			String recipientEmail,
 			String subject,
 			String plainText,
 			String htmlBody,
@@ -140,7 +181,7 @@ public class SmtpEmailSender implements SecurityEmailSender {
 		try {
 			MimeMessage mimeMessage = mailSender.createMimeMessage();
 			MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
-			helper.setTo(userAccount.getEmail());
+			helper.setTo(recipientEmail);
 			helper.setFrom(smtpConfiguration.getSenderEmail());
 			helper.setSubject(subject);
 			helper.setText(plainText, htmlBody);
@@ -184,5 +225,14 @@ public class SmtpEmailSender implements SecurityEmailSender {
 
 	private boolean isBlank(String value) {
 		return value == null || value.trim().isEmpty();
+	}
+
+	private String escapeHtml(String value) {
+		return value
+				.replace("&", "&amp;")
+				.replace("<", "&lt;")
+				.replace(">", "&gt;")
+				.replace("\"", "&quot;")
+				.replace("'", "&#39;");
 	}
 }

@@ -9,6 +9,7 @@ import {
   SmtpConfigurationAdministrationPage,
   SmtpConfigurationAdministrationQuery,
   SmtpConfigurationAdministrationReference,
+  SmtpConfigurationAdministrationTestEmailRequest,
   SmtpConfigurationAdministrationUpdateRequest
 } from './smtp-configuration-administration.models';
 
@@ -78,6 +79,13 @@ export class SmtpConfigurationAdministrationService {
 
   deleteSmtpConfiguration(smtpConfigurationId: string): Observable<void> {
     return this.http.delete<void>(`/api/admin/smtp-configurations/${smtpConfigurationId}`);
+  }
+
+  sendTestEmail(
+    smtpConfigurationId: string,
+    payload: SmtpConfigurationAdministrationTestEmailRequest
+  ): Observable<void> {
+    return this.http.post<void>(`/api/admin/smtp-configurations/${smtpConfigurationId}/test-email`, payload);
   }
 
   findSmtpEncryptionTypes(

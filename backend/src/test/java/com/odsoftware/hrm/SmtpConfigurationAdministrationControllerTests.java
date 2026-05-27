@@ -18,6 +18,7 @@ import com.odsoftware.hrm.repository.master.CountryRepository;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
 import com.odsoftware.hrm.repository.master.SmtpEncryptionTypeRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
+import com.odsoftware.hrm.service.SecurityEmailSender;
 import com.odsoftware.hrm.security.SmtpSecretProtector;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -33,6 +34,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -40,6 +42,11 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -98,6 +105,9 @@ class SmtpConfigurationAdministrationControllerTests {
 
 	@Autowired
 	private SmtpSecretProtector smtpSecretProtector;
+
+	@MockitoBean
+	private SecurityEmailSender securityEmailSender;
 
 	@Test
 	@WithMockUser
@@ -328,6 +338,111 @@ class SmtpConfigurationAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void smtpConfigurationAdministrationSendsTestEmailForAuthorizedTenant() throws Exception {
+		doNothing().when(securityEmailSender).sendTestEmail(any(SmtpConfiguration.class), any(String.class));
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		SmtpConfiguration smtpConfiguration = saveSmtpConfiguration(
+				foundationTenant,
+				"TASK0904_TEST_EMAIL",
+				false,
+				"mailer",
+				smtpSecretProtector.protect("TestEmail0904!"));
+
+		mockMvc.perform(postJson(
+						"/api/admin/smtp-configurations/" + smtpConfiguration.getId() + "/test-email",
+						Map.of("recipientEmail", "qa.test@example.com"))
+					.with(tenantCaller("TENANT.SMTP_CONFIGURATION.UPDATE")))
+				.andExpect(status().isNoContent());
+
+		verify(securityEmailSender).sendTestEmail(
+				argThat(configuration -> smtpConfiguration.getId().equals(configuration.getId())),
+				argThat("qa.test@example.com"::equals));
+	}
+
+	@Test
+	@WithMockUser
+	void smtpConfigurationAdministrationRejectsCrossTenantTestEmailForTenantCaller() throws Exception {
+		Tenant otherTenant = saveTenant("TASK0904_TEST_OTHER");
+		SmtpConfiguration otherConfiguration = saveSmtpConfiguration(
+				otherTenant,
+				"TASK0904_TEST_OTHER",
+				false,
+				"mailer",
+				smtpSecretProtector.protect("OtherTest0904!"));
+
+		mockMvc.perform(postJson(
+						"/api/admin/smtp-configurations/" + otherConfiguration.getId() + "/test-email",
+						Map.of("recipientEmail", "qa@example.com"))
+					.with(tenantCaller("TENANT.SMTP_CONFIGURATION.UPDATE")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant SMTP configuration administration is not allowed for caller"));
+	}
+
+	@Test
+	void smtpConfigurationAdministrationRejectsTestEmailWithoutUpdatePermission() throws Exception {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		SmtpConfiguration smtpConfiguration = saveSmtpConfiguration(
+				foundationTenant,
+				"TASK0904_TEST_FORBIDDEN",
+				false,
+				"mailer",
+				smtpSecretProtector.protect("ForbiddenTest0904!"));
+
+		mockMvc.perform(postJson(
+						"/api/admin/smtp-configurations/" + smtpConfiguration.getId() + "/test-email",
+						Map.of("recipientEmail", "qa@example.com"))
+					.with(tenantCaller("TENANT.SMTP_CONFIGURATION.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"));
+	}
+
+	@Test
+	@WithMockUser
+	void smtpConfigurationAdministrationRejectsInvalidTestEmailRequest() throws Exception {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		SmtpConfiguration smtpConfiguration = saveSmtpConfiguration(
+				foundationTenant,
+				"TASK0904_TEST_INVALID",
+				false,
+				"mailer",
+				smtpSecretProtector.protect("InvalidTest0904!"));
+
+		mockMvc.perform(postJson(
+						"/api/admin/smtp-configurations/" + smtpConfiguration.getId() + "/test-email",
+						Map.of("recipientEmail", "invalid-email"))
+					.with(tenantCaller("TENANT.SMTP_CONFIGURATION.UPDATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Validation failed"))
+				.andExpect(jsonPath("$.validationErrors.recipientEmail").exists());
+	}
+
+	@Test
+	@WithMockUser
+	void smtpConfigurationAdministrationNormalizesSmtpTestEmailFailures() throws Exception {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		SmtpConfiguration smtpConfiguration = saveSmtpConfiguration(
+				foundationTenant,
+				"TASK0904_TEST_FAILURE",
+				false,
+				"mailer",
+				smtpSecretProtector.protect("FailureTest0904!"));
+		doThrow(new IllegalStateException("low-level smtp failure"))
+				.when(securityEmailSender)
+				.sendTestEmail(any(SmtpConfiguration.class), any(String.class));
+
+		MvcResult result = mockMvc.perform(postJson(
+						"/api/admin/smtp-configurations/" + smtpConfiguration.getId() + "/test-email",
+						Map.of("recipientEmail", "qa@example.com"))
+					.with(tenantCaller("TENANT.SMTP_CONFIGURATION.UPDATE")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("SMTP test email could not be delivered. Verify the configuration and try again."))
+				.andReturn();
+
+		assertThat(result.getResponse().getContentAsString()).doesNotContain("low-level smtp failure");
+	}
+
+	@Test
+	@WithMockUser
 	void smtpConfigurationAdministrationDeletesUnreferencedConfiguration() throws Exception {
 		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
 		SmtpConfiguration smtpConfiguration = saveSmtpConfiguration(
@@ -376,6 +491,38 @@ class SmtpConfigurationAdministrationControllerTests {
 	}
 
 	@Test
+	@WithMockUser
+	void smtpConfigurationAdministrationAuditsTestEmailWithoutSecretPayload() throws Exception {
+		doNothing().when(securityEmailSender).sendTestEmail(any(SmtpConfiguration.class), any(String.class));
+		UserAccount caller = saveCallerUser("task0904.smtp.audit@example.com");
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		SmtpConfiguration smtpConfiguration = saveSmtpConfiguration(
+				foundationTenant,
+				"TASK0904_TEST_AUDIT",
+				false,
+				"mailer",
+				smtpSecretProtector.protect("AuditTest0904!"));
+
+		mockMvc.perform(postJson(
+						"/api/admin/smtp-configurations/" + smtpConfiguration.getId() + "/test-email",
+						Map.of("recipientEmail", "audit.smtp@example.com"))
+					.with(tenantCaller(caller.getId(), "TENANT.SMTP_CONFIGURATION.UPDATE")))
+				.andExpect(status().isNoContent());
+
+		AuditLog auditLog = auditLogRepository.findByTenant_IdAndEntityTypeAndEntityId(FOUNDATION_TENANT_ID, "SMTP_CONFIGURATION", smtpConfiguration.getId()).stream()
+				.filter(candidate -> "UPDATE".equals(candidate.getAuditActionType().getCode()))
+				.filter(candidate -> "SMTP test email sent".equals(candidate.getDescription()))
+				.findFirst()
+				.orElseThrow();
+
+		assertThat(auditLog.getUserAccount()).extracting(UserAccount::getId).isEqualTo(caller.getId());
+		assertThat(auditLog.getNewValueJson()).contains("\"recipientEmail\":\"audit.smtp@example.com\"");
+		assertThat(auditLog.getNewValueJson()).doesNotContain("AuditTest0904!");
+		assertThat(auditLog.getNewValueJson()).doesNotContain("password");
+		assertThat(auditLog.getOldValueJson()).isNull();
+	}
+
+	@Test
 	void smtpConfigurationAdministrationPublishesApiDocumentation() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
@@ -388,6 +535,7 @@ class SmtpConfigurationAdministrationControllerTests {
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/{smtpConfigurationId}'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/{smtpConfigurationId}'].put").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/{smtpConfigurationId}'].delete").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/{smtpConfigurationId}/test-email'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/{smtpConfigurationId}/activate'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/{smtpConfigurationId}/deactivate'].post").exists());
 	}

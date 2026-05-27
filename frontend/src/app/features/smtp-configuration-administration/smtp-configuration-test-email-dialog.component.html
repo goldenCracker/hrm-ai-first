@@ -1,0 +1,54 @@
+<div class="smtp-test-email-dialog-overlay" role="presentation">
+  <section
+    class="smtp-test-email-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="smtp-test-email-dialog-title">
+    <header class="smtp-test-email-dialog-header">
+      <div>
+        <h2 id="smtp-test-email-dialog-title" class="smtp-test-email-dialog-title">
+          {{ i18n.t('smtpConfigurationAdministration.testEmail.title') }}
+        </h2>
+        <p class="smtp-test-email-dialog-subtitle">
+          {{ i18n.t('smtpConfigurationAdministration.testEmail.subtitle', { code: smtpConfigurationCode }) }}
+        </p>
+      </div>
+
+      <app-button
+        variant="ghost"
+        size="sm"
+        icon="ki-filled ki-cross"
+        [iconOnly]="true"
+        [ariaLabel]="i18n.t('masterData.form.cancel')"
+        [label]="i18n.t('masterData.form.cancel')"
+        [disabled]="submitting"
+        (pressed)="cancelDialog()" />
+    </header>
+
+    <form class="smtp-test-email-dialog-body" [formGroup]="form" (ngSubmit)="submit()">
+      <app-email-field
+        [control]="form.controls.recipientEmail"
+        [label]="i18n.t('smtpConfigurationAdministration.testEmail.fields.recipientEmail')"
+        [placeholder]="i18n.t('smtpConfigurationAdministration.testEmail.placeholders.recipientEmail')"
+        [required]="true"
+        [submitted]="submitted" />
+
+      <div class="smtp-test-email-dialog-actions">
+        <app-button
+          variant="secondary"
+          type="button"
+          [label]="i18n.t('masterData.form.cancel')"
+          [disabled]="submitting"
+          (pressed)="cancelDialog()" />
+        <app-button
+          type="submit"
+          variant="primary"
+          icon="ki-filled ki-sms"
+          [label]="i18n.t('smtpConfigurationAdministration.testEmail.actions.send')"
+          [loadingLabel]="i18n.t('smtpConfigurationAdministration.testEmail.actions.sending')"
+          [loading]="submitting"
+          [disabled]="submitting" />
+      </div>
+    </form>
+  </section>
+</div>

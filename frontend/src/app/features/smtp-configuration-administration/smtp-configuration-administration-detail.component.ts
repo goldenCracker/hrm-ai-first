@@ -1,4 +1,5 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, forkJoin, finalize, take } from 'rxjs';
 
@@ -19,6 +20,7 @@ import { AppDetailContentComponent } from '../../shared/components/detail-conten
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { SmtpConfigurationAdministrationDetail } from './smtp-configuration-administration.models';
 import { SmtpConfigurationAdministrationService } from './smtp-configuration-administration.service';
+import { SmtpConfigurationTestEmailDialogComponent } from './smtp-configuration-test-email-dialog.component';
 
 interface ReadOnlyField {
   readonly labelKey: I18nKey;
@@ -34,7 +36,12 @@ interface PendingSmtpConfirmation {
 
 @Component({
   selector: 'app-smtp-configuration-administration-detail',
-  imports: [AppDetailContentComponent, ConfirmDialogComponent, DetailActionBarComponent],
+  imports: [
+    AppDetailContentComponent,
+    ConfirmDialogComponent,
+    DetailActionBarComponent,
+    SmtpConfigurationTestEmailDialogComponent
+  ],
   templateUrl: './smtp-configuration-administration-detail.component.html',
   styleUrl: './smtp-configuration-administration-detail.component.scss'
 })
@@ -51,10 +58,12 @@ export class SmtpConfigurationAdministrationDetailComponent implements OnDestroy
 
   protected readonly loading = signal(false);
   protected readonly actionSaving = signal(false);
+  protected readonly testEmailSubmitting = signal(false);
   protected readonly hasError = signal(false);
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
   protected readonly smtpConfiguration = signal<SmtpConfigurationAdministrationDetail | null>(null);
   protected readonly pendingConfirmation = signal<PendingSmtpConfirmation | null>(null);
+  protected readonly testEmailDialogOpen = signal(false);
 
   constructor() {
     this.load();
@@ -91,21 +100,32 @@ export class SmtpConfigurationAdministrationDetailComponent implements OnDestroy
       return [];
     }
 
-    return [{
-      id: detail.active
-        ? DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.deactivate
-        : DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.activate,
-      label: detail.active
-        ? this.i18n.t('smtpConfigurationAdministration.actions.deactivate')
-        : this.i18n.t('smtpConfigurationAdministration.actions.activate'),
-      loadingLabel: detail.active
-        ? this.i18n.t('smtpConfigurationAdministration.deactivate.processing')
-        : this.i18n.t('smtpConfigurationAdministration.activate.processing'),
-      loading: this.actionSaving(),
-      disabled: this.actionSaving(),
-      icon: detail.active ? 'ki-filled ki-cross-circle' : 'ki-filled ki-check-circle',
-      variant: detail.active ? 'outline' : 'secondary'
-    }];
+    return [
+      {
+        id: 'testEmail',
+        label: this.i18n.t('smtpConfigurationAdministration.actions.testEmail'),
+        loadingLabel: this.i18n.t('smtpConfigurationAdministration.testEmail.actions.sending'),
+        loading: this.testEmailSubmitting(),
+        disabled: this.actionSaving() || this.testEmailSubmitting(),
+        icon: 'ki-filled ki-sms',
+        variant: 'secondary'
+      },
+      {
+        id: detail.active
+          ? DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.deactivate
+          : DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.activate,
+        label: detail.active
+          ? this.i18n.t('smtpConfigurationAdministration.actions.deactivate')
+          : this.i18n.t('smtpConfigurationAdministration.actions.activate'),
+        loadingLabel: detail.active
+          ? this.i18n.t('smtpConfigurationAdministration.deactivate.processing')
+          : this.i18n.t('smtpConfigurationAdministration.activate.processing'),
+        loading: this.actionSaving(),
+        disabled: this.actionSaving() || this.testEmailSubmitting(),
+        icon: detail.active ? 'ki-filled ki-cross-circle' : 'ki-filled ki-check-circle',
+        variant: detail.active ? 'outline' : 'secondary'
+      }
+    ];
   }
 
   protected detailPrimaryAction(): DetailActionBarAction | null {
@@ -140,6 +160,9 @@ export class SmtpConfigurationAdministrationDetailComponent implements OnDestroy
     switch (actionId) {
       case DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.edit:
         this.editSmtpConfiguration();
+        return;
+      case 'testEmail':
+        this.openTestEmailDialog();
         return;
       case DETAIL_ACTION_BAR_STANDARD_ACTION_IDS.activate:
         this.triggerAction('activate');
@@ -177,6 +200,42 @@ export class SmtpConfigurationAdministrationDetailComponent implements OnDestroy
     }
 
     this.toggleSmtpConfiguration(pending.action === 'activate');
+  }
+
+  protected cancelTestEmailDialog(): void {
+    if (!this.testEmailSubmitting()) {
+      this.testEmailDialogOpen.set(false);
+    }
+  }
+
+  protected submitTestEmail(recipientEmail: string): void {
+    const detail = this.smtpConfiguration();
+    if (!detail) {
+      return;
+    }
+
+    this.testEmailSubmitting.set(true);
+    this.loadSubscription?.unsubscribe();
+    this.loadSubscription = this.smtpConfigurationAdministrationService.sendTestEmail(detail.id, { recipientEmail })
+      .pipe(finalize(() => this.testEmailSubmitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.testEmailDialogOpen.set(false);
+          this.notificationService.success(this.i18n.t('smtpConfigurationAdministration.feedback.testEmailSuccess'), {
+            titleKey: 'alert.title.success'
+          });
+        },
+        error: (error) => {
+          this.notificationService.error(this.resolveApiMessage(error, 'smtpConfigurationAdministration.errors.testEmail', {
+            400: this.smtpTestEmailStatusKey(error),
+            404: 'smtpConfigurationAdministration.errors.notFound',
+            403: 'smtpConfigurationAdministration.errors.testEmailPermission'
+          }), {
+            titleKey: 'alert.title.danger',
+            dismissible: true
+          });
+        }
+      });
   }
 
   protected identityFields(detail: SmtpConfigurationAdministrationDetail): readonly ReadOnlyField[] {
@@ -233,6 +292,7 @@ export class SmtpConfigurationAdministrationDetailComponent implements OnDestroy
     this.loading.set(true);
     this.hasError.set(false);
     this.pendingConfirmation.set(null);
+    this.testEmailDialogOpen.set(false);
 
     this.loadSubscription = forkJoin({
       authenticatedUser: this.authService.loadAuthenticatedUser().pipe(take(1)),
@@ -259,6 +319,15 @@ export class SmtpConfigurationAdministrationDetailComponent implements OnDestroy
     }
 
     void this.router.navigate(['/admin/smtp-configurations', detail.id, 'edit']);
+  }
+
+  private openTestEmailDialog(): void {
+    const detail = this.smtpConfiguration();
+    if (!detail || !this.modulePermissions().canUpdate || this.actionSaving() || this.testEmailSubmitting()) {
+      return;
+    }
+
+    this.testEmailDialogOpen.set(true);
   }
 
   private triggerAction(action: PendingSmtpAction): void {
@@ -436,5 +505,12 @@ export class SmtpConfigurationAdministrationDetailComponent implements OnDestroy
     statusKeys?: Partial<Record<number, I18nKey>>
   ): string {
     return resolveApiErrorMessage(this.i18n, error, { fallbackKey, statusKeys });
+  }
+
+  private smtpTestEmailStatusKey(error: unknown): I18nKey {
+    const message = String((error as HttpErrorResponse | { error?: { message?: unknown } })?.error?.message ?? '').trim();
+    return message === 'SMTP test email could not be delivered. Verify the configuration and try again.'
+      ? 'smtpConfigurationAdministration.errors.testEmailDelivery'
+      : 'smtpConfigurationAdministration.errors.testEmail';
   }
 }

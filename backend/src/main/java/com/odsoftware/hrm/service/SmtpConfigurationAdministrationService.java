@@ -5,6 +5,7 @@ import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationCreateRequest;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationDetailResponse;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationListItemResponse;
+import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationTestEmailRequest;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationUpdateRequest;
 import com.odsoftware.hrm.entity.core.SmtpConfiguration;
 import com.odsoftware.hrm.entity.core.Tenant;
@@ -21,6 +22,7 @@ import com.odsoftware.hrm.security.SmtpSecretProtector;
 import jakarta.persistence.criteria.Predicate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
@@ -41,6 +43,7 @@ public class SmtpConfigurationAdministrationService {
 	private final SmtpEncryptionTypeRepository smtpEncryptionTypeRepository;
 	private final CurrentCallerService currentCallerService;
 	private final SmtpSecretProtector smtpSecretProtector;
+	private final SecurityEmailSender securityEmailSender;
 	private final AdministrativeAuditService administrativeAuditService;
 
 	public SmtpConfigurationAdministrationService(
@@ -49,12 +52,14 @@ public class SmtpConfigurationAdministrationService {
 			SmtpEncryptionTypeRepository smtpEncryptionTypeRepository,
 			CurrentCallerService currentCallerService,
 			SmtpSecretProtector smtpSecretProtector,
+			SecurityEmailSender securityEmailSender,
 			AdministrativeAuditService administrativeAuditService) {
 		this.smtpConfigurationRepository = smtpConfigurationRepository;
 		this.tenantRepository = tenantRepository;
 		this.smtpEncryptionTypeRepository = smtpEncryptionTypeRepository;
 		this.currentCallerService = currentCallerService;
 		this.smtpSecretProtector = smtpSecretProtector;
+		this.securityEmailSender = securityEmailSender;
 		this.administrativeAuditService = administrativeAuditService;
 	}
 
@@ -179,6 +184,29 @@ public class SmtpConfigurationAdministrationService {
 				previousState,
 				response);
 		return response;
+	}
+
+	@Transactional
+	public void sendTestEmail(UUID smtpConfigurationId, SmtpConfigurationAdministrationTestEmailRequest request) {
+		SmtpConfiguration smtpConfiguration = findSmtpConfigurationForAdministration(smtpConfigurationId);
+		String recipientEmail = requiredValue(cleanLower(request.recipientEmail()), "Recipient email is required");
+		try {
+			securityEmailSender.sendTestEmail(smtpConfiguration, recipientEmail);
+		} catch (InvalidRequestException exception) {
+			throw exception;
+		} catch (RuntimeException exception) {
+			throw new InvalidRequestException("SMTP test email could not be delivered. Verify the configuration and try again.");
+		}
+		administrativeAuditService.logAction(
+				"UPDATE",
+				auditTenantId(smtpConfiguration),
+				smtpConfiguration.getTenant().getId(),
+				ENTITY_TYPE,
+				smtpConfiguration.getId(),
+				smtpConfigurationDisplayName(smtpConfiguration),
+				"SMTP test email sent",
+				null,
+				Map.of("recipientEmail", recipientEmail));
 	}
 
 	@Transactional

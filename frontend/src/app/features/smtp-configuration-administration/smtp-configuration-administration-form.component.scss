@@ -29,14 +29,18 @@
 }
 
 .smtp-configuration-form-grid {
+  align-items: stretch;
   display: grid;
   gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .smtp-configuration-form-card {
+  align-content: start;
   display: grid;
   gap: 1rem;
   padding: 1rem;
+  height: 100%;
 }
 
 .smtp-configuration-form-card-title {
@@ -49,10 +53,14 @@
   justify-content: flex-end;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .smtp-configuration-form-page-header,
   .smtp-configuration-form-actions {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .smtp-configuration-form-grid {
+    grid-template-columns: 1fr;
   }
 }

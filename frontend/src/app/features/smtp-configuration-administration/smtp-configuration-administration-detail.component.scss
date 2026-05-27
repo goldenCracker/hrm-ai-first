@@ -1,70 +1,155 @@
-.smtp-configuration-detail-layout {
-  display: grid;
-  gap: 1rem;
+.smtp-configuration-detail-page {
+  background: #f5f7fb;
+  border-radius: 1rem;
+  display: block;
+  position: relative;
 }
 
-.smtp-configuration-detail-grid {
+.smtp-configuration-detail-layout {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 0;
+}
+
+.smtp-configuration-detail-page-header {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
 }
 
 .smtp-configuration-detail-heading {
   display: grid;
   gap: 0.35rem;
+  min-width: 0;
+}
+
+.smtp-configuration-detail-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .smtp-configuration-detail-eyebrow {
-  color: var(--kt-primary);
+  color: var(--color-primary, #203070);
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .smtp-configuration-detail-subtitle {
-  color: var(--kt-gray-700);
+  color: var(--color-text-muted, #64748b);
   margin: 0;
 }
 
 .smtp-configuration-detail-card {
+  align-content: start;
+  align-items: start;
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  border-radius: 1rem;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.06);
   display: grid;
+  grid-template-rows: auto minmax(0, auto);
+  overflow: hidden;
+}
+
+.smtp-configuration-detail-card-header {
+  align-items: center;
+  border-bottom: 1px solid #e6edf5;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+}
+
+.smtp-configuration-detail-card-heading {
+  align-items: center;
+  display: flex;
   gap: 0.75rem;
-  padding: 1rem;
+  min-width: 0;
+}
+
+.smtp-configuration-detail-card-icon {
+  align-items: center;
+  background: #eef4ff;
+  border-radius: 0.8rem;
+  color: #2080f0;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 1rem;
+  height: 2.25rem;
+  justify-content: center;
+  width: 2.25rem;
+}
+
+.smtp-configuration-detail-card-title {
+  color: var(--color-text-default, #0f172a);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.smtp-configuration-detail-card-body {
+  align-content: start;
+  display: grid;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem 1.25rem;
 }
 
 .smtp-configuration-detail-card-body-split {
-  display: grid;
+  align-items: start;
   gap: 1rem;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 16.5rem);
 }
 
 .smtp-configuration-detail-fields {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.9rem;
   margin: 0;
 }
 
+.smtp-configuration-detail-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
 .smtp-configuration-detail-field dt {
-  color: var(--kt-gray-700);
-  font-size: 0.8rem;
-  font-weight: 600;
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .smtp-configuration-detail-field dd {
-  margin: 0.15rem 0 0;
+  color: var(--color-text-default, #0f172a);
+  font-size: 0.96rem;
+  font-weight: 600;
+  line-height: 1.45;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .smtp-configuration-detail-inline-panel {
-  background: var(--kt-gray-100);
-  border-radius: 0.75rem;
-  padding: 1rem;
+  background: linear-gradient(180deg, #fbfdff 0%, #f6f9fe 100%);
+  border: 1px solid #e1e8f2;
+  border-radius: 0.95rem;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
 }
 
 .smtp-configuration-detail-inline-panel-header {
-  align-items: center;
+  align-items: start;
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
   justify-content: space-between;
+}
+
+.smtp-configuration-detail-inline-panel-title {
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin: 0;
 }
 
 .smtp-configuration-detail-badge {
@@ -84,7 +169,11 @@
   color: #475569;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
+  .smtp-configuration-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
   .smtp-configuration-detail-card-body-split {
     grid-template-columns: 1fr;
   }

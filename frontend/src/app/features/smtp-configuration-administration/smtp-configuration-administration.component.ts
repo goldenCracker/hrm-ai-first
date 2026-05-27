@@ -138,7 +138,6 @@ export class SmtpConfigurationAdministrationComponent implements OnDestroy {
   protected readonly hasError = signal(false);
   protected readonly actingSmtpConfigurationId = signal<string | null>(null);
   protected readonly modulePermissions = signal<ModulePermissionSummary>(FROZEN_MODULE_PERMISSION_SUMMARY);
-  protected readonly platformScope = signal(false);
   protected readonly rows = computed(() => this.pageData().content);
   protected readonly tableEmptyMessageKey = computed<I18nKey>(() =>
     this.appliedSearch() ? 'smtpConfigurationAdministration.table.noResults' : 'smtpConfigurationAdministration.table.empty'
@@ -243,7 +242,6 @@ export class SmtpConfigurationAdministrationComponent implements OnDestroy {
         switchMap((user) => {
           this.modulePermissions.set(this.permissionSummaryService.summaryForModule(user, 'smtp-configurations'));
           const isPlatformScope = user.userType.startsWith('PLATFORM_');
-          this.platformScope.set(isPlatformScope);
           return this.smtpConfigurationAdministrationService.findSmtpConfigurations(
             isPlatformScope ? null : user.tenantId,
             this.buildQuery()

@@ -30,7 +30,7 @@ describe('SmtpConfigurationAdministrationComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('smtp.example.com');
   });
 
-  it('shows the platform scope note and loads cross-tenant list without filter', async () => {
+  it('loads cross-tenant list without tenant filter for platform callers', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 
     const service = createService();
@@ -38,7 +38,7 @@ describe('SmtpConfigurationAdministrationComponent', () => {
     fixture.detectChanges();
 
     expect(service.findSmtpConfigurations).toHaveBeenCalledWith(null, expect.objectContaining({ page: 0, size: 25 }));
-    expect(fixture.nativeElement.textContent).toContain('Vista platform');
+    expect(fixture.nativeElement.textContent).not.toContain('Vista platform');
   });
 
   it('hides the create action without create permission', async () => {

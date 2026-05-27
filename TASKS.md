@@ -9301,7 +9301,7 @@ Subtask:
 - `TASK-090.1` - Analisi funzionale e tecnica configurazione SMTP tenant-scoped - DONE;
 - `TASK-090.2` - Backend SMTP configuration admin API - DONE;
 - `TASK-090.3` - Frontend SMTP configuration UI - DONE;
-- `TASK-090.4` - SMTP test email action - TODO;
+- `TASK-090.4` - SMTP test email action - DONE;
 - `TASK-090.5` - QA agent SMTP configuration - TODO.
 
 Nota orchestratore:
@@ -9454,7 +9454,7 @@ Scope:
 
 #### TASK-090.4 - SMTP test email action
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend / Security / Testing
 
@@ -9468,6 +9468,9 @@ Scope:
 - request con `recipientEmail`;
 - invio tramite configurazione selezionata;
 - errori SMTP normalizzati;
+- audit amministrativo senza secret;
+- dialog frontend dedicato con validazione email, feedback successo/errore e i18n `it/fr/en`;
+- fix contrattuale minimo: lookup `smtpEncryptionType` riallineato su endpoint SMTP admin dedicato, evitando dipendenza da permessi `MASTER_DATA`.
 - nessun dettaglio sensibile in response, log o UI;
 - dialog frontend per destinatario test;
 - feedback successo/errore i18n;
@@ -9586,6 +9589,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.90 | 2026-05-27 | Completato `TASK-090.4 - SMTP test email action`: aggiunti endpoint backend `POST /api/admin/smtp-configurations/{id}/test-email`, audit senza secret, dialog frontend dedicato, validazione destinatario, feedback UI, fix contrattuale minimo sul lookup `smtpEncryptionType` e suite backend/frontend/build verdi; `TASK-090.5` resta aperto per la QA finale separata. |
 | 3.89 | 2026-05-27 | Riallineato lo stato documentale di `TASK-090`: `TASK-090.1` e `TASK-090.2` marcati `DONE`, aggiunta nota sulla QA backend orchestrata con esito `PASS_WITH_NOTES` registrata in `docs/qa/QA-REPORTS.md`, mantenendo `TASK-090.5` aperto come QA finale complessiva del blocco. |
 | 3.88 | 2026-05-27 | Chiarita la governance step-by-step dell'orchestratore per `TASK-090`: coordinamento prompt, conferma esplicita di Ottavio prima di ogni step successivo, QA Agent dopo backend/frontend e QA finale, senza rendere automatico il flusso orchestrato. |
 | 3.87 | 2026-05-27 | Introdotte le guide operative riutilizzabili `Analysis Agent` e `QA Agent`, collegate alla governance prompt e all'orchestratore opt-in; confermato che Backend Agent e Frontend Agent restano governati da `backend/AGENTS.md` e `frontend/AGENTS.md`. |

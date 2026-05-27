@@ -34,7 +34,12 @@
         <div class="smtp-configuration-detail-grid">
           <section class="kt-card smtp-configuration-detail-card">
             <header class="smtp-configuration-detail-card-header">
-              <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.identity') }}</h2>
+              <div class="smtp-configuration-detail-card-heading">
+                <span class="smtp-configuration-detail-card-icon" aria-hidden="true">
+                  <i class="ki-filled ki-setting-2"></i>
+                </span>
+                <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.identity') }}</h2>
+              </div>
             </header>
             <div class="smtp-configuration-detail-card-body smtp-configuration-detail-card-body-split">
               <dl class="smtp-configuration-detail-fields">
@@ -47,7 +52,7 @@
               </dl>
               <section class="smtp-configuration-detail-inline-panel">
                 <div class="smtp-configuration-detail-inline-panel-header">
-                  <h3 class="smtp-configuration-detail-inline-panel-title">{{ i18n.t('masterData.columns.active') }}</h3>
+                  <h3 class="smtp-configuration-detail-inline-panel-title">{{ i18n.t('smtpConfigurationAdministration.detail.status') }}</h3>
                   <span [class]="activeBadgeClass(detail)">{{ activeBadgeLabel(detail) }}</span>
                 </div>
               </section>
@@ -56,7 +61,12 @@
 
           <section class="kt-card smtp-configuration-detail-card">
             <header class="smtp-configuration-detail-card-header">
-              <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.authentication') }}</h2>
+              <div class="smtp-configuration-detail-card-heading">
+                <span class="smtp-configuration-detail-card-icon" aria-hidden="true">
+                  <i class="ki-filled ki-key"></i>
+                </span>
+                <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.authentication') }}</h2>
+              </div>
             </header>
             <div class="smtp-configuration-detail-card-body">
               <dl class="smtp-configuration-detail-fields">
@@ -72,7 +82,12 @@
 
           <section class="kt-card smtp-configuration-detail-card">
             <header class="smtp-configuration-detail-card-header">
-              <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.delivery') }}</h2>
+              <div class="smtp-configuration-detail-card-heading">
+                <span class="smtp-configuration-detail-card-icon" aria-hidden="true">
+                  <i class="ki-filled ki-sms"></i>
+                </span>
+                <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.delivery') }}</h2>
+              </div>
             </header>
             <div class="smtp-configuration-detail-card-body">
               <dl class="smtp-configuration-detail-fields">
@@ -88,7 +103,12 @@
 
           <section class="kt-card smtp-configuration-detail-card">
             <header class="smtp-configuration-detail-card-header">
-              <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.audit') }}</h2>
+              <div class="smtp-configuration-detail-card-heading">
+                <span class="smtp-configuration-detail-card-icon" aria-hidden="true">
+                  <i class="ki-filled ki-time"></i>
+                </span>
+                <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.audit') }}</h2>
+              </div>
             </header>
             <div class="smtp-configuration-detail-card-body">
               <dl class="smtp-configuration-detail-fields">
@@ -103,6 +123,14 @@
           </section>
         </div>
       </app-detail-content>
+
+      @if (testEmailDialogOpen()) {
+        <app-smtp-configuration-test-email-dialog
+          [smtpConfigurationCode]="detail.code"
+          [submitting]="testEmailSubmitting()"
+          (cancel)="cancelTestEmailDialog()"
+          (submitRequested)="submitTestEmail($event)" />
+      }
 
       @if (pendingConfirmation(); as confirmation) {
         <app-confirm-dialog
