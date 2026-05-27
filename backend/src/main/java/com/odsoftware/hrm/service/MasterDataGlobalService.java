@@ -46,6 +46,8 @@ import com.odsoftware.hrm.repository.master.GlobalZipCodeRepository;
 import com.odsoftware.hrm.repository.master.MaritalStatusRepository;
 import com.odsoftware.hrm.repository.master.NationalIdentifierTypeRepository;
 import com.odsoftware.hrm.repository.master.RegionRepository;
+import com.odsoftware.hrm.security.CurrentCaller;
+import com.odsoftware.hrm.security.CurrentCallerService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -56,6 +58,7 @@ import java.util.function.Function;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,6 +79,7 @@ public class MasterDataGlobalService {
 	private final MaritalStatusRepository maritalStatusRepository;
 	private final NationalIdentifierTypeRepository nationalIdentifierTypeRepository;
 	private final ItalianZipCodeImportService italianZipCodeImportService;
+	private final CurrentCallerService currentCallerService;
 
 	public MasterDataGlobalService(
 			CountryRepository countryRepository,
@@ -90,7 +94,8 @@ public class MasterDataGlobalService {
 			GenderRepository genderRepository,
 			MaritalStatusRepository maritalStatusRepository,
 			NationalIdentifierTypeRepository nationalIdentifierTypeRepository,
-			ItalianZipCodeImportService italianZipCodeImportService) {
+			ItalianZipCodeImportService italianZipCodeImportService,
+			CurrentCallerService currentCallerService) {
 		this.countryRepository = countryRepository;
 		this.tenantRepository = tenantRepository;
 		this.regionRepository = regionRepository;
@@ -104,6 +109,7 @@ public class MasterDataGlobalService {
 		this.maritalStatusRepository = maritalStatusRepository;
 		this.nationalIdentifierTypeRepository = nationalIdentifierTypeRepository;
 		this.italianZipCodeImportService = italianZipCodeImportService;
+		this.currentCallerService = currentCallerService;
 	}
 
 	public MasterDataPageResponse<CountryResponse> findCountries(Integer page, Integer size, String search) {
@@ -164,6 +170,7 @@ public class MasterDataGlobalService {
 	}
 
 	public MasterDataPageResponse<RegionResponse> findRegions(Integer page, Integer size, String search, UUID tenantId, UUID countryId) {
+		UUID authorizedTenantId = resolveReadableTenantId(tenantId);
 		return findPage(
 				regionRepository,
 				page,
@@ -171,13 +178,14 @@ public class MasterDataGlobalService {
 				search,
 				MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("code")),
 				tenantScopedSpecificationWithCountryFilter(
-						tenantId,
+						authorizedTenantId,
 						countryId,
 						MasterDataQuerySupport.searchSpecification(search, "code", "name", "country.isoCode", "country.name")),
 				this::toRegionResponse);
 	}
 
 	public MasterDataPageResponse<LookupOptionResponse> findRegionLookups(Integer page, Integer size, String search, UUID tenantId, UUID countryId) {
+		UUID authorizedTenantId = resolveReadableTenantId(tenantId);
 		return findPage(
 				regionRepository,
 				page,
@@ -185,7 +193,7 @@ public class MasterDataGlobalService {
 				search,
 				Sort.by("name").ascending().and(Sort.by("code")),
 				tenantScopedSpecificationWithCountryFilter(
-						tenantId,
+						authorizedTenantId,
 						countryId,
 						MasterDataQuerySupport.and(
 								MasterDataQuerySupport.activeSpecification(),
@@ -248,6 +256,7 @@ public class MasterDataGlobalService {
 	}
 
 	public MasterDataPageResponse<AreaResponse> findAreas(Integer page, Integer size, String search, UUID tenantId, UUID countryId, UUID regionId) {
+		UUID authorizedTenantId = resolveReadableTenantId(tenantId);
 		return findPage(
 				areaRepository,
 				page,
@@ -255,7 +264,7 @@ public class MasterDataGlobalService {
 				search,
 				MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("code")),
 				tenantScopedAreaSpecification(
-						tenantId,
+						authorizedTenantId,
 						countryId,
 						regionId,
 						MasterDataQuerySupport.searchSpecification(search, "code", "name", "country.isoCode", "country.name", "region.code", "region.name")),
@@ -263,6 +272,7 @@ public class MasterDataGlobalService {
 	}
 
 	public MasterDataPageResponse<LookupOptionResponse> findAreaLookups(Integer page, Integer size, String search, UUID tenantId, UUID countryId, UUID regionId) {
+		UUID authorizedTenantId = resolveReadableTenantId(tenantId);
 		return findPage(
 				areaRepository,
 				page,
@@ -270,7 +280,7 @@ public class MasterDataGlobalService {
 				search,
 				Sort.by("name").ascending().and(Sort.by("code")),
 				tenantScopedAreaSpecification(
-						tenantId,
+						authorizedTenantId,
 						countryId,
 						regionId,
 						MasterDataQuerySupport.and(
@@ -340,6 +350,7 @@ public class MasterDataGlobalService {
 	}
 
 	public MasterDataPageResponse<GlobalZipCodeResponse> findGlobalZipCodes(Integer page, Integer size, String search, UUID tenantId) {
+		UUID authorizedTenantId = resolveReadableTenantId(tenantId);
 		return findPage(
 				globalZipCodeRepository,
 				page,
@@ -347,7 +358,7 @@ public class MasterDataGlobalService {
 				search,
 				MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("postalCode").ascending().and(Sort.by("city"))),
 				zipCodeSpecification(
-						tenantId,
+						authorizedTenantId,
 						MasterDataQuerySupport.searchSpecification(
 								search,
 								"postalCode",
@@ -371,6 +382,7 @@ public class MasterDataGlobalService {
 			UUID countryId,
 			UUID regionId,
 			UUID areaId) {
+		UUID authorizedTenantId = resolveReadableTenantId(tenantId);
 		return findPage(
 				globalZipCodeRepository,
 				page,
@@ -378,7 +390,7 @@ public class MasterDataGlobalService {
 				search,
 				Sort.by("postalCode").ascending().and(Sort.by("city")),
 				zipCodeLookupSpecification(
-						tenantId,
+						authorizedTenantId,
 						countryId,
 						regionId,
 						areaId,
@@ -767,6 +779,7 @@ public class MasterDataGlobalService {
 	}
 
 	private void validateTenant(UUID tenantId) {
+		assertCallerCanManageTenant(tenantId);
 		if (!tenantRepository.existsById(tenantId)) {
 			throw new ResourceNotFoundException("Tenant not found: " + tenantId);
 		}
@@ -778,18 +791,26 @@ public class MasterDataGlobalService {
 	}
 
 	private Region findRegion(UUID id) {
-		return regionRepository.findById(id)
+		Region region = regionRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Region not found: " + id));
+		assertCallerCanManageTenant(region.getTenantId());
+		return region;
 	}
 
 	private Area findArea(UUID id) {
-		return areaRepository.findById(id)
+		Area area = areaRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Area not found: " + id));
+		assertCallerCanManageTenant(area.getTenantId());
+		return area;
 	}
 
 	private GlobalZipCode findGlobalZipCode(UUID id) {
-		return globalZipCodeRepository.findById(id)
+		GlobalZipCode globalZipCode = globalZipCodeRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Global zip code not found: " + id));
+		if (globalZipCode.getTenantId() != null) {
+			assertCallerCanManageTenant(globalZipCode.getTenantId());
+		}
+		return globalZipCode;
 	}
 
 	private Currency findCurrency(UUID id) {
@@ -1139,6 +1160,36 @@ public class MasterDataGlobalService {
 			return predicate;
 		};
 		return specification == null ? filterSpecification : specification.and(filterSpecification);
+	}
+
+	private UUID resolveReadableTenantId(UUID requestedTenantId) {
+		CurrentCaller caller;
+		try {
+			caller = currentCallerService.requireCurrentCaller();
+		}
+		catch (AccessDeniedException exception) {
+			return requestedTenantId;
+		}
+		if (caller.isPlatformUser()) {
+			return requestedTenantId;
+		}
+		if (requestedTenantId != null && !caller.tenantId().equals(requestedTenantId)) {
+			throw new AccessDeniedException("Cross-tenant master data access is not allowed for caller");
+		}
+		return caller.tenantId();
+	}
+
+	private void assertCallerCanManageTenant(UUID tenantId) {
+		CurrentCaller caller;
+		try {
+			caller = currentCallerService.requireCurrentCaller();
+		}
+		catch (AccessDeniedException exception) {
+			return;
+		}
+		if (!caller.isPlatformUser() && !caller.tenantId().equals(tenantId)) {
+			throw new AccessDeniedException("Cross-tenant master data access is not allowed for caller");
+		}
 	}
 
 	private boolean isItaly(Country country) {

@@ -6,6 +6,55 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-089.4 - QA/Fix Platform Super Admin permissions matrix and Company Profile 403
+
+- Data: 2026-05-27
+- Branch: `task-089-4-audit-e2e-crud-coverage-qa`
+- Task: `TASK-089.4 - QA/Fix Platform Super Admin permissions matrix and Company Profile 403`
+- Agente/Modello usato:
+  - Analisi/planning richiesta dal prompt: `GPT-5.5 Thinking`
+  - Implementazione/fix nel contesto corrente: Codex con skill locali `spring-backend-developer` e `angular-developer`
+- Aree/file verificati:
+  - backend RBAC/auth/security: `SecurityConfig`, `AuthService`, `PermissionAuthorityService`, `UserRoleRepository`, `UserTenantAccessRepository`
+  - frontend authorization/matrix/sidebar: `permission-summary.service.ts`, `permission.guard.ts`, `role-permission-matrix.component.ts`, `app-sidebar.component.ts`
+  - test backend/frontend correlati
+- Analisi eseguita:
+  - verificato che il progetto non implementa alcun bypass implicito per `PLATFORM_SUPER_ADMIN`;
+  - verificato che `/api/auth/me` e le authority runtime risolvono permessi solo tramite `UserTenantAccess(active)` + `UserRole` + `RolePermission` + `Permission`;
+  - verificato che `SecurityConfig` richiede authority esplicite `PLATFORM.COMPANY_PROFILE.READ|CREATE|UPDATE|DELETE` per il CRUD Company Profile;
+  - verificato che la role permission matrix frontend filtrava erroneamente i permessi su `scope === TENANT`, nascondendo tutti i `PLATFORM.*` anche quando esistenti nel catalogo/nel ruolo;
+  - verificato che sidebar e route guard frontend sono coerenti con `user.permissions` e non applicano scorciatoie per `PLATFORM_SUPER_ADMIN`.
+- Causa confermata:
+  - il `403` su Company Profile non dipendeva da un blocco speciale sul `userType`, ma dall'assenza del permesso esplicito `PLATFORM.COMPANY_PROFILE.READ` nel runtime dell'utente;
+  - la matrice permessi mostrava tutti `false` per i ruoli platform perche scartava i permessi `PLATFORM.*`, rendendo opaca o impossibile la configurazione corretta del ruolo.
+- Patch applicata:
+  - nessun bypass introdotto per `PLATFORM_SUPER_ADMIN`; resta valido il modello a permessi espliciti gia documentato in `DEC-030`;
+  - corretta la matrice permessi frontend per includere anche i permission code `PLATFORM.*` del tenant del ruolo selezionato, mantenendo la distinzione visuale scope `Platform` / `Tenant` quando coesistono;
+  - aggiunti test backend su `/api/auth/me` per utente `PLATFORM_SUPER_ADMIN` con permessi espliciti, su accesso Company Profile consentito con `PLATFORM.COMPANY_PROFILE.READ`, su accesso negato senza permesso esplicito e su assenza di promozione indebita dei permessi tenant a platform;
+  - aggiunti test frontend su matrice ruolo platform, route guard Company Profile con permesso platform e sidebar con `PLATFORM.COMPANY_PROFILE.READ`.
+- Comandi eseguiti:
+  - `cd backend && .\mvnw.cmd -Dtest=AuthControllerTests test` -> OK, `BUILD SUCCESS`, `77` test eseguiti, `0` failure, `0` error, `0` skipped
+  - `cd backend && .\mvnw.cmd test` -> OK, `BUILD SUCCESS`, suite backend completa verde (`608` test rilevati nei report Surefire aggregati)
+  - `cd frontend && npm.cmd test -- --watch=false --include src/app/features/role-permissions/role-permission-matrix.component.spec.ts --include src/app/core/authorization/permission.guard.spec.ts --include src/app/layout/sidebar/app-sidebar.component.spec.ts` -> OK, `3` file test, `26` test passed
+  - `cd frontend && npm.cmd run build` -> OK con warning noti/preesistenti su bundle budget iniziale, lieve superamento budget SCSS `my-leave-requests.component.scss` e dependency CommonJS `qrcode`
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `87` file test passed, `729` test passed
+- Decisione applicata:
+  - la matrice permessi vale anche per `PLATFORM_SUPER_ADMIN`;
+  - `PLATFORM_SUPER_ADMIN` non ha bypass implicito;
+  - i permessi effettivi devono risultare da RBAC esplicito e comparire coerentemente in `/api/auth/me`, backend authorization e frontend.
+- Note:
+  - non e stato necessario aggiornare `DECISIONS.md` perche la scelta durevole era gia formalizzata in `DEC-030`;
+  - non sono stati aggiornati `TASKS.md` o `ROADMAP.md` in questa run di QA/fix;
+  - nei log backend restano warning ambiente non bloccanti gia noti (`'D' n’est pas reconnu...`, warning Mockito/ByteBuddy, warning Flyway su H2 piu recente della versione verificata).
+- Follow-up fix reale sul falso `403` di `GET /api/admin/company-profiles/form-options`:
+  - confermato che il `403` non dipendeva da RBAC o route guard ma da una scrittura backend mascherata: `CompanyProfileAdministrationService.findFormOptions()` chiamava `ensureTenantCompanyProfileTypes()` dentro una service `@Transactional(readOnly = true)`;
+  - rimossa la scrittura implicita da `GET /form-options` e dal service `CompanyProfileAdministrationService`, rendendo il flusso realmente read-only;
+  - introdotta migration Flyway Java `V65__backfill_missing_tenant_company_profile_types` per clonare in modo idempotente i `company_profile_types` foundation mancanti sui tenant legacy senza dipendere da una GET;
+  - aggiunti/aggiornati test backend per verificare che `form-options` non bootstrappi piu i tipi tenant, che il platform admin continui a leggere l endpoint e che il backfill crei i dati attesi per un tenant legacy;
+  - eseguito `cd backend && .\mvnw.cmd test` con esito `BUILD SUCCESS`;
+  - verificato su PostgreSQL locale (`application-dev.yml`) che lo schema e a `v65`, che `TE002 | IGESA SRL` ha `5` `company_profile_types` attivi come il foundation tenant e che non risultano tenant attivi con codici mancanti (`MISSING_CODES_BY_ACTIVE_TENANT = NONE`).
+- Stato finale: PASS
+
 ### TASK-070.10 - QA regression authentication/security
 
 - Data: 2026-05-22

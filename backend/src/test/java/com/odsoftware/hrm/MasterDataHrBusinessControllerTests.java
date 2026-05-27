@@ -10,6 +10,7 @@ import com.odsoftware.hrm.entity.document.EmployeeDocument;
 import com.odsoftware.hrm.entity.document.EmployeeDocumentPayrollDetail;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.leave.LeaveRequest;
+import com.odsoftware.hrm.entity.master.Department;
 import com.odsoftware.hrm.entity.master.DeviceBrand;
 import com.odsoftware.hrm.entity.master.DeviceStatus;
 import com.odsoftware.hrm.entity.master.DeviceType;
@@ -94,6 +95,7 @@ class MasterDataHrBusinessControllerTests {
 	private static final UUID SECONDARY_COMPANY_ID = UUID.fromString("80000000-0000-0000-0000-000000000201");
 	private static final UUID MISSING_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
 	private static final UUID MONTHLY_PAYROLL_DOCUMENT_TYPE_ID = UUID.fromString("61100000-0000-0000-0000-000000000001");
+	private static final UUID PLATFORM_SUPER_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000001");
 	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
 	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
 
@@ -558,6 +560,58 @@ class MasterDataHrBusinessControllerTests {
 	}
 
 	@Test
+	void masterDataHrBusinessRejectsCrossTenantAccessForTenantCallerAndAllowsPlatformCaller() throws Exception {
+		UserAccount tenantActor = saveAuditActor("task089.tenant-master-isolation@example.com");
+		UserAccount platformActor = savePlatformAuditActor("task089.platform-master-isolation@example.com");
+		Tenant otherTenant = ensureSecondaryTenant();
+
+		Department otherDepartment = new Department();
+		otherDepartment.setTenantId(otherTenant.getId());
+		otherDepartment.setCode("TASK089_OTHER_DEPARTMENT");
+		otherDepartment.setName("Task 089 Other Department");
+		otherDepartment.setActive(true);
+		otherDepartment = departmentRepository.saveAndFlush(otherDepartment);
+
+		mockMvc.perform(get("/api/master-data/hr-business/departments")
+						.with(tenantMasterCaller(tenantActor))
+						.param("search", "Task 089 Other Department"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(0));
+
+		mockMvc.perform(get("/api/master-data/hr-business/departments/{id}", otherDepartment.getId())
+						.with(tenantMasterCaller(tenantActor)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant HR business master data access is not allowed for caller"));
+
+		mockMvc.perform(postJson(
+						"/api/master-data/hr-business/departments",
+						tenantMasterAutoCodeRequest(otherTenant.getId(), "Task 089 Forbidden Department"))
+						.with(tenantMasterCaller(tenantActor)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant HR business master data access is not allowed for caller"));
+
+		mockMvc.perform(putJson(
+						"/api/master-data/hr-business/departments/" + otherDepartment.getId(),
+						tenantMasterAutoCodeRequest(FOUNDATION_TENANT_ID, "Task 089 Forbidden Update"))
+						.with(tenantMasterCaller(tenantActor)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant HR business master data access is not allowed for caller"));
+
+		mockMvc.perform(delete("/api/master-data/hr-business/departments/{id}", otherDepartment.getId())
+						.with(csrf())
+						.with(tenantMasterCaller(tenantActor)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant HR business master data access is not allowed for caller"));
+
+		mockMvc.perform(postJson(
+						"/api/master-data/hr-business/departments",
+						tenantMasterAutoCodeRequest(otherTenant.getId(), "Task 089 Platform Department"))
+						.with(platformTenantMasterCaller(platformActor)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.tenantId").value(otherTenant.getId().toString()));
+	}
+
+	@Test
 	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
 	void leaveRequestTypeCreateAppliesDefaultCalculationPolicy() throws Exception {
 		MvcResult result = mockMvc.perform(postJson(
@@ -1005,6 +1059,21 @@ class MasterDataHrBusinessControllerTests {
 		return userAccountRepository.saveAndFlush(userAccount);
 	}
 
+	private UserAccount savePlatformAuditActor(String email) {
+		UserType userType = userTypeRepository.findById(PLATFORM_SUPER_ADMIN_USER_TYPE_ID).orElseThrow();
+		AuthenticationMethod authenticationMethod = authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow();
+		UserAccount userAccount = new UserAccount();
+		userAccount.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		userAccount.setPrimaryTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		userAccount.setCompanyProfile(companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow());
+		userAccount.setUserType(userType);
+		userAccount.setAuthenticationMethod(authenticationMethod);
+		userAccount.setEmail(email);
+		userAccount.setActive(true);
+		userAccount.setLocked(false);
+		return userAccountRepository.saveAndFlush(userAccount);
+	}
+
 	private RequestPostProcessor tenantMasterCaller(UserAccount actor, String... authorities) {
 		String[] effectiveAuthorities = authorities.length == 0
 				? new String[] {"TENANT.MASTER_DATA.READ", "TENANT.MASTER_DATA.CREATE", "TENANT.MASTER_DATA.UPDATE", "TENANT.MASTER_DATA.DELETE", "TENANT.MASTER_DATA.MANAGE"}
@@ -1020,6 +1089,24 @@ class MasterDataHrBusinessControllerTests {
 						.claim("userId", actor.getId().toString())
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "TENANT_ADMIN"))
+				.authorities(grantedAuthorities);
+	}
+
+	private RequestPostProcessor platformTenantMasterCaller(UserAccount actor, String... authorities) {
+		String[] effectiveAuthorities = authorities.length == 0
+				? new String[] {"PLATFORM.MASTER_DATA.READ", "PLATFORM.MASTER_DATA.CREATE", "PLATFORM.MASTER_DATA.UPDATE", "PLATFORM.MASTER_DATA.DELETE", "PLATFORM.MASTER_DATA.MANAGE"}
+				: authorities;
+		List<GrantedAuthority> grantedAuthorities = java.util.stream.Stream.concat(
+						java.util.stream.Stream.of("USER_TYPE_PLATFORM_SUPER_ADMIN"),
+						java.util.stream.Stream.of(effectiveAuthorities))
+				.map(SimpleGrantedAuthority::new)
+				.map(authority -> (GrantedAuthority) authority)
+				.toList();
+		return jwt().jwt(jwt -> jwt
+						.subject(actor.getEmail())
+						.claim("userId", actor.getId().toString())
+						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
+						.claim("userType", "PLATFORM_SUPER_ADMIN"))
 				.authorities(grantedAuthorities);
 	}
 
@@ -1188,7 +1275,11 @@ class MasterDataHrBusinessControllerTests {
 	}
 
 	private Tenant ensureSecondaryTenant() {
-		return tenantRepository.findById(SECONDARY_TENANT_ID).orElseGet(() -> {
+		return tenantRepository.findById(SECONDARY_TENANT_ID)
+				.or(() -> tenantRepository.findAll().stream()
+						.filter(existing -> "TASK0471_TENANT_2".equals(existing.getCode()))
+						.findFirst())
+				.orElseGet(() -> {
 			Tenant tenant = new Tenant();
 			tenant.setCode("TASK0471_TENANT_2");
 			tenant.setName("Task 047.1 Tenant 2");

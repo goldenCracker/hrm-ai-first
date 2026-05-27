@@ -246,6 +246,92 @@ describe('RolePermissionMatrixComponent', () => {
 
     expect(moduleNames(fixture.nativeElement as HTMLElement)).toEqual(['Dipendenti']);
   });
+
+  it('shows platform-scoped permissions for a foundation platform role', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createService({
+      findRoles: vi.fn(() => of({
+        content: [{
+          id: 'role-platform',
+          tenantId: 'tenant-1',
+          code: 'PLATFORM_OWNER',
+          name: 'Platform Owner',
+          systemRole: false,
+          active: true
+        }],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+        first: true,
+        last: true
+      })),
+      findRole: vi.fn(() => of({
+        id: 'role-platform',
+        tenant: {
+          id: 'tenant-1',
+          code: 'FOUNDATION',
+          name: 'Foundation'
+        },
+        code: 'PLATFORM_OWNER',
+        name: 'Platform Owner',
+        systemRole: false,
+        active: true,
+        createdAt: '2026-05-10T09:00:00Z',
+        updatedAt: '2026-05-10T09:00:00Z'
+      })),
+      findAssignedPermissions: vi.fn(() => of([
+        {
+          id: 'permission-platform-company-profile-read',
+          tenantId: 'tenant-1',
+          code: 'PLATFORM.COMPANY_PROFILE.READ',
+          name: 'Platform company profile read',
+          systemPermission: true,
+          active: true
+        }
+      ])),
+      findPermissionCatalog: vi.fn(() => of([
+        {
+          id: 'permission-platform-company-profile-read',
+          tenantId: 'tenant-1',
+          code: 'PLATFORM.COMPANY_PROFILE.READ',
+          name: 'Platform company profile read',
+          systemPermission: true,
+          active: true
+        },
+        {
+          id: 'permission-platform-company-profile-update',
+          tenantId: 'tenant-1',
+          code: 'PLATFORM.COMPANY_PROFILE.UPDATE',
+          name: 'Platform company profile update',
+          systemPermission: true,
+          active: true
+        },
+        {
+          id: 'permission-tenant-company-profile-read',
+          tenantId: 'tenant-1',
+          code: 'TENANT.COMPANY_PROFILE.READ',
+          name: 'Tenant company profile read',
+          systemPermission: true,
+          active: true
+        }
+      ]))
+    });
+
+    const fixture = await createFixture(service, ['PLATFORM.PERMISSION.READ', 'PLATFORM.PERMISSION.UPDATE']);
+    fixture.detectChanges();
+
+    expect(moduleNames(fixture.nativeElement as HTMLElement)).toEqual(['Profili aziendali', 'Profili aziendali']);
+    expect(fixture.nativeElement.textContent).toContain('Platform');
+    expect(fixture.nativeElement.textContent).toContain('Tenant');
+
+    const platformReadCheckbox = findCheckboxByAriaLabel(
+      fixture.nativeElement as HTMLElement,
+      'Profili aziendali Lettura'
+    );
+    expect(platformReadCheckbox.checked).toBe(true);
+  });
 });
 
 async function createFixture(

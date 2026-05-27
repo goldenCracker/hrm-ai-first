@@ -323,7 +323,7 @@ export class RolePermissionMatrixComponent implements OnDestroy {
       return [];
     }
 
-    const tenantPermissions = this.permissionCatalog()
+    const roleScopedPermissions = this.permissionCatalog()
       .filter((permission) => permission.tenantId === role.tenant.id)
       .map((permission) => ({
         permission,
@@ -332,20 +332,19 @@ export class RolePermissionMatrixComponent implements OnDestroy {
       .filter(
         (entry): entry is { permission: RolePermissionMatrixPermission; parsedCode: ParsedRolePermissionCode } =>
           entry.parsedCode !== null &&
-          entry.parsedCode.scope === 'TENANT' &&
           VISIBLE_RESOURCES.has(entry.parsedCode.resource) &&
           this.isVisibleAction(entry.parsedCode.action)
       );
 
     const scopeByResource = new Map<RolePermissionResourceCode, Set<RolePermissionScopeCode>>();
-    for (const entry of tenantPermissions) {
+    for (const entry of roleScopedPermissions) {
       const scopes = scopeByResource.get(entry.parsedCode.resource) ?? new Set<RolePermissionScopeCode>();
       scopes.add(entry.parsedCode.scope);
       scopeByResource.set(entry.parsedCode.resource, scopes);
     }
 
     const rowsByKey = new Map<string, RolePermissionMatrixRow>();
-    for (const entry of tenantPermissions) {
+    for (const entry of roleScopedPermissions) {
       const action = entry.parsedCode.action;
       if (!this.isVisibleAction(action)) {
         continue;

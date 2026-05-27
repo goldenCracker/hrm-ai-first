@@ -18,6 +18,7 @@ import { LookupSelectComponent } from './lookup-select.component';
         [minSearchLength]="minSearchLength"
         [options]="options"
         [loadPage]="loadPage"
+        [reloadKey]="reloadKey"
         [createEnabled]="createEnabled"
         [createDisabled]="createDisabled"
         [createLabel]="'Create item'"
@@ -34,6 +35,7 @@ class LookupSelectHostComponent {
   createDisabled = false;
   options: readonly LookupOption[] = [];
   loadPage: LookupLoadFn | null = null;
+  reloadKey = '';
   createRequestedCount = 0;
   submitCount = 0;
 
@@ -187,6 +189,39 @@ describe('LookupSelectComponent', () => {
     expect(host.loadPage).toHaveBeenCalledWith(expect.objectContaining({ page: 0, size: 25 }));
     expect(options).toHaveLength(2);
     expect((options[0] as HTMLButtonElement).textContent).toContain('Legal Entity');
+  });
+
+  it('reloads an open remote lookup when the parent filter key changes', async () => {
+    let activeFilter = 'country-tn';
+    const loadPage = vi.fn(() => of({
+      content: [{ id: activeFilter, code: activeFilter.toUpperCase(), name: activeFilter }],
+      page: 0,
+      size: 25,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true
+    }));
+    fixture.detectChanges();
+    const component = getLookupSelectComponent() as any;
+    component.loadPage = loadPage;
+    component.reloadKey = activeFilter;
+
+    component.openPanel();
+    fixture.detectChanges();
+    await flushLookupAsync();
+    fixture.detectChanges();
+    expect(loadPage).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.textContent).toContain('country-tn');
+
+    activeFilter = 'country-fr';
+    component.reloadKey = activeFilter;
+    fixture.detectChanges();
+    await flushLookupAsync();
+    fixture.detectChanges();
+
+    expect(loadPage).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.textContent).toContain('country-fr');
   });
 
   it('renders returned options without blur and highlights the first result by default', async () => {

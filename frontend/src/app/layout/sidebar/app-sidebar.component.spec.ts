@@ -408,4 +408,42 @@ describe('AppSidebarComponent', () => {
     expect(auditLogsLink?.classList.contains('app-sidebar-link--active')).toBe(true);
     expect(securityButton?.classList.contains('app-sidebar-link--branch-active')).toBe(true);
   });
+
+  it('shows company profiles in the sidebar for platform company profile permissions', async () => {
+    TestBed.resetTestingModule();
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    await TestBed.configureTestingModule({
+      imports: [AppSidebarComponent],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            loadAuthenticatedUser: () => of({
+              id: 'user-1',
+              tenantId: 'tenant-1',
+              email: 'platform@example.com',
+              userType: 'PLATFORM_SUPER_ADMIN',
+              permissions: ['PLATFORM.COMPANY_PROFILE.READ']
+            })
+          }
+        },
+        provideRouter([
+          { path: '', component: DummyRouteComponent },
+          {
+            path: 'admin',
+            children: [
+              { path: 'company-profiles', component: DummyRouteComponent }
+            ]
+          }
+        ])
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppSidebarComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/company-profiles"]')).toBeTruthy();
+  });
 });

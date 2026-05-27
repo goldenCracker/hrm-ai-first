@@ -83,6 +83,7 @@ class AuthControllerTests {
 
 	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_COMPANY_PROFILE_ID = UUID.fromString("80000000-0000-0000-0000-000000000001");
+	private static final UUID PLATFORM_SUPER_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000001");
 	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
 	private static final UUID EMPLOYEE_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000004");
 	private static final UUID TENANT_ADMIN_ROLE_ID = UUID.fromString("75000000-0000-0000-0000-000000000001");
@@ -93,6 +94,9 @@ class AuthControllerTests {
 	private static final String TENANT_USER_UPDATE = "TENANT.USER.UPDATE";
 	private static final String TENANT_MASTER_DATA_READ = "TENANT.MASTER_DATA.READ";
 	private static final String TENANT_EMPLOYEE_READ = "TENANT.EMPLOYEE.READ";
+	private static final String TENANT_COMPANY_PROFILE_READ = "TENANT.COMPANY_PROFILE.READ";
+	private static final String PLATFORM_COMPANY_PROFILE_READ = "PLATFORM.COMPANY_PROFILE.READ";
+	private static final String PLATFORM_COMPANY_PROFILE_UPDATE = "PLATFORM.COMPANY_PROFILE.UPDATE";
 	private static final String MFA_SETUP_REQUIRED_CODE = "AUTH_MFA_SETUP_REQUIRED";
 	private static final String VALID_PASSWORD = "Secret1!";
 
@@ -1529,6 +1533,48 @@ class AuthControllerTests {
 	}
 
 	@Test
+	void meWithPlatformSuperAdminAndExplicitPlatformPermissionsReturnsAuthenticatedUser() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0894.platform.me@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				PLATFORM_SUPER_ADMIN_USER_TYPE_ID,
+				authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(),
+				false,
+				false,
+				false);
+		assignPermissions(userAccount, PLATFORM_COMPANY_PROFILE_READ, PLATFORM_COMPANY_PROFILE_UPDATE);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(get("/api/auth/me")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(userAccount.getId().toString()))
+				.andExpect(jsonPath("$.userType").value("PLATFORM_SUPER_ADMIN"))
+				.andExpect(jsonPath("$.authorities[0]").value("USER_TYPE_PLATFORM_SUPER_ADMIN"))
+				.andExpect(jsonPath("$.authorities[?(@ == '" + PLATFORM_COMPANY_PROFILE_READ + "')]").exists())
+				.andExpect(jsonPath("$.authorities[?(@ == '" + PLATFORM_COMPANY_PROFILE_UPDATE + "')]").exists())
+				.andExpect(jsonPath("$.permissions[?(@ == 'PLATFORM.COMPANY_PROFILE.VIEW')]").exists())
+				.andExpect(jsonPath("$.permissions[?(@ == '" + PLATFORM_COMPANY_PROFILE_UPDATE + "')]").exists());
+	}
+
+	@Test
+	void meForTenantAdminDoesNotPromoteTenantPermissionsToPlatformPermissions() throws Exception {
+		UserAccount userAccount = saveUser("task0894.tenant.me@example.com", VALID_PASSWORD, true, false, true);
+		assignPermissions(userAccount, TENANT_COMPANY_PROFILE_READ);
+		String token = loginAndReadToken("task0894.tenant.me@example.com", VALID_PASSWORD);
+
+		mockMvc.perform(get("/api/auth/me")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.userType").value("EMPLOYEE"))
+				.andExpect(jsonPath("$.permissions[?(@ == 'TENANT.COMPANY_PROFILE.VIEW')]").exists())
+				.andExpect(jsonPath("$.permissions[?(@ == '" + PLATFORM_COMPANY_PROFILE_READ + "')]").isEmpty());
+	}
+
+	@Test
 	void meWithExpiredTokenReturnsUnauthorized() throws Exception {
 		UserAccount userAccount = saveUser("task0707.me.expired@example.com", VALID_PASSWORD, true, false, true);
 		String expiredToken = issueExpiredToken(userAccount);
@@ -1590,6 +1636,48 @@ class AuthControllerTests {
 						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.tenants[0].id").value(FOUNDATION_TENANT_ID.toString()));
+	}
+
+	@Test
+	void platformSuperAdminWithExplicitCompanyProfilePermissionAccessesCompanyProfileAdministrationEndpoint() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0894.platform.company-profile.allowed@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				PLATFORM_SUPER_ADMIN_USER_TYPE_ID,
+				authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(),
+				false,
+				false,
+				false);
+		assignPermissions(userAccount, PLATFORM_COMPANY_PROFILE_READ);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(get("/api/admin/company-profiles/form-options")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.tenants[?(@.id=='" + FOUNDATION_TENANT_ID + "')]").exists());
+	}
+
+	@Test
+	void platformSuperAdminWithoutExplicitCompanyProfilePermissionIsForbiddenOnCompanyProfileAdministrationEndpoint() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0894.platform.company-profile.denied@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				PLATFORM_SUPER_ADMIN_USER_TYPE_ID,
+				authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(),
+				false,
+				false,
+				false);
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(get("/api/admin/company-profiles/form-options")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test

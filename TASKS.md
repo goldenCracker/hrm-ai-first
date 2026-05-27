@@ -9256,6 +9256,18 @@ Vincoli rispettati:
 - nessuna nuova libreria;
 - nessun commit.
 
+
+### TASK-089.4 - QA audit end-to-end CRUD coverage
+
+Stato:
+
+Modello consigliato: GPT-5.3 Codex
+
+Motivo:
+Task QA tecnico end-to-end. Deve verificare la copertura audit reale dopo TASK-089.3, creando/modificando/disattivando/cancellando record sulle entità amministrative coperte. Non deve introdurre nuove funzionalità.
+
+
+
 ### TASK-090 - Security Admin UI completion/hardening
 
 Stato: TODO

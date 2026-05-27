@@ -59,6 +59,29 @@ export class LookupSelectComponent implements ControlValueAccessor, Validator, O
   @Input() minSearchLength = 0;
   @Input() pageSize = 25;
   @Input() id = '';
+  @Input() set reloadKey(value: string | number | null | undefined) {
+    const nextReloadKey = value == null ? '' : String(value);
+    if (nextReloadKey === this.currentReloadKey) {
+      return;
+    }
+
+    this.currentReloadKey = nextReloadKey;
+    this.renderedOptions = [];
+    this.currentPage = 0;
+    this.canLoadMore = false;
+    this.highlightedIndex = -1;
+    this.syncSelectedOption();
+    if (this.panelOpen) {
+      const reloadKey = this.currentReloadKey;
+      const searchTerm = this.activeSearchTerm();
+      queueMicrotask(() => {
+        if (this.panelOpen && this.currentReloadKey === reloadKey) {
+          this.loadOptions(searchTerm, 0, false);
+        }
+      });
+    }
+    this.markForCheck();
+  }
   @Input() set options(value: readonly LookupOption[]) {
     this.staticOptions = value ?? [];
     this.syncSelectedOption();
@@ -104,6 +127,7 @@ export class LookupSelectComponent implements ControlValueAccessor, Validator, O
   private loadingDelayHandle: ReturnType<typeof setTimeout> | null = null;
   private staticOptions: readonly LookupOption[] = [];
   private initialOptionValue: LookupOption | null = null;
+  private currentReloadKey = '';
   private currentValue = '';
   private selectedOption: LookupOption | null = null;
   private currentPage = 0;

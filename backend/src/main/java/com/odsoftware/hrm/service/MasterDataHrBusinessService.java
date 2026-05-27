@@ -797,11 +797,14 @@ public class MasterDataHrBusinessService {
 			UUID id,
 			org.springframework.data.jpa.repository.JpaRepository<T, UUID> repository,
 			String label) {
-		return repository.findById(id)
+		T entity = repository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException(label + " not found: " + id));
+		assertCallerCanManageTenant(entity.getTenantId());
+		return entity;
 	}
 
 	private void validateTenant(UUID tenantId) {
+		assertCallerCanManageTenant(tenantId);
 		if (!tenantRepository.existsById(tenantId)) {
 			throw new ResourceNotFoundException("Tenant not found: " + tenantId);
 		}
@@ -1086,12 +1089,42 @@ public class MasterDataHrBusinessService {
 			Function<T, R> mapper) {
 		return MasterDataQuerySupport.toPageResponse(
 				repository.findAll(
-						specification,
+						readableTenantSpecification(specification),
 						MasterDataQuerySupport.buildPageable(
 								page,
 								size,
 								sort)),
 				mapper);
+	}
+
+	private <T extends BaseTenantMasterEntity> org.springframework.data.jpa.domain.Specification<T> readableTenantSpecification(
+			org.springframework.data.jpa.domain.Specification<T> specification) {
+		CurrentCaller caller = currentCallerOrNull();
+		if (caller == null || caller.isPlatformUser()) {
+			return specification;
+		}
+		org.springframework.data.jpa.domain.Specification<T> tenantSpecification =
+				(root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("tenantId"), caller.tenantId());
+		return specification == null ? tenantSpecification : tenantSpecification.and(specification);
+	}
+
+	private void assertCallerCanManageTenant(UUID tenantId) {
+		CurrentCaller caller = currentCallerOrNull();
+		if (caller == null || caller.isPlatformUser()) {
+			return;
+		}
+		if (!caller.tenantId().equals(tenantId)) {
+			throw new AccessDeniedException("Cross-tenant HR business master data access is not allowed for caller");
+		}
+	}
+
+	private CurrentCaller currentCallerOrNull() {
+		try {
+			return currentCallerService.requireCurrentCaller();
+		}
+		catch (AccessDeniedException exception) {
+			return null;
+		}
 	}
 
 	private <T extends BaseTenantMasterEntity> String generateNextCode(

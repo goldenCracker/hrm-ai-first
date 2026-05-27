@@ -182,6 +182,65 @@ class CompanyProfileAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void companyProfileAdministrationPlatformFormOptionsIncludeTypesForTenantCreatedViaAdminApi() throws Exception {
+		Map<String, Object> tenantRequest = new LinkedHashMap<>();
+		tenantRequest.put("name", "Task 089.4 Company Profile Platform Tenant");
+		tenantRequest.put("legalName", "Task 089.4 Company Profile Platform Tenant Legal");
+		tenantRequest.put("defaultCountryId", FOUNDATION_COUNTRY_ID);
+		tenantRequest.put("defaultCurrencyId", UUID.fromString("10000000-0000-0000-0000-000000000001"));
+		tenantRequest.put("mfaRequired", false);
+		tenantRequest.put("active", true);
+
+		mockMvc.perform(postJson("/api/admin/tenants", tenantRequest)
+						.with(companyProfilePlatformCaller("PLATFORM.TENANT.CREATE")))
+				.andExpect(status().isCreated());
+
+		Tenant createdTenant = tenantRepository.findAll().stream()
+				.filter(tenant -> "Task 089.4 Company Profile Platform Tenant".equals(tenant.getName()))
+				.findFirst()
+				.orElseThrow();
+
+		MvcResult formOptionsResult = mockMvc.perform(get("/api/admin/company-profiles/form-options")
+						.with(companyProfilePlatformCaller("PLATFORM.COMPANY_PROFILE.READ")))
+				.andExpect(status().isOk())
+				.andReturn();
+
+		var formOptionsJson = objectMapper.readTree(formOptionsResult.getResponse().getContentAsString());
+		long companyProfileTypeCountForCreatedTenant = 0;
+		for (var companyProfileTypeNode : formOptionsJson.withArray("companyProfileTypes")) {
+			if (createdTenant.getId().toString().equals(companyProfileTypeNode.path("tenantId").asText())) {
+				companyProfileTypeCountForCreatedTenant++;
+			}
+		}
+
+		assertThat(companyProfileTypeCountForCreatedTenant).isGreaterThan(0);
+	}
+
+	@Test
+	@WithMockUser
+	void companyProfileAdministrationPlatformFormOptionsDoNotBootstrapLegacyTenantTypes() throws Exception {
+		Tenant legacyTenant = saveTenant("TASK0894_LEGACY_TENANT");
+		assertThat(companyProfileTypeRepository.findByTenantIdOrderByCodeAsc(legacyTenant.getId())).isEmpty();
+
+		MvcResult formOptionsResult = mockMvc.perform(get("/api/admin/company-profiles/form-options")
+						.with(companyProfilePlatformCaller("PLATFORM.COMPANY_PROFILE.READ")))
+				.andExpect(status().isOk())
+				.andReturn();
+
+		var formOptionsJson = objectMapper.readTree(formOptionsResult.getResponse().getContentAsString());
+		long companyProfileTypeCountForLegacyTenant = 0;
+		for (var companyProfileTypeNode : formOptionsJson.withArray("companyProfileTypes")) {
+			if (legacyTenant.getId().toString().equals(companyProfileTypeNode.path("tenantId").asText())) {
+				companyProfileTypeCountForLegacyTenant++;
+			}
+		}
+
+		assertThat(companyProfileTypeCountForLegacyTenant).isZero();
+		assertThat(companyProfileTypeRepository.findByTenantIdOrderByCodeAsc(legacyTenant.getId())).isEmpty();
+	}
+
+	@Test
+	@WithMockUser
 	void companyProfileAdministrationFormOptionsExposeGlobalZipProvinceFields() throws Exception {
 		Country italy = countryRepository.findById(FOUNDATION_COUNTRY_ID).orElseThrow();
 		GlobalZipCode zipCode = saveGlobalZipCode(italy, "00018", "Palombara Sabina", "RM", "Roma");

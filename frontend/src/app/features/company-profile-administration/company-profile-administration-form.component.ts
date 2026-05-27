@@ -38,6 +38,7 @@ import {
   CompanyProfileAdministrationGlobalZipCodeRecord,
   CompanyProfileAdministrationRegionOption,
   CompanyProfileAdministrationRegionRecord,
+  CompanyProfileAdministrationReference,
   CompanyProfileAdministrationUpdateRequest
 } from './company-profile-administration.models';
 import { CompanyProfileAdministrationService } from './company-profile-administration.service';
@@ -113,19 +114,46 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
   private readonly selectedRegionIdSignal = signal('');
   private readonly selectedAreaIdSignal = signal('');
   private readonly selectedGlobalZipCodeIdSignal = signal('');
+  private readonly selectedCountryOption = signal<LookupOption | null>(null);
+  private readonly selectedRegionOption = signal<LookupOption | null>(null);
+  private readonly selectedAreaOption = signal<LookupOption | null>(null);
+  private readonly selectedGlobalZipCodeOption = signal<LookupOption | null>(null);
   protected readonly countryPhoneLookup = (query: LookupQuery) =>
     this.lookupService.findCountryLookups(query).pipe(map((page) => this.toCountryPhoneLookupPage(page)));
+  protected readonly regionLookup = (query: LookupQuery) => {
+    const tenantId = this.selectedTenantIdSignal().trim();
+    const countryId = this.selectedCountryIdSignal().trim();
+    if (!tenantId || !countryId || !this.isForeignCountrySelected()) {
+      return of(this.emptyLookupPage(query));
+    }
+
+    return this.lookupService.findRegionLookups(query, tenantId, countryId);
+  };
+  protected readonly areaLookup = (query: LookupQuery) => {
+    const tenantId = this.selectedTenantIdSignal().trim();
+    const countryId = this.selectedCountryIdSignal().trim();
+    const regionId = this.selectedRegionIdSignal().trim();
+    if (!tenantId || !countryId || !regionId || !this.isForeignCountrySelected()) {
+      return of(this.emptyLookupPage(query));
+    }
+
+    return this.lookupService.findAreaLookups(query, tenantId, { countryId, regionId });
+  };
   protected readonly zipCodeLookup = (query: LookupQuery) => {
     const countryId = this.selectedCountryIdSignal().trim();
     if (!countryId) {
       return of(this.emptyLookupPage(query));
     }
 
-    return this.lookupService.findZipCodeLookups(query, this.optionalValue(this.selectedTenantIdSignal()), {
-      countryId,
-      regionId: this.optionalValue(this.selectedRegionIdSignal()),
-      areaId: this.optionalValue(this.selectedAreaIdSignal())
-    });
+    const filters = this.isItalianCountryCode(this.selectedCountryCode())
+      ? { countryId }
+      : {
+          countryId,
+          regionId: this.optionalValue(this.selectedRegionIdSignal()),
+          areaId: this.optionalValue(this.selectedAreaIdSignal())
+        };
+
+    return this.lookupService.findZipCodeLookups(query, this.optionalValue(this.selectedTenantIdSignal()), filters);
   };
 
   protected readonly form = this.formBuilder.group({
@@ -193,6 +221,11 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     );
   });
   protected readonly selectedGlobalZipCodeInitialOption = computed<LookupOption | null>(() => {
+    const selectedOption = this.selectedGlobalZipCodeOption();
+    if (selectedOption) {
+      return selectedOption;
+    }
+
     const globalZipCodeId = this.selectedGlobalZipCodeIdSignal();
     if (!globalZipCodeId) {
       return null;
@@ -202,6 +235,11 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     return zipCode ? this.toZipLookupOption(zipCode) : null;
   });
   protected readonly selectedRegionInitialOption = computed<LookupOption | null>(() => {
+    const selectedOption = this.selectedRegionOption();
+    if (selectedOption) {
+      return selectedOption;
+    }
+
     const regionId = this.selectedRegionIdSignal();
     if (!regionId) {
       return null;
@@ -211,6 +249,11 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     return region ? this.toRegionLookupOption(region) : null;
   });
   protected readonly selectedAreaInitialOption = computed<LookupOption | null>(() => {
+    const selectedOption = this.selectedAreaOption();
+    if (selectedOption) {
+      return selectedOption;
+    }
+
     const areaId = this.selectedAreaIdSignal();
     if (!areaId) {
       return null;
@@ -219,11 +262,29 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     const area = this.filteredAreas().find((option) => option.id === areaId) ?? null;
     return area ? this.toAreaLookupOption(area) : null;
   });
-  protected readonly regionLookupOptions = computed<readonly LookupOption[]>(() =>
-    this.filteredRegions().map((option) => this.toRegionLookupOption(option))
+  protected readonly regionLookupReloadKey = computed(() =>
+    [
+      this.selectedTenantIdSignal(),
+      this.selectedCountryIdSignal(),
+      this.selectedCountryCode()
+    ].join('|')
   );
-  protected readonly areaLookupOptions = computed<readonly LookupOption[]>(() =>
-    this.filteredAreas().map((option) => this.toAreaLookupOption(option))
+  protected readonly areaLookupReloadKey = computed(() =>
+    [
+      this.selectedTenantIdSignal(),
+      this.selectedCountryIdSignal(),
+      this.selectedRegionIdSignal(),
+      this.selectedCountryCode()
+    ].join('|')
+  );
+  protected readonly zipLookupReloadKey = computed(() =>
+    [
+      this.selectedTenantIdSignal(),
+      this.selectedCountryIdSignal(),
+      this.selectedRegionIdSignal(),
+      this.selectedAreaIdSignal(),
+      this.selectedCountryCode()
+    ].join('|')
   );
   protected readonly isForeignCountrySelected = computed(() => {
     const countryCode = this.selectedCountryCode().trim();
@@ -243,6 +304,11 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
   protected readonly canCreateZipCode = computed(() =>
     this.canCreateArea()
     && this.selectedAreaIdSignal().trim().length > 0
+  );
+  protected readonly regionLookupDisabled = computed(() =>
+    !this.selectedTenantIdSignal().trim()
+    || !this.selectedCountryIdSignal().trim()
+    || !this.isForeignCountrySelected()
   );
   protected readonly hasSelectedRegion = computed(() => this.selectedRegionIdSignal().trim().length > 0);
   protected readonly zipLookupDisabled = computed(() =>
@@ -367,20 +433,33 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     const tenantId = this.lookupValue(value);
     this.form.controls.tenantId.setValue(tenantId);
     this.form.controls.companyProfileTypeId.setValue('');
+    this.form.controls.countryId.setValue('');
     this.form.controls.regionId.setValue('');
     this.form.controls.areaId.setValue('');
     this.form.controls.globalZipCodeId.setValue('');
     this.form.controls.cityLabel.setValue('');
     this.form.controls.provinceLabel.setValue('');
     this.selectedTenantIdSignal.set(tenantId);
+    this.selectedCountryIdSignal.set('');
     this.selectedRegionIdSignal.set('');
     this.selectedAreaIdSignal.set('');
     this.selectedGlobalZipCodeIdSignal.set('');
+    this.selectedCountryOption.set(null);
+    this.selectedRegionOption.set(null);
+    this.selectedAreaOption.set(null);
+    this.selectedGlobalZipCodeOption.set(null);
+    this.applyCountryDependentValidators('');
     this.updateTenantLabel();
   }
 
   protected selectCountry(value: string | Event): void {
     const countryId = this.lookupValue(value);
+    const country = this.formOptions()?.countries.find((option) => option.id === countryId) ?? null;
+    this.selectCountryOption(country ? this.toReferenceLookupOption(country) : null);
+  }
+
+  protected selectCountryOption(option: LookupOption | null): void {
+    const countryId = option?.id ?? '';
     this.form.controls.countryId.setValue(countryId);
     this.form.controls.regionId.setValue('');
     this.form.controls.areaId.setValue('');
@@ -391,6 +470,10 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     this.selectedRegionIdSignal.set('');
     this.selectedAreaIdSignal.set('');
     this.selectedGlobalZipCodeIdSignal.set('');
+    this.selectedCountryOption.set(option);
+    this.selectedRegionOption.set(null);
+    this.selectedAreaOption.set(null);
+    this.selectedGlobalZipCodeOption.set(null);
     this.applyCountryDependentValidators(countryId);
   }
 
@@ -404,6 +487,9 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     this.selectedRegionIdSignal.set(regionId);
     this.selectedAreaIdSignal.set('');
     this.selectedGlobalZipCodeIdSignal.set('');
+    this.selectedRegionOption.set(option);
+    this.selectedAreaOption.set(null);
+    this.selectedGlobalZipCodeOption.set(null);
   }
 
   protected selectAreaOption(option: LookupOption | null): void {
@@ -414,12 +500,15 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     this.form.controls.provinceLabel.setValue('');
     this.selectedAreaIdSignal.set(areaId);
     this.selectedGlobalZipCodeIdSignal.set('');
+    this.selectedAreaOption.set(option);
+    this.selectedGlobalZipCodeOption.set(null);
   }
 
   protected selectGlobalZipCodeOption(option: LookupOption | null): void {
     if (!option) {
       this.form.controls.globalZipCodeId.setValue('');
       this.selectedGlobalZipCodeIdSignal.set('');
+      this.selectedGlobalZipCodeOption.set(null);
       this.form.controls.cityLabel.setValue('');
       this.form.controls.provinceLabel.setValue('');
       return;
@@ -427,6 +516,7 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
 
     this.form.controls.globalZipCodeId.setValue(option.id);
     this.selectedGlobalZipCodeIdSignal.set(option.id);
+    this.selectedGlobalZipCodeOption.set(option);
     this.syncAddressFromGlobalZipCodeOption(this.toZipCodeOption(option));
   }
 
@@ -730,6 +820,10 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     this.selectedRegionIdSignal.set('');
     this.selectedAreaIdSignal.set('');
     this.selectedGlobalZipCodeIdSignal.set('');
+    this.selectedCountryOption.set(null);
+    this.selectedRegionOption.set(null);
+    this.selectedAreaOption.set(null);
+    this.selectedGlobalZipCodeOption.set(null);
     this.applyCountryDependentValidators('');
 
     if (this.platformScope()) {
@@ -780,6 +874,31 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     this.selectedRegionIdSignal.set(detail.region?.id ?? '');
     this.selectedAreaIdSignal.set(detail.area?.id ?? '');
     this.selectedGlobalZipCodeIdSignal.set(detail.globalZipCode?.id ?? '');
+    this.selectedCountryOption.set(this.toReferenceLookupOption(detail.country));
+    this.selectedRegionOption.set(detail.region
+      ? this.toReferenceLookupOption(detail.region, {
+          tenantId: detail.tenant.id,
+          countryId: detail.country.id
+        })
+      : null);
+    this.selectedAreaOption.set(detail.area
+      ? this.toReferenceLookupOption(detail.area, {
+          tenantId: detail.tenant.id,
+          countryId: detail.country.id,
+          regionId: detail.region?.id ?? ''
+        })
+      : null);
+    this.selectedGlobalZipCodeOption.set(detail.globalZipCode
+      ? this.toReferenceLookupOption(detail.globalZipCode, {
+          tenantId: detail.tenant.id,
+          countryId: detail.country.id,
+          countryName: detail.country.name,
+          regionId: detail.region?.id ?? '',
+          regionName: detail.region?.name ?? '',
+          areaId: detail.area?.id ?? '',
+          areaName: detail.area?.name ?? ''
+        })
+      : null);
     this.applyCountryDependentValidators(detail.country.id);
 
     this.form.controls.tenantId.disable();
@@ -953,6 +1072,11 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
   }
 
   protected selectedCountryCode(): string {
+    const selectedCountryCode = this.selectedCountryOption()?.code?.trim().toUpperCase() ?? '';
+    if (selectedCountryCode) {
+      return selectedCountryCode;
+    }
+
     const countryId = this.selectedCountryIdSignal();
     return this.formOptions()?.countries.find((country) => country.id === countryId)?.code ?? '';
   }
@@ -979,16 +1103,31 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
   }
 
   private selectedCountryLabel(): string {
+    const selectedCountry = this.selectedCountryOption();
+    if (selectedCountry) {
+      return selectedCountry.name;
+    }
+
     const country = this.formOptions()?.countries.find((option) => option.id === this.selectedCountryIdSignal()) ?? null;
     return this.referenceValue(country);
   }
 
   private selectedRegionLabel(): string {
+    const selectedRegion = this.selectedRegionOption();
+    if (selectedRegion) {
+      return selectedRegion.name;
+    }
+
     const region = this.filteredRegions().find((option) => option.id === this.selectedRegionIdSignal()) ?? null;
     return this.referenceValue(region);
   }
 
   private selectedAreaLabel(): string {
+    const selectedArea = this.selectedAreaOption();
+    if (selectedArea) {
+      return selectedArea.name;
+    }
+
     const area = this.filteredAreas().find((option) => option.id === this.selectedAreaIdSignal()) ?? null;
     return this.referenceValue(area);
   }
@@ -1014,6 +1153,8 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
       this.form.controls.areaId.setValue('');
       this.selectedRegionIdSignal.set('');
       this.selectedAreaIdSignal.set('');
+      this.selectedRegionOption.set(null);
+      this.selectedAreaOption.set(null);
       return;
     }
 
@@ -1029,6 +1170,8 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     this.form.controls.areaId.setValue(areaId);
     this.selectedRegionIdSignal.set(regionId);
     this.selectedAreaIdSignal.set(areaId);
+    this.selectedRegionOption.set(this.regionLookupOptionFromZip(zipCodeOption));
+    this.selectedAreaOption.set(this.areaLookupOptionFromZip(zipCodeOption));
     const provinceLabel = this.provinceLabelForAreaId(areaId) || this.provinceLabelForZipOption(zipCodeOption);
     this.form.controls.provinceLabel.setValue(provinceLabel);
   }
@@ -1247,6 +1390,66 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     };
   }
 
+  private toReferenceLookupOption(
+    reference: CompanyProfileAdministrationReference,
+    metadata: Record<string, string> = {}
+  ): LookupOption {
+    return {
+      id: reference.id,
+      code: reference.code,
+      name: this.referenceValue(reference),
+      metadata
+    };
+  }
+
+  private regionLookupOptionFromZip(zipCodeOption: CompanyProfileAdministrationGlobalZipCodeOption): LookupOption | null {
+    const regionId = zipCodeOption.regionId?.trim() ?? '';
+    if (!regionId) {
+      return null;
+    }
+
+    const region = this.formOptions()?.regions.find((option) => option.id === regionId) ?? null;
+    if (region) {
+      return this.toRegionLookupOption(region);
+    }
+
+    const regionName = zipCodeOption.regionName?.trim() ?? '';
+    return {
+      id: regionId,
+      code: regionName || regionId,
+      name: regionName || regionId,
+      metadata: {
+        tenantId: zipCodeOption.tenantId ?? '',
+        countryId: zipCodeOption.countryId
+      }
+    };
+  }
+
+  private areaLookupOptionFromZip(zipCodeOption: CompanyProfileAdministrationGlobalZipCodeOption): LookupOption | null {
+    const areaId = zipCodeOption.areaId?.trim() ?? '';
+    if (!areaId) {
+      return null;
+    }
+
+    const area = this.formOptions()?.areas.find((option) => option.id === areaId) ?? null;
+    if (area) {
+      return this.toAreaLookupOption(area);
+    }
+
+    const areaCode = zipCodeOption.areaCode?.trim() ?? '';
+    const areaName = zipCodeOption.areaName?.trim() ?? '';
+    return {
+      id: areaId,
+      code: areaCode || areaName || areaId,
+      name: areaName || areaCode || areaId,
+      metadata: {
+        tenantId: zipCodeOption.tenantId ?? '',
+        countryId: zipCodeOption.countryId,
+        regionId: zipCodeOption.regionId ?? ''
+      }
+    };
+  }
+
   private handleCreatedRegion(region: CompanyProfileAdministrationRegionRecord): void {
     const nextRegion: CompanyProfileAdministrationRegionOption = {
       id: region.id,
@@ -1267,6 +1470,9 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     this.selectedRegionIdSignal.set(nextRegion.id);
     this.selectedAreaIdSignal.set('');
     this.selectedGlobalZipCodeIdSignal.set('');
+    this.selectedRegionOption.set(this.toRegionLookupOption(nextRegion));
+    this.selectedAreaOption.set(null);
+    this.selectedGlobalZipCodeOption.set(null);
     this.notificationService.success(this.i18n.t('companyProfileAdministration.geography.feedback.regionCreated'), {
       titleKey: 'alert.title.success'
     });
@@ -1292,6 +1498,8 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     this.form.controls.provinceLabel.setValue('');
     this.selectedAreaIdSignal.set(nextArea.id);
     this.selectedGlobalZipCodeIdSignal.set('');
+    this.selectedAreaOption.set(this.toAreaLookupOption(nextArea));
+    this.selectedGlobalZipCodeOption.set(null);
     this.notificationService.success(this.i18n.t('companyProfileAdministration.geography.feedback.areaCreated'), {
       titleKey: 'alert.title.success'
     });
@@ -1320,6 +1528,7 @@ export class CompanyProfileAdministrationFormComponent implements OnDestroy {
     }));
     this.form.controls.globalZipCodeId.setValue(nextZipCode.id);
     this.selectedGlobalZipCodeIdSignal.set(nextZipCode.id);
+    this.selectedGlobalZipCodeOption.set(this.toZipLookupOption(nextZipCode));
     this.syncAddressFromGlobalZipCodeOption(nextZipCode);
     this.notificationService.success(this.i18n.t('companyProfileAdministration.geography.feedback.zipCreated'), {
       titleKey: 'alert.title.success'

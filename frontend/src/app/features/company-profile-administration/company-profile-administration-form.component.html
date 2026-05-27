@@ -111,7 +111,7 @@
             [closedLabelBuilder]="countryLookupClosedLabelBuilder"
             [optionLabelBuilder]="countryLookupOptionLabelBuilder"
             [errorText]="validationMessage('countryId')"
-            (valueChange)="selectCountry($event)" />
+            (optionChange)="selectCountryOption($event)" />
         </section>
 
         <section class="kt-card company-profile-form-card" aria-labelledby="company-profile-form-fiscal">
@@ -214,8 +214,10 @@
                 [clearable]="true"
                 [placeholder]="i18n.t('companyProfileAdministration.form.placeholders.region')"
                 [searchPlaceholder]="i18n.t('companyProfileAdministration.form.placeholders.region')"
-                [options]="regionLookupOptions()"
+                [loadPage]="regionLookup"
+                [reloadKey]="regionLookupReloadKey()"
                 [initialOption]="selectedRegionInitialOption()"
+                [disabled]="regionLookupDisabled()"
                 [createEnabled]="canCreateRegion()"
                 [createDisabled]="false"
                 [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createRegion')"
@@ -231,7 +233,8 @@
                 [clearable]="true"
                 [placeholder]="i18n.t('companyProfileAdministration.form.placeholders.area')"
                 [searchPlaceholder]="i18n.t('companyProfileAdministration.form.placeholders.area')"
-                [options]="areaLookupOptions()"
+                [loadPage]="areaLookup"
+                [reloadKey]="areaLookupReloadKey()"
                 [initialOption]="selectedAreaInitialOption()"
                 [disabled]="!hasSelectedRegion()"
                 [createEnabled]="geographyCreateEnabled() && isForeignCountrySelected()"
@@ -252,6 +255,7 @@
               [placeholder]="i18n.t('companyProfileAdministration.form.placeholders.globalZipCode')"
               [searchPlaceholder]="i18n.t('companyProfileAdministration.form.placeholders.globalZipCode')"
               [loadPage]="zipCodeLookup"
+              [reloadKey]="zipLookupReloadKey()"
               [initialOption]="selectedGlobalZipCodeInitialOption()"
               [createEnabled]="geographyCreateEnabled() && isForeignCountrySelected()"
               [createDisabled]="!canCreateZipCode()"

@@ -61,6 +61,17 @@ describe('permissionGuard', () => {
     expect(result).toBe(true);
   });
 
+  it('allows navigation for company profile routes when platform view permission is available', async () => {
+    await configureTestBed(['PLATFORM.COMPANY_PROFILE.READ'], 'PLATFORM_SUPER_ADMIN');
+
+    const result = await runGuard({
+      permissionModule: 'company-profiles',
+      requiredAction: 'view'
+    });
+
+    expect(result).toBe(true);
+  });
+
   it('allows navigation for leave request routes when leave request view permission is available', async () => {
     await configureTestBed(['TENANT.LEAVE_REQUEST.READ']);
 
@@ -73,7 +84,7 @@ describe('permissionGuard', () => {
   });
 
   it('redirects to login without warning when auth state is no longer valid', async () => {
-    await configureTestBed([], {
+    await configureTestBed([], 'TENANT_ADMIN', {
       hasToken: false,
       loadAuthenticatedUser: () => throwError(() => new Error('401'))
     });
@@ -91,6 +102,7 @@ describe('permissionGuard', () => {
 
 async function configureTestBed(
   permissions: readonly string[],
+  userType = 'TENANT_ADMIN',
   options: {
     hasToken?: boolean;
     loadAuthenticatedUser?: () => Observable<{
@@ -113,7 +125,7 @@ async function configureTestBed(
             id: 'user-1',
             tenantId: 'tenant-1',
             email: 'qa@example.com',
-            userType: 'TENANT_ADMIN',
+            userType,
             permissions
           }))
         }

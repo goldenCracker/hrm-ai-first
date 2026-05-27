@@ -21,17 +21,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -48,6 +53,7 @@ class MasterDataGlobalControllerTests {
 	private static final UUID EUR_CURRENCY_ID = UUID.fromString("10000000-0000-0000-0000-000000000001");
 	private static final UUID ITALY_COUNTRY_ID = UUID.fromString("20000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+	private static final UUID MASTER_DATA_CALLER_USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000089");
 	private static final UUID MISSING_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
 
 	@Autowired
@@ -444,6 +450,132 @@ class MasterDataGlobalControllerTests {
 				.andExpect(jsonPath("$.content.length()").value(1))
 				.andExpect(jsonPath("$.content[0].id").value(primaryAreaId.toString()))
 				.andExpect(jsonPath("$.content[0].metadata.regionId").value(primaryRegionId.toString()));
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void masterDataGlobalLookupEndpointsEnforceTenantIsolationForForeignGeographyAndExposeItalianGlobalZipCodes() throws Exception {
+		Tenant secondaryTenant = ensureSecondaryTenant();
+		UUID secondaryTenantId = secondaryTenant.getId();
+		UUID tunisiaId = createCountry("Task 089 Tenant Isolation Tunisia", "Y9");
+
+		UUID te001RegionId = createRegion(FOUNDATION_TENANT_ID, tunisiaId, "Task 089 RE001 Tunisi", "RE001");
+		UUID te001AreaId = createArea(FOUNDATION_TENANT_ID, tunisiaId, te001RegionId, "Task 089 Area TE001", "A1-089");
+		UUID te001ZipId = createZipCode(FOUNDATION_TENANT_ID, tunisiaId, te001RegionId, te001AreaId, "Task 089 City TE001", "08901");
+		UUID te002RegionId = createRegion(secondaryTenantId, tunisiaId, "Task 089 Region TE002", "R2-089");
+		UUID te002AreaId = createArea(secondaryTenantId, tunisiaId, te002RegionId, "Task 089 Area TE002", "A2-089");
+		UUID te002ZipId = createZipCode(secondaryTenantId, tunisiaId, te002RegionId, te002AreaId, "Task 089 City TE002", "08902");
+		UUID italianGlobalZipId = createItalianGlobalZip("Task 089 Global Rome", "08903");
+
+		mockMvc.perform(get("/api/master-data/global/regions/lookup")
+						.with(masterDataTenantCaller(FOUNDATION_TENANT_ID))
+						.param("tenantId", FOUNDATION_TENANT_ID.toString())
+						.param("countryId", tunisiaId.toString())
+						.param("search", "Task 089"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].id").value(hasItem(te001RegionId.toString())))
+				.andExpect(jsonPath("$.content[*].id").value(not(hasItem(te002RegionId.toString()))));
+
+		mockMvc.perform(get("/api/master-data/global/regions/lookup")
+						.with(masterDataTenantCaller(secondaryTenantId))
+						.param("tenantId", secondaryTenantId.toString())
+						.param("countryId", tunisiaId.toString())
+						.param("search", "Task 089"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].id").value(hasItem(te002RegionId.toString())))
+				.andExpect(jsonPath("$.content[*].id").value(not(hasItem(te001RegionId.toString()))))
+				.andExpect(jsonPath("$.content[?(@.code=='RE001')]").isEmpty());
+
+		mockMvc.perform(get("/api/master-data/global/regions/lookup")
+						.with(masterDataTenantCaller(secondaryTenantId))
+						.param("tenantId", FOUNDATION_TENANT_ID.toString())
+						.param("countryId", tunisiaId.toString())
+						.param("search", "Task 089"))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant master data access is not allowed for caller"));
+
+		mockMvc.perform(get("/api/master-data/global/regions/{id}", te001RegionId)
+						.with(masterDataTenantCaller(secondaryTenantId)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant master data access is not allowed for caller"));
+
+		mockMvc.perform(postJson(
+						"/api/master-data/global/regions",
+						regionRequest(FOUNDATION_TENANT_ID, tunisiaId, "Task 089 Forbidden Region", "T9-FORBIDDEN"))
+						.with(masterDataTenantCaller(secondaryTenantId)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant master data access is not allowed for caller"));
+
+		mockMvc.perform(putJson(
+						"/api/master-data/global/regions/" + te001RegionId,
+						regionRequest(secondaryTenantId, tunisiaId, "Task 089 Forbidden Update", "T9-UPDATE"))
+						.with(masterDataTenantCaller(secondaryTenantId)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant master data access is not allowed for caller"));
+
+		mockMvc.perform(delete("/api/master-data/global/regions/{id}", te001RegionId)
+						.with(csrf())
+						.with(masterDataTenantCaller(secondaryTenantId)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Cross-tenant master data access is not allowed for caller"));
+
+		mockMvc.perform(get("/api/master-data/global/areas/lookup")
+						.with(masterDataTenantCaller(FOUNDATION_TENANT_ID))
+						.param("tenantId", FOUNDATION_TENANT_ID.toString())
+						.param("countryId", tunisiaId.toString())
+						.param("regionId", te001RegionId.toString())
+						.param("search", "Task 089"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].id").value(hasItem(te001AreaId.toString())))
+				.andExpect(jsonPath("$.content[*].id").value(not(hasItem(te002AreaId.toString()))));
+
+		mockMvc.perform(get("/api/master-data/global/areas/lookup")
+						.with(masterDataTenantCaller(secondaryTenantId))
+						.param("tenantId", secondaryTenantId.toString())
+						.param("countryId", tunisiaId.toString())
+						.param("regionId", te002RegionId.toString())
+						.param("search", "Task 089"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].id").value(hasItem(te002AreaId.toString())))
+				.andExpect(jsonPath("$.content[*].id").value(not(hasItem(te001AreaId.toString()))));
+
+		mockMvc.perform(get("/api/master-data/global/zip-codes/lookup")
+						.with(masterDataTenantCaller(FOUNDATION_TENANT_ID))
+						.param("tenantId", FOUNDATION_TENANT_ID.toString())
+						.param("countryId", tunisiaId.toString())
+						.param("regionId", te001RegionId.toString())
+						.param("areaId", te001AreaId.toString())
+						.param("search", "Task 089"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].id").value(hasItem(te001ZipId.toString())))
+				.andExpect(jsonPath("$.content[*].id").value(not(hasItem(te002ZipId.toString()))));
+
+		mockMvc.perform(get("/api/master-data/global/zip-codes/lookup")
+						.with(masterDataTenantCaller(secondaryTenantId))
+						.param("tenantId", secondaryTenantId.toString())
+						.param("countryId", tunisiaId.toString())
+						.param("regionId", te002RegionId.toString())
+						.param("areaId", te002AreaId.toString())
+						.param("search", "Task 089"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].id").value(hasItem(te002ZipId.toString())))
+				.andExpect(jsonPath("$.content[*].id").value(not(hasItem(te001ZipId.toString()))));
+
+		mockMvc.perform(get("/api/master-data/global/zip-codes/lookup")
+						.with(masterDataTenantCaller(FOUNDATION_TENANT_ID))
+						.param("tenantId", FOUNDATION_TENANT_ID.toString())
+						.param("countryId", ITALY_COUNTRY_ID.toString())
+						.param("search", "Task 089 Global Rome"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].id").value(hasItem(italianGlobalZipId.toString())));
+
+		mockMvc.perform(get("/api/master-data/global/zip-codes/lookup")
+						.with(masterDataTenantCaller(secondaryTenantId))
+						.param("tenantId", secondaryTenantId.toString())
+						.param("countryId", ITALY_COUNTRY_ID.toString())
+						.param("search", "Task 089 Global Rome"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].id").value(hasItem(italianGlobalZipId.toString())));
 	}
 
 	@Test
@@ -968,6 +1100,16 @@ class MasterDataGlobalControllerTests {
 				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request));
+	}
+
+	private RequestPostProcessor masterDataTenantCaller(UUID tenantId) {
+		List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("TENANT.MASTER_DATA.MANAGE"));
+		return jwt().jwt(jwt -> jwt
+						.subject("master-data.tenant@example.com")
+						.claim("userId", MASTER_DATA_CALLER_USER_ID.toString())
+						.claim("tenantId", tenantId.toString())
+						.claim("userType", "TENANT_ADMIN"))
+				.authorities(authorities);
 	}
 
 	private UUID responseId(MvcResult result) throws Exception {
