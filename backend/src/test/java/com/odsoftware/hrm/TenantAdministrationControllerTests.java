@@ -17,7 +17,10 @@ import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
+import com.odsoftware.hrm.repository.master.PermissionRepository;
+import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
+import com.odsoftware.hrm.repository.rbac.RolePermissionRepository;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -79,6 +82,15 @@ class TenantAdministrationControllerTests {
 
 	@Autowired
 	private CompanyProfileTypeRepository companyProfileTypeRepository;
+
+	@Autowired
+	private RoleRepository roleRepository;
+
+	@Autowired
+	private PermissionRepository permissionRepository;
+
+	@Autowired
+	private RolePermissionRepository rolePermissionRepository;
 
 	@Autowired
 	private AuditLogRepository auditLogRepository;
@@ -186,6 +198,31 @@ class TenantAdministrationControllerTests {
 					assertThat(type.getName()).isNotBlank();
 					assertThat(type.getActive()).isTrue();
 				});
+	}
+
+	@Test
+	@WithMockUser
+	void tenantAdministrationBootstrapsTenantRbacForCreatedTenant() throws Exception {
+		String expectedCode = nextTenantAutoCode();
+
+		mockMvc.perform(postJson("/api/admin/tenants", tenantRequest("Task 089 RBAC Bootstrap Tenant")).with(platformTenantAdminCaller()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.code").value(expectedCode));
+
+		Tenant createdTenant = tenantRepository.findAll().stream()
+				.filter(tenant -> expectedCode.equals(tenant.getCode()))
+				.findFirst()
+				.orElseThrow();
+
+		assertThat(roleRepository.findByTenantIdOrderByCodeAsc(createdTenant.getId()))
+				.extracting(role -> role.getCode())
+				.contains("TENANT_ADMIN", "HR_MANAGER", "SUPERVISOR", "EMPLOYEE_SELF_SERVICE")
+				.doesNotContain("PLATFORM_OWNER");
+		assertThat(permissionRepository.findByTenantIdOrderByCodeAsc(createdTenant.getId()))
+				.extracting(permission -> permission.getCode())
+				.isNotEmpty()
+				.allSatisfy(code -> assertThat(code).startsWith("TENANT."));
+		assertThat(rolePermissionRepository.countByTenant_Id(createdTenant.getId())).isPositive();
 	}
 
 	@Test
@@ -324,6 +361,9 @@ class TenantAdministrationControllerTests {
 		assertThat(companyProfileTypeRepository.findAll().stream()
 				.filter(type -> createdTenant.getId().equals(type.getTenantId()))
 				.toList()).isEmpty();
+		assertThat(roleRepository.findByTenantIdOrderByCodeAsc(createdTenant.getId())).isEmpty();
+		assertThat(permissionRepository.findByTenantIdOrderByCodeAsc(createdTenant.getId())).isEmpty();
+		assertThat(rolePermissionRepository.countByTenant_Id(createdTenant.getId())).isZero();
 	}
 
 	@Test

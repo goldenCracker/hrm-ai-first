@@ -1,4 +1,12 @@
 services:
+  mailpit:
+    image: axllent/mailpit:v1.28
+    container_name: hrm-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
   postgres:
     image: postgres:17
     container_name: hrm-postgres

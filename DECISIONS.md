@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 1.74
-Ultimo aggiornamento: 2026-05-25
+Versione: 1.78
+Ultimo aggiornamento: 2026-05-27
 Stato: Attivo
 
 ---
@@ -2844,8 +2844,117 @@ Impatto:
 
 ---
 
+### DEC-073 - Mailpit come SMTP locale/dev standard per inviti, OTP e reset password
+
+Data: 2026-05-27  
+Stato: Approvata
+
+Decisione:
+
+Negli ambienti locali e di sviluppo il canale SMTP standard per email applicative deve essere `Mailpit`, usato per:
+
+- inviti utente (`EMAIL_INVITE`);
+- OTP via email;
+- reset/setup password.
+
+La configurazione locale/dev deve riallineare le `smtp_configurations` attive dei tenant verso un profilo SMTP tecnico di sviluppo dedicato, senza introdurre bypass funzionali del flusso email e senza alterare il comportamento atteso in ambienti non-dev.
+
+Motivazione:
+
+L uso di provider SMTP reali in locale ha gia generato errori non deterministici legati a credenziali, sender, cifratura password e connettivita. Per QA e sviluppo serve un comportamento ripetibile che mantenga invariato il flusso applicativo reale di delivery email, eliminando al tempo stesso la dipendenza da Aruba o da altri SMTP esterni.
+
+Alternative escluse:
+
+- usare Aruba o altri provider reali come default locale/dev;
+- bypassare l invio email in sviluppo simulando il successo senza SMTP;
+- committare credenziali SMTP reali o password applicative nel repository.
+
+Impatto:
+
+- i flussi `EMAIL_INVITE`, `EMAIL_OTP` e password setup/reset restano realmente esercitati anche in locale/dev;
+- la diagnostica email locale passa da `Mailpit` e non da caselle esterne;
+- gli ambienti non-dev restano liberi di usare provider SMTP reali secondo configurazione operativa separata;
+- il progetto adotta un riferimento unico e documentato per i test manuali di email delivery in sviluppo.
+
+---
+
+### DEC-074 - Nuovi tenant con baseline RBAC tenant-scoped automatico
+
+Data: 2026-05-27  
+Stato: Approvata
+
+Decisione:
+
+La creazione di un nuovo tenant deve seedare automaticamente il baseline RBAC tenant-scoped necessario a renderlo immediatamente amministrabile. Il seed deve includere:
+
+- permessi con codice `TENANT.*`;
+- ruoli baseline `TENANT_ADMIN`, `HR_MANAGER`, `SUPERVISOR`, `EMPLOYEE_SELF_SERVICE`;
+- associazioni `role_permissions` coerenti con i permessi tenant clonati.
+
+Il seed non deve clonare:
+
+- permessi `PLATFORM.*`;
+- il ruolo `PLATFORM_OWNER`;
+- bypass autorizzativi speciali per il platform admin.
+
+Motivazione:
+
+Un tenant appena creato deve poter essere gestito end-to-end dal platform admin senza interventi manuali DB. In particolare deve essere possibile creare il tenant, creare il primo utente del tenant e assegnargli il ruolo `TENANT_ADMIN` usando i normali endpoint amministrativi. Il problema osservato era dovuto a tenant creati senza ruoli e permessi tenant-scoped disponibili.
+
+Alternative escluse:
+
+- lasciare il bootstrap RBAC tenant a script manuali o SQL ad hoc;
+- introdurre fallback frontend con ruoli statici o comportamenti speciali nella UI;
+- consentire al platform admin assegnazioni ruolo tramite bypass non coerenti con il modello RBAC.
+
+Impatto:
+
+- un tenant nuovo e immediatamente amministrabile dopo `createTenant`;
+- i flussi User Administration cross-tenant del platform admin restano coerenti con il modello autorizzativo esistente;
+- i tenant continuano a non ereditare ruoli o permessi platform;
+- eventuali cleanup/delete tenant devono considerare anche i dati seedati automaticamente.
+
+---
+
+### DEC-075 - Backfill idempotente per tenant esistenti senza seed RBAC
+
+Data: 2026-05-27  
+Stato: Approvata
+
+Decisione:
+
+I tenant gia esistenti che risultano privi del baseline RBAC tenant-scoped devono essere riparati tramite un backfill idempotente. Il backfill deve:
+
+- creare i permessi `TENANT.*` mancanti;
+- creare i ruoli baseline tenant mancanti;
+- creare le `role_permissions` mancanti;
+- assegnare il ruolo `TENANT_ADMIN` agli utenti legacy con `user_type = TENANT_ADMIN` quando il tenant dispone del ruolo ma manca il relativo `user_role`.
+
+Il backfill deve poter essere rieseguito senza duplicare record e senza rompere tenant gia corretti.
+
+Motivazione:
+
+Il reset o rifacimento di database locali e la presenza di tenant creati prima del fix possono lasciare ambienti in stato incoerente: utente del tenant presente, ma nessun ruolo tenant assegnabile. Serve quindi una riparazione automatica, ripetibile e sicura, non una procedura manuale una tantum.
+
+Alternative escluse:
+
+- correzioni manuali DB tenant per tenant;
+- migration non idempotente che duplica ruoli, permessi o relazioni;
+- demandare il recupero dati a logiche frontend o a seed parziali solo per il caso `TENANT_ADMIN`.
+
+Impatto:
+
+- i tenant legacy possono tornare immediatamente amministrabili senza SQL manuale;
+- la creazione e l assegnazione del primo tenant admin diventano consistenti anche su database ricreati o riallineati;
+- la manutenzione operativa migliora grazie a una strategia di recupero dati esplicita, sicura e rieseguibile.
+
+---
+
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.78 | 2026-05-27 | Aggiunta `DEC-075` per formalizzare il backfill idempotente dei tenant esistenti privi di baseline RBAC tenant-scoped, inclusa l assegnazione del ruolo `TENANT_ADMIN` agli utenti legacy coerenti quando manca il `user_role`. |
+| 1.77 | 2026-05-27 | Aggiunta `DEC-074` per formalizzare il bootstrap automatico del baseline RBAC tenant-scoped alla creazione tenant, includendo solo `TENANT.*` e i ruoli seed tenant, escludendo `PLATFORM.*` e `PLATFORM_OWNER`. |
+| 1.76 | 2026-05-27 | Aggiunta `DEC-073` per formalizzare `Mailpit` come SMTP standard locale/dev per inviti utente, OTP email e password setup/reset, senza bypassare i flussi reali di delivery email. |
 | 1.75 | 2026-05-26 | Aggiunta `DEC-072` per formalizzare il vincolo durevole di onboarding utenti: password mai inviate in chiaro via email, preferenza per token opaco hash-only monouso a scadenza, riuso del flow password setup/reset esistente e rollback sicuro se il delivery email fallisce. |
 | 1.74 | 2026-05-25 | Aggiunta `DEC-071` per formalizzare la governance durevole dei font frontend: `typography.scss` come layer autoritativo, `Manrope` dichiarato ma non self-hosted finche non esistono asset locali approvati, icon font vendor esclusi dagli override, `monospace` tecnico ammesso e popup di stampa obbligate a dichiarare un font stack esplicito/self-contained. |
 | 1.73 | 2026-05-24 | Aggiunta `DEC-070` per formalizzare il principio durevole dei Master Data globali con codici tecnici stabili e label localizzate `name_it/name_fr/name_en`, con fallback UI `lingua corrente -> name -> code` e prima applicazione a `Gender` e `MaritalStatus`. |

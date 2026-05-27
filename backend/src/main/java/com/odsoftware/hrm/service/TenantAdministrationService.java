@@ -11,22 +11,31 @@ import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.master.CompanyProfileType;
 import com.odsoftware.hrm.entity.master.Country;
 import com.odsoftware.hrm.entity.master.Currency;
+import com.odsoftware.hrm.entity.master.Permission;
+import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.exception.ResourceConflictException;
 import com.odsoftware.hrm.exception.ResourceNotFoundException;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
+import com.odsoftware.hrm.repository.master.PermissionRepository;
+import com.odsoftware.hrm.repository.master.RoleRepository;
+import com.odsoftware.hrm.repository.rbac.RolePermissionRepository;
+import com.odsoftware.hrm.entity.rbac.RolePermission;
 import com.odsoftware.hrm.security.CurrentCaller;
 import com.odsoftware.hrm.security.CurrentCallerService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
@@ -41,11 +50,20 @@ public class TenantAdministrationService {
 
 	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final String TENANT_CODE_PREFIX = "TE";
+	private static final String TENANT_PERMISSION_CODE_PREFIX = "TENANT.";
+	private static final Set<String> TENANT_BASELINE_ROLE_CODES = Set.of(
+			"TENANT_ADMIN",
+			"HR_MANAGER",
+			"SUPERVISOR",
+			"EMPLOYEE_SELF_SERVICE");
 
 	private final TenantRepository tenantRepository;
 	private final CountryRepository countryRepository;
 	private final CurrencyRepository currencyRepository;
 	private final CompanyProfileTypeRepository companyProfileTypeRepository;
+	private final RoleRepository roleRepository;
+	private final PermissionRepository permissionRepository;
+	private final RolePermissionRepository rolePermissionRepository;
 	private final CurrentCallerService currentCallerService;
 	private final EntityManager entityManager;
 	private final AdministrativeAuditService administrativeAuditService;
@@ -55,6 +73,9 @@ public class TenantAdministrationService {
 			CountryRepository countryRepository,
 			CurrencyRepository currencyRepository,
 			CompanyProfileTypeRepository companyProfileTypeRepository,
+			RoleRepository roleRepository,
+			PermissionRepository permissionRepository,
+			RolePermissionRepository rolePermissionRepository,
 			CurrentCallerService currentCallerService,
 			EntityManager entityManager,
 			AdministrativeAuditService administrativeAuditService) {
@@ -62,6 +83,9 @@ public class TenantAdministrationService {
 		this.countryRepository = countryRepository;
 		this.currencyRepository = currencyRepository;
 		this.companyProfileTypeRepository = companyProfileTypeRepository;
+		this.roleRepository = roleRepository;
+		this.permissionRepository = permissionRepository;
+		this.rolePermissionRepository = rolePermissionRepository;
 		this.currentCallerService = currentCallerService;
 		this.entityManager = entityManager;
 		this.administrativeAuditService = administrativeAuditService;
@@ -110,6 +134,7 @@ public class TenantAdministrationService {
 		try {
 			Tenant savedTenant = tenantRepository.saveAndFlush(tenant);
 			bootstrapTenantCompanyProfileTypes(savedTenant.getId());
+			bootstrapTenantBaselineRbac(savedTenant);
 			TenantAdministrationTenantDetailResponse response = toTenantDetailResponse(savedTenant);
 			administrativeAuditService.logCreate(
 					savedTenant.getId(),
@@ -290,10 +315,7 @@ public class TenantAdministrationService {
 				|| existsByTenantColumn("smtp_configurations", "tenant_id", tenantId)
 				|| existsByTenantColumn("user_accounts", "tenant_id", tenantId)
 				|| existsByTenantColumn("user_accounts", "primary_tenant_id", tenantId)
-				|| existsByTenantColumn("roles", "tenant_id", tenantId)
-				|| existsByTenantColumn("permissions", "tenant_id", tenantId)
 				|| existsByTenantColumn("user_roles", "tenant_id", tenantId)
-				|| existsByTenantColumn("role_permissions", "tenant_id", tenantId)
 				|| existsByTenantColumn("user_tenant_accesses", "tenant_id", tenantId)
 				|| existsByTenantColumn("employees", "tenant_id", tenantId)
 				|| existsByTenantColumn("contracts", "tenant_id", tenantId)
@@ -336,6 +358,92 @@ public class TenantAdministrationService {
 		companyProfileTypeRepository.saveAllAndFlush(clonedTypes);
 	}
 
+	private void bootstrapTenantBaselineRbac(Tenant tenant) {
+		bootstrapTenantPermissions(tenant.getId());
+		bootstrapTenantRoles(tenant.getId());
+		bootstrapTenantRolePermissions(tenant);
+	}
+
+	private void bootstrapTenantPermissions(UUID tenantId) {
+		List<Permission> foundationPermissions = permissionRepository.findByTenantIdOrderByCodeAsc(FOUNDATION_TENANT_ID).stream()
+				.filter(permission -> Boolean.TRUE.equals(permission.getActive()))
+				.filter(permission -> permission.getCode() != null && permission.getCode().startsWith(TENANT_PERMISSION_CODE_PREFIX))
+				.toList();
+		if (foundationPermissions.isEmpty()) {
+			return;
+		}
+
+		Set<String> existingCodes = permissionRepository.findByTenantIdOrderByCodeAsc(tenantId).stream()
+				.map(Permission::getCode)
+				.collect(HashSet::new, Set::add, Set::addAll);
+		List<Permission> clonedPermissions = foundationPermissions.stream()
+				.filter(permission -> !existingCodes.contains(permission.getCode()))
+				.map(permission -> clonePermission(permission, tenantId))
+				.toList();
+		if (!clonedPermissions.isEmpty()) {
+			permissionRepository.saveAllAndFlush(clonedPermissions);
+		}
+	}
+
+	private void bootstrapTenantRoles(UUID tenantId) {
+		List<Role> foundationRoles = roleRepository.findByTenantIdOrderByCodeAsc(FOUNDATION_TENANT_ID).stream()
+				.filter(role -> Boolean.TRUE.equals(role.getActive()))
+				.filter(role -> TENANT_BASELINE_ROLE_CODES.contains(role.getCode()))
+				.toList();
+		if (foundationRoles.isEmpty()) {
+			return;
+		}
+
+		Set<String> existingCodes = roleRepository.findByTenantIdOrderByCodeAsc(tenantId).stream()
+				.map(Role::getCode)
+				.collect(HashSet::new, Set::add, Set::addAll);
+		List<Role> clonedRoles = foundationRoles.stream()
+				.filter(role -> !existingCodes.contains(role.getCode()))
+				.map(role -> cloneRole(role, tenantId))
+				.toList();
+		if (!clonedRoles.isEmpty()) {
+			roleRepository.saveAllAndFlush(clonedRoles);
+		}
+	}
+
+	private void bootstrapTenantRolePermissions(Tenant tenant) {
+		Map<String, Permission> tenantPermissionsByCode = permissionRepository.findByTenantIdOrderByCodeAsc(tenant.getId()).stream()
+				.filter(permission -> permission.getCode() != null)
+				.collect(LinkedHashMap::new, (map, permission) -> map.put(permission.getCode(), permission), Map::putAll);
+		Map<String, Role> tenantRolesByCode = roleRepository.findByTenantIdOrderByCodeAsc(tenant.getId()).stream()
+				.filter(role -> role.getCode() != null)
+				.collect(LinkedHashMap::new, (map, role) -> map.put(role.getCode(), role), Map::putAll);
+
+		List<RolePermission> missingRolePermissions = new ArrayList<>();
+		for (Role foundationRole : roleRepository.findByTenantIdOrderByCodeAsc(FOUNDATION_TENANT_ID)) {
+			if (!TENANT_BASELINE_ROLE_CODES.contains(foundationRole.getCode())) {
+				continue;
+			}
+
+			Role tenantRole = tenantRolesByCode.get(foundationRole.getCode());
+			if (tenantRole == null) {
+				continue;
+			}
+
+			Set<String> existingPermissionCodes = new HashSet<>(
+					rolePermissionRepository.findPermissionCodesByTenantIdAndRoleId(tenant.getId(), tenantRole.getId()));
+			for (String permissionCode : rolePermissionRepository.findPermissionCodesByTenantIdAndRoleId(FOUNDATION_TENANT_ID, foundationRole.getId())) {
+				if (!permissionCode.startsWith(TENANT_PERMISSION_CODE_PREFIX) || !existingPermissionCodes.add(permissionCode)) {
+					continue;
+				}
+
+				Permission tenantPermission = tenantPermissionsByCode.get(permissionCode);
+				if (tenantPermission != null) {
+					missingRolePermissions.add(newRolePermission(tenant, tenantRole, tenantPermission));
+				}
+			}
+		}
+
+		if (!missingRolePermissions.isEmpty()) {
+			rolePermissionRepository.saveAllAndFlush(missingRolePermissions);
+		}
+	}
+
 	private CompanyProfileType cloneCompanyProfileType(CompanyProfileType source, UUID tenantId) {
 		CompanyProfileType clone = new CompanyProfileType();
 		clone.setTenantId(tenantId);
@@ -348,7 +456,42 @@ public class TenantAdministrationService {
 		return clone;
 	}
 
+	private Permission clonePermission(Permission source, UUID tenantId) {
+		Permission clone = new Permission();
+		clone.setTenantId(tenantId);
+		clone.setCode(source.getCode());
+		clone.setName(source.getName());
+		clone.setSystemPermission(source.getSystemPermission());
+		clone.setActive(source.getActive());
+		return clone;
+	}
+
+	private Role cloneRole(Role source, UUID tenantId) {
+		Role clone = new Role();
+		clone.setTenantId(tenantId);
+		clone.setCode(source.getCode());
+		clone.setName(source.getName());
+		clone.setDescription(source.getDescription());
+		clone.setSystemRole(source.getSystemRole());
+		clone.setActive(source.getActive());
+		return clone;
+	}
+
+	private RolePermission newRolePermission(Tenant tenant, Role role, Permission permission) {
+		RolePermission rolePermission = new RolePermission();
+		rolePermission.setTenant(tenant);
+		rolePermission.setRole(role);
+		rolePermission.setPermission(permission);
+		return rolePermission;
+	}
+
 	private void deleteTenantBootstrapMasterData(UUID tenantId) {
+		rolePermissionRepository.deleteByTenant_Id(tenantId);
+		rolePermissionRepository.flush();
+		roleRepository.deleteByTenantId(tenantId);
+		roleRepository.flush();
+		permissionRepository.deleteByTenantId(tenantId);
+		permissionRepository.flush();
 		companyProfileTypeRepository.deleteByTenantId(tenantId);
 		companyProfileTypeRepository.flush();
 	}

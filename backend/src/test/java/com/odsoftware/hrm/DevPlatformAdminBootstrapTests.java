@@ -17,6 +17,7 @@ import com.odsoftware.hrm.repository.rbac.RolePermissionRepository;
 import com.odsoftware.hrm.repository.rbac.UserRoleRepository;
 import com.odsoftware.hrm.repository.rbac.UserTenantAccessRepository;
 import java.lang.reflect.Field;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,36 @@ class DevPlatformAdminBootstrapTests {
 	private static final UUID PLATFORM_SUPER_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000001");
 	private static final UUID EMAIL_OTP_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000002");
 	private static final String DEV_PLATFORM_ROLE_CODE = "DEV_PLATFORM_TENANT_ADMIN_QA";
+	private static final List<String> EXPECTED_PERMISSION_CODES = List.of(
+			"PLATFORM.TENANT.READ",
+			"PLATFORM.TENANT.CREATE",
+			"PLATFORM.TENANT.UPDATE",
+			"PLATFORM.TENANT.DELETE",
+			"PLATFORM.TENANT.MANAGE",
+			"PLATFORM.COMPANY_PROFILE.READ",
+			"PLATFORM.COMPANY_PROFILE.CREATE",
+			"PLATFORM.COMPANY_PROFILE.UPDATE",
+			"PLATFORM.COMPANY_PROFILE.DELETE",
+			"PLATFORM.USER.READ",
+			"PLATFORM.USER.CREATE",
+			"PLATFORM.USER.UPDATE",
+			"PLATFORM.USER.DELETE",
+			"PLATFORM.USER.MANAGE",
+			"PLATFORM.USER_MFA.READ",
+			"PLATFORM.USER_MFA.UPDATE",
+			"PLATFORM.USER_MFA.MANAGE",
+			"PLATFORM.DEVICE.READ",
+			"PLATFORM.DEVICE.CREATE",
+			"PLATFORM.DEVICE.UPDATE",
+			"PLATFORM.DEVICE.DELETE",
+			"PLATFORM.LEAVE_REQUEST.READ",
+			"PLATFORM.LEAVE_REQUEST.CREATE",
+			"PLATFORM.LEAVE_REQUEST.UPDATE",
+			"PLATFORM.LEAVE_REQUEST.DELETE",
+			"PLATFORM.HOLIDAY_CALENDAR.READ",
+			"PLATFORM.HOLIDAY_CALENDAR.CREATE",
+			"PLATFORM.HOLIDAY_CALENDAR.UPDATE",
+			"PLATFORM.HOLIDAY_CALENDAR.DELETE");
 
 	@Test
 	void runSkipsWhenBootstrapIsDisabled() throws Exception {
@@ -134,31 +165,7 @@ class DevPlatformAdminBootstrapTests {
 				savedUser.getId(),
 				savedRole.getId())).thenReturn(false);
 
-		for (String permissionCode : java.util.List.of(
-				"PLATFORM.TENANT.READ",
-				"PLATFORM.TENANT.CREATE",
-				"PLATFORM.TENANT.UPDATE",
-				"PLATFORM.TENANT.DELETE",
-				"PLATFORM.TENANT.MANAGE",
-				"PLATFORM.COMPANY_PROFILE.READ",
-				"PLATFORM.COMPANY_PROFILE.CREATE",
-				"PLATFORM.COMPANY_PROFILE.UPDATE",
-				"PLATFORM.COMPANY_PROFILE.DELETE",
-				"PLATFORM.USER_MFA.READ",
-				"PLATFORM.USER_MFA.UPDATE",
-				"PLATFORM.USER_MFA.MANAGE",
-				"PLATFORM.DEVICE.READ",
-				"PLATFORM.DEVICE.CREATE",
-				"PLATFORM.DEVICE.UPDATE",
-				"PLATFORM.DEVICE.DELETE",
-				"PLATFORM.LEAVE_REQUEST.READ",
-				"PLATFORM.LEAVE_REQUEST.CREATE",
-				"PLATFORM.LEAVE_REQUEST.UPDATE",
-				"PLATFORM.LEAVE_REQUEST.DELETE",
-				"PLATFORM.HOLIDAY_CALENDAR.READ",
-				"PLATFORM.HOLIDAY_CALENDAR.CREATE",
-				"PLATFORM.HOLIDAY_CALENDAR.UPDATE",
-				"PLATFORM.HOLIDAY_CALENDAR.DELETE")) {
+		for (String permissionCode : EXPECTED_PERMISSION_CODES) {
 			Permission permission = new Permission();
 			setId(permission, UUID.randomUUID());
 			permission.setTenantId(FOUNDATION_TENANT_ID);
@@ -191,7 +198,7 @@ class DevPlatformAdminBootstrapTests {
 		verify(passwordEncoder).encode("Secret1!");
 		verify(roleRepository).saveAndFlush(any(Role.class));
 		verify(userAccountRepository).saveAndFlush(userAccountCaptor.capture());
-		verify(rolePermissionRepository, times(24)).save(any());
+		verify(rolePermissionRepository, times(EXPECTED_PERMISSION_CODES.size())).save(any());
 		verify(userTenantAccessRepository).saveAndFlush(any());
 		verify(userRoleRepository).saveAndFlush(any());
 		verify(userAccountRepository).findByEmailIgnoreCase("ottavio.lucifero@igesa.it");

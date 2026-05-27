@@ -8,4 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface SmtpConfigurationRepository extends JpaRepository<SmtpConfiguration, UUID> {
 
 	Optional<SmtpConfiguration> findFirstByTenant_IdAndActiveTrueOrderByUpdatedAtDesc(UUID tenantId);
+
+	Optional<SmtpConfiguration> findByTenant_IdAndCode(UUID tenantId, String code);
 }

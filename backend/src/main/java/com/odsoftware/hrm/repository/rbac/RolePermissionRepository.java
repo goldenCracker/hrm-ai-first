@@ -13,6 +13,10 @@ public interface RolePermissionRepository extends JpaRepository<RolePermission, 
 
 	List<RolePermission> findByTenant_IdAndRole_IdOrderByPermission_CodeAsc(UUID tenantId, UUID roleId);
 
+	long countByTenant_Id(UUID tenantId);
+
+	void deleteByTenant_Id(UUID tenantId);
+
 	@Query("""
 			select permission.code
 			from RolePermission rolePermission

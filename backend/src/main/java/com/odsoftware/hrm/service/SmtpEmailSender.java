@@ -8,6 +8,8 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.time.OffsetDateTime;
 import java.util.Properties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class SmtpEmailSender implements SecurityEmailSender {
 
+	private static final Logger log = LoggerFactory.getLogger(SmtpEmailSender.class);
 	private static final String LOGO_RESOURCE_PATH = "email/assets/hrm-logo.png";
 
 	private final SmtpConfigurationRepository smtpConfigurationRepository;
@@ -111,6 +114,16 @@ public class SmtpEmailSender implements SecurityEmailSender {
 			MimeMessage mimeMessage = buildMessage(mailSender, smtpConfiguration, userAccount, subject, plainText, htmlBody, prepareErrorMessage);
 			mailSender.send(mimeMessage);
 		} catch (RuntimeException exception) {
+			log.error(
+					"SMTP delivery failed for tenant {} using config {} ({}:{}, encryption={}, sender={}, username={})",
+					userAccount.getTenant().getId(),
+					smtpConfiguration.getCode(),
+					smtpConfiguration.getHost(),
+					smtpConfiguration.getPort(),
+					smtpConfiguration.getSmtpEncryptionType().getCode(),
+					smtpConfiguration.getSenderEmail(),
+					emptyToNull(smtpConfiguration.getUsername()),
+					exception);
 			throw new InvalidRequestException(deliveryErrorMessage);
 		}
 	}

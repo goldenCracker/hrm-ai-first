@@ -15,6 +15,12 @@ hrm:
       enabled: ${HRM_DEV_PLATFORM_ADMIN_ENABLED:false}
       email: ${HRM_DEV_PLATFORM_ADMIN_EMAIL:ottavio.lucifero@igesa.it}
       password: ${HRM_DEV_PLATFORM_ADMIN_PASSWORD:}
+    mailpit-smtp:
+      enabled: ${HRM_DEV_MAILPIT_SMTP_ENABLED:true}
+      host: ${HRM_DEV_MAILPIT_SMTP_HOST:localhost}
+      port: ${HRM_DEV_MAILPIT_SMTP_PORT:1025}
+      sender-email: ${HRM_DEV_MAILPIT_SMTP_SENDER_EMAIL:noreply@hrm.local}
+      sender-name: ${HRM_DEV_MAILPIT_SMTP_SENDER_NAME:HRM Dev}
     self-service-employee:
       enabled: ${HRM_DEV_SELF_SERVICE_EMPLOYEE_ENABLED:false}
       email: ${HRM_DEV_SELF_SERVICE_EMPLOYEE_EMAIL:employee.selfservice@foundation.local}

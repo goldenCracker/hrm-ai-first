@@ -13,5 +13,9 @@ public interface RoleRepository extends MasterDataRepository<Role> {
 
 	Optional<Role> findByTenantIdAndCode(UUID tenantId, String code);
 
+	List<Role> findByTenantIdOrderByCodeAsc(UUID tenantId);
+
 	List<Role> findByTenantIdAndActiveTrueOrderByCodeAsc(UUID tenantId);
+
+	void deleteByTenantId(UUID tenantId);
 }

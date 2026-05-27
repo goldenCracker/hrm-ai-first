@@ -1561,6 +1561,32 @@ class AuthControllerTests {
 	}
 
 	@Test
+	void meWithPlatformSuperAdminAndExplicitPlatformUserCreatePermissionReturnsAuthenticatedUser() throws Exception {
+		UserAccount userAccount = saveUser(
+				"task0895.platform.user-create.me@example.com",
+				VALID_PASSWORD,
+				true,
+				false,
+				true,
+				PLATFORM_SUPER_ADMIN_USER_TYPE_ID,
+				authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow(),
+				false,
+				false,
+				false);
+		assignPermissions(userAccount, "PLATFORM.USER.READ", "PLATFORM.USER.CREATE");
+		String token = issueToken(userAccount);
+
+		mockMvc.perform(get("/api/auth/me")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.userType").value("PLATFORM_SUPER_ADMIN"))
+				.andExpect(jsonPath("$.authorities[?(@ == 'PLATFORM.USER.READ')]").exists())
+				.andExpect(jsonPath("$.authorities[?(@ == 'PLATFORM.USER.CREATE')]").exists())
+				.andExpect(jsonPath("$.permissions[?(@ == 'PLATFORM.USER.VIEW')]").exists())
+				.andExpect(jsonPath("$.permissions[?(@ == 'PLATFORM.USER.CREATE')]").exists());
+	}
+
+	@Test
 	void meForTenantAdminDoesNotPromoteTenantPermissionsToPlatformPermissions() throws Exception {
 		UserAccount userAccount = saveUser("task0894.tenant.me@example.com", VALID_PASSWORD, true, false, true);
 		assignPermissions(userAccount, TENANT_COMPANY_PROFILE_READ);

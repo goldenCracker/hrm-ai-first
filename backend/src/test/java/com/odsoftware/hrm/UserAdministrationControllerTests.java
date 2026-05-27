@@ -311,6 +311,72 @@ class UserAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void platformUserAdministrationCreatesTenantUserWhenCreatePermissionIsGranted() throws Exception {
+		Tenant otherTenant = saveTenant("TASK0895_PLATFORM_CREATE_TENANT");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK0895_PLATFORM_CREATE_COMPANY");
+
+		mockMvc.perform(postJson("/api/admin/users", userCreateRequest(
+						"task0895.platform.create@example.com",
+						TENANT_ADMIN_USER_TYPE_ID,
+						otherTenant.getId(),
+						otherCompanyProfile.getId(),
+						"PlatformCreate1!")).with(platformUserAdminCaller("PLATFORM.USER.CREATE")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.email").value("task0895.platform.create@example.com"))
+				.andExpect(jsonPath("$.tenant.id").value(otherTenant.getId().toString()))
+				.andExpect(jsonPath("$.companyProfile.id").value(otherCompanyProfile.getId().toString()))
+				.andExpect(jsonPath("$.tenantAccesses[0].tenantId").value(otherTenant.getId().toString()))
+				.andExpect(jsonPath("$.tenantAccesses[0].accessRole").value("TENANT_ADMIN"));
+	}
+
+	@Test
+	@WithMockUser
+	void platformUserAdministrationAssignsTenantAdminRoleForApiCreatedTenant() throws Exception {
+		MvcResult tenantResult = mockMvc.perform(postJson("/api/admin/tenants", tenantCreateRequest("Task 0895 User Role Bootstrap")).with(platformUserAdminCaller("PLATFORM.TENANT.CREATE")))
+				.andExpect(status().isCreated())
+				.andReturn();
+		UUID tenantId = UUID.fromString(objectMapper.readTree(tenantResult.getResponse().getContentAsString()).get("id").asText());
+
+		MvcResult userResult = mockMvc.perform(postJson("/api/admin/users", userCreateRequest(
+						"task0895.bootstrap.role@example.com",
+						TENANT_ADMIN_USER_TYPE_ID,
+						tenantId,
+						null,
+						"PlatformCreate1!")).with(platformUserAdminCaller("PLATFORM.USER.READ", "PLATFORM.USER.CREATE")))
+				.andExpect(status().isCreated())
+				.andReturn();
+		UUID userId = UUID.fromString(objectMapper.readTree(userResult.getResponse().getContentAsString()).get("id").asText());
+
+		Role tenantAdminRole = roleRepository.findByTenantIdAndCode(tenantId, "TENANT_ADMIN").orElseThrow();
+
+		mockMvc.perform(get("/api/admin/users/{userId}/available-roles", userId)
+						.with(platformUserAdminCaller("PLATFORM.USER.READ"))
+						.param("tenantId", tenantId.toString()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.code=='TENANT_ADMIN')]").isNotEmpty());
+
+		mockMvc.perform(postJson("/api/admin/users/" + userId + "/roles", roleAssignmentRequest(tenantId, tenantAdminRole.getId()))
+						.with(platformUserAdminCaller("PLATFORM.USER.CREATE", "PLATFORM.USER.READ")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$[?(@.code=='TENANT_ADMIN')]").isNotEmpty());
+
+		assertThat(userRoleRepository.existsByTenant_IdAndUserAccount_IdAndRole_Id(tenantId, userId, tenantAdminRole.getId())).isTrue();
+	}
+
+	@Test
+	void platformUserAdministrationRejectsCreateWithoutCreatePermission() throws Exception {
+		mockMvc.perform(postJson("/api/admin/users", userCreateRequest(
+						"task0895.platform.denied@example.com",
+						TENANT_ADMIN_USER_TYPE_ID,
+						FOUNDATION_TENANT_ID,
+						FOUNDATION_COMPANY_PROFILE_ID,
+						"PlatformCreate1!")).with(platformUserAdminCaller("PLATFORM.USER.READ")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"));
+	}
+
+	@Test
+	@WithMockUser
 	void userAdministrationRejectsCreateWithDuplicateEmailCaseInsensitive() throws Exception {
 		saveUser("task0537.duplicate@example.com", TENANT_ADMIN_USER_TYPE_ID, null);
 
@@ -1383,6 +1449,17 @@ class UserAdministrationControllerTests {
 		java.util.Map<String, Object> request = new java.util.LinkedHashMap<>();
 		request.put("tenantId", tenantId);
 		request.put("newPassword", newPassword);
+		return request;
+	}
+
+	private java.util.Map<String, Object> tenantCreateRequest(String name) {
+		java.util.Map<String, Object> request = new java.util.LinkedHashMap<>();
+		request.put("name", name);
+		request.put("legalName", name + " Legal");
+		request.put("defaultCountryId", UUID.fromString("20000000-0000-0000-0000-000000000001"));
+		request.put("defaultCurrencyId", UUID.fromString("10000000-0000-0000-0000-000000000001"));
+		request.put("mfaRequired", false);
+		request.put("active", true);
 		return request;
 	}
 
