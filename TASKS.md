@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.88
+Versione: 3.91
 Ultimo aggiornamento: 2026-05-27
 Stato: In avanzamento
 
@@ -9302,7 +9302,7 @@ Subtask:
 - `TASK-090.2` - Backend SMTP configuration admin API - DONE;
 - `TASK-090.3` - Frontend SMTP configuration UI - DONE;
 - `TASK-090.4` - SMTP test email action - DONE;
-- `TASK-090.5` - QA agent SMTP configuration - TODO.
+- `TASK-090.5` - QA agent SMTP configuration - DONE.
 
 Nota orchestratore:
 
@@ -9429,7 +9429,7 @@ Esito:
 
 #### TASK-090.3 - Frontend SMTP configuration UI
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / Admin UI / i18n / Testing
 
@@ -9478,7 +9478,7 @@ Scope:
 
 #### TASK-090.5 - QA agent SMTP configuration
 
-Stato: TODO
+Stato: DONE
 
 Tipo: QA / Regression / Security / Documentation
 
@@ -9489,7 +9489,7 @@ Eseguire QA tecnica e funzionale separata, dopo completamento backend/frontend S
 Nota avanzamento:
 
 - la QA backend dedicata a `TASK-090.2` e gia stata eseguita come step orchestrato con esito `PASS_WITH_NOTES` ed e registrata in `docs/qa/QA-REPORTS.md`;
-- `TASK-090.5` resta comunque aperto per la QA finale complessiva del blocco `TASK-090`, dopo `TASK-090.3` e l eventuale `TASK-090.4`.
+- la QA finale complessiva `TASK-090.5` e stata eseguita con esito `PASS_WITH_NOTES` ed e registrata in `docs/qa/QA-REPORTS.md`.
 
 Il QA deve verificare:
 
@@ -9589,6 +9589,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.91 | 2026-05-27 | Completato `TASK-090.5 - QA finale complessiva blocco SMTP` con riesecuzione test completi backend/frontend/build, verifica finale tenant scope/RBAC/secret handling/encryption lookup/test-email/dialog/i18n e aggiornamento report QA con esito `PASS_WITH_NOTES`; blocco `TASK-090` chiuso end-to-end. |
 | 3.90 | 2026-05-27 | Completato `TASK-090.4 - SMTP test email action`: aggiunti endpoint backend `POST /api/admin/smtp-configurations/{id}/test-email`, audit senza secret, dialog frontend dedicato, validazione destinatario, feedback UI, fix contrattuale minimo sul lookup `smtpEncryptionType` e suite backend/frontend/build verdi; `TASK-090.5` resta aperto per la QA finale separata. |
 | 3.89 | 2026-05-27 | Riallineato lo stato documentale di `TASK-090`: `TASK-090.1` e `TASK-090.2` marcati `DONE`, aggiunta nota sulla QA backend orchestrata con esito `PASS_WITH_NOTES` registrata in `docs/qa/QA-REPORTS.md`, mantenendo `TASK-090.5` aperto come QA finale complessiva del blocco. |
 | 3.88 | 2026-05-27 | Chiarita la governance step-by-step dell'orchestratore per `TASK-090`: coordinamento prompt, conferma esplicita di Ottavio prima di ogni step successivo, QA Agent dopo backend/frontend e QA finale, senza rendere automatico il flusso orchestrato. |

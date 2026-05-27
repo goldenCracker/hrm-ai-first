@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.93
+Versione: 3.96
 Ultimo aggiornamento: 2026-05-27
 Stato: In avanzamento
 
@@ -167,7 +167,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 
 - Prossimo step del blocco profilo utente: `TASK-081.5 - Logout, regressioni navigazione e QA`.
 - `TASK-096` completato come task documentale: formalizzata la scelta iniziale di stampa QR asset su formato A4 con fogli adesivi idonei e registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli.
-- `TASK-090` in avanzamento come blocco SMTP tenant-scoped administration: `TASK-090.1` analisi documentale completato, `TASK-090.2` backend admin API completato e QA backend dedicata gia eseguita con esito `PASS_WITH_NOTES` registrato in `docs/qa/QA-REPORTS.md`, `TASK-090.3` frontend UI completato e verificato post-fix, `TASK-090.4` test email action completato; prossimo step `TASK-090.5` QA finale complessiva. Il blocco resta candidato per inaugurare una sperimentazione orchestratore, ma l'orchestratore resta disattivato di default e attivabile solo su richiesta esplicita di Ottavio.
+- `TASK-090` completato end-to-end come blocco SMTP tenant-scoped administration: `TASK-090.1` analisi documentale, `TASK-090.2` backend admin API, `TASK-090.3` frontend UI, `TASK-090.4` test email action e `TASK-090.5` QA finale complessiva con esito `PASS_WITH_NOTES` registrato in `docs/qa/QA-REPORTS.md`. Il blocco resta candidato per inaugurare una sperimentazione orchestratore, ma l'orchestratore resta disattivato di default e attivabile solo su richiesta esplicita di Ottavio.
 - Governance orchestratore aggiornata: uso opt-in, guide dedicate per Analysis Agent e QA Agent, Backend Agent e Frontend Agent collegati agli `AGENTS.md` esistenti; `TASK-090` resta candidato di sperimentazione e non vincolo operativo automatico.
 - Modalita orchestratore `TASK-090`: l'orchestratore puo coordinare i prompt step-by-step e preparare lo step successivo, ma serve conferma umana di Ottavio prima di avviare ogni step successivo, salvo richiesta esplicita diversa.
 - TASK-066.7 completato: label print Device validata con build/test frontend e verifica manuale browser.
@@ -410,7 +410,7 @@ Sequenza immediata Core HR UI post-TASK-064.11:
 - TASK-069: Employee administration CRUD foundation completata con lista sintetica, dettaglio completo tenant-scoped, create/edit admin e delete fisico protetto;
 - TASK-070 -> TASK-090: blocco operativo security/UI/CRUD piu circoscritto per consolidare auth, pattern e verifiche permessi prima di Employee enterprise;
 - TASK-089: epic audit/compliance explorer ridefinito come esperienza iniziale read-only tenant-scoped; `TASK-089.1` ha chiuso inventory/scope documentale, `TASK-089.2` ha introdotto la prima API backend dedicata/paginata tenant-aware e `TASK-089.3` ha aggiunto la lista frontend read-only ed esteso la scrittura audit backend dai Master Data HR-business alle principali mutazioni amministrative residue, mentre dettaglio, masking privacy e hardening RBAC restano nei subtasks successivi;
-- TASK-090: blocco SMTP tenant-scoped administration con `TASK-090.1` analisi completato, `TASK-090.2` backend admin CRUD completato e QA backend dedicata registrata con esito `PASS_WITH_NOTES`, `TASK-090.3` UI Angular completato e verificato post-fix con esito `PASS_WITH_NOTES`, `TASK-090.4` azione email di test completata; prossimo step `TASK-090.5` QA finale complessiva. Il blocco resta candidato per una sperimentazione orchestratore con passaggi verificabili tra agenti, mantenendo il flusso standard del progetto come default;
+- TASK-090: blocco SMTP tenant-scoped administration completato con `TASK-090.1` analisi, `TASK-090.2` backend admin CRUD (QA backend `PASS_WITH_NOTES`), `TASK-090.3` UI Angular (QA post-fix `PASS_WITH_NOTES`), `TASK-090.4` azione email di test e `TASK-090.5` QA finale complessiva (`PASS_WITH_NOTES`). Il blocco resta candidato per una sperimentazione orchestratore con passaggi verificabili tra agenti, mantenendo il flusso standard del progetto come default;
 - TASK-091: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
 
 Blocco SMTP tenant-scoped administration:
@@ -421,7 +421,7 @@ Blocco SMTP tenant-scoped administration:
 - `TASK-090.3` ha implementato la UI Angular `/admin/smtp-configurations`, con menu, route, lista, dettaglio, form, permission visibility e i18n `it/fr/en`;
 - QA post-fix dedicata di `TASK-090.3` eseguita con esito `PASS_WITH_NOTES`: chiuso il rilievo `MAJOR` sul lookup `smtpEncryptionType` tramite endpoint dedicato `GET /api/admin/smtp-configurations/encryption-types`, senza introdurre `/test-email` e senza allargare i permessi `MASTER_DATA`;
 - `TASK-090.4` ha implementato l'azione di invio email di test con endpoint `POST /api/admin/smtp-configurations/{id}/test-email`, audit senza secret, dialog frontend dedicato, validazione destinatario, feedback UI e test backend/frontend verdi;
-- `TASK-090.5` sara il task QA agent separato, con verifica di scope, tenant isolation, RBAC, assenza password in response/log/UI, build/test e aggiornamento `docs/qa/QA-REPORTS.md`;
+- `TASK-090.5` e stato eseguito come QA agent separato, con verifica di scope, tenant isolation, RBAC, assenza password in response/log/UI, build/test e aggiornamento `docs/qa/QA-REPORTS.md`;
 - il blocco riusa la foundation `SmtpConfiguration` esistente e non introduce provider esterni, code email, retry engine, template email, KMS/Vault o configurazioni multiple avanzate nello scope iniziale;
 - orchestratore opzionale: `TASK-090` puo essere usato come primo candidato/sperimentazione solo su richiesta esplicita di Ottavio; in assenza di richiesta esplicita resta valido il flusso standard del progetto;
 - modalita avanzamento: orchestratore come coordinatore step-by-step dei prompt, con conferma esplicita di Ottavio prima di avviare ogni step successivo salvo istruzione diversa;
@@ -594,6 +594,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.96 | 2026-05-27 | Completato `TASK-090.5 - QA finale complessiva blocco SMTP` con esito `PASS_WITH_NOTES`, riesecuzione test completi backend/frontend/build, verifica finale su tenant scope, RBAC, secret handling, endpoint lookup/test-email e allineamento documentale finale del blocco `TASK-090`. |
 | 3.95 | 2026-05-27 | Completato `TASK-090.4 - SMTP test email action`: aggiunti endpoint backend e dialog frontend dedicati per l'invio di email di test, chiuso il fix contrattuale minimo sul lookup `smtpEncryptionType` nel boundary SMTP admin e mantenuto `TASK-090.5` come prossimo step di QA finale separata. |
 | 3.94 | 2026-05-27 | Riallineato il blocco `TASK-090` allo stato reale: `TASK-090.1` analisi completato, `TASK-090.2` backend admin API completato, QA backend dedicata registrata con esito `PASS_WITH_NOTES` e prossimi step confermati su `TASK-090.3`, `TASK-090.4` e `TASK-090.5` finale. |
 | 3.93 | 2026-05-27 | Chiarita la modalita step-by-step dell'orchestratore per `TASK-090`: coordinamento dei prompt e conferma umana richiesta prima di avviare ogni step successivo, salvo richiesta esplicita diversa. |

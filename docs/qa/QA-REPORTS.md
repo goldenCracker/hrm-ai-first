@@ -6,6 +6,50 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-090.5 - QA finale complessiva blocco SMTP configuration tenant-scoped administration
+
+- Data: 2026-05-27
+- Branch: `task-090-5-smtp-configuration-final-qa`
+- Task: `TASK-090.5 - QA agent SMTP configuration`
+- Agente/Modello usato:
+  - QA/regressione: Codex nel contesto corrente
+- Scope QA verificato:
+  - `TASK-090.1` analisi/governance/orchestratore
+  - `TASK-090.2` backend admin API SMTP
+  - `TASK-090.3` frontend admin UI SMTP
+  - `TASK-090.4` azione `test-email`
+- Aree/file verificati:
+  - backend SMTP admin: `SmtpConfigurationAdministrationController`, `SmtpConfigurationAdministrationService`, `SecurityConfig`, `SmtpSecretProtector`, `SmtpEmailSender`
+  - test backend SMTP: `SmtpConfigurationAdministrationControllerTests`, `SmtpSecretProtectorTests`, `SmtpEmailSenderTests`
+  - frontend SMTP admin: route/sidebar/permission summary, lista/dettaglio/form, dialog test email, service e i18n `it/fr/en`
+  - documentazione: `TASKS.md`, `ROADMAP.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `docs/analysis/smtp-configuration-tenant-scope-analysis.md`
+- Analisi eseguita:
+  - verificato tenant scope backend su list/detail/update/delete/test-email tramite `findSmtpConfigurationForAdministration(...)` e test negativi cross-tenant;
+  - verificato RBAC `SMTP_CONFIGURATION` su CRUD, `encryption-types` e `test-email` senza dipendenza da `MASTER_DATA`;
+  - verificata regola "una sola configurazione attiva per tenant" su activate con deattivazione automatica delle altre configurazioni attive;
+  - verificato che response API/UI non espongano `password` o `passwordEncrypted`, ma solo `passwordConfigured`;
+  - verificata compatibilita legacy plaintext via `SmtpSecretProtector.revealLenient(...)` e normalizzazione protetta sulle scritture amministrative;
+  - verificato audit senza secret (`oldValueJson`/`newValueJson` senza password), inclusa azione `test-email`;
+  - verificato endpoint dedicato lookup `GET /api/admin/smtp-configurations/encryption-types` e uso frontend del nuovo endpoint;
+  - verificato endpoint `POST /api/admin/smtp-configurations/{id}/test-email` con validazione `recipientEmail`, error normalization e dialog UI dedicato.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch QA attesa
+  - `cd backend && .\mvnw.cmd test` -> OK, `BUILD SUCCESS`
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `91` file test passed, `764` test passed
+  - `cd frontend && npm.cmd run build` -> OK, build completata
+- Findings:
+  - `BLOCKER` - nessuno
+  - `MAJOR` - nessuno
+  - `MINOR` - nessuno sul runtime; confermata come non bloccante la presenza nel blocco `TASK-090.4` di rifiniture UI SMTP aggiuntive gia richieste esplicitamente durante il task
+  - `NOTE` - warning ambiente/build noti e non bloccanti confermati: rumore Maven su `'D' n’est pas reconnu...`, warning Flyway H2 versione piu recente, warning Mockito/ByteBuddy dynamic agent, warning frontend su budget iniziale, `my-leave-requests.component.scss` e `qrcode` CommonJS
+- Esito verifiche QA:
+  - tenant isolation, RBAC, CRUD/activate/deactivate/delete, protezione secret SMTP, compatibilita legacy plaintext, audit senza secret, lookup `encryption-types`, `test-email` backend+frontend, i18n e permission visibility risultano coerenti con il blocco `TASK-090`;
+  - `TASKS.md` e `ROADMAP.md` riallineati alla chiusura del blocco con `TASK-090.5` completato.
+- Patch applicata:
+  - nessuna modifica runtime backend/frontend;
+  - aggiornati solo `TASKS.md`, `ROADMAP.md` e questo report QA.
+- Stato finale: PASS WITH NOTES
+
 ### TASK-090.4 - QA SMTP test email action
 
 - Data: 2026-05-27
