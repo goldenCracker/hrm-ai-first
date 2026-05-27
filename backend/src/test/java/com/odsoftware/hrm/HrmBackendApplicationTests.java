@@ -406,7 +406,7 @@ class HrmBackendApplicationTests {
 		assertThat(roleRepository.findAll())
 				.extracting(role -> role.getCode())
 				.contains("TENANT_ADMIN", "HR_MANAGER", "SUPERVISOR");
-		assertThat(permissionRepository.count()).isEqualTo(125);
+		assertThat(permissionRepository.count()).isEqualTo(135);
 		assertThat(companyProfileTypeRepository.count()).isEqualTo(5);
 		assertThat(officeLocationTypeRepository.count()).isEqualTo(3);
 	}
@@ -521,6 +521,7 @@ class HrmBackendApplicationTests {
 						PermissionCode.of(PermissionScope.TENANT, PermissionResource.LEAVE_REQUEST, PermissionAction.READ),
 						PermissionCode.of(PermissionScope.TENANT, PermissionResource.MY_DOCUMENT, PermissionAction.READ),
 						PermissionCode.of(PermissionScope.TENANT, PermissionResource.PAYROLL_DOCUMENT, PermissionAction.READ),
+						PermissionCode.of(PermissionScope.TENANT, PermissionResource.SMTP_CONFIGURATION, PermissionAction.READ),
 						PermissionCode.of(PermissionScope.TENANT, PermissionResource.COMPANY_PROFILE, PermissionAction.DELETE),
 						PermissionCode.of(PermissionScope.PLATFORM, PermissionResource.COMPANY_PROFILE, PermissionAction.DELETE))
 				.allMatch(PermissionCode::isValid)
@@ -643,6 +644,10 @@ class HrmBackendApplicationTests {
 						"TENANT.COMPANY_PROFILE.CREATE",
 						"TENANT.COMPANY_PROFILE.UPDATE",
 						"TENANT.COMPANY_PROFILE.DELETE",
+						"TENANT.SMTP_CONFIGURATION.READ",
+						"TENANT.SMTP_CONFIGURATION.CREATE",
+						"TENANT.SMTP_CONFIGURATION.UPDATE",
+						"TENANT.SMTP_CONFIGURATION.DELETE",
 						"TENANT.HOLIDAY_CALENDAR.READ",
 						"TENANT.HOLIDAY_CALENDAR.CREATE",
 						"TENANT.HOLIDAY_CALENDAR.UPDATE",

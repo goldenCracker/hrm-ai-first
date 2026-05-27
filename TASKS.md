@@ -9298,8 +9298,8 @@ Vincoli:
 
 Subtask:
 
-- `TASK-090.1` - Analisi funzionale e tecnica configurazione SMTP tenant-scoped - IN_PROGRESS;
-- `TASK-090.2` - Backend SMTP configuration admin API - TODO;
+- `TASK-090.1` - Analisi funzionale e tecnica configurazione SMTP tenant-scoped - DONE;
+- `TASK-090.2` - Backend SMTP configuration admin API - DONE;
 - `TASK-090.3` - Frontend SMTP configuration UI - TODO;
 - `TASK-090.4` - SMTP test email action - TODO;
 - `TASK-090.5` - QA agent SMTP configuration - TODO.
@@ -9324,7 +9324,7 @@ Guida generale:
 
 #### TASK-090.1 - Analisi funzionale e tecnica configurazione SMTP tenant-scoped
 
-Stato: IN_PROGRESS
+Stato: DONE
 
 Tipo: Analysis / Governance / Documentation
 
@@ -9382,9 +9382,15 @@ Guide agenti introdotte:
 - analysis agent guide: `docs/ai-prompts/agents/analysis-agent-guide.md`;
 - qa agent guide: `docs/ai-prompts/agents/qa-agent-guide.md`.
 
+Esito:
+
+- analisi completata e registrata in `docs/analysis/smtp-configuration-tenant-scope-analysis.md`;
+- guide orchestratore/Analysis Agent/QA Agent aggiunte e allineate alla governance;
+- task completato e gia chiuso nel flusso orchestrato preliminare, con PR `#197` gia mergiata.
+
 #### TASK-090.2 - Backend SMTP configuration admin API
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Security / Testing
 
@@ -9411,6 +9417,15 @@ Da decidere prima della patch:
 
 - se `password_encrypted` resta temporaneamente password diretta o viene introdotto un servizio di cifratura applicativa;
 - se registrare in `DECISIONS.md` la regola una sola configurazione SMTP attiva per tenant.
+
+Esito:
+
+- implementate le API admin CRUD tenant-scoped sotto `/api/admin/smtp-configurations`;
+- introdotti DTO espliciti backend, tenant isolation, RBAC `SMTP_CONFIGURATION`, audit senza secret e test backend mirati;
+- introdotti `SmtpSecretProtector`, bootstrap/migration RBAC SMTP e adeguamento runtime `SmtpEmailSender` ai secret protetti con compatibilita legacy controllata;
+- aggiornata `DECISIONS.md` con la decisione durevole su singola configurazione attiva per tenant e protezione applicativa minima del secret SMTP;
+- QA backend dedicata dello step orchestrato gia eseguita con esito `PASS_WITH_NOTES` e registrata in `docs/qa/QA-REPORTS.md`;
+- questa QA backend non chiude ancora `TASK-090.5`, che resta la QA finale complessiva del blocco dopo frontend e eventuale test email action.
 
 #### TASK-090.3 - Frontend SMTP configuration UI
 
@@ -9467,6 +9482,11 @@ Tipo: QA / Regression / Security / Documentation
 Obiettivo:
 
 Eseguire QA tecnica e funzionale separata, dopo completamento backend/frontend SMTP configuration.
+
+Nota avanzamento:
+
+- la QA backend dedicata a `TASK-090.2` e gia stata eseguita come step orchestrato con esito `PASS_WITH_NOTES` ed e registrata in `docs/qa/QA-REPORTS.md`;
+- `TASK-090.5` resta comunque aperto per la QA finale complessiva del blocco `TASK-090`, dopo `TASK-090.3` e l eventuale `TASK-090.4`.
 
 Il QA deve verificare:
 
@@ -9566,6 +9586,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.89 | 2026-05-27 | Riallineato lo stato documentale di `TASK-090`: `TASK-090.1` e `TASK-090.2` marcati `DONE`, aggiunta nota sulla QA backend orchestrata con esito `PASS_WITH_NOTES` registrata in `docs/qa/QA-REPORTS.md`, mantenendo `TASK-090.5` aperto come QA finale complessiva del blocco. |
 | 3.88 | 2026-05-27 | Chiarita la governance step-by-step dell'orchestratore per `TASK-090`: coordinamento prompt, conferma esplicita di Ottavio prima di ogni step successivo, QA Agent dopo backend/frontend e QA finale, senza rendere automatico il flusso orchestrato. |
 | 3.87 | 2026-05-27 | Introdotte le guide operative riutilizzabili `Analysis Agent` e `QA Agent`, collegate alla governance prompt e all'orchestratore opt-in; confermato che Backend Agent e Frontend Agent restano governati da `backend/AGENTS.md` e `frontend/AGENTS.md`. |
 | 3.86 | 2026-05-27 | Aggiunta `docs/ai-prompts/orchestrator-guide.md` al perimetro di `TASK-090.1` e chiarito che l'orchestratore agenti resta opzionale, disattivato di default e attivabile solo su richiesta esplicita di Ottavio; `TASK-090` resta solo primo candidato/sperimentazione senza cambiare il flusso standard del progetto. |

@@ -4,6 +4,7 @@ import com.odsoftware.hrm.entity.core.SmtpConfiguration;
 import com.odsoftware.hrm.entity.identity.UserAccount;
 import com.odsoftware.hrm.exception.InvalidRequestException;
 import com.odsoftware.hrm.repository.core.SmtpConfigurationRepository;
+import com.odsoftware.hrm.security.SmtpSecretProtector;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.time.OffsetDateTime;
@@ -27,16 +28,19 @@ public class SmtpEmailSender implements SecurityEmailSender {
 	private final MfaEmailOtpLanguageResolver languageResolver;
 	private final MfaEmailOtpTemplateService templateService;
 	private final PasswordActionEmailTemplateService passwordActionTemplateService;
+	private final SmtpSecretProtector smtpSecretProtector;
 
 	public SmtpEmailSender(
 			SmtpConfigurationRepository smtpConfigurationRepository,
 			MfaEmailOtpLanguageResolver languageResolver,
 			MfaEmailOtpTemplateService templateService,
-			PasswordActionEmailTemplateService passwordActionTemplateService) {
+			PasswordActionEmailTemplateService passwordActionTemplateService,
+			SmtpSecretProtector smtpSecretProtector) {
 		this.smtpConfigurationRepository = smtpConfigurationRepository;
 		this.languageResolver = languageResolver;
 		this.templateService = templateService;
 		this.passwordActionTemplateService = passwordActionTemplateService;
+		this.smtpSecretProtector = smtpSecretProtector;
 	}
 
 	@Override
@@ -115,14 +119,11 @@ public class SmtpEmailSender implements SecurityEmailSender {
 			mailSender.send(mimeMessage);
 		} catch (RuntimeException exception) {
 			log.error(
-					"SMTP delivery failed for tenant {} using config {} ({}:{}, encryption={}, sender={}, username={})",
+					"SMTP delivery failed for tenant {} using config {} (encryption={}, sender={})",
 					userAccount.getTenant().getId(),
 					smtpConfiguration.getCode(),
-					smtpConfiguration.getHost(),
-					smtpConfiguration.getPort(),
 					smtpConfiguration.getSmtpEncryptionType().getCode(),
 					smtpConfiguration.getSenderEmail(),
-					emptyToNull(smtpConfiguration.getUsername()),
 					exception);
 			throw new InvalidRequestException(deliveryErrorMessage);
 		}
@@ -155,7 +156,7 @@ public class SmtpEmailSender implements SecurityEmailSender {
 		sender.setHost(smtpConfiguration.getHost());
 		sender.setPort(smtpConfiguration.getPort());
 		sender.setUsername(emptyToNull(smtpConfiguration.getUsername()));
-		sender.setPassword(emptyToNull(smtpConfiguration.getPasswordEncrypted()));
+		sender.setPassword(resolvePassword(smtpConfiguration));
 		Properties properties = sender.getJavaMailProperties();
 		properties.put("mail.smtp.auth", Boolean.toString(hasAuthCredentials(smtpConfiguration)));
 		switch (smtpConfiguration.getSmtpEncryptionType().getCode()) {
@@ -170,7 +171,11 @@ public class SmtpEmailSender implements SecurityEmailSender {
 	}
 
 	private boolean hasAuthCredentials(SmtpConfiguration smtpConfiguration) {
-		return !isBlank(smtpConfiguration.getUsername()) || !isBlank(smtpConfiguration.getPasswordEncrypted());
+		return !isBlank(smtpConfiguration.getUsername()) || !isBlank(resolvePassword(smtpConfiguration));
+	}
+
+	private String resolvePassword(SmtpConfiguration smtpConfiguration) {
+		return emptyToNull(smtpSecretProtector.revealLenient(smtpConfiguration.getPasswordEncrypted()));
 	}
 
 	private String emptyToNull(String value) {

@@ -2950,8 +2950,57 @@ Impatto:
 
 ---
 
+### DEC-076 - SMTP admin tenant-scoped con una sola configurazione attiva per tenant e secret protetto applicativamente
+
+Data: 2026-05-27
+Stato: Approvata
+
+Decisione:
+
+Per l amministrazione SMTP tenant-scoped del MVP, ogni tenant puo avere piu record `SmtpConfiguration`, ma una sola configurazione `active=true` alla volta.
+
+Quando una configurazione SMTP viene attivata:
+
+- il backend deve disattivare le altre configurazioni SMTP attive dello stesso tenant;
+- la regola deve essere applicata lato service, senza demandarla alla UI;
+- la disattivazione esplicita resta consentita anche se porta temporaneamente il tenant a non avere alcuna configurazione attiva.
+
+Le password SMTP amministrate via API non devono essere salvate in plaintext nuovo.
+
+Il backend usa una protezione applicativa simmetrica minimale, coerente con i pattern security gia presenti, con payload versionato nel campo persistito e senza nuove librerie/framework.
+
+Compatibilita legacy:
+
+- record storici gia presenti con valore non protetto possono essere letti solo come compatibilita transitoria lato runtime;
+- il task non introduce una migration di re-cifratura massiva dei secret SMTP esistenti;
+- create/update amministrativi nuovi devono salvare password solo nel formato protetto approvato;
+- nessun valore password o secret puo comparire in response, log o audit `oldValueJson` / `newValueJson`.
+
+Motivazione:
+
+- permettere CRUD admin SMTP senza ambiguita operativa sulla configurazione attiva;
+- evitare la proliferazione di configurazioni attive concorrenti per lo stesso tenant;
+- allineare la gestione dei secret SMTP alla governance security del repository senza aprire un refactor ampio o introdurre dipendenze esterne;
+- preservare continuita operativa sui dati legacy senza continuare a scrivere nuovo plaintext.
+
+Alternative escluse:
+
+- consentire piu configurazioni SMTP attive contemporaneamente nello stesso tenant;
+- delegare alla UI il vincolo di unicita della configurazione attiva;
+- salvare nuove password SMTP in chiaro nel campo `password_encrypted`;
+- introdurre Vault/KMS/provider esterni o una migrazione strutturale piu ampia fuori dal perimetro di `TASK-090.2`.
+
+Impatto:
+
+- le API admin SMTP devono applicare tenant isolation, CRUD e lifecycle coerenti con questa regola;
+- il runtime email puo continuare a leggere record legacy non protetti solo come compatibilita temporanea, ma gli aggiornamenti amministrativi devono convergere al formato protetto;
+- i task successivi SMTP/UI/QA devono trattare come vincoli durevoli la password mai esposta e l unicita della configurazione attiva per tenant.
+
+---
+
 | Versione | Data | Descrizione |
 |---|---|---|
+| 1.79 | 2026-05-27 | Aggiunta `DEC-076` per formalizzare l amministrazione SMTP tenant-scoped con una sola configurazione attiva per tenant, protezione applicativa minima dei secret SMTP e compatibilita legacy controllata sui valori storici non protetti. |
 | 1.78 | 2026-05-27 | Aggiunta `DEC-075` per formalizzare il backfill idempotente dei tenant esistenti privi di baseline RBAC tenant-scoped, inclusa l assegnazione del ruolo `TENANT_ADMIN` agli utenti legacy coerenti quando manca il `user_role`. |
 | 1.77 | 2026-05-27 | Aggiunta `DEC-074` per formalizzare il bootstrap automatico del baseline RBAC tenant-scoped alla creazione tenant, includendo solo `TENANT.*` e i ruoli seed tenant, escludendo `PLATFORM.*` e `PLATFORM_OWNER`. |
 | 1.76 | 2026-05-27 | Aggiunta `DEC-073` per formalizzare `Mailpit` come SMTP standard locale/dev per inviti utente, OTP email e password setup/reset, senza bypassare i flussi reali di delivery email. |

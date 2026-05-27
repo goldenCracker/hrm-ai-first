@@ -167,7 +167,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 
 - Prossimo step del blocco profilo utente: `TASK-081.5 - Logout, regressioni navigazione e QA`.
 - `TASK-096` completato come task documentale: formalizzata la scelta iniziale di stampa QR asset su formato A4 con fogli adesivi idonei e registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli.
-- `TASK-090` avviato come blocco SMTP tenant-scoped administration: analisi documentale `TASK-090.1`, backend admin API, frontend UI, test email action e QA agent separato. Il blocco e candidato per inaugurare una sperimentazione orchestratore, ma l'orchestratore resta disattivato di default e attivabile solo su richiesta esplicita di Ottavio.
+- `TASK-090` in avanzamento come blocco SMTP tenant-scoped administration: `TASK-090.1` analisi documentale completato, `TASK-090.2` backend admin API completato e QA backend dedicata gia eseguita con esito `PASS_WITH_NOTES` registrato in `docs/qa/QA-REPORTS.md`; prossimi step `TASK-090.3` frontend UI, `TASK-090.4` test email action se confermato e `TASK-090.5` QA finale complessiva. Il blocco resta candidato per inaugurare una sperimentazione orchestratore, ma l'orchestratore resta disattivato di default e attivabile solo su richiesta esplicita di Ottavio.
 - Governance orchestratore aggiornata: uso opt-in, guide dedicate per Analysis Agent e QA Agent, Backend Agent e Frontend Agent collegati agli `AGENTS.md` esistenti; `TASK-090` resta candidato di sperimentazione e non vincolo operativo automatico.
 - Modalita orchestratore `TASK-090`: l'orchestratore puo coordinare i prompt step-by-step e preparare lo step successivo, ma serve conferma umana di Ottavio prima di avviare ogni step successivo, salvo richiesta esplicita diversa.
 - TASK-066.7 completato: label print Device validata con build/test frontend e verifica manuale browser.
@@ -410,13 +410,14 @@ Sequenza immediata Core HR UI post-TASK-064.11:
 - TASK-069: Employee administration CRUD foundation completata con lista sintetica, dettaglio completo tenant-scoped, create/edit admin e delete fisico protetto;
 - TASK-070 -> TASK-090: blocco operativo security/UI/CRUD piu circoscritto per consolidare auth, pattern e verifiche permessi prima di Employee enterprise;
 - TASK-089: epic audit/compliance explorer ridefinito come esperienza iniziale read-only tenant-scoped; `TASK-089.1` ha chiuso inventory/scope documentale, `TASK-089.2` ha introdotto la prima API backend dedicata/paginata tenant-aware e `TASK-089.3` ha aggiunto la lista frontend read-only ed esteso la scrittura audit backend dai Master Data HR-business alle principali mutazioni amministrative residue, mentre dettaglio, masking privacy e hardening RBAC restano nei subtasks successivi;
-- TASK-090: blocco SMTP tenant-scoped administration, con analisi funzionale/tecnica, API admin CRUD, UI Angular, azione email di test e QA agent separato; candidato per una sperimentazione orchestratore con passaggi verificabili tra agenti, mantenendo il flusso standard del progetto come default;
+- TASK-090: blocco SMTP tenant-scoped administration con `TASK-090.1` analisi completato, `TASK-090.2` backend admin CRUD completato e QA backend dedicata registrata con esito `PASS_WITH_NOTES`; restano come prossimi step `TASK-090.3` UI Angular, `TASK-090.4` azione email di test e `TASK-090.5` QA finale complessiva. Il blocco resta candidato per una sperimentazione orchestratore con passaggi verificabili tra agenti, mantenendo il flusso standard del progetto come default;
 - TASK-091: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
 
 Blocco SMTP tenant-scoped administration:
 
-- `TASK-090.1` crea l'analisi funzionale e tecnica in `docs/analysis/smtp-configuration-tenant-scope-analysis.md`;
-- `TASK-090.2` implementera le API admin CRUD tenant-scoped sotto `/api/admin/smtp-configurations`, con DTO espliciti, RBAC e test backend;
+- `TASK-090.1` ha creato l'analisi funzionale e tecnica in `docs/analysis/smtp-configuration-tenant-scope-analysis.md`;
+- `TASK-090.2` ha implementato le API admin CRUD tenant-scoped sotto `/api/admin/smtp-configurations`, con DTO espliciti, RBAC, gestione secret SMTP protetta, test backend dedicati e decisione durevole allineata in `DECISIONS.md`;
+- QA backend dedicata dello step `TASK-090.2` gia eseguita con esito `PASS_WITH_NOTES` e registrata in `docs/qa/QA-REPORTS.md`, senza chiudere ancora la QA finale del blocco;
 - `TASK-090.3` implementera la UI Angular `/admin/smtp-configurations`, con menu, route, lista, dettaglio, form, permission visibility e i18n `it/fr/en`;
 - `TASK-090.4` implementera l'azione di invio email di test con endpoint e dialog dedicati;
 - `TASK-090.5` sara il task QA agent separato, con verifica di scope, tenant isolation, RBAC, assenza password in response/log/UI, build/test e aggiornamento `docs/qa/QA-REPORTS.md`;
@@ -592,6 +593,7 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.94 | 2026-05-27 | Riallineato il blocco `TASK-090` allo stato reale: `TASK-090.1` analisi completato, `TASK-090.2` backend admin API completato, QA backend dedicata registrata con esito `PASS_WITH_NOTES` e prossimi step confermati su `TASK-090.3`, `TASK-090.4` e `TASK-090.5` finale. |
 | 3.93 | 2026-05-27 | Chiarita la modalita step-by-step dell'orchestratore per `TASK-090`: coordinamento dei prompt e conferma umana richiesta prima di avviare ogni step successivo, salvo richiesta esplicita diversa. |
 | 3.92 | 2026-05-27 | Aggiornata la governance orchestratore opt-in con guide dedicate per Analysis Agent e QA Agent, confermando `backend/AGENTS.md` e `frontend/AGENTS.md` come riferimenti ufficiali per Backend Agent e Frontend Agent; `TASK-090` resta candidato per sperimentazione. |
 | 3.91 | 2026-05-27 | Aggiunta nota roadmap su `TASK-090` come candidato per sperimentazione orchestratore, chiarendo che l'orchestratore resta disattivato di default, attivabile solo su richiesta esplicita di Ottavio e senza modificare il flusso standard del progetto. |

@@ -24,6 +24,8 @@ class PermissionCodeTests {
 				.isEqualTo("PLATFORM.COMPANY_PROFILE.DELETE");
 		assertThat(PermissionCode.of(PermissionScope.TENANT, PermissionResource.HOLIDAY_CALENDAR, PermissionAction.CREATE))
 				.isEqualTo("TENANT.HOLIDAY_CALENDAR.CREATE");
+		assertThat(PermissionCode.of(PermissionScope.TENANT, PermissionResource.SMTP_CONFIGURATION, PermissionAction.UPDATE))
+				.isEqualTo("TENANT.SMTP_CONFIGURATION.UPDATE");
 	}
 
 	@Test

@@ -42,6 +42,7 @@ import java.util.UUID;
 		JwtProperties.class,
 		LoginSecurityProperties.class,
 		PasswordRecoveryProperties.class,
+		SmtpSecurityProperties.class,
 		MfaProperties.class,
 		MfaEmailOtpProperties.class,
 		MfaTotpProperties.class,
@@ -226,6 +227,38 @@ public class SecurityConfig {
 								"TENANT.DEVICE.MANAGE",
 								"PLATFORM.DEVICE.DELETE",
 								"PLATFORM.DEVICE.MANAGE"))
+						.requestMatchers(HttpMethod.GET, "/api/admin/smtp-configurations", "/api/admin/smtp-configurations/", "/api/admin/smtp-configurations/*")
+						.access(hasAnyAuthority(
+								"TENANT.SMTP_CONFIGURATION.READ",
+								"TENANT.SMTP_CONFIGURATION.MANAGE",
+								"PLATFORM.SMTP_CONFIGURATION.READ",
+								"PLATFORM.SMTP_CONFIGURATION.MANAGE"))
+						.requestMatchers(
+								PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/admin/smtp-configurations/{smtpConfigurationId}/activate"),
+								PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/admin/smtp-configurations/{smtpConfigurationId}/deactivate"))
+						.access(hasAnyAuthority(
+								"TENANT.SMTP_CONFIGURATION.UPDATE",
+								"TENANT.SMTP_CONFIGURATION.MANAGE",
+								"PLATFORM.SMTP_CONFIGURATION.UPDATE",
+								"PLATFORM.SMTP_CONFIGURATION.MANAGE"))
+						.requestMatchers(HttpMethod.POST, "/api/admin/smtp-configurations", "/api/admin/smtp-configurations/")
+						.access(hasAnyAuthority(
+								"TENANT.SMTP_CONFIGURATION.CREATE",
+								"TENANT.SMTP_CONFIGURATION.MANAGE",
+								"PLATFORM.SMTP_CONFIGURATION.CREATE",
+								"PLATFORM.SMTP_CONFIGURATION.MANAGE"))
+						.requestMatchers(HttpMethod.PUT, "/api/admin/smtp-configurations/*")
+						.access(hasAnyAuthority(
+								"TENANT.SMTP_CONFIGURATION.UPDATE",
+								"TENANT.SMTP_CONFIGURATION.MANAGE",
+								"PLATFORM.SMTP_CONFIGURATION.UPDATE",
+								"PLATFORM.SMTP_CONFIGURATION.MANAGE"))
+						.requestMatchers(HttpMethod.DELETE, "/api/admin/smtp-configurations/*")
+						.access(hasAnyAuthority(
+								"TENANT.SMTP_CONFIGURATION.DELETE",
+								"TENANT.SMTP_CONFIGURATION.MANAGE",
+								"PLATFORM.SMTP_CONFIGURATION.DELETE",
+								"PLATFORM.SMTP_CONFIGURATION.MANAGE"))
 						.requestMatchers(HttpMethod.GET, "/api/home/employee/**")
 						.access(hasAnyAuthority(
 								"TENANT.LEAVE_REQUEST.READ",

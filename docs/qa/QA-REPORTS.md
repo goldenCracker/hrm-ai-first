@@ -6,6 +6,46 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-090.2 - QA backend SMTP configuration admin API
+
+- Data: 2026-05-27
+- Branch: `task-090-2-smtp-configuration-admin-api`
+- Task: `TASK-090.2 - Backend SMTP configuration admin API`
+- Agente/Modello usato:
+  - QA/regressione: Codex nel contesto corrente con skill locale `spring-backend-developer`
+- Aree/file verificati:
+  - backend SMTP admin API: `SmtpConfigurationAdministrationController`, `SmtpConfigurationAdministrationService`, DTO `smtpconfigurationadministration/*`
+  - security/RBAC: `SecurityConfig`, `PermissionResource`, `DevPlatformAdminBootstrap`, migration `V68`/`V69`/`V70`
+  - secret handling/runtime SMTP: `SmtpSecretProtector`, `SmtpSecurityProperties`, `SmtpEmailSender`
+  - test backend correlati
+  - documentazione governance/backlog: `DECISIONS.md`, `TASKS.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `docs/analysis/smtp-configuration-tenant-scope-analysis.md`
+- Analisi eseguita:
+  - verificato `git status --short --branch` sul branch atteso e analizzato il diff completo del perimetro modificato;
+  - verificato che le modifiche runtime siano limitate a backend e documentazione necessaria (`DECISIONS.md`), senza file frontend toccati;
+  - verificata l'assenza di endpoint o action `/test-email` nell'implementazione backend e nell'OpenAPI pubblicata;
+  - verificata tenant isolation nel service/controller SMTP admin per caller tenant e platform, inclusi i test negativi cross-tenant;
+  - verificata l'aggiunta della resource RBAC `SMTP_CONFIGURATION`, dei matcher security, del seed permission e del bootstrap/backfill RBAC tenant;
+  - verificato che le response API e i payload auditati usino `passwordConfigured` e non espongano `password` o `passwordEncrypted`;
+  - verificata la compatibilita legacy del `SmtpSecretProtector` con plaintext storico e l'uso del secret protetto in `SmtpEmailSender`;
+  - verificata la decisione durevole aggiunta in `DECISIONS.md` su singola configurazione attiva per tenant e protezione applicativa minima del secret SMTP.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch `task-090-2-smtp-configuration-admin-api`, sole modifiche backend + `DECISIONS.md`
+  - `git diff --stat` e ispezione mirata dei file backend/documentazione -> OK
+  - `cd backend && .\mvnw.cmd --% -Dtest=HrmBackendApplicationTests,SmtpConfigurationAdministrationControllerTests,SmtpSecretProtectorTests,SmtpEmailSenderTests,DevPlatformAdminBootstrapTests,PermissionCodeTests test` -> OK, `BUILD SUCCESS`, `99` test eseguiti, `0` failure, `0` error, `0` skipped
+- Findings:
+  - `MINOR` - documentazione backlog non riallineata allo stato reale del task: `TASKS.md` mantiene `TASK-090.1` `IN_PROGRESS`, `TASK-090.2` `TODO` e `TASK-090.5` `TODO`, mentre backend e QA backend risultano gia eseguiti; `ROADMAP.md` continua a descrivere `TASK-090.2` e `TASK-090.5` al futuro. Serve update documentale coerente nel prossimo step orchestrato, senza modificare il runtime.
+  - `NOTE` - il run Maven resta verde ma mostra warning ambiente gia noti/non bloccanti (`'D' n’est pas reconnu...`, warning Flyway su H2 piu recente della versione verificata, warning Mockito/ByteBuddy dynamic agent).
+- Patch applicata:
+  - nessuna modifica runtime/backend/frontend;
+  - aggiornato solo il registro QA `docs/qa/QA-REPORTS.md`.
+- Esito verifiche QA:
+  - scope rispettato: solo backend + documentazione necessaria, nessun frontend;
+  - `/api/admin/smtp-configurations/{id}/test-email` non implementato;
+  - tenant isolation, RBAC/seed, audit senza secret, legacy plaintext compatibility e runtime `SmtpEmailSender` risultano coerenti con il task;
+  - `DECISIONS.md` contiene una decisione durevole pertinente (`DEC-076`), senza allargare il perimetro oltre il necessario;
+  - `TASKS.md` e `ROADMAP.md` non sono ancora riallineati allo stato effettivo del backend step/QA step.
+- Stato finale: PASS WITH NOTES
+
 ### TASK-089.4 - QA/Fix Platform Super Admin permissions matrix and Company Profile 403
 
 - Data: 2026-05-27

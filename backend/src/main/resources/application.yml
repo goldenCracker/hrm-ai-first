@@ -41,6 +41,9 @@ hrm:
       ttl-seconds: ${HRM_PASSWORD_RECOVERY_TTL_SECONDS:900}
       token-bytes: ${HRM_PASSWORD_RECOVERY_TOKEN_BYTES:32}
       reset-url: ${HRM_PASSWORD_RECOVERY_RESET_URL:${hrm.frontend.base-url}/reset-password}
+    smtp:
+      secret-protection-key: ${HRM_SMTP_SECRET_PROTECTION_KEY:dev-test-only-change-this-smtp-secret-protection-key-32bytes}
+      secret-protection-key-version: ${HRM_SMTP_SECRET_PROTECTION_KEY_VERSION:1}
     mfa:
       secret-protection-key: ${HRM_MFA_SECRET_PROTECTION_KEY:dev-test-only-change-this-mfa-secret-protection-key-32bytes}
       secret-protection-key-version: ${HRM_MFA_SECRET_PROTECTION_KEY_VERSION:1}
