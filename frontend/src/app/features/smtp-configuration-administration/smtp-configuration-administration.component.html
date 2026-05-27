@@ -1,0 +1,75 @@
+<section class="kt-container-fixed py-4 smtp-configuration-page" aria-labelledby="smtp-configuration-title">
+  <div class="smtp-configuration-layout">
+    <header class="smtp-configuration-page-header">
+      <div class="smtp-configuration-heading">
+        <span class="smtp-configuration-eyebrow">{{ i18n.t('nav.smtpConfigurations') }}</span>
+        <h1 id="smtp-configuration-title" class="text-xl font-semibold text-mono">
+          {{ i18n.t('smtpConfigurationAdministration.title') }}
+        </h1>
+        <p class="smtp-configuration-subtitle">{{ i18n.t('smtpConfigurationAdministration.subtitle') }}</p>
+      </div>
+
+      @if (modulePermissions().canCreate) {
+        <div class="smtp-configuration-page-actions">
+          <app-button
+            variant="primary"
+            size="sm"
+            icon="ki-filled ki-plus"
+            [label]="i18n.t('smtpConfigurationAdministration.actions.new')"
+            [disabled]="loading()"
+            (pressed)="createSmtpConfiguration()" />
+        </div>
+      }
+    </header>
+
+    @if (platformScope()) {
+      <section class="kt-card smtp-configuration-scope-note">
+        {{ i18n.t('smtpConfigurationAdministration.scope.platform') }}
+      </section>
+    }
+
+    <section class="kt-card smtp-configuration-list-card" aria-labelledby="smtp-configuration-list-title">
+      <div class="smtp-configuration-list-toolbar">
+        <div class="smtp-configuration-list-heading">
+          <h2 id="smtp-configuration-list-title" class="smtp-configuration-list-title">
+            {{ i18n.t('smtpConfigurationAdministration.list.title') }}
+          </h2>
+          <div class="smtp-configuration-list-meta-row">
+            <p class="smtp-configuration-list-meta">{{ i18n.t('smtpConfigurationAdministration.list.subtitle') }}</p>
+            <span class="smtp-configuration-record-count">
+              {{ pageData().totalElements }} {{ i18n.t('dataTable.pagination.results') }}
+            </span>
+          </div>
+        </div>
+
+        <label class="smtp-configuration-table-search">
+          <span class="smtp-configuration-search-label">{{ i18n.t('smtpConfigurationAdministration.searchLabel') }}</span>
+          <input
+            class="kt-input smtp-configuration-search-input"
+            type="search"
+            [disabled]="loading()"
+            [value]="searchInput()"
+            [placeholder]="i18n.t('smtpConfigurationAdministration.searchPlaceholder')"
+            (input)="updateSearch($event)" />
+        </label>
+      </div>
+
+      <app-data-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [rowActions]="rowActions()"
+        [actionsColumnSticky]="'right'"
+        [pageData]="pageData()"
+        [pageSizeOptions]="pageSizeOptions"
+        [loading]="loading()"
+        [hasError]="hasError()"
+        [errorMessageKey]="'smtpConfigurationAdministration.errors.load'"
+        [emptyMessageKey]="tableEmptyMessageKey()"
+        (rowAction)="handleRowAction($event)"
+        (previousPage)="goToPreviousPage()"
+        (nextPage)="goToNextPage()"
+        (pageChange)="goToPage($event)"
+        (pageSizeChange)="updatePageSize($event)" />
+    </section>
+  </div>
+</section>

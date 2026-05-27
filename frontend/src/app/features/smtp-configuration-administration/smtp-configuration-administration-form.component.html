@@ -1,0 +1,170 @@
+<section class="kt-container-fixed py-4 smtp-configuration-form-page" aria-labelledby="smtp-configuration-form-title">
+  <div class="smtp-configuration-form-layout">
+    <header class="smtp-configuration-form-page-header">
+      <div class="smtp-configuration-form-heading">
+        <span class="smtp-configuration-form-eyebrow">{{ i18n.t('nav.smtpConfigurations') }}</span>
+        <h1 id="smtp-configuration-form-title" class="text-xl font-semibold text-mono">{{ i18n.t(titleKey()) }}</h1>
+        <p class="smtp-configuration-form-subtitle">{{ i18n.t(subtitleKey()) }}</p>
+      </div>
+
+      <div class="smtp-configuration-form-page-actions" role="group" [attr.aria-label]="i18n.t('smtpConfigurationAdministration.actions.toolbar')">
+        <app-button
+          variant="secondary"
+          size="sm"
+          icon="ki-filled ki-arrow-left"
+          [label]="i18n.t('smtpConfigurationAdministration.actions.back')"
+          (pressed)="goBack()" />
+        @if (hasError()) {
+          <app-button
+            variant="secondary"
+            size="sm"
+            icon="ki-filled ki-arrows-circle"
+            [label]="i18n.t('rolePermissions.actions.retry')"
+            (pressed)="retry()" />
+        }
+      </div>
+    </header>
+
+    @if (loading()) {
+      <section class="kt-card smtp-configuration-form-state" role="status" aria-live="polite">
+        {{ i18n.t('smtpConfigurationAdministration.form.loading') }}
+      </section>
+    } @else if (hasError()) {
+      <section class="kt-card smtp-configuration-form-state smtp-configuration-form-state-error" role="alert">
+        {{ i18n.t('smtpConfigurationAdministration.form.errors.load') }}
+      </section>
+    } @else {
+      <form class="smtp-configuration-form-grid" [formGroup]="form" (ngSubmit)="submit()">
+        <section class="kt-card smtp-configuration-form-card" aria-labelledby="smtp-configuration-form-identity">
+          <h2 id="smtp-configuration-form-identity" class="smtp-configuration-form-card-title">
+            {{ i18n.t('smtpConfigurationAdministration.form.sections.identity') }}
+          </h2>
+
+          @if (showTenantField()) {
+            @if (canEditTenant()) {
+              <app-lookup-select
+                formControlName="tenantId"
+                [label]="i18n.t('masterData.columns.tenant')"
+                [labelRequired]="true"
+                [required]="true"
+                [placeholder]="i18n.t('smtpConfigurationAdministration.form.placeholders.tenant')"
+                [options]="tenantOptions()"
+                [closedLabelBuilder]="tenantLookupClosedLabelBuilder"
+                [optionLabelBuilder]="tenantLookupOptionLabelBuilder"
+                [helpText]="tenantHelpText()"
+                [errorText]="validationMessage('tenantId')"
+                (valueChange)="selectTenant($event)" />
+            } @else {
+              <app-input
+                formControlName="tenantLabel"
+                [label]="i18n.t('masterData.columns.tenant')"
+                [helpText]="tenantHelpText()"
+                [errorText]="validationMessage('tenantId')" />
+            }
+          }
+
+          <app-input
+            formControlName="code"
+            [label]="i18n.t('masterData.columns.code')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('smtpConfigurationAdministration.form.placeholders.code')"
+            [errorText]="validationMessage('code')" />
+
+          <app-input
+            formControlName="host"
+            [label]="i18n.t('smtpConfigurationAdministration.fields.host')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('smtpConfigurationAdministration.form.placeholders.host')"
+            [errorText]="validationMessage('host')" />
+
+          <app-input
+            formControlName="port"
+            type="number"
+            [label]="i18n.t('smtpConfigurationAdministration.fields.port')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('smtpConfigurationAdministration.form.placeholders.port')"
+            [errorText]="validationMessage('port')" />
+
+          <app-lookup-select
+            formControlName="smtpEncryptionTypeId"
+            [label]="i18n.t('smtpConfigurationAdministration.fields.smtpEncryptionType')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('smtpConfigurationAdministration.form.placeholders.smtpEncryptionType')"
+            [options]="encryptionTypeOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [helpText]="encryptionTypeHelpText()"
+            [errorText]="validationMessage('smtpEncryptionTypeId')"
+            (optionChange)="selectSmtpEncryptionType($event)" />
+        </section>
+
+        <section class="kt-card smtp-configuration-form-card" aria-labelledby="smtp-configuration-form-delivery">
+          <h2 id="smtp-configuration-form-delivery" class="smtp-configuration-form-card-title">
+            {{ i18n.t('smtpConfigurationAdministration.form.sections.delivery') }}
+          </h2>
+
+          <app-input
+            formControlName="senderEmail"
+            type="email"
+            [label]="i18n.t('smtpConfigurationAdministration.fields.senderEmail')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('smtpConfigurationAdministration.form.placeholders.senderEmail')"
+            [errorText]="validationMessage('senderEmail')" />
+
+          <app-input
+            formControlName="senderName"
+            [label]="i18n.t('smtpConfigurationAdministration.fields.senderName')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('smtpConfigurationAdministration.form.placeholders.senderName')"
+            [errorText]="validationMessage('senderName')" />
+
+          <app-input
+            formControlName="username"
+            [label]="i18n.t('smtpConfigurationAdministration.fields.username')"
+            [placeholder]="i18n.t('smtpConfigurationAdministration.form.placeholders.username')"
+            [helpText]="usernameHelpText()"
+            [errorText]="validationMessage('username')" />
+
+          <app-input
+            formControlName="password"
+            type="password"
+            [label]="i18n.t('smtpConfigurationAdministration.fields.password')"
+            [placeholder]="passwordPlaceholder()"
+            [helpText]="passwordHelpText()"
+            [errorText]="validationMessage('password')" />
+
+          <app-checkbox
+            [label]="i18n.t('masterData.columns.active')"
+            [checked]="activeValue()"
+            [disabled]="true"
+            [helpText]="i18n.t(mode() === 'create'
+              ? 'smtpConfigurationAdministration.form.activeGenerated'
+              : 'smtpConfigurationAdministration.form.activeManagedInDetail')" />
+        </section>
+
+        <div class="smtp-configuration-form-actions">
+          <app-button
+            variant="secondary"
+            type="button"
+            [label]="i18n.t('masterData.form.cancel')"
+            [disabled]="saving()"
+            (pressed)="goBack()" />
+          <app-button
+            type="submit"
+            variant="primary"
+            icon="ki-filled ki-check"
+            [label]="i18n.t(submitLabelKey())"
+            [loadingLabel]="i18n.t(submitLoadingLabelKey())"
+            [loading]="saving()"
+            [disabled]="submitDisabled()" />
+        </div>
+      </form>
+    }
+  </div>
+</section>

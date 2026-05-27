@@ -1,0 +1,115 @@
+<section class="kt-container-fixed py-4 smtp-configuration-detail-page" aria-labelledby="smtp-configuration-detail-title">
+  <div class="smtp-configuration-detail-layout">
+    <header class="smtp-configuration-detail-page-header">
+      <div class="smtp-configuration-detail-heading">
+        <span class="smtp-configuration-detail-eyebrow">{{ i18n.t('nav.smtpConfigurations') }}</span>
+        <h1 id="smtp-configuration-detail-title" class="text-xl font-semibold text-mono">{{ detailTitle() }}</h1>
+        <p class="smtp-configuration-detail-subtitle">{{ i18n.t('smtpConfigurationAdministration.detail.subtitle') }}</p>
+      </div>
+    </header>
+
+    <app-detail-action-bar
+      [ariaLabel]="i18n.t('smtpConfigurationAdministration.detail.actions')"
+      [backLabel]="i18n.t('smtpConfigurationAdministration.actions.back')"
+      [secondaryActions]="detailSecondaryActions()"
+      [primaryAction]="detailPrimaryAction()"
+      [destructiveActions]="detailDestructiveActions()"
+      (backPressed)="goBack()"
+      (actionPressed)="handleDetailAction($event)" />
+
+    @if (loading()) {
+      <app-detail-content>
+        <section class="kt-card smtp-configuration-detail-state" role="status" aria-live="polite">
+          {{ i18n.t('smtpConfigurationAdministration.detail.loading') }}
+        </section>
+      </app-detail-content>
+    } @else if (hasError()) {
+      <app-detail-content>
+        <section class="kt-card smtp-configuration-detail-state smtp-configuration-detail-state-error" role="alert">
+          {{ i18n.t('smtpConfigurationAdministration.errors.detailLoad') }}
+        </section>
+      </app-detail-content>
+    } @else if (smtpConfiguration(); as detail) {
+      <app-detail-content>
+        <div class="smtp-configuration-detail-grid">
+          <section class="kt-card smtp-configuration-detail-card">
+            <header class="smtp-configuration-detail-card-header">
+              <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.identity') }}</h2>
+            </header>
+            <div class="smtp-configuration-detail-card-body smtp-configuration-detail-card-body-split">
+              <dl class="smtp-configuration-detail-fields">
+                @for (field of identityFields(detail); track field.labelKey) {
+                  <div class="smtp-configuration-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+              <section class="smtp-configuration-detail-inline-panel">
+                <div class="smtp-configuration-detail-inline-panel-header">
+                  <h3 class="smtp-configuration-detail-inline-panel-title">{{ i18n.t('masterData.columns.active') }}</h3>
+                  <span [class]="activeBadgeClass(detail)">{{ activeBadgeLabel(detail) }}</span>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section class="kt-card smtp-configuration-detail-card">
+            <header class="smtp-configuration-detail-card-header">
+              <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.authentication') }}</h2>
+            </header>
+            <div class="smtp-configuration-detail-card-body">
+              <dl class="smtp-configuration-detail-fields">
+                @for (field of authenticationFields(detail); track field.labelKey) {
+                  <div class="smtp-configuration-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          </section>
+
+          <section class="kt-card smtp-configuration-detail-card">
+            <header class="smtp-configuration-detail-card-header">
+              <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.delivery') }}</h2>
+            </header>
+            <div class="smtp-configuration-detail-card-body">
+              <dl class="smtp-configuration-detail-fields">
+                @for (field of deliveryFields(detail); track field.labelKey) {
+                  <div class="smtp-configuration-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          </section>
+
+          <section class="kt-card smtp-configuration-detail-card">
+            <header class="smtp-configuration-detail-card-header">
+              <h2 class="smtp-configuration-detail-card-title">{{ i18n.t('smtpConfigurationAdministration.detail.audit') }}</h2>
+            </header>
+            <div class="smtp-configuration-detail-card-body">
+              <dl class="smtp-configuration-detail-fields">
+                @for (field of auditFields(detail); track field.labelKey) {
+                  <div class="smtp-configuration-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          </section>
+        </div>
+      </app-detail-content>
+
+      @if (pendingConfirmation(); as confirmation) {
+        <app-confirm-dialog
+          [config]="confirmation.config"
+          (confirmed)="confirmPendingAction()"
+          (cancelled)="cancelPendingAction()" />
+      }
+    }
+  </div>
+</section>

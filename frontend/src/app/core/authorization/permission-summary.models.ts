@@ -4,6 +4,7 @@ export type PermissionModuleId =
   | 'master-data'
   | 'tenants'
   | 'company-profiles'
+  | 'smtp-configurations'
   | 'employees'
   | 'roles'
   | 'permissions'
@@ -22,6 +23,7 @@ export type PermissionScopeCode = 'PLATFORM' | 'TENANT';
 export type PermissionResourceCode =
   | 'TENANT'
   | 'COMPANY_PROFILE'
+  | 'SMTP_CONFIGURATION'
   | 'EMPLOYEE'
   | 'MASTER_DATA'
   | 'ROLE'
@@ -55,6 +57,7 @@ export const MODULE_PERMISSION_RESOURCE_MAP: Record<PermissionModuleId, Permissi
   'master-data': 'MASTER_DATA',
   tenants: 'TENANT',
   'company-profiles': 'COMPANY_PROFILE',
+  'smtp-configurations': 'SMTP_CONFIGURATION',
   employees: 'EMPLOYEE',
   roles: 'ROLE',
   permissions: 'PERMISSION',
@@ -86,6 +89,7 @@ export function isPermissionModuleId(value: unknown): value is PermissionModuleI
   return value === 'master-data'
     || value === 'tenants'
     || value === 'company-profiles'
+    || value === 'smtp-configurations'
     || value === 'employees'
     || value === 'roles'
     || value === 'permissions'

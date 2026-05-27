@@ -2335,6 +2335,57 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Frontend QA reports
 
+### TASK-090.3 - QA frontend SMTP configuration UI
+
+- Data: 2026-05-27
+- Branch: `task-090-3-smtp-configuration-frontend-ui`
+- Task: `TASK-090.3 - Frontend SMTP configuration UI`
+- Agente/Modello usato:
+  - QA/regressione: Codex nel contesto corrente con skill locale `angular-developer`
+- Aree/file verificati:
+  - routing/guard: `frontend/src/app/app.routes.ts`, `frontend/src/app/app.routes.spec.ts`
+  - visibility/sidebar: `frontend/src/app/core/authorization/permission-summary.models.ts`, `frontend/src/app/core/authorization/permission-summary.service.ts`, `frontend/src/app/layout/sidebar/app-sidebar.component.ts`
+  - i18n: `frontend/src/app/core/i18n/i18n.messages.ts`
+  - feature SMTP admin: `frontend/src/app/features/smtp-configuration-administration/*`
+  - shared input update: `frontend/src/app/shared/components/input/app-input.component.ts`
+- Analisi eseguita:
+  - verificato `git status --short --branch` sul branch atteso e analizzato il diff frontend completo;
+  - verificato che il perimetro modificato resti solo frontend, senza file backend, migration o test backend;
+  - verificata l'assenza di implementazioni `/test-email` nel frontend SMTP;
+  - verificata la visibilita route/menu basata su `SMTP_CONFIGURATION`, l'uso di `passwordConfigured` e il placeholder edit-safe `Lascia vuoto per non modificare`;
+  - verificata l'assenza di `passwordEncrypted` nelle response/UI e l'assenza di rendering della password salvata nei componenti SMTP.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch `task-090-3-smtp-configuration-frontend-ui`, sole modifiche frontend
+  - `git diff --stat` e ispezione mirata del diff -> OK
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `90` file test passed, `759` test passed
+  - `cd frontend && npm.cmd run build` -> OK, build completata con warning noti/preesistenti su initial bundle budget, `my-leave-requests.component.scss` e dependency CommonJS `qrcode`
+  - `rg -n "/test-email|test-email|passwordEncrypted" frontend/src/app` -> OK, nessun match per `/test-email` o `passwordEncrypted`
+- Findings:
+  - `MAJOR` - la feature SMTP frontend e sbloccata da permessi `SMTP_CONFIGURATION` su route/menu, ma il form dipende dal lookup `/api/master-data/governance-security/smtp-encryption-types` (`frontend/src/app/features/smtp-configuration-administration/smtp-configuration-administration.service.ts:93-104`, `smtp-configuration-administration-form.component.ts:332-365`, `446-455`). In backend quell'endpoint richiede `MASTER_DATA.READ/MANAGE` (`backend/src/main/java/com/odsoftware/hrm/config/SecurityConfig.java:536-541`). Risultato: un ruolo minimale con soli permessi `SMTP_CONFIGURATION.*` puo entrare nella UI SMTP (`frontend/src/app/app.routes.ts:181-215`) ma la create form non riesce a caricare i tipi di cifratura, lasciando il campo required senza opzioni e bloccando la creazione. Serve allineare il contratto autorizzativo o il lookup usato dalla UI.
+  - `MINOR` - backlog/roadmap non ancora riallineati allo stato reale del frontend step: `TASKS.md` mantiene `TASK-090.3` in `TODO` e `ROADMAP.md` continua a descrivere `TASK-090.3` come step futuro (`TASKS.md:9303`, `ROADMAP.md:421-423`). Va applicato il consueto fix documentale separato dopo la valutazione QA, senza toccare runtime.
+  - `NOTE` - non e stata eseguita una validazione browser manuale interattiva della nuova UI SMTP in questa sessione CLI; build e test automatici sono verdi, ma resta raccomandato uno smoke UI reale su lista/dettaglio/create/edit prima del merge.
+- Follow-up fix post-QA:
+  - applicata patch minima backend+frontend per chiudere il rilievo `MAJOR`, senza allargare `MASTER_DATA.READ`;
+  - aggiunto endpoint dedicato `GET /api/admin/smtp-configurations/encryption-types` nel boundary SMTP admin, protetto dal matcher gia esistente `SMTP_CONFIGURATION.READ/MANAGE`;
+  - aggiornato il frontend SMTP per usare il nuovo endpoint lookup dedicato invece di `/api/master-data/governance-security/smtp-encryption-types`;
+  - test rieseguiti dopo il fix:
+    - `cd backend && .\mvnw.cmd --% -Dtest=SmtpConfigurationAdministrationControllerTests,HrmBackendApplicationTests test` -> `BUILD SUCCESS`, `91` test, `0` failure, `0` error
+    - `cd frontend && npm.cmd test -- --watch=false` -> `90` file test passed, `759` test passed
+    - `cd frontend && npm.cmd run build` -> build OK con warning noti/preesistenti su budget e `qrcode`
+- Verifica finale post-fix:
+  - confermato che il frontend SMTP usa `GET /api/admin/smtp-configurations/encryption-types` e non usa piu `/api/master-data/governance-security/smtp-encryption-types` nel flusso SMTP admin;
+  - confermato che il nuovo endpoint backend e protetto dal matcher `SMTP_CONFIGURATION.READ/MANAGE` e non da `MASTER_DATA.READ/MANAGE`;
+  - confermata l'assenza di implementazioni `/test-email`, l'assenza di secret esposti nel frontend SMTP e l'assenza di modifiche backend oltre al lookup dedicato e ai relativi test;
+  - re-test finale eseguito con esito reale:
+    - `cd backend && .\mvnw.cmd --% -Dtest=SmtpConfigurationAdministrationControllerTests,HrmBackendApplicationTests test` -> `BUILD SUCCESS`, `91` test, `0` failure, `0` error
+    - `cd frontend && npm.cmd test -- --watch=false` -> `90` file test passed, `759` test passed
+    - `cd frontend && npm.cmd run build` -> build OK con warning noti/preesistenti su budget e `qrcode`
+- Patch applicata:
+  - nello step QA iniziale nessuna modifica funzionale frontend/backend;
+  - follow-up fix post-QA registrato sopra;
+  - aggiornato il registro QA `docs/qa/QA-REPORTS.md`.
+- Stato finale: PASS WITH NOTES
+
 ### TASK-068.20 - QA mirata Holiday non visibile nella LeaveRequest absence overview matrix
 
 - Data: 2026-05-19

@@ -13,6 +13,7 @@ import { AppInputComponent } from './app-input.component';
         #inputControl
         [label]="label"
         [labelRequired]="required"
+        [type]="type"
         [placeholder]="placeholder"
         [required]="required"
         [helpText]="helpText"
@@ -25,6 +26,7 @@ import { AppInputComponent } from './app-input.component';
 class InputFormHostComponent {
   readonly form;
   label = 'Nome';
+  type: 'text' | 'password' = 'text';
   placeholder = 'Es. Mario';
   required = false;
   helpText = '';
@@ -112,5 +114,13 @@ describe('AppInputComponent', () => {
 
     expect(input.disabled).toBe(true);
     expect(host.form.controls.name.disabled).toBe(true);
+  });
+
+  it('supports password input type', () => {
+    host.type = 'password';
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('input[type="password"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
   });
 });

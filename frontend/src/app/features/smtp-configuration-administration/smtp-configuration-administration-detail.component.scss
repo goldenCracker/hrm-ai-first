@@ -1,0 +1,91 @@
+.smtp-configuration-detail-layout {
+  display: grid;
+  gap: 1rem;
+}
+
+.smtp-configuration-detail-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+.smtp-configuration-detail-heading {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.smtp-configuration-detail-eyebrow {
+  color: var(--kt-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.smtp-configuration-detail-subtitle {
+  color: var(--kt-gray-700);
+  margin: 0;
+}
+
+.smtp-configuration-detail-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.smtp-configuration-detail-card-body-split {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 2fr 1fr;
+}
+
+.smtp-configuration-detail-fields {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.smtp-configuration-detail-field dt {
+  color: var(--kt-gray-700);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.smtp-configuration-detail-field dd {
+  margin: 0.15rem 0 0;
+}
+
+.smtp-configuration-detail-inline-panel {
+  background: var(--kt-gray-100);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.smtp-configuration-detail-inline-panel-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.smtp-configuration-detail-badge {
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.35rem 0.65rem;
+}
+
+.smtp-configuration-detail-badge-valid {
+  background: rgb(20 184 116 / 14%);
+  color: #0f766e;
+}
+
+.smtp-configuration-detail-badge-inactive {
+  background: rgb(148 163 184 / 18%);
+  color: #475569;
+}
+
+@media (max-width: 900px) {
+  .smtp-configuration-detail-card-body-split {
+    grid-template-columns: 1fr;
+  }
+}

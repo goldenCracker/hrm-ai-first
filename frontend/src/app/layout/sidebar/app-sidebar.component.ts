@@ -118,6 +118,18 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
         permissionModule: 'company-profiles'
       },
       {
+        id: 'governance-configuration',
+        titleKey: 'nav.configuration',
+        children: [
+          {
+            id: 'governance-configuration-smtp',
+            titleKey: 'nav.smtpConfigurations',
+            route: '/admin/smtp-configurations',
+            permissionModule: 'smtp-configurations'
+          }
+        ]
+      },
+      {
         id: 'governance-security',
         titleKey: 'nav.governanceSecurity',
         children: [
@@ -518,7 +530,14 @@ export class AppSidebarComponent {
   }>({ modules: new Set<PermissionModuleId>() });
   protected readonly searchTerm = signal('');
   protected readonly sidebarCollapsed = signal(false);
-  protected readonly expandedNodeIds = signal<ReadonlySet<string>>(new Set(['people', 'personal', 'hr-operations', 'governance', 'governance-security']));
+  protected readonly expandedNodeIds = signal<ReadonlySet<string>>(new Set([
+    'people',
+    'personal',
+    'hr-operations',
+    'governance',
+    'governance-configuration',
+    'governance-security'
+  ]));
   protected readonly authorizedNavigationTree = computed(() =>
     SIDEBAR_NAVIGATION
       .map((node) => this.filterUnauthorizedNode(node))
@@ -547,6 +566,7 @@ export class AppSidebarComponent {
                 'master-data',
                 'tenants',
                 'company-profiles',
+                'smtp-configurations',
                 'employees',
                 'roles',
                 'permissions',

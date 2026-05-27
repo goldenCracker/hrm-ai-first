@@ -5,10 +5,12 @@ import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationA
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationDetailResponse;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationListItemResponse;
 import com.odsoftware.hrm.dto.smtpconfigurationadministration.SmtpConfigurationAdministrationUpdateRequest;
+import com.odsoftware.hrm.dto.foundation.FoundationReferenceResponse;
 import com.odsoftware.hrm.service.SmtpConfigurationAdministrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
@@ -50,6 +52,12 @@ public class SmtpConfigurationAdministrationController {
 	@Operation(summary = "Get SMTP configuration administration detail")
 	public SmtpConfigurationAdministrationDetailResponse findSmtpConfigurationById(@PathVariable UUID smtpConfigurationId) {
 		return smtpConfigurationAdministrationService.findSmtpConfigurationById(smtpConfigurationId);
+	}
+
+	@GetMapping("/encryption-types")
+	@Operation(summary = "List SMTP encryption types available to SMTP configuration administration")
+	public List<FoundationReferenceResponse> findSmtpEncryptionTypes() {
+		return smtpConfigurationAdministrationService.findSmtpEncryptionTypes();
 	}
 
 	@PostMapping

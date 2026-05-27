@@ -152,6 +152,16 @@ class SmtpConfigurationAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void smtpConfigurationAdministrationListsEncryptionTypesWithSmtpPermissions() throws Exception {
+		mockMvc.perform(get("/api/admin/smtp-configurations/encryption-types").with(tenantCaller("TENANT.SMTP_CONFIGURATION.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").exists())
+				.andExpect(jsonPath("$[0].code").isNotEmpty())
+				.andExpect(jsonPath("$[0].name").isNotEmpty());
+	}
+
+	@Test
+	@WithMockUser
 	void smtpConfigurationAdministrationCreatesConfigurationWithoutExposingSecret() throws Exception {
 		MvcResult result = mockMvc.perform(postJson("/api/admin/smtp-configurations",
 						smtpCreateRequest(null, "TASK0902_CREATE", "sender-user", "CreateSecret0902!", true))
@@ -372,6 +382,8 @@ class SmtpConfigurationAdministrationControllerTests {
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations']").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/encryption-types']").exists())
+				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/encryption-types'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/{smtpConfigurationId}']").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/{smtpConfigurationId}'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/admin/smtp-configurations/{smtpConfigurationId}'].put").exists())

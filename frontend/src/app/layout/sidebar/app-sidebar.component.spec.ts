@@ -36,6 +36,7 @@ describe('AppSidebarComponent', () => {
                 'TENANT.HOLIDAY_CALENDAR.READ',
                 'PLATFORM.TENANT.READ',
                 'TENANT.COMPANY_PROFILE.READ',
+                'TENANT.SMTP_CONFIGURATION.READ',
                 'TENANT.ROLE.READ',
                 'TENANT.USER.READ',
                 'TENANT.PERMISSION.READ'
@@ -64,6 +65,7 @@ describe('AppSidebarComponent', () => {
               { path: 'holiday-calendars', component: DummyRouteComponent },
               { path: 'tenants', component: DummyRouteComponent },
               { path: 'company-profiles', component: DummyRouteComponent },
+              { path: 'smtp-configurations', component: DummyRouteComponent },
               { path: 'roles', component: DummyRouteComponent },
               { path: 'users', component: DummyRouteComponent },
               { path: 'permissions', component: DummyRouteComponent },
@@ -121,6 +123,7 @@ describe('AppSidebarComponent', () => {
     expect(companyProfilesLink?.closest('.app-sidebar-subtree--level-1')).toBe(
       masterDataLink?.closest('.app-sidebar-subtree--level-1')
     );
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/smtp-configurations"]')).toBeTruthy();
     expect(Boolean(masterDataToCompanyProfilePosition & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/tenants"]')).toBeTruthy();
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/roles"]')).toBeTruthy();
@@ -226,6 +229,7 @@ describe('AppSidebarComponent', () => {
               { path: 'holiday-calendars', component: DummyRouteComponent },
               { path: 'tenants', component: DummyRouteComponent },
               { path: 'company-profiles', component: DummyRouteComponent },
+              { path: 'smtp-configurations', component: DummyRouteComponent },
               { path: 'roles', component: DummyRouteComponent },
               { path: 'users', component: DummyRouteComponent },
               { path: 'permissions', component: DummyRouteComponent },

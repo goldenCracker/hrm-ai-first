@@ -78,6 +78,16 @@ public class SmtpConfigurationAdministrationService {
 		return toDetailResponse(findSmtpConfigurationForAdministration(smtpConfigurationId));
 	}
 
+	public List<FoundationReferenceResponse> findSmtpEncryptionTypes() {
+		return smtpEncryptionTypeRepository.findAll(Sort.by(Sort.Direction.ASC, "code")).stream()
+				.filter(smtpEncryptionType -> Boolean.TRUE.equals(smtpEncryptionType.getActive()))
+				.map(smtpEncryptionType -> toCodeNameReference(
+						smtpEncryptionType.getId(),
+						smtpEncryptionType.getCode(),
+						smtpEncryptionType.getName()))
+				.toList();
+	}
+
 	@Transactional
 	public SmtpConfigurationAdministrationDetailResponse createSmtpConfiguration(SmtpConfigurationAdministrationCreateRequest request) {
 		Tenant tenant = resolveTenantForCreate(request.tenantId());

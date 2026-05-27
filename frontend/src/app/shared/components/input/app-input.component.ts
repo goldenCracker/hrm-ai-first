@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 
-type AppInputType = 'text' | 'email' | 'number' | 'time';
+type AppInputType = 'text' | 'email' | 'number' | 'password' | 'time';
 
 @Component({
   selector: 'app-input',

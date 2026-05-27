@@ -9300,7 +9300,7 @@ Subtask:
 
 - `TASK-090.1` - Analisi funzionale e tecnica configurazione SMTP tenant-scoped - DONE;
 - `TASK-090.2` - Backend SMTP configuration admin API - DONE;
-- `TASK-090.3` - Frontend SMTP configuration UI - TODO;
+- `TASK-090.3` - Frontend SMTP configuration UI - DONE;
 - `TASK-090.4` - SMTP test email action - TODO;
 - `TASK-090.5` - QA agent SMTP configuration - TODO.
 

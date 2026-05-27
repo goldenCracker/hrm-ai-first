@@ -119,6 +119,28 @@ describe('PermissionSummaryService', () => {
     expect(summary.isFrozen).toBe(false);
   });
 
+  it('supports smtp configuration administration permissions', () => {
+    const summary = service.summaryForModule({
+      id: 'user-1',
+      tenantId: 'tenant-1',
+      email: 'qa@example.com',
+      userType: 'TENANT_ADMIN',
+      permissions: [
+        'TENANT.SMTP_CONFIGURATION.READ',
+        'TENANT.SMTP_CONFIGURATION.CREATE',
+        'TENANT.SMTP_CONFIGURATION.UPDATE',
+        'TENANT.SMTP_CONFIGURATION.DELETE'
+      ]
+    }, 'smtp-configurations');
+
+    expect(summary.canView).toBe(true);
+    expect(summary.canCreate).toBe(true);
+    expect(summary.canUpdate).toBe(true);
+    expect(summary.canDelete).toBe(true);
+    expect(summary.hasAnyPermission).toBe(true);
+    expect(summary.isFrozen).toBe(false);
+  });
+
   it('supports device administration permissions', () => {
     const summary = service.summaryForModule({
       id: 'user-1',

@@ -8,6 +8,7 @@ import { LeaveRequestAdministrationDetailComponent } from './features/leave-requ
 import { MyProfileComponent } from './features/my-profile/my-profile.component';
 import { PasswordRecoveryRequestComponent } from './features/password-recovery/password-recovery-request.component';
 import { PasswordRecoveryResetComponent } from './features/password-recovery/password-recovery-reset.component';
+import { SmtpConfigurationAdministrationDetailComponent } from './features/smtp-configuration-administration/smtp-configuration-administration-detail.component';
 
 describe('app routes', () => {
   it('registers device administration routes with device permissions', () => {
@@ -78,6 +79,33 @@ describe('app routes', () => {
     });
     expect(holidayCalendarsDetailRoute?.data).toEqual({
       permissionModule: 'holiday-calendars',
+      requiredAction: 'view'
+    });
+  });
+
+  it('registers smtp configuration routes with smtp configuration permissions', () => {
+    const rootChildren = findChildren(routes, '');
+    const adminChildren = findChildren(rootChildren, 'admin');
+    const smtpConfigurationsRoute = findRoute(adminChildren, 'smtp-configurations');
+    const smtpConfigurationsCreateRoute = findRoute(adminChildren, 'smtp-configurations/new');
+    const smtpConfigurationsEditRoute = findRoute(adminChildren, 'smtp-configurations/:id/edit');
+    const smtpConfigurationsDetailRoute = findRoute(adminChildren, 'smtp-configurations/:id');
+
+    expect(smtpConfigurationsRoute?.data).toEqual({
+      permissionModule: 'smtp-configurations',
+      requiredAction: 'view'
+    });
+    expect(smtpConfigurationsCreateRoute?.data).toEqual({
+      permissionModule: 'smtp-configurations',
+      requiredAction: 'create'
+    });
+    expect(smtpConfigurationsEditRoute?.data).toEqual({
+      permissionModule: 'smtp-configurations',
+      requiredAction: 'update'
+    });
+    expect(smtpConfigurationsDetailRoute?.component).toBe(SmtpConfigurationAdministrationDetailComponent);
+    expect(smtpConfigurationsDetailRoute?.data).toEqual({
+      permissionModule: 'smtp-configurations',
       requiredAction: 'view'
     });
   });

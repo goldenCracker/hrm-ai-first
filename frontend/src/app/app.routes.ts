@@ -35,6 +35,9 @@ import { MyProfileComponent } from './features/my-profile/my-profile.component';
 import { MySecurityComponent } from './features/my-security/my-security.component';
 import { RoleAdministrationComponent } from './features/role-administration/role-administration.component';
 import { RolePermissionMatrixComponent } from './features/role-permissions/role-permission-matrix.component';
+import { SmtpConfigurationAdministrationComponent } from './features/smtp-configuration-administration/smtp-configuration-administration.component';
+import { SmtpConfigurationAdministrationDetailComponent } from './features/smtp-configuration-administration/smtp-configuration-administration-detail.component';
+import { SmtpConfigurationAdministrationFormComponent } from './features/smtp-configuration-administration/smtp-configuration-administration-form.component';
 import { TenantAdministrationComponent } from './features/tenant-administration/tenant-administration.component';
 import { UserAdministrationComponent } from './features/user-administration/user-administration.component';
 import { UserAdministrationDetailComponent } from './features/user-administration/user-administration-detail.component';
@@ -172,6 +175,42 @@ export const routes: Routes = [
             canActivate: [permissionGuard],
             data: {
               permissionModule: 'company-profiles',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'smtp-configurations',
+            component: SmtpConfigurationAdministrationComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'smtp-configurations',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'smtp-configurations/new',
+            component: SmtpConfigurationAdministrationFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'smtp-configurations',
+              requiredAction: 'create'
+            }
+          },
+          {
+            path: 'smtp-configurations/:id/edit',
+            component: SmtpConfigurationAdministrationFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'smtp-configurations',
+              requiredAction: 'update'
+            }
+          },
+          {
+            path: 'smtp-configurations/:id',
+            component: SmtpConfigurationAdministrationDetailComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'smtp-configurations',
               requiredAction: 'view'
             }
           },

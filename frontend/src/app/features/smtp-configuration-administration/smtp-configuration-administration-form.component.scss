@@ -1,0 +1,58 @@
+.smtp-configuration-form-layout {
+  display: grid;
+  gap: 1rem;
+}
+
+.smtp-configuration-form-page-header {
+  align-items: end;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.smtp-configuration-form-heading {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.smtp-configuration-form-eyebrow {
+  color: var(--kt-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.smtp-configuration-form-subtitle {
+  color: var(--kt-gray-700);
+  margin: 0;
+}
+
+.smtp-configuration-form-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.smtp-configuration-form-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.smtp-configuration-form-card-title {
+  margin: 0;
+}
+
+.smtp-configuration-form-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .smtp-configuration-form-page-header,
+  .smtp-configuration-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
