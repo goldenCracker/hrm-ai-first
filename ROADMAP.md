@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.88
-Ultimo aggiornamento: 2026-05-26
+Versione: 3.93
+Ultimo aggiornamento: 2026-05-27
 Stato: In avanzamento
 
 ---
@@ -167,6 +167,9 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 
 - Prossimo step del blocco profilo utente: `TASK-081.5 - Logout, regressioni navigazione e QA`.
 - `TASK-096` completato come task documentale: formalizzata la scelta iniziale di stampa QR asset su formato A4 con fogli adesivi idonei e registrato lo scarto della Zebra `ZQ220 PLUS` come soluzione principale per etichette durevoli.
+- `TASK-090` avviato come blocco SMTP tenant-scoped administration: analisi documentale `TASK-090.1`, backend admin API, frontend UI, test email action e QA agent separato. Il blocco e candidato per inaugurare una sperimentazione orchestratore, ma l'orchestratore resta disattivato di default e attivabile solo su richiesta esplicita di Ottavio.
+- Governance orchestratore aggiornata: uso opt-in, guide dedicate per Analysis Agent e QA Agent, Backend Agent e Frontend Agent collegati agli `AGENTS.md` esistenti; `TASK-090` resta candidato di sperimentazione e non vincolo operativo automatico.
+- Modalita orchestratore `TASK-090`: l'orchestratore puo coordinare i prompt step-by-step e preparare lo step successivo, ma serve conferma umana di Ottavio prima di avviare ogni step successivo, salvo richiesta esplicita diversa.
 - TASK-066.7 completato: label print Device validata con build/test frontend e verifica manuale browser.
 - TASK-066.8 completato: `DetailActionBar` consolidato come pattern shared ufficiale delle action bar di dettaglio, applicato solo a Device, con follow-up migrazione completa demandato a `TASK-066.10`.
 - TASK-066.10 completato: `DetailActionBar` applicato a `User Detail` e `Company Profile Detail`, con fix regressivo sulle azioni `activate` / `deactivate` / `deletePhysical` di `User Detail` e adozione di `app-confirm-dialog` shared per `deactivate` e `deletePhysical`.
@@ -255,7 +258,7 @@ Definire le fasi operative per sviluppare il MVP della piattaforma HRM.
 - Nuovo backlog pianificato senza alterare gli altri task MFA: `TASK-070.11 - MFA Method Picker Login Step`, dedicato alla scelta del metodo MFA quando login trova sia `EMAIL_OTP` sia `TOTP` disponibili.
 - `TASK-071.1` parte come analisi documentale per consolidare il passaggio da `PayrollDocument` a modello generale `I miei documenti` / `My Documents`, prima dei task backend e UI.
 - `TASK-071.2` completato backend-only: introdotta la foundation documentale generale con migration `V54`, rename `payroll_documents -> documents`, dettaglio payroll 1:1, `payroll_document_types`, seed default, refactor JPA/repository/service e compatibilita read preservata su `/api/core-hr/payroll-documents`.
-- Sequenza backlog successiva aggiornata: `TASK-071` My Documents foundation, `TASK-072` Uniform RBAC frontend visibility and access-denied UX, `TASK-073` Standard Detail View Card Layout, `TASK-074` Password Recovery Flow, `TASK-075` Ritorni vari (primo blocco), `TASK-076` Ritorni vari (nuovo contenitore incrementale), `TASK-077` Home dashboard employee e tenant, `TASK-078` Localizzazione valori Master Data globali per Genere e Stato civile (DONE), `TASK-079` Global font loading and override cleanup (DONE), `TASK-080` Prova visiva Plus Jakarta Sans come font globale (DONE), `TASK-081` Consolidamento profilo personale utente (contenitore documentale DONE; prossimo step `TASK-081.5`), `TASK-082` Production readiness analysis and initial Docker Compose go-live checklist (DONE), `TASK-083` Export Excel matrice richieste ferie/congedi (DONE), `TASK-084` Invito email impostazione password utenti, `TASK-085` Docker Compose local prod-like stack (DONE), `TASK-086` Production deployment runbooks, env matrix, backup/restore and pre-go-live QA checklist (DONE), `TASK-087` Logging, health check e restart policy production-grade (DONE), `TASK-088` LeaveRequest duration units and hourly permissions, `TASK-089` Audit UI / compliance explorer (epic read-only raffinato nei subtasks `TASK-089.1`..`TASK-089.6`), `TASK-090` Security Admin UI completion/hardening, `TASK-091` UI Employee management enterprise, `TASK-092` Platform Operator / Super Admin governance, `TASK-093` Cross-tenant admin UI, `TASK-094` logging/monitoring/observability, `TASK-095` test integrato MVP enterprise completo, `TASK-096` documentazione scelta iniziale A4 per stampa QR asset (DONE).
+- Sequenza backlog successiva aggiornata: `TASK-071` My Documents foundation, `TASK-072` Uniform RBAC frontend visibility and access-denied UX, `TASK-073` Standard Detail View Card Layout, `TASK-074` Password Recovery Flow, `TASK-075` Ritorni vari (primo blocco), `TASK-076` Ritorni vari (nuovo contenitore incrementale), `TASK-077` Home dashboard employee e tenant, `TASK-078` Localizzazione valori Master Data globali per Genere e Stato civile (DONE), `TASK-079` Global font loading and override cleanup (DONE), `TASK-080` Prova visiva Plus Jakarta Sans come font globale (DONE), `TASK-081` Consolidamento profilo personale utente (contenitore documentale DONE; prossimo step `TASK-081.5`), `TASK-082` Production readiness analysis and initial Docker Compose go-live checklist (DONE), `TASK-083` Export Excel matrice richieste ferie/congedi (DONE), `TASK-084` Invito email impostazione password utenti, `TASK-085` Docker Compose local prod-like stack (DONE), `TASK-086` Production deployment runbooks, env matrix, backup/restore and pre-go-live QA checklist (DONE), `TASK-087` Logging, health check e restart policy production-grade (DONE), `TASK-088` LeaveRequest duration units and hourly permissions, `TASK-089` Audit UI / compliance explorer (epic read-only raffinato nei subtasks `TASK-089.1`..`TASK-089.6`), `TASK-090` SMTP configuration tenant-scoped administration, `TASK-091` UI Employee management enterprise, `TASK-092` Platform Operator / Super Admin governance, `TASK-093` Cross-tenant admin UI, `TASK-094` logging/monitoring/observability, `TASK-095` test integrato MVP enterprise completo, `TASK-096` documentazione scelta iniziale A4 per stampa QR asset (DONE).
 - Follow-up emersi da `TASK-068.12`: verifica separata del filtro ownership sulle API read-only `CoreHrReadController` / `CoreHrReadService` per LeaveRequest e task dedicato seed/ruoli self-service se i dipendenti reali non hanno ancora `TENANT.LEAVE_REQUEST.*`.
 - Follow-up `TASK-068.14` chiuso lato frontend: terminologia self-service riallineata da `Richieste aperte` a `Richieste attive`; la regola `DRAFT` / `SUBMITTED` attive, `APPROVED` attiva fino a `data fine >= oggi`, `APPROVED` scadute, `REJECTED`, `CANCELLED` nello storico resta invariata ed e coperta da test deterministici.
 - Follow-up gia pianificati: tenant switching runtime, impersonation runtime e hardening authorization su future API protette non ancora mappate
@@ -407,7 +410,23 @@ Sequenza immediata Core HR UI post-TASK-064.11:
 - TASK-069: Employee administration CRUD foundation completata con lista sintetica, dettaglio completo tenant-scoped, create/edit admin e delete fisico protetto;
 - TASK-070 -> TASK-090: blocco operativo security/UI/CRUD piu circoscritto per consolidare auth, pattern e verifiche permessi prima di Employee enterprise;
 - TASK-089: epic audit/compliance explorer ridefinito come esperienza iniziale read-only tenant-scoped; `TASK-089.1` ha chiuso inventory/scope documentale, `TASK-089.2` ha introdotto la prima API backend dedicata/paginata tenant-aware e `TASK-089.3` ha aggiunto la lista frontend read-only ed esteso la scrittura audit backend dai Master Data HR-business alle principali mutazioni amministrative residue, mentre dettaglio, masking privacy e hardening RBAC restano nei subtasks successivi;
+- TASK-090: blocco SMTP tenant-scoped administration, con analisi funzionale/tecnica, API admin CRUD, UI Angular, azione email di test e QA agent separato; candidato per una sperimentazione orchestratore con passaggi verificabili tra agenti, mantenendo il flusso standard del progetto come default;
 - TASK-091: UI Employee management enterprise, posticipata dopo il consolidamento dei task precedenti.
+
+Blocco SMTP tenant-scoped administration:
+
+- `TASK-090.1` crea l'analisi funzionale e tecnica in `docs/analysis/smtp-configuration-tenant-scope-analysis.md`;
+- `TASK-090.2` implementera le API admin CRUD tenant-scoped sotto `/api/admin/smtp-configurations`, con DTO espliciti, RBAC e test backend;
+- `TASK-090.3` implementera la UI Angular `/admin/smtp-configurations`, con menu, route, lista, dettaglio, form, permission visibility e i18n `it/fr/en`;
+- `TASK-090.4` implementera l'azione di invio email di test con endpoint e dialog dedicati;
+- `TASK-090.5` sara il task QA agent separato, con verifica di scope, tenant isolation, RBAC, assenza password in response/log/UI, build/test e aggiornamento `docs/qa/QA-REPORTS.md`;
+- il blocco riusa la foundation `SmtpConfiguration` esistente e non introduce provider esterni, code email, retry engine, template email, KMS/Vault o configurazioni multiple avanzate nello scope iniziale;
+- orchestratore opzionale: `TASK-090` puo essere usato come primo candidato/sperimentazione solo su richiesta esplicita di Ottavio; in assenza di richiesta esplicita resta valido il flusso standard del progetto;
+- modalita avanzamento: orchestratore come coordinatore step-by-step dei prompt, con conferma esplicita di Ottavio prima di avviare ogni step successivo salvo istruzione diversa;
+- guida generale orchestratore: `docs/ai-prompts/orchestrator-guide.md`;
+- guide dedicate: Analysis Agent `docs/ai-prompts/agents/analysis-agent-guide.md`, QA Agent `docs/ai-prompts/agents/qa-agent-guide.md`;
+- Backend Agent e Frontend Agent restano governati dai riferimenti ufficiali `backend/AGENTS.md` e `frontend/AGENTS.md`;
+- sequenza orchestratore proposta, quando attivata esplicitamente: Analysis Agent -> Backend Agent -> Frontend Agent -> QA Agent -> Documentation/Review Agent.
 
 Sequenza funzionale prevista per il blocco Super Admin / permessi:
 
@@ -573,6 +592,10 @@ Metronic è riferimento UI, non template da copiare integralmente.
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.93 | 2026-05-27 | Chiarita la modalita step-by-step dell'orchestratore per `TASK-090`: coordinamento dei prompt e conferma umana richiesta prima di avviare ogni step successivo, salvo richiesta esplicita diversa. |
+| 3.92 | 2026-05-27 | Aggiornata la governance orchestratore opt-in con guide dedicate per Analysis Agent e QA Agent, confermando `backend/AGENTS.md` e `frontend/AGENTS.md` come riferimenti ufficiali per Backend Agent e Frontend Agent; `TASK-090` resta candidato per sperimentazione. |
+| 3.91 | 2026-05-27 | Aggiunta nota roadmap su `TASK-090` come candidato per sperimentazione orchestratore, chiarendo che l'orchestratore resta disattivato di default, attivabile solo su richiesta esplicita di Ottavio e senza modificare il flusso standard del progetto. |
+| 3.90 | 2026-05-27 | Aggiunto il blocco `TASK-090 - SMTP configuration tenant-scoped administration` con analisi documentale, backend admin API, frontend UI, test email action e QA agent separato; evidenziata la candidatura del blocco come primo caso orchestrato tra agenti. |
 | 3.89 | 2026-05-26 | Esteso ulteriormente `TASK-089.3 - Frontend lista audit events + estensione backend audit logging amministrativo`: mantenuta la lista read-only `/admin/audit-logs` sotto `Governance > Security` e ampliata la scrittura backend `audit_logs` dai Master Data HR-business a `Tenant`, `User`, `Role`, `Company Profile`, `Device`/`Device Assignment`, `Employee`, `Payroll Document`, `Leave Request`, `Holiday Calendar` e `Holiday`, con riuso degli action type esistenti e test backend/frontend verdi. |
 | 3.88 | 2026-05-26 | Esteso `TASK-089.3 - Frontend lista audit events + pilot backend audit Department / Master Data HR`: mantenuta la lista read-only `/admin/audit-logs` sotto `Governance > Security` con route/sidebar/filtri/i18n frontend gia introdotti e aggiunta la scrittura backend `audit_logs` per i Master Data HR-business del service condiviso, con pilot verificato su `Department` (create/update/deactivate/physical delete), snapshot old/new value e test backend/frontend verdi. |
 | 3.87 | 2026-05-26 | Completato `TASK-089.3 - Frontend lista audit events`: aggiunta lista read-only `/admin/audit-logs` sotto `Governance > Security`, service frontend verso `GET /api/admin/audit-logs`, filtri tenant/date/action/entity/actor, i18n `it/fr/en`, route/sidebar protette da `permissions/view` e test/build frontend verdi. |

@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.83
-Ultimo aggiornamento: 2026-05-26
+Versione: 3.88
+Ultimo aggiornamento: 2026-05-27
 Stato: In avanzamento
 
 ---
@@ -9268,9 +9268,223 @@ Task QA tecnico end-to-end. Deve verificare la copertura audit reale dopo TASK-0
 
 
 
-### TASK-090 - Security Admin UI completion/hardening
+### TASK-090 - SMTP configuration tenant-scoped administration
+
+Stato: IN_PROGRESS
+
+Tipo: Analysis / Backend / Frontend / Security / QA
+
+Obiettivo:
+
+Introdurre una gestione amministrativa tenant-scoped della configurazione SMTP, riusando la foundation esistente `SmtpConfiguration` / `smtp_configurations` e preparando API admin CRUD, UI Angular, RBAC dedicato, gestione sicura password, test email e QA agent separato.
+
+Contesto:
+
+- esiste gia `SmtpConfiguration`;
+- esiste gia la tabella `smtp_configurations`;
+- esiste gia `SmtpConfigurationResponse`;
+- esiste gia `GET /api/foundation/smtp-configurations`;
+- esiste gia `SmtpEmailSender`, che usa la configurazione SMTP attiva del tenant;
+- manca una funzionalita admin CRUD completa con UI, RBAC, password handling sicuro, test email e QA dedicato.
+
+Vincoli:
+
+- riusare la foundation SMTP esistente;
+- non esporre mai password SMTP in response, log, errore, audit o UI;
+- mantenere tenant isolation obbligatoria;
+- tenant user vede e gestisce solo configurazioni del proprio tenant;
+- platform user puo filtrare e gestire per tenant secondo i pattern admin multi-tenant esistenti;
+- non introdurre provider esterni, code email, retry engine, KMS/Vault o template email in questo blocco iniziale.
+
+Subtask:
+
+- `TASK-090.1` - Analisi funzionale e tecnica configurazione SMTP tenant-scoped - IN_PROGRESS;
+- `TASK-090.2` - Backend SMTP configuration admin API - TODO;
+- `TASK-090.3` - Frontend SMTP configuration UI - TODO;
+- `TASK-090.4` - SMTP test email action - TODO;
+- `TASK-090.5` - QA agent SMTP configuration - TODO.
+
+Nota orchestratore:
+
+`TASK-090` e candidato come primo caso orchestrato perche attraversa analisi, backend, frontend, sicurezza/RBAC, QA indipendente e aggiornamento documentale con passaggio controllato tra agenti.
+
+L'orchestratore resta facoltativo, disattivato di default e attivabile solo su richiesta esplicita di Ottavio. In assenza di richiesta esplicita resta valido il flusso standard del progetto: un task alla volta, un branch per task, una PR per task e prompt diretto a un singolo agente.
+
+Nota operativa step-by-step:
+
+- `TASK-090` puo essere usato come sperimentazione orchestratore solo in modalita opt-in;
+- l'orchestratore coordina i prompt e prepara lo step successivo, ma non lo avvia senza conferma esplicita di Ottavio;
+- la sequenza prevista e Backend Agent per `TASK-090.2`, QA Agent backend, Frontend Agent per `TASK-090.3`, QA Agent frontend, `TASK-090.4` test email action se confermato, `TASK-090.5` QA finale;
+- QA Agent e prevista dopo backend, dopo frontend e come QA finale;
+- l'orchestratore deve fermarsi in caso di `FAIL`, branch sporco inatteso, test non eseguiti senza motivazione, rilievi bloccanti o scope creep.
+
+Guida generale:
+
+- `docs/ai-prompts/orchestrator-guide.md`
+
+#### TASK-090.1 - Analisi funzionale e tecnica configurazione SMTP tenant-scoped
+
+Stato: IN_PROGRESS
+
+Tipo: Analysis / Governance / Documentation
+
+Modello consigliato: GPT-5.5 Thinking
+
+Motivo:
+Task documentale/analitico con impatto su backlog, roadmap, orchestrazione agenti, backend, frontend, RBAC e QA. Serve ragionamento cross-stack e rispetto della governance repository. 5.3 Codex resta prima scelta operativa per le patch implementative successive; 5.3 Spark e adatto solo a fix documentali piccoli; 5.4 resta alternativa ragionata per review architetturale o sicurezza.
+
+Output:
+
+- creare `docs/analysis/smtp-configuration-tenant-scope-analysis.md`;
+- creare `docs/ai-prompts/orchestrator-guide.md` come guida generale opt-in per l'uso facoltativo dell'orchestratore agenti;
+- creare `docs/ai-prompts/agents/analysis-agent-guide.md` come guida generale riutilizzabile per Analysis Agent;
+- creare `docs/ai-prompts/agents/qa-agent-guide.md` come guida generale riutilizzabile per QA Agent;
+- aggiornare `docs/ai-prompts/codex-prompt-governance.md` con i riferimenti operativi Analysis/Backend/Frontend/QA Agent;
+- aggiornare `TASKS.md` con `TASK-090` e subtasks `TASK-090.1`..`TASK-090.5`;
+- aggiornare `ROADMAP.md` con il blocco SMTP tenant-scoped administration;
+- non modificare codice backend o frontend;
+- non creare migration;
+- non creare nuovi endpoint;
+- non salvare credenziali;
+- non fare commit.
+
+Contenuto minimo analisi:
+
+- stato attuale repository su `SmtpConfiguration`, tabella, DTO, endpoint foundation e `SmtpEmailSender`;
+- gap admin CRUD/UI/RBAC/password/test email/QA;
+- scope funzionale tenant admin e platform user;
+- fuori scope iniziale;
+- modello dati e punti aperti su `password_encrypted`;
+- API admin proposte sotto `/api/admin/smtp-configurations`;
+- DTO response/request e regole password;
+- permessi RBAC proposti `TENANT.SMTP_CONFIGURATION.*`;
+- tenant scope e sicurezza;
+- UI Angular proposta con route `/admin/smtp-configurations`;
+- i18n `it/fr/en`;
+- test backend/frontend minimi;
+- task QA agent separato;
+- sequenza orchestratore proposta;
+- riferimento alla guida orchestratore, chiarendo che `TASK-090` e solo un primo candidato/sperimentazione e non attiva automaticamente il flusso orchestrato.
+- riferimento alle guide dedicate Analysis Agent e QA Agent, confermando che Backend Agent e Frontend Agent usano `backend/AGENTS.md` e `frontend/AGENTS.md`.
+
+Vincoli rispettati:
+
+- nessuna modifica a codice applicativo backend/frontend;
+- nessuna nuova API;
+- nessuna modifica RBAC/security runtime;
+- nessuna migration;
+- nessuna UI;
+- nessun commit.
+
+Guide agenti introdotte:
+
+- orchestrator guide: `docs/ai-prompts/orchestrator-guide.md`;
+- analysis agent guide: `docs/ai-prompts/agents/analysis-agent-guide.md`;
+- qa agent guide: `docs/ai-prompts/agents/qa-agent-guide.md`.
+
+#### TASK-090.2 - Backend SMTP configuration admin API
 
 Stato: TODO
+
+Tipo: Backend / Security / Testing
+
+Obiettivo:
+
+Implementare API admin CRUD per `SmtpConfiguration` sotto `/api/admin/smtp-configurations`, con DTO espliciti, tenant scope, RBAC dedicato, gestione password sicura e test backend.
+
+Scope:
+
+- `GET /api/admin/smtp-configurations`;
+- `GET /api/admin/smtp-configurations/{id}`;
+- `POST /api/admin/smtp-configurations`;
+- `PUT /api/admin/smtp-configurations/{id}`;
+- `POST /api/admin/smtp-configurations/{id}/activate`;
+- `POST /api/admin/smtp-configurations/{id}/deactivate`;
+- `DELETE /api/admin/smtp-configurations/{id}`;
+- DTO request/response senza password in response;
+- tenant user confinato al proprio tenant;
+- platform user con filtro tenant;
+- verifica o introduzione permessi `TENANT.SMTP_CONFIGURATION.READ/CREATE/UPDATE/DELETE/MANAGE`;
+- test backend su tenant isolation, RBAC, create/update, activate e assenza password in response.
+
+Da decidere prima della patch:
+
+- se `password_encrypted` resta temporaneamente password diretta o viene introdotto un servizio di cifratura applicativa;
+- se registrare in `DECISIONS.md` la regola una sola configurazione SMTP attiva per tenant.
+
+#### TASK-090.3 - Frontend SMTP configuration UI
+
+Stato: TODO
+
+Tipo: Frontend / Admin UI / i18n / Testing
+
+Obiettivo:
+
+Implementare UI Angular amministrativa per lista, dettaglio, create/edit, route, menu, permission visibility e i18n della configurazione SMTP tenant-scoped.
+
+Scope:
+
+- gruppo menu `Governance / Configurazione`;
+- voce `Configurazione email`;
+- route `/admin/smtp-configurations`;
+- lista configurazioni SMTP;
+- dettaglio configurazione;
+- form creazione/modifica;
+- campi codice, host, porta, username, password, tipo cifratura, email mittente, nome mittente, stato attivo;
+- password mascherata e mai valorizzata in edit;
+- placeholder "Lascia vuoto per non modificare";
+- visibilita menu/azioni in base ai permessi;
+- i18n `it/fr/en`;
+- test frontend su route, lista, form, password empty in edit, i18n e menu visibility.
+
+#### TASK-090.4 - SMTP test email action
+
+Stato: TODO
+
+Tipo: Backend / Frontend / Security / Testing
+
+Obiettivo:
+
+Implementare azione di invio email di test per una configurazione SMTP selezionata, con endpoint backend e dialog UI dedicato.
+
+Scope:
+
+- `POST /api/admin/smtp-configurations/{id}/test-email`;
+- request con `recipientEmail`;
+- invio tramite configurazione selezionata;
+- errori SMTP normalizzati;
+- nessun dettaglio sensibile in response, log o UI;
+- dialog frontend per destinatario test;
+- feedback successo/errore i18n;
+- test backend/frontend mirati.
+
+#### TASK-090.5 - QA agent SMTP configuration
+
+Stato: TODO
+
+Tipo: QA / Regression / Security / Documentation
+
+Obiettivo:
+
+Eseguire QA tecnica e funzionale separata, dopo completamento backend/frontend SMTP configuration.
+
+Il QA deve verificare:
+
+- rispetto scope;
+- rispetto `AGENTS.md`, `backend/AGENTS.md` e `frontend/AGENTS.md`;
+- assenza password in response/log/UI/audit;
+- tenant isolation;
+- RBAC;
+- build/test backend;
+- build/test frontend;
+- validazione manuale UI;
+- aggiornamento `docs/qa/QA-REPORTS.md`.
+
+Regole:
+
+- il QA agent non introduce nuove funzionalita;
+- eventuali fix emersi vanno trattati come patch correttive separate e minime;
+- esito finale `PASS` / `PASS WITH NOTES` / `FAIL`.
 
 ### TASK-091 - UI Employee management enterprise
 
@@ -9352,6 +9566,10 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.88 | 2026-05-27 | Chiarita la governance step-by-step dell'orchestratore per `TASK-090`: coordinamento prompt, conferma esplicita di Ottavio prima di ogni step successivo, QA Agent dopo backend/frontend e QA finale, senza rendere automatico il flusso orchestrato. |
+| 3.87 | 2026-05-27 | Introdotte le guide operative riutilizzabili `Analysis Agent` e `QA Agent`, collegate alla governance prompt e all'orchestratore opt-in; confermato che Backend Agent e Frontend Agent restano governati da `backend/AGENTS.md` e `frontend/AGENTS.md`. |
+| 3.86 | 2026-05-27 | Aggiunta `docs/ai-prompts/orchestrator-guide.md` al perimetro di `TASK-090.1` e chiarito che l'orchestratore agenti resta opzionale, disattivato di default e attivabile solo su richiesta esplicita di Ottavio; `TASK-090` resta solo primo candidato/sperimentazione senza cambiare il flusso standard del progetto. |
+| 3.85 | 2026-05-27 | Aggiunto `TASK-090 - SMTP configuration tenant-scoped administration` come contenitore operativo con subtasks `TASK-090.1`..`TASK-090.5`, includendo analisi documentale, backend admin API, frontend UI, test email action e QA agent separato; creato il perimetro documentale senza modifiche backend/frontend runtime. |
 | 3.84 | 2026-05-26 | Esteso ulteriormente `TASK-089.3 - Frontend lista audit events + estensione backend audit logging amministrativo`: mantenuta la UI read-only `/admin/audit-logs` e ampliata la scrittura backend `audit_logs` dai Master Data HR-business a `Tenant`, `User`, `Role`, `Company Profile`, `Device`/`Device Assignment`, `Employee`, `Payroll Document`, `Leave Request`, `Holiday Calendar` e `Holiday`, con riuso degli action type esistenti, test backend mirati e suite backend/frontend verdi. |
 | 3.83 | 2026-05-26 | Esteso `TASK-089.3 - Frontend lista audit events + pilot backend audit Department / Master Data HR`: mantenuta la UI read-only `/admin/audit-logs` con route/sidebar/filtri/i18n frontend gia introdotti e aggiunta la scrittura backend `audit_logs` per i Master Data HR-business del service condiviso, con pilot verificato su `Department` (create/update/deactivate/physical delete), snapshot old/new value e test backend/frontend verdi. |
 | 3.82 | 2026-05-26 | Completato `TASK-089.3 - Frontend lista audit events`: aggiunta route `/admin/audit-logs`, voce `Governance > Security > Eventi audit`, service read-only verso `GET /api/admin/audit-logs`, DTO frontend dedicati, filtri tenant/date/action/entity/actor, i18n `it/fr/en` e test/build frontend verdi. |

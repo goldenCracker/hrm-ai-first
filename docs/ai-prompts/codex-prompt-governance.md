@@ -19,6 +19,19 @@ Prima di eseguire task Angular o frontend, leggere e applicare almeno:
 
 Il contesto allegato nel prompt e utile, ma non sostituisce la verifica dello stato reale del repository.
 
+## Guide operative agenti
+
+Le guide operative agenti sono riferimenti complementari e non sostituiscono la gerarchia di governance definita in `AGENTS.md`.
+
+Riferimenti:
+
+- Analysis Agent: `docs/ai-prompts/agents/analysis-agent-guide.md`;
+- Backend Agent: `backend/AGENTS.md`;
+- Frontend Agent: `frontend/AGENTS.md`;
+- QA Agent: `docs/ai-prompts/agents/qa-agent-guide.md`.
+
+Quando un task viene gestito in modalita orchestratore opt-in, questi riferimenti devono essere usati insieme a `docs/ai-prompts/orchestrator-guide.md` e alla documentazione primaria del repository.
+
 ## Angular AI skills
 
 Per task frontend Angular, gli agenti devono considerare la skill Angular `angular-developer` quando disponibile.
