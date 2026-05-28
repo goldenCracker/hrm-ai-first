@@ -7,7 +7,11 @@ import com.odsoftware.hrm.dto.masterdata.hrbusiness.DocumentTypeMasterDataReques
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.DocumentTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataResponse;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.PayrollDocumentTypeMasterDataRequest;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.PayrollDocumentTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
+import com.odsoftware.hrm.dto.lookup.LookupOptionResponse;
+import com.odsoftware.hrm.entity.document.DocumentArea;
 import com.odsoftware.hrm.service.MasterDataHrBusinessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -306,6 +310,17 @@ public class MasterDataHrBusinessController {
 		return masterDataHrBusinessService.findDocumentTypeById(id);
 	}
 
+	@GetMapping("/document-types/lookup")
+	@Operation(summary = "List document types for lookup")
+	public MasterDataPageResponse<LookupOptionResponse> findDocumentTypeLookups(
+			@RequestParam(defaultValue = "0") Integer page,
+			@RequestParam(defaultValue = "25") Integer size,
+			@RequestParam(required = false) String search,
+			@RequestParam(required = false) DocumentArea documentArea,
+			@RequestParam(defaultValue = "true") Boolean activeOnly) {
+		return masterDataHrBusinessService.findDocumentTypeLookups(page, size, search, documentArea, activeOnly);
+	}
+
 	@PostMapping("/document-types")
 	@ResponseStatus(HttpStatus.CREATED)
 	@Operation(summary = "Create document type")
@@ -331,6 +346,51 @@ public class MasterDataHrBusinessController {
 	@Operation(summary = "Physically delete document type")
 	public void deletePhysicalDocumentType(@PathVariable UUID id) {
 		masterDataHrBusinessService.deletePhysicalDocumentType(id);
+	}
+
+	@GetMapping("/payroll-document-types")
+	@Operation(summary = "List payroll document types")
+	public MasterDataPageResponse<PayrollDocumentTypeMasterDataResponse> findPayrollDocumentTypes(
+			@RequestParam(defaultValue = "0") Integer page,
+			@RequestParam(defaultValue = "25") Integer size,
+			@RequestParam(required = false) String search) {
+		return masterDataHrBusinessService.findPayrollDocumentTypes(page, size, search);
+	}
+
+	@GetMapping("/payroll-document-types/{id}")
+	@Operation(summary = "Get payroll document type by id")
+	public PayrollDocumentTypeMasterDataResponse findPayrollDocumentTypeById(@PathVariable UUID id) {
+		return masterDataHrBusinessService.findPayrollDocumentTypeById(id);
+	}
+
+	@PostMapping("/payroll-document-types")
+	@ResponseStatus(HttpStatus.CREATED)
+	@Operation(summary = "Create payroll document type")
+	public PayrollDocumentTypeMasterDataResponse createPayrollDocumentType(
+			@Valid @RequestBody PayrollDocumentTypeMasterDataRequest request) {
+		return masterDataHrBusinessService.createPayrollDocumentType(request);
+	}
+
+	@PutMapping("/payroll-document-types/{id}")
+	@Operation(summary = "Update payroll document type")
+	public PayrollDocumentTypeMasterDataResponse updatePayrollDocumentType(
+			@PathVariable UUID id,
+			@Valid @RequestBody PayrollDocumentTypeMasterDataRequest request) {
+		return masterDataHrBusinessService.updatePayrollDocumentType(id, request);
+	}
+
+	@DeleteMapping("/payroll-document-types/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(summary = "Disable payroll document type")
+	public void disablePayrollDocumentType(@PathVariable UUID id) {
+		masterDataHrBusinessService.disablePayrollDocumentType(id);
+	}
+
+	@DeleteMapping("/payroll-document-types/{id}/physical")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(summary = "Physically delete payroll document type")
+	public void deletePhysicalPayrollDocumentType(@PathVariable UUID id) {
+		masterDataHrBusinessService.deletePhysicalPayrollDocumentType(id);
 	}
 
 	@GetMapping("/device-types")

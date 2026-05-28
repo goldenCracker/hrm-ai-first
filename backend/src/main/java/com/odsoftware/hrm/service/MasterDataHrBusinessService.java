@@ -7,11 +7,16 @@ import com.odsoftware.hrm.dto.masterdata.hrbusiness.DocumentTypeMasterDataReques
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.DocumentTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataRequest;
 import com.odsoftware.hrm.dto.masterdata.hrbusiness.LeaveRequestTypeMasterDataResponse;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.PayrollDocumentTypeMasterDataRequest;
+import com.odsoftware.hrm.dto.masterdata.hrbusiness.PayrollDocumentTypeMasterDataResponse;
 import com.odsoftware.hrm.dto.masterdata.MasterDataPageResponse;
+import com.odsoftware.hrm.dto.lookup.LookupOptionResponse;
 import com.odsoftware.hrm.entity.common.BaseTenantMasterEntity;
 import com.odsoftware.hrm.entity.common.LocalizedTenantMasterEntity;
 import com.odsoftware.hrm.dto.common.LocalizedNameCarrier;
 import com.odsoftware.hrm.entity.document.DocumentArea;
+import com.odsoftware.hrm.entity.document.PayrollDocumentKind;
+import com.odsoftware.hrm.entity.document.PayrollDocumentType;
 import com.odsoftware.hrm.entity.master.ContractType;
 import com.odsoftware.hrm.entity.master.Department;
 import com.odsoftware.hrm.entity.master.DeviceBrand;
@@ -63,6 +68,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -375,6 +381,31 @@ public class MasterDataHrBusinessService {
 		return toDocumentTypeResponse(findEntity(id, documentTypeRepository, "Document type"));
 	}
 
+	public MasterDataPageResponse<LookupOptionResponse> findDocumentTypeLookups(
+			Integer page,
+			Integer size,
+			String search,
+			DocumentArea documentArea,
+			Boolean activeOnly) {
+		Specification<DocumentType> specification = MasterDataQuerySupport.searchSpecification(search, "code", "name");
+		if (documentArea != null) {
+			specification = MasterDataQuerySupport.and(specification, byDocumentArea(documentArea));
+		}
+		if (!Boolean.FALSE.equals(activeOnly)) {
+			specification = MasterDataQuerySupport.and(specification, MasterDataQuerySupport.activeSpecification());
+		}
+		return findPage(
+				documentTypeRepository,
+				page,
+				size,
+				search,
+				specification,
+				Sort.by(
+						Sort.Order.asc("sortOrder").nullsLast(),
+						Sort.Order.asc("code")),
+				this::toDocumentTypeLookupResponse);
+	}
+
 	@Transactional
 	public DocumentTypeMasterDataResponse createDocumentType(DocumentTypeMasterDataRequest request) {
 		validateTenant(request.tenantId());
@@ -442,6 +473,93 @@ public class MasterDataHrBusinessService {
 			throw new ResourceConflictException("Document type system defaults cannot be physically deleted");
 		}
 		deletePhysical(id, documentTypeRepository, this::isDocumentTypeReferenced, "Document type", "DOCUMENT_TYPE");
+	}
+
+	public MasterDataPageResponse<PayrollDocumentTypeMasterDataResponse> findPayrollDocumentTypes(Integer page, Integer size, String search) {
+		return findPage(
+				payrollDocumentTypeRepository,
+				page,
+				size,
+				search,
+				MasterDataQuerySupport.searchSpecification(search, "code", "name", "description", "documentType.code", "documentType.name"),
+				Sort.by(
+						Sort.Order.asc("sortOrder").nullsLast(),
+						Sort.Order.asc("code")),
+				this::toPayrollDocumentTypeResponse);
+	}
+
+	public PayrollDocumentTypeMasterDataResponse findPayrollDocumentTypeById(UUID id) {
+		return toPayrollDocumentTypeResponse(findEntity(id, payrollDocumentTypeRepository, "Payroll document type"));
+	}
+
+	@Transactional
+	public PayrollDocumentTypeMasterDataResponse createPayrollDocumentType(PayrollDocumentTypeMasterDataRequest request) {
+		validateTenant(request.tenantId());
+		DocumentType documentType = findPayrollParentDocumentType(request.tenantId(), request.documentTypeId());
+		String code = generateNextCode(request.tenantId(), "PD", payrollDocumentTypeRepository, "Payroll document type");
+		PayrollDocumentType entity = new PayrollDocumentType();
+		applyTenantMasterData(entity, request.tenantId(), code, request.name(), request.nameIt(), request.nameFr(), request.nameEn(), request.active());
+		applyPayrollDocumentTypePolicy(entity, request, documentType, false);
+		try {
+			PayrollDocumentType savedEntity = payrollDocumentTypeRepository.save(entity);
+			logAuditCreate(savedEntity, "Payroll document type", "PAYROLL_DOCUMENT_TYPE");
+			return toPayrollDocumentTypeResponse(savedEntity);
+		}
+		catch (DataIntegrityViolationException exception) {
+			throw new ResourceConflictException("Payroll document type code generation collision for tenant. Retry create operation.");
+		}
+	}
+
+	@Transactional
+	public PayrollDocumentTypeMasterDataResponse updatePayrollDocumentType(UUID id, PayrollDocumentTypeMasterDataRequest request) {
+		PayrollDocumentType entity = findEntity(id, payrollDocumentTypeRepository, "Payroll document type");
+		String previousState = snapshot(entity);
+		boolean wasActive = Boolean.TRUE.equals(entity.getActive());
+		validateTenant(request.tenantId());
+		DocumentType documentType = findPayrollParentDocumentType(request.tenantId(), request.documentTypeId());
+		String code = cleanUpper(entity.getCode());
+		if (payrollDocumentTypeRepository.existsByTenantIdAndCodeAndIdNot(request.tenantId(), code, id)) {
+			throw new ResourceConflictException("Payroll document type code already exists for tenant: " + code);
+		}
+		applyTenantMasterData(
+				entity,
+				request.tenantId(),
+				code,
+				request.name(),
+				request.nameIt(),
+				request.nameFr(),
+				request.nameEn(),
+				request.active() != null ? request.active() : entity.getActive());
+		applyPayrollDocumentTypePolicy(entity, request, documentType, true);
+		try {
+			PayrollDocumentType savedEntity = payrollDocumentTypeRepository.save(entity);
+			logAuditUpdate(savedEntity, "Payroll document type", "PAYROLL_DOCUMENT_TYPE", previousState, wasActive);
+			return toPayrollDocumentTypeResponse(savedEntity);
+		}
+		catch (DataIntegrityViolationException exception) {
+			throw new ResourceConflictException("Payroll document type code already exists for tenant: " + code);
+		}
+	}
+
+	@Transactional
+	public void disablePayrollDocumentType(UUID id) {
+		PayrollDocumentType entity = findEntity(id, payrollDocumentTypeRepository, "Payroll document type");
+		if (Boolean.TRUE.equals(entity.getSystemDefault())) {
+			throw new ResourceConflictException("Payroll document type system defaults cannot be disabled");
+		}
+		String previousState = snapshot(entity);
+		entity.setActive(false);
+		PayrollDocumentType savedEntity = payrollDocumentTypeRepository.save(entity);
+		logAudit(savedEntity, "Payroll document type", "PAYROLL_DOCUMENT_TYPE", AUDIT_ACTION_UPDATE, "Payroll document type deactivated", previousState, snapshot(savedEntity));
+	}
+
+	@Transactional
+	public void deletePhysicalPayrollDocumentType(UUID id) {
+		PayrollDocumentType entity = findEntity(id, payrollDocumentTypeRepository, "Payroll document type");
+		if (Boolean.TRUE.equals(entity.getSystemDefault())) {
+			throw new ResourceConflictException("Payroll document type system defaults cannot be physically deleted");
+		}
+		deletePhysical(id, payrollDocumentTypeRepository, this::isPayrollDocumentTypeReferenced, "Payroll document type", "PAYROLL_DOCUMENT_TYPE");
 	}
 
 	public MasterDataPageResponse<TenantMasterDataResponse> findDeviceTypes(Integer page, Integer size, String search) {
@@ -782,6 +900,15 @@ public class MasterDataHrBusinessService {
 			payload.put("systemDefault", documentType.getSystemDefault());
 			payload.put("sortOrder", documentType.getSortOrder());
 		}
+		if (entity instanceof PayrollDocumentType payrollDocumentType) {
+			payload.put("description", payrollDocumentType.getDescription());
+			payload.put("documentTypeId", payrollDocumentType.getDocumentType() == null ? null : payrollDocumentType.getDocumentType().getId());
+			payload.put("documentTypeCode", payrollDocumentType.getDocumentType() == null ? null : payrollDocumentType.getDocumentType().getCode());
+			payload.put("documentTypeName", payrollDocumentType.getDocumentType() == null ? null : payrollDocumentType.getDocumentType().getName());
+			payload.put("payrollKind", payrollDocumentType.getPayrollKind());
+			payload.put("systemDefault", payrollDocumentType.getSystemDefault());
+			payload.put("sortOrder", payrollDocumentType.getSortOrder());
+		}
 		try {
 			return objectMapper.writeValueAsString(payload);
 		}
@@ -918,6 +1045,38 @@ public class MasterDataHrBusinessService {
 				entity.getUpdatedAt());
 	}
 
+	private PayrollDocumentTypeMasterDataResponse toPayrollDocumentTypeResponse(PayrollDocumentType entity) {
+		return new PayrollDocumentTypeMasterDataResponse(
+				entity.getId(),
+				entity.getTenantId(),
+				entity.getCode(),
+				entity.getName(),
+				entity.getNameIt(),
+				entity.getNameFr(),
+				entity.getNameEn(),
+				entity.getActive(),
+				entity.getDescription(),
+				entity.getDocumentType() == null ? null : entity.getDocumentType().getId(),
+				entity.getDocumentType() == null ? null : entity.getDocumentType().getName(),
+				entity.getPayrollKind(),
+				entity.getSystemDefault(),
+				entity.getSortOrder(),
+				entity.getCreatedAt(),
+				entity.getUpdatedAt());
+	}
+
+	private LookupOptionResponse toDocumentTypeLookupResponse(DocumentType entity) {
+		return new LookupOptionResponse(
+				entity.getId(),
+				entity.getCode(),
+				entity.getName(),
+				entity.getDocumentArea() == null ? null : entity.getDocumentArea().name(),
+				Map.of(
+						"tenantId", entity.getTenantId().toString(),
+						"documentArea", entity.getDocumentArea() == null ? "" : entity.getDocumentArea().name(),
+						"active", String.valueOf(Boolean.TRUE.equals(entity.getActive()))));
+	}
+
 	private void applyLeaveRequestTypePolicy(
 			LeaveRequestType entity,
 			LeaveRequestTypeMasterDataRequest request,
@@ -977,6 +1136,24 @@ public class MasterDataHrBusinessService {
 				preserveExistingWhenNull ? entity.getSortOrder() : null));
 	}
 
+	private void applyPayrollDocumentTypePolicy(
+			PayrollDocumentType entity,
+			PayrollDocumentTypeMasterDataRequest request,
+			DocumentType documentType,
+			boolean preserveExistingWhenNull) {
+		entity.setDocumentType(documentType);
+		entity.setDescription(clean(request.description()));
+		entity.setPayrollKind(resolvePayrollDocumentKind(
+				request.payrollKind(),
+				preserveExistingWhenNull ? entity.getPayrollKind() : null));
+		if (!preserveExistingWhenNull) {
+			entity.setSystemDefault(false);
+		}
+		entity.setSortOrder(resolveSortOrder(
+				request.sortOrder(),
+				preserveExistingWhenNull ? entity.getSortOrder() : null));
+	}
+
 	private LeaveRequestCalculationMode resolveCalculationMode(
 			LeaveRequestCalculationMode requestedValue,
 			LeaveRequestCalculationMode existingValue) {
@@ -1011,6 +1188,18 @@ public class MasterDataHrBusinessService {
 			return existingValue;
 		}
 		return DocumentArea.OTHER;
+	}
+
+	private PayrollDocumentKind resolvePayrollDocumentKind(
+			PayrollDocumentKind requestedValue,
+			PayrollDocumentKind existingValue) {
+		if (requestedValue != null) {
+			return requestedValue;
+		}
+		if (existingValue != null) {
+			return existingValue;
+		}
+		throw new InvalidRequestException("Payroll kind is required");
 	}
 
 	private Integer resolveSortOrder(Integer requestedValue, Integer existingValue) {
@@ -1127,6 +1316,10 @@ public class MasterDataHrBusinessService {
 		}
 	}
 
+	private Specification<DocumentType> byDocumentArea(DocumentArea documentArea) {
+		return (root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("documentArea"), documentArea);
+	}
+
 	private <T extends BaseTenantMasterEntity> String generateNextCode(
 			UUID tenantId,
 			String codePrefix,
@@ -1202,6 +1395,10 @@ public class MasterDataHrBusinessService {
 				|| payrollDocumentTypeRepository.existsByDocumentType_Id(documentType.getId());
 	}
 
+	private boolean isPayrollDocumentTypeReferenced(PayrollDocumentType payrollDocumentType) {
+		return employeeDocumentRepository.existsByPayrollDetail_PayrollDocumentType_Id(payrollDocumentType.getId());
+	}
+
 	private boolean isDeviceTypeReferenced(DeviceType deviceType) {
 		return deviceRepository.existsByType_Id(deviceType.getId());
 	}
@@ -1216,5 +1413,17 @@ public class MasterDataHrBusinessService {
 
 	private ResourceConflictException physicalDeleteConflict(String label) {
 		return new ResourceConflictException(label + " cannot be physically deleted because it is referenced by other data");
+	}
+
+	private DocumentType findPayrollParentDocumentType(UUID tenantId, UUID documentTypeId) {
+		DocumentType documentType = documentTypeRepository.findById(documentTypeId)
+				.orElseThrow(() -> new ResourceNotFoundException("Document type not found: " + documentTypeId));
+		if (!tenantId.equals(documentType.getTenantId())) {
+			throw new InvalidRequestException("Document type does not belong to tenant: " + documentTypeId);
+		}
+		if (documentType.getDocumentArea() != DocumentArea.PAYROLL) {
+			throw new InvalidRequestException("Document type must belong to PAYROLL area: " + documentTypeId);
+		}
+		return documentType;
 	}
 }

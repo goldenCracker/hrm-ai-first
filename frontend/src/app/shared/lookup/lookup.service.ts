@@ -43,6 +43,17 @@ export class LookupService {
     return this.getLookupPage('/api/master-data/global/zip-codes/lookup', query, { tenantId, ...filters });
   }
 
+  findDocumentTypeLookups(
+    query: LookupQuery,
+    documentArea: string | null = null,
+    activeOnly = true
+  ): Observable<LookupPage<LookupOption>> {
+    return this.getLookupPage('/api/master-data/hr-business/document-types/lookup', query, {
+      documentArea,
+      activeOnly: String(activeOnly)
+    });
+  }
+
   private getLookupPage(
     path: string,
     query: LookupQuery,

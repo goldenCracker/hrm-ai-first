@@ -168,6 +168,31 @@ export class DocumentAdministrationFormComponent implements OnDestroy {
     const missingFile = this.mode() === 'create' && this.selectedFile() === null;
     return this.loading() || this.saving() || this.form.invalid || missingFile || !this.canSave();
   });
+  protected readonly submitDisabledReasonKey = computed<I18nKey | null>(() => {
+    if (!this.submitDisabled()) {
+      return null;
+    }
+
+    if (!this.canSave()) {
+      return this.mode() === 'create'
+        ? 'documentAdministration.form.disabledReason.noPermissionCreate'
+        : 'documentAdministration.form.disabledReason.noPermissionEdit';
+    }
+
+    if (this.mode() === 'create' && this.selectedFile() === null) {
+      return 'documentAdministration.form.disabledReason.fileRequired';
+    }
+
+    if (this.form.invalid) {
+      return 'documentAdministration.form.disabledReason.invalidFields';
+    }
+
+    if (this.loading() || this.saving()) {
+      return 'documentAdministration.form.disabledReason.processing';
+    }
+
+    return 'documentAdministration.form.disabledReason.invalidFields';
+  });
 
   protected readonly form = this.formBuilder.group({
     employeeId: ['', [Validators.required]],

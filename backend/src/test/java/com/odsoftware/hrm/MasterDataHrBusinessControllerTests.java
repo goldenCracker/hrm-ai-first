@@ -8,6 +8,8 @@ import com.odsoftware.hrm.entity.device.Device;
 import com.odsoftware.hrm.entity.document.DocumentArea;
 import com.odsoftware.hrm.entity.document.EmployeeDocument;
 import com.odsoftware.hrm.entity.document.EmployeeDocumentPayrollDetail;
+import com.odsoftware.hrm.entity.document.PayrollDocumentKind;
+import com.odsoftware.hrm.entity.document.PayrollDocumentType;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.leave.LeaveRequest;
 import com.odsoftware.hrm.entity.master.Department;
@@ -94,6 +96,8 @@ class MasterDataHrBusinessControllerTests {
 	private static final UUID SECONDARY_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000201");
 	private static final UUID SECONDARY_COMPANY_ID = UUID.fromString("80000000-0000-0000-0000-000000000201");
 	private static final UUID MISSING_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
+	private static final UUID FOUNDATION_PAYROLL_DOCUMENT_MASTER_TYPE_ID = UUID.fromString("61000000-0000-0000-0000-000000000001");
+	private static final UUID FOUNDATION_CONTRACT_DOCUMENT_MASTER_TYPE_ID = UUID.fromString("61000000-0000-0000-0000-000000000005");
 	private static final UUID MONTHLY_PAYROLL_DOCUMENT_TYPE_ID = UUID.fromString("61100000-0000-0000-0000-000000000001");
 	private static final UUID PLATFORM_SUPER_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000001");
 	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
@@ -107,6 +111,7 @@ class MasterDataHrBusinessControllerTests {
 			"/api/master-data/hr-business/work-modes",
 			"/api/master-data/hr-business/leave-request-types",
 			"/api/master-data/hr-business/document-types",
+			"/api/master-data/hr-business/payroll-document-types",
 			"/api/master-data/hr-business/device-types",
 			"/api/master-data/hr-business/device-brands",
 			"/api/master-data/hr-business/device-statuses"
@@ -250,6 +255,7 @@ class MasterDataHrBusinessControllerTests {
 				"/api/master-data/hr-business/employment-statuses",
 				"/api/master-data/hr-business/leave-request-types",
 				"/api/master-data/hr-business/document-types",
+				"/api/master-data/hr-business/payroll-document-types",
 				"/api/master-data/hr-business/device-types",
 				"/api/master-data/hr-business/device-brands",
 				"/api/master-data/hr-business/device-statuses"
@@ -303,6 +309,10 @@ class MasterDataHrBusinessControllerTests {
 				"/api/master-data/hr-business/document-types",
 				"TASK059_PHYSICAL_DOCUMENT_TYPE",
 				"Task 059 Physical Document Type"));
+		createdResources.put("/api/master-data/hr-business/payroll-document-types", createTenantMaster(
+				"/api/master-data/hr-business/payroll-document-types",
+				"TASK059_PHYSICAL_PAYROLL_DOCUMENT_TYPE",
+				"Task 059 Physical Payroll Document Type"));
 		createdResources.put("/api/master-data/hr-business/device-types", createTenantMaster(
 				"/api/master-data/hr-business/device-types",
 				"TASK059_PHYSICAL_DEVICE_TYPE",
@@ -468,6 +478,167 @@ class MasterDataHrBusinessControllerTests {
 				.andExpect(jsonPath("$.nameIt").value("Cedolino personalizzato"))
 				.andExpect(jsonPath("$.nameFr").value("Document payroll"))
 				.andExpect(jsonPath("$.nameEn").value("Payroll document"));
+
+		Map<String, Object> payrollDocumentTypeRequest = withLocalizedNames(
+				payrollDocumentTypeMasterRequest(FOUNDATION_TENANT_ID, FOUNDATION_PAYROLL_DOCUMENT_MASTER_TYPE_ID, "Task 071.5 Payroll Type"),
+				"Tipo busta paga",
+				"Type de paie",
+				"Payroll type");
+		MvcResult payrollDocumentTypeResult = mockMvc.perform(postJson(
+						"/api/master-data/hr-business/payroll-document-types",
+						payrollDocumentTypeRequest))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.nameIt").value("Tipo busta paga"))
+				.andExpect(jsonPath("$.nameFr").value("Type de paie"))
+				.andExpect(jsonPath("$.nameEn").value("Payroll type"))
+				.andExpect(jsonPath("$.documentTypeId").value(FOUNDATION_PAYROLL_DOCUMENT_MASTER_TYPE_ID.toString()))
+				.andExpect(jsonPath("$.documentTypeName").value("Payroll"))
+				.andReturn();
+		UUID payrollDocumentTypeId = responseId(payrollDocumentTypeResult);
+		mockMvc.perform(get("/api/master-data/hr-business/payroll-document-types/{id}", payrollDocumentTypeId))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nameIt").value("Tipo busta paga"))
+				.andExpect(jsonPath("$.nameFr").value("Type de paie"))
+				.andExpect(jsonPath("$.nameEn").value("Payroll type"))
+				.andExpect(jsonPath("$.documentTypeId").value(FOUNDATION_PAYROLL_DOCUMENT_MASTER_TYPE_ID.toString()))
+				.andExpect(jsonPath("$.documentTypeName").value("Payroll"));
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void payrollDocumentTypeCrudPersistsDocumentTypeAndPolicyFields() throws Exception {
+		MvcResult result = mockMvc.perform(postJson(
+						"/api/master-data/hr-business/payroll-document-types",
+						withLocalizedNames(
+								payrollDocumentTypeMasterRequest(
+										FOUNDATION_TENANT_ID,
+										FOUNDATION_PAYROLL_DOCUMENT_MASTER_TYPE_ID,
+										"Task 092 Payroll Type"),
+								"Tipo payroll",
+								"Type payroll",
+								"Payroll type")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.matchesPattern("^PD\\d{3}$")))
+				.andExpect(jsonPath("$.documentTypeId").value(FOUNDATION_PAYROLL_DOCUMENT_MASTER_TYPE_ID.toString()))
+				.andExpect(jsonPath("$.documentTypeName").value("Payroll"))
+				.andExpect(jsonPath("$.payrollKind").value("MONTHLY"))
+				.andExpect(jsonPath("$.systemDefault").value(false))
+				.andExpect(jsonPath("$.sortOrder").value(10))
+				.andReturn();
+
+		UUID payrollDocumentTypeId = responseId(result);
+		mockMvc.perform(putJson(
+						"/api/master-data/hr-business/payroll-document-types/" + payrollDocumentTypeId,
+						withLocalizedNames(
+								payrollDocumentTypeMasterRequest(
+										FOUNDATION_TENANT_ID,
+										FOUNDATION_PAYROLL_DOCUMENT_MASTER_TYPE_ID,
+										"Task 092 Payroll Type Updated"),
+								"Tipo payroll aggiornato",
+								"Type payroll mise a jour",
+								"Updated payroll type")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(payrollDocumentTypeId.toString()))
+				.andExpect(jsonPath("$.name").value("Task 092 Payroll Type Updated"))
+				.andExpect(jsonPath("$.description").value("Task 092 Payroll Type Updated description"))
+				.andExpect(jsonPath("$.documentTypeId").value(FOUNDATION_PAYROLL_DOCUMENT_MASTER_TYPE_ID.toString()))
+				.andExpect(jsonPath("$.documentTypeName").value("Payroll"))
+				.andExpect(jsonPath("$.payrollKind").value("MONTHLY"));
+
+		mockMvc.perform(get("/api/master-data/hr-business/payroll-document-types?search=Task 092 Payroll Type Updated"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].documentTypeName").value("Payroll"));
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void payrollDocumentTypeCreateReturnsValidationErrorForMissingRequiredFields() throws Exception {
+		mockMvc.perform(postJson(
+						"/api/master-data/hr-business/payroll-document-types",
+						Map.of(
+								"tenantId", FOUNDATION_TENANT_ID,
+								"name", "")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.message").value("Validation failed"))
+				.andExpect(jsonPath("$.validationErrors.name").exists())
+				.andExpect(jsonPath("$.validationErrors.documentTypeId").exists())
+				.andExpect(jsonPath("$.validationErrors.payrollKind").exists());
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void payrollDocumentTypeCreateRejectsCrossTenantDocumentType() throws Exception {
+		Tenant secondaryTenant = ensureSecondaryTenant();
+		CreatedTenantMaster otherTenantDocumentType = createTenantMasterWithCode(
+				"/api/master-data/hr-business/document-types",
+				"IGNORED",
+				"Task 092 Other Tenant Payroll Document");
+		DocumentType otherTenantEntity = documentTypeRepository.findById(otherTenantDocumentType.id()).orElseThrow();
+		otherTenantEntity.setTenantId(secondaryTenant.getId());
+		otherTenantEntity.setDocumentArea(DocumentArea.PAYROLL);
+		documentTypeRepository.saveAndFlush(otherTenantEntity);
+
+		mockMvc.perform(postJson(
+						"/api/master-data/hr-business/payroll-document-types",
+						payrollDocumentTypeMasterRequest(
+								FOUNDATION_TENANT_ID,
+								otherTenantEntity.getId(),
+								"Task 092 Cross Tenant Payroll Type")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Document type does not belong to tenant: " + otherTenantEntity.getId()));
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void payrollDocumentTypeCreateRejectsNonPayrollDocumentType() throws Exception {
+		mockMvc.perform(postJson(
+						"/api/master-data/hr-business/payroll-document-types",
+						payrollDocumentTypeMasterRequest(
+								FOUNDATION_TENANT_ID,
+								FOUNDATION_CONTRACT_DOCUMENT_MASTER_TYPE_ID,
+								"Task 092 Invalid Payroll Type")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Document type must belong to PAYROLL area: " + FOUNDATION_CONTRACT_DOCUMENT_MASTER_TYPE_ID));
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void payrollDocumentTypeSystemDefaultsCannotBeDisabledOrPhysicallyDeleted() throws Exception {
+		mockMvc.perform(delete("/api/master-data/hr-business/payroll-document-types/{id}", MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).with(csrf()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("Payroll document type system defaults cannot be disabled"));
+
+		mockMvc.perform(delete("/api/master-data/hr-business/payroll-document-types/{id}/physical", MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).with(csrf()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("Payroll document type system defaults cannot be physically deleted"));
+	}
+
+	@Test
+	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
+	void documentTypeLookupFiltersPayrollOptions() throws Exception {
+		mockMvc.perform(postJson(
+						"/api/master-data/hr-business/document-types",
+						documentTypeMasterRequest(FOUNDATION_TENANT_ID, "Task 092 Lookup Payroll", DocumentArea.PAYROLL)))
+				.andExpect(status().isCreated());
+		Map<String, Object> inactivePayrollDocumentType = documentTypeMasterRequest(
+				FOUNDATION_TENANT_ID,
+				"Task 092 Lookup Payroll Inactive",
+				DocumentArea.PAYROLL);
+		inactivePayrollDocumentType.put("active", false);
+		mockMvc.perform(postJson("/api/master-data/hr-business/document-types", inactivePayrollDocumentType))
+				.andExpect(status().isCreated());
+		mockMvc.perform(postJson(
+						"/api/master-data/hr-business/document-types",
+						documentTypeMasterRequest(FOUNDATION_TENANT_ID, "Task 092 Lookup Other", DocumentArea.OTHER)))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(get("/api/master-data/hr-business/document-types/lookup?documentArea=PAYROLL&search=Task 092 Lookup Payroll"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].name").value("Task 092 Lookup Payroll"))
+				.andExpect(jsonPath("$.content[0].metadata.documentArea").value("PAYROLL"));
 	}
 
 	@Test
@@ -495,6 +666,7 @@ class MasterDataHrBusinessControllerTests {
 				"/api/master-data/hr-business/employment-statuses", "Employment status",
 				"/api/master-data/hr-business/leave-request-types", "Leave request type",
 				"/api/master-data/hr-business/document-types", "Document type",
+				"/api/master-data/hr-business/payroll-document-types", "Payroll document type",
 				"/api/master-data/hr-business/device-types", "Device type",
 				"/api/master-data/hr-business/device-brands", "Device brand",
 				"/api/master-data/hr-business/device-statuses", "Device status");
@@ -792,6 +964,13 @@ class MasterDataHrBusinessControllerTests {
 		DocumentType documentType = documentTypeRepository.findById(documentTypeId).orElseThrow();
 		employeeDocumentRepository.saveAndFlush(newPayrollDocument(payrollEmployee, payrollContract, documentType));
 
+		UUID payrollDocumentTypeId = createTenantMaster(
+				"/api/master-data/hr-business/payroll-document-types",
+				"TASK059_REFERENCED_PAYROLL_DOCUMENT_TYPE",
+				"Task 059 Referenced Payroll Document Type");
+		PayrollDocumentType payrollDocumentType = payrollDocumentTypeRepository.findById(payrollDocumentTypeId).orElseThrow();
+		employeeDocumentRepository.saveAndFlush(newPayrollDocument(payrollEmployee, payrollContract, documentType, payrollDocumentType));
+
 		UUID deviceTypeId = createTenantMaster(
 				"/api/master-data/hr-business/device-types",
 				"TASK059_REFERENCED_DEVICE_TYPE",
@@ -823,6 +1002,10 @@ class MasterDataHrBusinessControllerTests {
 				"/api/master-data/hr-business/document-types",
 				documentTypeId,
 				"Document type");
+		assertTask059PhysicalDeleteConflict(
+				"/api/master-data/hr-business/payroll-document-types",
+				payrollDocumentTypeId,
+				"Payroll document type");
 		assertTask059PhysicalDeleteConflict(
 				"/api/master-data/hr-business/device-types",
 				deviceTypeId,
@@ -918,8 +1101,12 @@ class MasterDataHrBusinessControllerTests {
 				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/leave-request-types/{id}']").exists())
 				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/leave-request-types/{id}/physical']").exists())
 				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/document-types']").exists())
+				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/document-types/lookup']").exists())
 				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/document-types/{id}']").exists())
 				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/document-types/{id}/physical']").exists())
+				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/payroll-document-types']").exists())
+				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/payroll-document-types/{id}']").exists())
+				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/payroll-document-types/{id}/physical']").exists())
 				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/device-types']").exists())
 				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/device-types/{id}']").exists())
 				.andExpect(jsonPath("$.paths['/api/master-data/hr-business/device-types/{id}/physical']").exists())
@@ -952,6 +1139,9 @@ class MasterDataHrBusinessControllerTests {
 	private Map<String, Object> tenantMasterRequestForResource(String path, String code, String name) {
 		if ("/api/master-data/hr-business/document-types".equals(path)) {
 			return documentTypeMasterRequest(FOUNDATION_TENANT_ID, name);
+		}
+		if ("/api/master-data/hr-business/payroll-document-types".equals(path)) {
+			return payrollDocumentTypeMasterRequest(FOUNDATION_TENANT_ID, FOUNDATION_PAYROLL_DOCUMENT_MASTER_TYPE_ID, name);
 		}
 		if (isAutoCodeResource(path)) {
 			return tenantMasterAutoCodeRequest(FOUNDATION_TENANT_ID, name);
@@ -986,13 +1176,28 @@ class MasterDataHrBusinessControllerTests {
 	}
 
 	private Map<String, Object> documentTypeMasterRequest(UUID tenantId, String name) {
+		return documentTypeMasterRequest(tenantId, name, DocumentArea.OTHER);
+	}
+
+	private Map<String, Object> documentTypeMasterRequest(UUID tenantId, String name, DocumentArea documentArea) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("tenantId", tenantId);
 		request.put("name", name);
-		request.put("documentArea", DocumentArea.OTHER.name());
+		request.put("documentArea", documentArea.name());
 		request.put("employeeVisibleDefault", false);
 		request.put("downloadableDefault", false);
 		request.put("sortOrder", 50);
+		return request;
+	}
+
+	private Map<String, Object> payrollDocumentTypeMasterRequest(UUID tenantId, UUID documentTypeId, String name) {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("tenantId", tenantId);
+		request.put("name", name);
+		request.put("description", name + " description");
+		request.put("documentTypeId", documentTypeId);
+		request.put("payrollKind", PayrollDocumentKind.MONTHLY.name());
+		request.put("sortOrder", 10);
 		return request;
 	}
 
@@ -1119,6 +1324,7 @@ class MasterDataHrBusinessControllerTests {
 			case "/api/master-data/hr-business/work-modes" -> "WO";
 			case "/api/master-data/hr-business/leave-request-types" -> "LR";
 			case "/api/master-data/hr-business/document-types" -> "DT";
+			case "/api/master-data/hr-business/payroll-document-types" -> "PD";
 			case "/api/master-data/hr-business/device-types" -> "DV";
 			case "/api/master-data/hr-business/device-brands" -> "DB";
 			case "/api/master-data/hr-business/device-statuses" -> "DS";
@@ -1228,6 +1434,18 @@ class MasterDataHrBusinessControllerTests {
 	}
 
 	private EmployeeDocument newPayrollDocument(Employee employee, Contract contract, DocumentType documentType) {
+		return newPayrollDocument(
+				employee,
+				contract,
+				documentType,
+				payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow());
+	}
+
+	private EmployeeDocument newPayrollDocument(
+			Employee employee,
+			Contract contract,
+			DocumentType documentType,
+			PayrollDocumentType payrollDocumentType) {
 		EmployeeDocument payrollDocument = new EmployeeDocument();
 		payrollDocument.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
 		payrollDocument.setCompanyProfile(companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow());
@@ -1244,7 +1462,7 @@ class MasterDataHrBusinessControllerTests {
 		payrollDocument.setEmployeeVisible(true);
 		payrollDocument.setDownloadable(true);
 		EmployeeDocumentPayrollDetail payrollDetail = new EmployeeDocumentPayrollDetail();
-		payrollDetail.setPayrollDocumentType(payrollDocumentTypeRepository.findById(MONTHLY_PAYROLL_DOCUMENT_TYPE_ID).orElseThrow());
+		payrollDetail.setPayrollDocumentType(payrollDocumentType);
 		payrollDetail.setPeriodYear(2026);
 		payrollDetail.setPeriodMonth(5);
 		payrollDocument.setPayrollDetail(payrollDetail);

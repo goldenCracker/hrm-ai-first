@@ -1,0 +1,16 @@
+warning: in the working copy of 'ROADMAP.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'TASKS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/odsoftware/hrm/controller/MasterDataHrBusinessController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/odsoftware/hrm/repository/document/EmployeeDocumentRepository.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/odsoftware/hrm/repository/document/PayrollDocumentTypeRepository.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/odsoftware/hrm/service/MasterDataHrBusinessService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/test/java/com/odsoftware/hrm/MasterDataHrBusinessControllerTests.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/qa/QA-REPORTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/core/i18n/i18n.messages.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/features/document-administration/document-administration-form.component.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/features/document-administration/document-administration-form.component.spec.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/features/document-administration/document-administration-form.component.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/features/master-data/master-data-admin.component.spec.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/features/master-data/master-data-admin.component.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/features/master-data/master-data.models.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/shared/lookup/lookup.service.ts', LF will be replaced by CRLF the next time Git touches it

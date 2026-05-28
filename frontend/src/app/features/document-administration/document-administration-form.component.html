@@ -17,6 +17,12 @@
       (backPressed)="navigateBack()"
       (actionPressed)="handleAction($event)" />
 
+    @if (!loading() && !hasError() && submitDisabledReasonKey(); as disabledReasonKey) {
+      <p class="document-administration-form-hint" role="status" aria-live="polite">
+        {{ i18n.t(disabledReasonKey) }}
+      </p>
+    }
+
     @if (loading()) {
       <section class="kt-card document-administration-form-state" role="status" aria-live="polite">
         <p>{{ i18n.t('documentAdministration.form.loading') }}</p>
@@ -107,44 +113,46 @@
             [label]="i18n.t('documentAdministration.upload.downloadable')" />
         </section>
 
-        <section class="kt-card document-administration-form-card" aria-labelledby="document-administration-form-payroll">
-          <h2 id="document-administration-form-payroll" class="document-administration-form-card-title">
-            {{ i18n.t('documentAdministration.detail.sections.payroll') }}
-          </h2>
+        @if (payrollFieldsRequired()) {
+          <section class="kt-card document-administration-form-card" aria-labelledby="document-administration-form-payroll">
+            <h2 id="document-administration-form-payroll" class="document-administration-form-card-title">
+              {{ i18n.t('documentAdministration.detail.sections.payroll') }}
+            </h2>
 
-          <app-lookup-select
-            formControlName="payrollDocumentTypeId"
-            [label]="i18n.t('documentAdministration.upload.payrollDocumentType')"
-            [labelRequired]="payrollFieldsRequired()"
-            [required]="payrollFieldsRequired()"
-            [placeholder]="i18n.t('documentAdministration.upload.placeholders.payrollDocumentType')"
-            [options]="payrollDocumentTypeLookupOptions()"
-            [clearable]="true"
-            [closedLabelBuilder]="localizedLookupClosedLabelBuilder"
-            [optionLabelBuilder]="localizedLookupOptionLabelBuilder"
-            [errorText]="fieldHasError('payrollDocumentTypeId') ? i18n.t(fieldErrorKey('payrollDocumentTypeId')) : ''" />
+            <app-lookup-select
+              formControlName="payrollDocumentTypeId"
+              [label]="i18n.t('documentAdministration.upload.payrollDocumentType')"
+              [labelRequired]="true"
+              [required]="true"
+              [placeholder]="i18n.t('documentAdministration.upload.placeholders.payrollDocumentType')"
+              [options]="payrollDocumentTypeLookupOptions()"
+              [clearable]="true"
+              [closedLabelBuilder]="localizedLookupClosedLabelBuilder"
+              [optionLabelBuilder]="localizedLookupOptionLabelBuilder"
+              [errorText]="fieldHasError('payrollDocumentTypeId') ? i18n.t(fieldErrorKey('payrollDocumentTypeId')) : ''" />
 
-          <app-input
-            formControlName="periodYear"
-            type="number"
-            [label]="i18n.t('documentAdministration.upload.periodYear')"
-            [labelRequired]="payrollFieldsRequired()"
-            [required]="payrollFieldsRequired()"
-            [placeholder]="i18n.t('documentAdministration.upload.placeholders.periodYear')"
-            [errorText]="fieldHasError('periodYear') ? i18n.t(fieldErrorKey('periodYear')) : ''" />
+            <app-input
+              formControlName="periodYear"
+              type="number"
+              [label]="i18n.t('documentAdministration.upload.periodYear')"
+              [labelRequired]="true"
+              [required]="true"
+              [placeholder]="i18n.t('documentAdministration.upload.placeholders.periodYear')"
+              [errorText]="fieldHasError('periodYear') ? i18n.t(fieldErrorKey('periodYear')) : ''" />
 
-          <app-lookup-select
-            formControlName="periodMonth"
-            [label]="i18n.t('documentAdministration.upload.periodMonth')"
-            [labelRequired]="payrollFieldsRequired()"
-            [required]="payrollFieldsRequired()"
-            [placeholder]="i18n.t('documentAdministration.upload.placeholders.periodMonth')"
-            [options]="monthLookupOptions()"
-            [clearable]="true"
-            [closedLabelBuilder]="monthLookupClosedLabelBuilder"
-            [optionLabelBuilder]="monthLookupOptionLabelBuilder"
-            [errorText]="fieldHasError('periodMonth') ? i18n.t(fieldErrorKey('periodMonth')) : ''" />
-        </section>
+            <app-lookup-select
+              formControlName="periodMonth"
+              [label]="i18n.t('documentAdministration.upload.periodMonth')"
+              [labelRequired]="true"
+              [required]="true"
+              [placeholder]="i18n.t('documentAdministration.upload.placeholders.periodMonth')"
+              [options]="monthLookupOptions()"
+              [clearable]="true"
+              [closedLabelBuilder]="monthLookupClosedLabelBuilder"
+              [optionLabelBuilder]="monthLookupOptionLabelBuilder"
+              [errorText]="fieldHasError('periodMonth') ? i18n.t(fieldErrorKey('periodMonth')) : ''" />
+          </section>
+        }
       </form>
     }
   </div>

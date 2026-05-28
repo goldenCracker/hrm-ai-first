@@ -9725,18 +9725,297 @@ Regole:
 - nessuna estensione funzionale oltre ai rilievi QA;
 - mantenere separazione netta tra fix correttivi e nuove evoluzioni future.
 
-### TASK-092 - UI Employee management enterprise
+### TASK-092 - Payroll document type Master Data UI
 
-Stato: TODO
+Stato: DONE
 
-Prerequisiti:
+Tipo: Orchestrator backlog container / Cross-stack
 
-- TASK-062 completato;
-- TASK-063 completato.
+Analisi base approvate:
 
-Nota:
+- `docs/analysis/payroll-document-type-functional-analysis.md`
+- `docs/analysis/payroll-document-type-technical-analysis.md`
 
-La UI Employee deve usare il modello geografico indirizzi stabilizzato e i pattern CRUD/UI consolidati nei task precedenti prima di implementare form, select, readonly/freeze fields e riuso dei dati geografici per Employee.
+Obiettivo:
+
+Rendere `PayrollDocumentType` gestibile tramite la GUI `Master Data` esistente, con riuso del boundary `MASTER_DATA`, nomenclatura UI localizzata e allineamento naturale del campo nel form documenti payroll.
+
+Perimetro previsto:
+
+- CRUD backend `Master Data HR / Business` per `PayrollDocumentType`;
+- integrazione frontend nella GUI `Master Data` generica, senza pagina custom;
+- allineamento i18n del campo nel form documenti payroll;
+- QA/regressione separata a fine blocco.
+
+Vincoli di contenitore:
+
+- non cambiare il nome tecnico interno `PayrollDocumentType`;
+- non creare una pagina custom fuori da `Master Data`;
+- non introdurre nuove librerie frontend;
+- non introdurre una nuova resource RBAC se il boundary `MASTER_DATA` resta tecnicamente sufficiente;
+- mantenere come integrazione prevista la GUI `Master Data` esistente, con ipotesi iniziale `Governance > Dati di base` e categoria `HR / Business`, da confermare tecnicamente in sviluppo;
+- non estendere lo scope oltre la gestione amministrativa della risorsa e il naturale allineamento del form documenti.
+
+Naming UI da rispettare:
+
+- risorsa/lista `it`: `Tipi documento retributivo`
+- risorsa/lista `fr`: `Types de document de paie`
+- risorsa/lista `en`: `Payroll document types`
+- campo singolo `it`: `Tipo documento retributivo`
+- campo singolo `fr`: `Type de document de paie`
+- campo singolo `en`: `Payroll document type`
+
+#### TASK-092.1 - Backend PayrollDocumentType Master Data CRUD
+
+Stato: DONE
+
+Tipo: Backend / API / Master Data
+
+Obiettivo:
+
+Esporre `PayrollDocumentType` nel boundary `/api/master-data/hr-business` con CRUD/lifecycle coerenti al pattern esistente e con gli eventuali lookup minimi necessari al form generico.
+
+Agente / modello consigliato:
+
+- Backend Agent con `5.3 Codex` come prima scelta;
+- alternativa ragionata `5.4` per revisione preventiva di contratto/API.
+
+File da leggere:
+
+- `backend/AGENTS.md`
+- `docs/analysis/payroll-document-type-functional-analysis.md`
+- `docs/analysis/payroll-document-type-technical-analysis.md`
+- `backend/src/main/java/com/odsoftware/hrm/entity/document/PayrollDocumentType.java`
+- `backend/src/main/java/com/odsoftware/hrm/repository/document/PayrollDocumentTypeRepository.java`
+- `backend/src/main/java/com/odsoftware/hrm/service/MasterDataHrBusinessService.java`
+- `backend/src/main/java/com/odsoftware/hrm/controller/MasterDataHrBusinessController.java`
+- `backend/src/main/java/com/odsoftware/hrm/config/SecurityConfig.java`
+- `backend/src/test/java/com/odsoftware/hrm/MasterDataHrBusinessControllerTests.java`
+
+Sviluppo richiesto:
+
+- aggiungere DTO request/response dedicati al CRUD `Master Data` di `PayrollDocumentType`;
+- aggiungere endpoint list/detail/create/update/deactivate e physical delete solo se gia coerente con il pattern confermato nel codice;
+- aggiungere l eventuale lookup minimo necessario per selezionare il `DocumentType` parent nel form generico;
+- validare tenant scope, referenze e coerenza del `DocumentType` parent con il perimetro payroll;
+- mantenere il boundary `MASTER_DATA`, salvo evidenza tecnica contraria.
+
+Test richiesti:
+
+- test backend mirati su list/detail/create/update/deactivate/delete o lifecycle equivalente;
+- validazioni su tenant isolation e `DocumentType` parent;
+- `cd backend`
+- `.\mvnw.cmd test`
+
+Documentazione da aggiornare:
+
+- `TASKS.md`
+- `ROADMAP.md`
+- `docs/qa/QA-REPORTS.md` solo nel subtask QA finale
+
+Criteri di accettazione:
+
+- esistono endpoint `Master Data HR / Business` per `PayrollDocumentType`;
+- il contratto e coerente con il generic `Master Data` frontend;
+- il boundary resta protetto con i permessi gia previsti per `MASTER_DATA`, salvo motivazione tecnica documentata;
+- i test backend richiesti sono verdi.
+
+Vincoli specifici:
+
+- nessun refactor ampio del modulo documenti;
+- nessuna nuova resource RBAC senza necessita dimostrata;
+- nessuna decisione nuova su `systemDefault`, auto-code o delete fisico se non confermata dal codice/pattern.
+
+Dipendenze:
+
+- nessuna dipendenza implementativa precedente; usa come base le due analisi approvate.
+
+#### TASK-092.2 - Frontend PayrollDocumentType Master Data UI
+
+Stato: DONE
+
+Tipo: Frontend / Master Data / i18n
+
+Obiettivo:
+
+Registrare `PayrollDocumentType` nel catalogo `Master Data` esistente e renderlo gestibile con lista, create, edit e lifecycle standard riusando tabella, form e pattern shared.
+
+Agente / modello consigliato:
+
+- Frontend Agent con `5.3 Codex` come prima scelta;
+- alternativa economica `5.3 Spark` per iterazioni minori o fix limitati.
+
+File da leggere:
+
+- `frontend/AGENTS.md`
+- `docs/analysis/payroll-document-type-functional-analysis.md`
+- `docs/analysis/payroll-document-type-technical-analysis.md`
+- `frontend/src/app/features/master-data/master-data.models.ts`
+- `frontend/src/app/features/master-data/master-data-admin.component.ts`
+- `frontend/src/app/features/master-data/master-data-form.component.ts`
+- `frontend/src/app/core/i18n/i18n.messages.ts`
+- `frontend/src/app/core/authorization/permission-summary.models.ts`
+
+Sviluppo richiesto:
+
+- aggiungere la nuova resource `payroll-document-types` al catalogo `Master Data`;
+- configurare colonne, campi form, azioni e messaggi stati standard;
+- posizionare la resource nel punto di integrazione confermato tecnicamente, con ipotesi iniziale `Master Data` / `HR / Business`;
+- applicare le label localizzate richieste `it/fr/en`;
+- riusare eventuali lookup shared gia presenti o quelli introdotti dal subtask backend.
+
+Test richiesti:
+
+- test frontend mirati sulla configurazione/resource `Master Data`;
+- `cd frontend`
+- `npm.cmd test`
+- `npm.cmd run build`
+
+Documentazione da aggiornare:
+
+- `TASKS.md`
+- `ROADMAP.md`
+- `docs/qa/QA-REPORTS.md` solo nel subtask QA finale
+
+Criteri di accettazione:
+
+- la resource `Tipi documento retributivo` e visibile nel generic `Master Data` nel posizionamento confermato;
+- lista, create, edit e lifecycle seguono i pattern gia esistenti;
+- loading/error state e i18n `it/fr/en` sono coerenti con gli altri master data;
+- non esiste alcuna pagina custom dedicata.
+
+Vincoli specifici:
+
+- non duplicare `DataTable`, filtri, form o lookup;
+- non introdurre redesign;
+- non esporre `PayrollDocumentType` come label tecnica in UI.
+
+Dipendenze:
+
+- dipende da `TASK-092.1` per il contratto backend definitivo.
+
+#### TASK-092.3 - Document form i18n and payroll field alignment
+
+Stato: DONE
+
+Tipo: Frontend / Integration / Minimal alignment
+
+Obiettivo:
+
+Allineare il form documenti payroll alla nomenclatura approvata e verificare che i nuovi record `PayrollDocumentType` creati via `Master Data` siano selezionabili nel campo dedicato.
+
+Agente / modello consigliato:
+
+- Frontend Agent con `5.3 Codex`;
+- alternativa `5.3 Spark` solo se lo scope resta limitato alle label/integrazioni minime.
+
+File da leggere:
+
+- `frontend/AGENTS.md`
+- `docs/analysis/payroll-document-type-functional-analysis.md`
+- `docs/analysis/payroll-document-type-technical-analysis.md`
+- `frontend/src/app/features/document-administration/document-administration.models.ts`
+- `frontend/src/app/features/document-administration/document-administration.service.ts`
+- `frontend/src/app/features/document-administration/document-administration-form.component.ts`
+- `frontend/src/app/features/document-administration/document-administration-form.component.html`
+- `frontend/src/app/core/i18n/i18n.messages.ts`
+
+Sviluppo richiesto:
+
+- aggiornare label, placeholder e testi del campo alla nomenclatura approvata;
+- mantenere invariata la logica di obbligatorieta condizionale per i documenti payroll;
+- verificare l allineamento con il contratto lookup/form-options risultante dai subtask precedenti;
+- limitare i cambi al minimo necessario per l integrazione naturale.
+
+Test richiesti:
+
+- test frontend del modulo documenti, se presenti/da aggiornare;
+- `cd frontend`
+- `npm.cmd test`
+- `npm.cmd run build`
+
+Documentazione da aggiornare:
+
+- `TASKS.md`
+- `ROADMAP.md`
+- `docs/qa/QA-REPORTS.md` solo nel subtask QA finale
+
+Criteri di accettazione:
+
+- il campo nel form usa le label `Tipo documento retributivo` / `Type de document de paie` / `Payroll document type`;
+- il nuovo record creato via `Master Data` compare nel select quando il `DocumentType` e payroll;
+- non vengono introdotte regressioni sul form documenti non payroll.
+
+Vincoli specifici:
+
+- non modificare il form documenti oltre label, placeholder e integrazione strettamente necessaria;
+- nessun redesign o ristrutturazione del modulo documenti.
+
+Dipendenze:
+
+- dipende da `TASK-092.1`;
+- dipende da `TASK-092.2`.
+
+#### TASK-092.4 - QA and regression PayrollDocumentType Master Data
+
+Stato: DONE
+
+Tipo: QA / Regression / Documentation
+
+Obiettivo:
+
+Eseguire la QA separata del blocco `TASK-092` dopo backend e frontend, verificando scope, regressioni, i18n, permessi e integrazione nel form documenti payroll.
+
+Agente / modello consigliato:
+
+- QA Agent con `5.3 Codex` come prima scelta;
+- alternativa `Gemini` quando il focus resta solo revisione/regressione/document review.
+
+File da leggere:
+
+- `docs/analysis/payroll-document-type-functional-analysis.md`
+- `docs/analysis/payroll-document-type-technical-analysis.md`
+- `TASKS.md`
+- `ROADMAP.md`
+- `docs/qa/QA-REPORTS.md`
+- codice realmente modificato nei subtask `TASK-092.1`..`TASK-092.3`
+
+Sviluppo richiesto:
+
+- nessuno sviluppo applicativo;
+- esecuzione QA, report dei rilievi e classificazione `BLOCKER` / `MAJOR` / `MINOR` / `NOTE`.
+
+Test richiesti:
+
+- `cd frontend`
+- `npm.cmd test`
+- `npm.cmd run build`
+- `cd backend`
+- `.\mvnw.cmd test` se il backend e stato toccato
+- validazione manuale minima su `Master Data` e `/admin/documents/new`
+
+Documentazione da aggiornare:
+
+- `docs/qa/QA-REPORTS.md`
+- eventuale riallineamento stato in `TASKS.md` e `ROADMAP.md`
+
+Criteri di accettazione:
+
+- esiste un report QA con esito `PASS`, `PASS WITH NOTES` o `FAIL`;
+- sono verificate visibilita/permessi, i18n `it/fr/en`, lifecycle della risorsa e integrazione nel form documenti payroll;
+- eventuali fix vengono demandati a un task correttivo minimo separato, senza scope creep.
+
+Vincoli specifici:
+
+- il QA agent non modifica codice;
+- niente nuove funzionalita;
+- niente refactor o redesign in fase QA.
+
+Dipendenze:
+
+- dipende dal completamento di `TASK-092.1`;
+- dipende dal completamento di `TASK-092.2`;
+- dipende dal completamento di `TASK-092.3`.
 
 ## FASE 2G - PLATFORM OPERATIONS
 
@@ -9799,12 +10078,28 @@ Output:
 - analisi tecnica documentata in `docs/analysis/durable-asset-qr-label-printing-solution-analysis.md`;
 - allineamento governance task/roadmap/decisioni sulla scelta iniziale A4.
 
+## FASE 4 - FUTURE CORE HR UI ENTERPRISE
+
+### TASK-098 - UI Employee management enterprise
+
+Stato: TODO
+
+Prerequisiti:
+
+- TASK-062 completato;
+- TASK-063 completato.
+
+Nota:
+
+La UI Employee deve usare il modello geografico indirizzi stabilizzato e i pattern CRUD/UI consolidati nei task precedenti prima di implementare form, select, readonly/freeze fields e riuso dei dati geografici per Employee.
+
 ---
 
 ## 6. Cronologia versioni
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.93 | 2026-05-28 | Riallineato il backlog assegnando `TASK-092` a `Payroll document type Master Data UI`, introdotti i subtasks orchestrati `TASK-092.1`..`TASK-092.4` per backend/frontend/allineamento form/QA e fatto slittare l attuale `UI Employee management enterprise` a `TASK-098`, senza modifiche applicative e senza commit. |
 | 3.92 | 2026-05-27 | Inserito `TASK-091 - Office Location administration` come nuovo blocco documentale/operativo derivato dalla foundation `OfficeLocation`; creata l analisi `docs/analysis/office-location-administration-analysis.md`, rinumerati i task top-level futuri da `TASK-091`..`TASK-096` a `TASK-092`..`TASK-097` e riallineati i riferimenti attivi correlati in `TASKS.md` e `ROADMAP.md`, senza modifiche backend/frontend runtime e senza commit. |
 | 3.91 | 2026-05-27 | Completato `TASK-090.5 - QA finale complessiva blocco SMTP` con riesecuzione test completi backend/frontend/build, verifica finale tenant scope/RBAC/secret handling/encryption lookup/test-email/dialog/i18n e aggiornamento report QA con esito `PASS_WITH_NOTES`; blocco `TASK-090` chiuso end-to-end. |
 | 3.90 | 2026-05-27 | Completato `TASK-090.4 - SMTP test email action`: aggiunti endpoint backend `POST /api/admin/smtp-configurations/{id}/test-email`, audit senza secret, dialog frontend dedicato, validazione destinatario, feedback UI, fix contrattuale minimo sul lookup `smtpEncryptionType` e suite backend/frontend/build verdi; `TASK-090.5` resta aperto per la QA finale separata. |

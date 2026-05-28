@@ -26,25 +26,50 @@ describe('DocumentAdministrationFormComponent', () => {
     const component = fixture.componentInstance as any;
     const employeeLookup = findLookupByLabel(fixture, 'Dipendente');
     const documentTypeLookup = findLookupByLabel(fixture, 'Tipo documento');
-    const payrollTypeLookup = findLookupByLabel(fixture, 'Tipo payroll');
-    const yearInput = findInputByLabel(fixture, 'Anno periodo');
 
     expect(employeeLookup.required).toBe(true);
     expect(employeeLookup.labelRequired).toBe(true);
     expect(documentTypeLookup.required).toBe(true);
     expect(documentTypeLookup.labelRequired).toBe(true);
-    expect(payrollTypeLookup.required).toBe(false);
-    expect(payrollTypeLookup.labelRequired).toBe(false);
-    expect(yearInput.required).toBe(false);
+    expect(findLookupByLabelOptional(fixture, 'Tipo documento retributivo')).toBeNull();
+    expect(findInputByLabelOptional(fixture, 'Anno periodo')).toBeNull();
+    expect(findLookupByLabelOptional(fixture, 'Mese periodo')).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('.document-administration-form-file-label')?.textContent).toContain('*');
 
     component.form.controls.documentTypeId.setValue('type-payroll');
     fixture.detectChanges();
 
-    expect(findLookupByLabel(fixture, 'Tipo payroll').required).toBe(true);
-    expect(findLookupByLabel(fixture, 'Tipo payroll').labelRequired).toBe(true);
+    expect(findLookupByLabel(fixture, 'Tipo documento retributivo').required).toBe(true);
+    expect(findLookupByLabel(fixture, 'Tipo documento retributivo').labelRequired).toBe(true);
     expect(findInputByLabel(fixture, 'Anno periodo').required).toBe(true);
     expect(findLookupByLabel(fixture, 'Mese periodo').required).toBe(true);
+  });
+
+  it('shows a disabled reason when create is blocked because the file is missing', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const fixture = await createFixture();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Seleziona un file PDF per abilitare Crea.');
+  });
+
+  it('shows a disabled reason when create permission is missing', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const { fixture } = await createFixtureWithHandles({
+      permissionSummary: {
+        canView: true,
+        canCreate: false,
+        canUpdate: true,
+        canDelete: false
+      }
+    });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Non hai il permesso per creare documenti payroll.'
+    );
   });
 
   it('blocks create submit when employee, document type, or file are missing and shows field validation', async () => {
@@ -119,7 +144,16 @@ async function createFixture() {
   return fixture;
 }
 
-async function createFixtureWithHandles() {
+interface FixtureOptions {
+  permissionSummary?: {
+    canView: boolean;
+    canCreate: boolean;
+    canUpdate: boolean;
+    canDelete: boolean;
+  };
+}
+
+async function createFixtureWithHandles(options: FixtureOptions = {}) {
   const service = {
     findFormOptions: vi.fn(() => of({
       employees: [{ id: 'employee-1', code: 'EMP001', name: 'Ada Lovelace', companyProfileId: 'company-1' }],
@@ -202,7 +236,7 @@ async function createFixtureWithHandles() {
       {
         provide: PermissionSummaryService,
         useValue: {
-          summaryForModule: () => ({
+          summaryForModule: () => options.permissionSummary ?? ({
             canView: true,
             canCreate: true,
             canUpdate: true,
@@ -232,6 +266,15 @@ function findLookupByLabel(fixture: Awaited<ReturnType<typeof createFixture>>, l
   return match;
 }
 
+function findLookupByLabelOptional(
+  fixture: Awaited<ReturnType<typeof createFixture>>,
+  label: string
+): LookupSelectComponent | null {
+  const components = fixture.debugElement.queryAll(By.directive(LookupSelectComponent))
+    .map((debugElement) => debugElement.componentInstance as LookupSelectComponent);
+  return components.find((component) => component.label === label) ?? null;
+}
+
 function findInputByLabel(fixture: Awaited<ReturnType<typeof createFixture>>, label: string): AppInputComponent {
   const components = fixture.debugElement.queryAll(By.directive(AppInputComponent))
     .map((debugElement) => debugElement.componentInstance as AppInputComponent);
@@ -240,4 +283,13 @@ function findInputByLabel(fixture: Awaited<ReturnType<typeof createFixture>>, la
     throw new Error(`Input not found for label: ${label}`);
   }
   return match;
+}
+
+function findInputByLabelOptional(
+  fixture: Awaited<ReturnType<typeof createFixture>>,
+  label: string
+): AppInputComponent | null {
+  const components = fixture.debugElement.queryAll(By.directive(AppInputComponent))
+    .map((debugElement) => debugElement.componentInstance as AppInputComponent);
+  return components.find((component) => component.label === label) ?? null;
 }

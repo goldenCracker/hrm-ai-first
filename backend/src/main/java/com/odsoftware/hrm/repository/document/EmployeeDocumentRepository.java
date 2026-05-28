@@ -23,6 +23,8 @@ public interface EmployeeDocumentRepository extends JpaRepository<EmployeeDocume
 
 	boolean existsByDocumentType_Id(UUID documentTypeId);
 
+	boolean existsByPayrollDetail_PayrollDocumentType_Id(UUID payrollDocumentTypeId);
+
 	@Override
 	@EntityGraph(attributePaths = {
 			"tenant",

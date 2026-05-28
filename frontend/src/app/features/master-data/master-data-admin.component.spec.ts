@@ -99,6 +99,57 @@ describe('MasterDataAdminComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Human Resources');
   });
 
+  it('shows payroll document type in HR/business resources and loads its endpoint', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const masterDataService = createMasterDataService({
+      fetchRows: vi
+        .fn()
+        .mockReturnValueOnce(of(createPage([])))
+        .mockReturnValueOnce(of(createPage([])))
+        .mockReturnValueOnce(
+          of(
+            createPage([
+              {
+                id: 'payroll-type-1',
+                tenantId: 'tenant-1',
+                code: 'PD101',
+                name: 'Cedolino mensile',
+                nameIt: 'Cedolino mensile',
+                documentTypeName: 'Payroll',
+                payrollKind: 'MONTHLY',
+                sortOrder: 10,
+                active: true
+              }
+            ])
+          )
+        )
+    });
+
+    const fixture = await createFixture(masterDataService);
+    fixture.detectChanges();
+
+    const categorySelect = fixture.nativeElement.querySelectorAll('select')[0] as HTMLSelectElement;
+    categorySelect.value = 'hrBusiness';
+    categorySelect.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    const resourceSelect = fixture.nativeElement.querySelectorAll('select')[1] as HTMLSelectElement;
+    const resourceValues = Array.from(resourceSelect.options).map((option) => option.value);
+    expect(resourceValues).toContain('payroll-document-types');
+
+    resourceSelect.value = 'payroll-document-types';
+    resourceSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(masterDataService.fetchRows).toHaveBeenLastCalledWith(
+      expect.objectContaining({ endpoint: '/api/master-data/hr-business/payroll-document-types' }),
+      { page: 0, size: 20 }
+    );
+    expect(fixture.nativeElement.textContent).toContain('Cedolino mensile');
+    expect(fixture.nativeElement.textContent).toContain('Mensile');
+  });
+
   it('applies the generic filter with debounce', async () => {
     vi.useFakeTimers();
     window.localStorage.setItem('hrflow.language', 'it');
@@ -1963,7 +2014,10 @@ function createPage(
   };
 }
 
-function createLookupService(): Pick<LookupService, 'findCountryLookups' | 'findRegionLookups' | 'findAreaLookups'> {
+function createLookupService(): Pick<
+  LookupService,
+  'findCountryLookups' | 'findRegionLookups' | 'findAreaLookups' | 'findDocumentTypeLookups'
+> {
   return {
     findCountryLookups: vi.fn(() =>
       of(createLookupPage([{ id: 'country-1', code: 'IT', name: 'Italy' }]))
@@ -1973,6 +2027,9 @@ function createLookupService(): Pick<LookupService, 'findCountryLookups' | 'find
     ),
     findAreaLookups: vi.fn(() =>
       of(createLookupPage([{ id: 'area-1', code: 'AR001', name: 'Rome metro' }]))
+    ),
+    findDocumentTypeLookups: vi.fn(() =>
+      of(createLookupPage([{ id: 'document-type-1', code: 'DT001', name: 'Payroll' }]))
     )
   };
 }

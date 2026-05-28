@@ -6,6 +6,54 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-092 - QA finale Payroll document type Master Data UI
+
+- Data: 2026-05-28
+- Branch: `task-092-payroll-document-type-master-data-ui`
+- Task: `TASK-092 - Payroll document type Master Data UI`
+- Agente/Modello usato:
+  - QA/regressione: Codex nel contesto corrente con skill locali `spring-backend-developer` e `angular-developer`
+- Scope QA verificato:
+  - `TASK-092.1` backend `PayrollDocumentType` Master Data CRUD
+  - `TASK-092.2` frontend `PayrollDocumentType` Master Data UI
+  - `TASK-092.3` document form i18n and payroll field alignment
+  - `TASK-092.4` QA e regressione finale del blocco
+- Aree/file verificati:
+  - backend `MASTER_DATA` payroll document types: `MasterDataHrBusinessController`, `MasterDataHrBusinessService`, `PayrollDocumentTypeRepository`, `EmployeeDocumentRepository`, DTO `PayrollDocumentTypeMasterDataRequest` / `PayrollDocumentTypeMasterDataResponse`
+  - test backend correlati: `MasterDataHrBusinessControllerTests`
+  - frontend master data/document integration: `master-data.models.ts`, `master-data-admin.component.ts`, `master-data-admin.component.spec.ts`, `lookup.service.ts`, `document-administration-form.component.ts`, `document-administration-form.component.html`, `document-administration-form.component.spec.ts`, `i18n.messages.ts`
+  - documentazione: `TASKS.md`, `ROADMAP.md`, `docs/analysis/payroll-document-type-functional-analysis.md`, `docs/analysis/payroll-document-type-technical-analysis.md`
+- Analisi eseguita:
+  - verificato che il backend esponga `GET/POST/PUT/DELETE` su `/api/master-data/hr-business/payroll-document-types`, incluso physical delete coerente col pattern `MASTER_DATA`;
+  - verificato tenant scoping lato service/controller e test negativi su parent `DocumentType` cross-tenant;
+  - verificata la validazione del parent `DocumentType` con vincolo `documentArea = PAYROLL`;
+  - verificata la protezione del delete fisico su record referenziati da documenti payroll e il blocco su record `systemDefault`;
+  - verificata l'assenza di una nuova resource RBAC dedicata e il riuso del boundary/security `MASTER_DATA`;
+  - verificata l'integrazione frontend della risorsa `Payroll document types` nel catalogo `Master Data` generico, categoria `HR / Business`, senza route o pagina custom dedicate;
+  - verificati colonne, form, lookup `DocumentType` payroll-only e select `payrollKind` con valori `MONTHLY`, `BONUS`, `FINAL_SETTLEMENT`, `CORRECTION`, `OTHER`;
+  - verificato che nel form documenti il campo `Tipo documento retributivo` sia visibile e obbligatorio solo per documenti payroll, senza interferenze sui documenti non payroll;
+  - verificata la nomenclatura i18n richiesta: `Tipo documento retributivo`, `Type de document de paie`, `Payroll document type`;
+  - verificato che `frontend/package-lock.json` non risulti piu modificato e che il diff resti coerente con lo scope del task.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch `task-092-payroll-document-type-master-data-ui`
+  - `cd backend && .\mvnw.cmd test` -> OK, `BUILD SUCCESS`, `671` test aggregati nei report Surefire, `0` failure, `0` error, `0` skipped
+  - `cd frontend && npm.cmd test` -> OK, `94` file test passed, `789` test passed
+  - `cd frontend && npm.cmd run build` -> OK con warning noti/non bloccanti su initial bundle budget, lieve superamento budget SCSS `my-leave-requests.component.scss` e dependency CommonJS `qrcode`
+- Findings:
+  - `BLOCKER` - nessuno
+  - `MAJOR` - nessuno
+  - `MINOR` - le due analisi approvate risultano presenti ma ancora untracked nel worktree e mantengono alcuni riferimenti storici a `TASK da numerare` / collisione col vecchio `TASK-092`; non impatta runtime o test, ma prima del PR vanno incluse e riallineate nel commit finale del task
+  - `NOTE` - validazione manuale browser end-to-end non eseguita in questa run QA; la verifica e stata completata tramite review del codice, test backend/frontend e build
+  - `NOTE` - nei log backend restano warning ambiente non bloccanti gia noti (`'D' n’est pas reconnu...`, warning Flyway su H2 piu recente della versione verificata, warning Mockito/ByteBuddy dynamic agent)
+- Esito verifiche QA:
+  - backend, frontend `Master Data`, integrazione documenti payroll e i18n risultano coerenti con il blocco `TASK-092`;
+  - nessuna estensione di scope non autorizzata rilevata e nessuna nuova resource RBAC introdotta;
+  - `TASKS.md` e `ROADMAP.md` riallineati alla chiusura del blocco con QA finale registrata.
+- Patch applicata:
+  - nessuna modifica runtime backend/frontend;
+  - aggiornati solo `TASKS.md`, `ROADMAP.md` e questo report QA.
+- Stato finale: PASS WITH NOTES
+
 ### TASK-090.5 - QA finale complessiva blocco SMTP configuration tenant-scoped administration
 
 - Data: 2026-05-27

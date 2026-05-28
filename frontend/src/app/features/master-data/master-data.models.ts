@@ -171,6 +171,16 @@ const DOCUMENT_AREA_COLUMN: MasterDataColumn = {
   labelKey: 'masterData.columns.documentArea'
 };
 
+const DOCUMENT_TYPE_NAME_COLUMN: MasterDataColumn = {
+  key: 'documentTypeName',
+  labelKey: 'masterData.columns.documentType'
+};
+
+const PAYROLL_KIND_COLUMN: MasterDataColumn = {
+  key: 'payrollKind',
+  labelKey: 'masterData.columns.payrollKind'
+};
+
 const EMPLOYEE_VISIBLE_DEFAULT_COLUMN: MasterDataColumn = {
   key: 'employeeVisibleDefault',
   labelKey: 'masterData.columns.employeeVisibleDefault',
@@ -622,6 +632,67 @@ const DOCUMENT_TYPE_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
   ]
 } as const;
 
+const PAYROLL_DOCUMENT_TYPE_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
+  modes: ['create', 'edit', 'view'],
+  fields: [
+    {
+      key: 'name',
+      labelKey: 'masterData.columns.name',
+      required: true
+    },
+    {
+      key: 'code',
+      labelKey: 'masterData.columns.code',
+      readOnly: true,
+      modes: ['edit', 'view']
+    },
+    {
+      key: 'active',
+      labelKey: 'masterData.columns.active',
+      type: 'boolean'
+    },
+    {
+      key: 'description',
+      labelKey: 'masterData.columns.description'
+    },
+    {
+      key: 'documentTypeId',
+      labelKey: 'masterData.columns.documentType',
+      type: 'lookup',
+      required: true,
+      placeholderKey: 'masterData.form.selectDocumentType',
+      searchPlaceholderKey: 'lookupSelect.searchPlaceholder',
+      clearable: true
+    },
+    {
+      key: 'payrollKind',
+      labelKey: 'masterData.columns.payrollKind',
+      type: 'select',
+      required: true,
+      defaultValue: 'MONTHLY',
+      options: [
+        { value: 'MONTHLY', labelKey: 'masterData.payrollKind.monthly' },
+        { value: 'BONUS', labelKey: 'masterData.payrollKind.bonus' },
+        { value: 'FINAL_SETTLEMENT', labelKey: 'masterData.payrollKind.finalSettlement' },
+        { value: 'CORRECTION', labelKey: 'masterData.payrollKind.correction' },
+        { value: 'OTHER', labelKey: 'masterData.payrollKind.other' }
+      ]
+    },
+    {
+      key: 'sortOrder',
+      labelKey: 'masterData.columns.sortOrder',
+      type: 'number'
+    },
+    {
+      key: 'systemDefault',
+      labelKey: 'masterData.columns.systemFlag',
+      type: 'boolean',
+      readOnly: true,
+      modes: ['view']
+    }
+  ]
+} as const;
+
 const REGION_CRUD_AUTO_CODE_FORM: MasterDataFormConfig = {
   modes: ['create', 'edit', 'view'],
   fields: [
@@ -926,6 +997,26 @@ export const MASTER_DATA_CATEGORIES: readonly MasterDataCategory[] = [
         ],
         rowActions: DOCUMENT_TYPE_ROW_ACTIONS,
         form: withLocalizedLabelFields(DOCUMENT_TYPE_CRUD_AUTO_CODE_FORM),
+        autoCode: true,
+        mutationScope: 'tenant'
+      },
+      {
+        id: 'payroll-document-types',
+        titleKey: 'masterData.entities.payrollDocumentTypes',
+        endpoint: '/api/master-data/hr-business/payroll-document-types',
+        columns: [
+          TENANT_COLUMN,
+          CODE_COLUMN,
+          NAME_COLUMN,
+          DOCUMENT_TYPE_NAME_COLUMN,
+          PAYROLL_KIND_COLUMN,
+          SORT_ORDER_COLUMN,
+          ACTIVE_COLUMN,
+          { key: 'systemDefault', labelKey: 'masterData.columns.systemFlag', type: 'boolean' },
+          UPDATED_AT_COLUMN
+        ],
+        rowActions: DOCUMENT_TYPE_ROW_ACTIONS,
+        form: withLocalizedLabelFields(PAYROLL_DOCUMENT_TYPE_CRUD_AUTO_CODE_FORM),
         autoCode: true,
         mutationScope: 'tenant'
       },

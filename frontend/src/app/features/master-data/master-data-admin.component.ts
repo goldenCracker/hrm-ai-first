@@ -52,6 +52,7 @@ export class MasterDataAdminComponent implements OnDestroy {
     'work-modes',
     'leave-request-types',
     'document-types',
+    'payroll-document-types',
     'device-types',
     'device-statuses',
     'company-profile-types'
@@ -467,11 +468,27 @@ export class MasterDataAdminComponent implements OnDestroy {
         };
       }
 
+      if (field.key === 'documentTypeId') {
+        return {
+          ...field,
+          lookupLoadPage: (query: Parameters<LookupService['findDocumentTypeLookups']>[0]) =>
+            this.lookupService.findDocumentTypeLookups(query, 'PAYROLL', true),
+          initialOptionResolver: (row: MasterDataRow | null) => this.documentTypeReferenceToLookupOption(row)
+        };
+      }
+
       return field;
     });
   }
 
   private decorateColumn(column: MasterDataColumn): MasterDataColumn {
+    if (column.key === 'payrollKind') {
+      return {
+        ...column,
+        formatter: (value) => this.i18n.t(this.payrollKindLabelKey(value))
+      };
+    }
+
     if (column.key !== 'name' || !MasterDataAdminComponent.LOCALIZED_RESOURCE_IDS.has(this.selectedResource().id)) {
       return column;
     }
@@ -639,5 +656,33 @@ export class MasterDataAdminComponent implements OnDestroy {
     return id && code && name
       ? { id, code, name }
       : null;
+  }
+
+  private documentTypeReferenceToLookupOption(row: MasterDataRow | null): LookupOption | null {
+    const id = typeof row?.['documentTypeId'] === 'string' ? row['documentTypeId'] as string : '';
+    const name = typeof row?.['documentTypeName'] === 'string' ? row['documentTypeName'] as string : '';
+
+    return id && name
+      ? { id, code: name, name }
+      : null;
+  }
+
+  private payrollKindLabelKey(value: unknown): I18nKey {
+    if (typeof value !== 'string') {
+      return 'masterData.payrollKind.other';
+    }
+
+    switch (value) {
+      case 'MONTHLY':
+        return 'masterData.payrollKind.monthly';
+      case 'BONUS':
+        return 'masterData.payrollKind.bonus';
+      case 'FINAL_SETTLEMENT':
+        return 'masterData.payrollKind.finalSettlement';
+      case 'CORRECTION':
+        return 'masterData.payrollKind.correction';
+      default:
+        return 'masterData.payrollKind.other';
+    }
   }
 }
