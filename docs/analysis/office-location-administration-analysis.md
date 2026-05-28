@@ -11,7 +11,7 @@ Preparare il nuovo blocco `TASK-091 - Office Location administration` come task 
 
 Questa analisi non introduce codice applicativo, migration, nuovi endpoint, componenti Angular o commit.
 
-### 1.1 Nota di aggiornamento post `TASK-091.2`
+### 1.1 Nota di aggiornamento post `TASK-091.2` / `TASK-091.3`
 
 Le sezioni descrittive `2`-`13` documentano il baseline rilevato durante `TASK-091.1`, prima dello sviluppo backend.
 
@@ -23,6 +23,15 @@ Sul branch `task-091-2-office-location-admin-api`, dopo l implementazione di `TA
 - bootstrap/backfill `OfficeLocationType` per tenant nuovi ed esistenti.
 
 Restano fuori da `TASK-091.2` la UI Angular amministrativa, la route/sidebar frontend e la QA finale del blocco completo.
+
+Sul `main`, dopo l implementazione di `TASK-091.3`, risultano inoltre gia introdotti:
+
+- feature Angular amministrativa `Office Location administration`;
+- route `/admin/office-locations`, `/new`, `/:id`, `/:id/edit`;
+- voce sidebar sotto `Governance`;
+- permission visibility frontend dedicata `OFFICE_LOCATION`;
+- form create/edit con `app-phone-field`, `app-lookup-select` e guided creation coerente con i pattern condivisi;
+- test frontend dedicati sulla feature.
 
 ## 2. Stato attuale rilevato
 
@@ -588,7 +597,7 @@ Subtask proposti:
 
 - `TASK-091.1` - Analisi funzionale e tecnica Office Location administration - DONE;
 - `TASK-091.2` - Backend Office Location admin API - DONE;
-- `TASK-091.3` - Frontend Office Location administration UI - TODO;
+- `TASK-091.3` - Frontend Office Location administration UI - DONE;
 - `TASK-091.4` - QA agent Office Location administration - TODO;
 - `TASK-091.5` - Fix post-QA Office Location administration - TODO.
 

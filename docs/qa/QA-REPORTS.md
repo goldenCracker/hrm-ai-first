@@ -4728,4 +4728,88 @@ Nota operativa:
   - restano warning build non bloccanti gia presenti: budget iniziale Angular, budget SCSS `my-leave-requests.component.scss`, dipendenza CommonJS `qrcode`
 - Stato finale: PASS WITH NOTES
 
+### TASK-091.4 - QA finale Office Location administration
+
+- Data: 2026-05-28
+- Branch: `task-091-4-office-location-final-qa`
+- Task: `TASK-091.4 - QA agent Office Location administration`
+- Agente/Modello usato:
+  - Modello consigliato dal prompt: GPT-5.4
+  - QA/regressione: Codex nel contesto corrente
+- Scope QA verificato:
+  - `TASK-091.1` analisi funzionale/tecnica
+  - `TASK-091.2` backend Office Location admin API
+  - `TASK-091.3` frontend Office Location administration UI
+  - `TASK-091.4` QA finale corrente
+- Aree/file verificati:
+  - backend Office Location admin: `OfficeLocationAdministrationController`, `OfficeLocationAdministrationService`, DTO `officelocationadministration/*`, `OfficeLocation`, `OfficeLocationRepository`, `EmployeeRepository`, `SecurityConfig`, `PermissionResource`
+  - migration/backfill: `V71__seed_office_location_admin_permissions.sql`, `V72__bootstrap_tenant_admin_office_location_rbac.sql`, `V73__normalize_office_location_phone_and_backfill_types.sql` (H2/PostgreSQL)
+  - bootstrap tenant: `TenantAdministrationService`
+  - test backend: `OfficeLocationAdministrationControllerTests`
+  - frontend Office Location admin: route/sidebar/permission summary, role permission matrix, feature `frontend/src/app/features/office-location-administration/*`
+  - test frontend mirati: `app.routes.spec.ts`, `app-sidebar.component.spec.ts`, `permission-summary.service.spec.ts`, `office-location-administration-form.component.spec.ts`, `office-location-administration-detail.component.spec.ts`
+  - documentazione: `TASKS.md`, `ROADMAP.md`, `docs/analysis/office-location-administration-analysis.md`
+- Analisi eseguita:
+  - verificati endpoint admin `/api/admin/office-locations` per list/detail/form-options/create/update/activate/deactivate/delete, con DTO espliciti, tenant isolation, auto-code `OF###`, `409 Conflict` su delete referenziato e audit amministrativo;
+  - verificato backend telefono strutturato `phoneDialCode` + `phoneNationalNumber` con `phone` legacy come bridge e `globalZipCodeId` opzionale nei DTO admin;
+  - verificati seed RBAC `OFFICE_LOCATION`, matcher `SecurityConfig` e bootstrap/backfill `OfficeLocationType` per tenant nuovi/esistenti;
+  - verificata la UI Angular con route `/admin/office-locations*`, voce sidebar `Sedi aziendali` sotto `Governance`, `app-phone-field`, `app-lookup-select`, i18n `it/fr/en`, gating RBAC su dettaglio e gestione `409`;
+  - verificato che `Employee` resti solo consumer di sedi esistenti e che non esista gestione sedi dentro la fiche Employee;
+  - eseguita una distinzione tra esito della suite frontend completa e dei test mirati del blocco `TASK-091`, per capire se i timeout riguardano il modulo o la suite globale.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch finale corretto `task-091-4-office-location-final-qa`
+  - `git diff --check` -> OK senza errori di patch
+  - `cd backend && .\mvnw.cmd test` -> OK, suite backend completa verde
+  - `cd frontend && npm.cmd test -- --watch=false` -> FAIL, `6` file test in timeout (`office-location-administration-form`, `my-leave-requests`, `login`, `device-administration-detail`, `device-administration-form`, `employee-administration-form`)
+  - `cd frontend && npm.cmd run build` -> OK, build completata con warning noti
+  - `cd frontend && npm.cmd test -- --watch=false --include src/app/features/office-location-administration/office-location-administration-form.component.spec.ts --include src/app/features/office-location-administration/office-location-administration-detail.component.spec.ts --include src/app/app.routes.spec.ts --include src/app/layout/sidebar/app-sidebar.component.spec.ts --include src/app/core/authorization/permission-summary.service.spec.ts` -> OK, `5` file test passed, `55` test passed
+- Findings:
+  - `BLOCKER` - la suite frontend completa richiesta dal task non e verde su branch pulito: `npm.cmd test -- --watch=false` fallisce con `6` timeout a `5000ms`, inclusa `src/app/features/office-location-administration/office-location-administration-form.component.spec.ts` e altre `5` spec fuori perimetro diretto (`my-leave-requests`, `login`, `device-administration-detail`, `device-administration-form`, `employee-administration-form`). Anche se il subset mirato `TASK-091` passa isolatamente, il gate QA richiesto dal blocco resta rosso e impedisce la chiusura di `TASK-091.4`.
+  - `MINOR` - stato documentale incoerente rispetto all implementazione gia mergiata: il riepilogo del container `TASK-091` in `TASKS.md` e la sezione finale dell analisi `docs/analysis/office-location-administration-analysis.md` mantenevano `TASK-091.3` come `TODO` pur essendo gia implementato. Corretto in questa QA branch senza toccare runtime.
+  - `NOTE` - la feature `Office Location administration` risulta coerente sui test mirati del modulo, di routing/sidebar e di permission summary (`55` test verdi), quindi il problema osservato lato frontend sembra oggi di stabilita della suite completa piu che di regressione funzionale evidente del blocco `TASK-091`.
+- Patch applicata:
+  - nessuna modifica runtime backend/frontend;
+  - aggiornati solo `TASKS.md`, `docs/analysis/office-location-administration-analysis.md` e questo registro QA per riallineare lo stato documentale e registrare l esito finale.
+- Esito verifiche QA:
+  - backend Office Location admin, RBAC, tenant isolation, auto-code, delete protetto, audit, telefono strutturato e bootstrap/backfill risultano coerenti con `TASK-091.2`;
+  - frontend Office Location admin, route/sidebar, RBAC visibility, i18n, `app-phone-field`, `app-lookup-select`, guided creation coerente col pattern condiviso e gestione `409` risultano coerenti con `TASK-091.3` nei test mirati;
+  - la suite frontend completa richiesta dal task non passa ancora, quindi `TASK-091.4` non puo essere chiuso e `TASK-091.5` resta il contenitore corretto per eventuali fix di stabilita/test.
+- Stato finale: FAIL
+
+### TASK-091.4 - QA finale Office Location administration - Follow-up post-fix stabilita suite frontend
+
+- Data: 2026-05-28
+- Branch: `task-091-4-office-location-final-qa`
+- Task: fix post-QA su `TASK-091.4` / `TASK-091.5`
+- Agente/Modello usato:
+  - Modello consigliato dal prompt: GPT-5.3 Codex
+  - Esecuzione: Codex nel contesto corrente con skill locale `angular-developer`
+- Causa del blocker:
+  - i `6` spec segnalati dal QA finale non falliscono in isolamento e non mostrano leak funzionali specifici di `Office Location`;
+  - il timeout emerge sulla suite Vitest completa quando file Angular pesanti vengono eseguiti in parallelo, saturando il budget predefinito di `5000ms` su alcuni test component-heavy;
+  - la causa osservata e quindi di stabilita/esecuzione della suite frontend completa, non una regressione funzionale del modulo `Office Location administration`.
+- Fix applicato:
+  - aggiunto `frontend/vitest.config.ts` con `test.fileParallelism = false` per serializzare l esecuzione dei file spec piu pesanti senza aumentare genericamente i timeout Jasmine/Vitest;
+  - collegato il builder test Angular a `runnerConfig: "vitest.config.ts"` in `frontend/angular.json`;
+  - nessuna modifica runtime backend/frontend applicativa, nessun cambio funzionale del modulo Office Location.
+- Spec critici rieseguiti singolarmente:
+  - `office-location-administration-form.component.spec.ts` -> PASS
+  - `my-leave-requests.component.spec.ts` -> PASS
+  - `login.component.spec.ts` -> PASS
+  - `device-administration-detail.component.spec.ts` -> PASS
+  - `device-administration-form.component.spec.ts` -> PASS
+  - `employee-administration-form.component.spec.ts` -> PASS
+- Comandi eseguiti:
+  - `git diff --check` -> OK senza errori di patch; solo warning Git noti `LF -> CRLF`
+  - `cd backend && .\mvnw.cmd test` -> OK, suite backend completa verde
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `94` file test passed, `788` test passed
+  - `cd frontend && npm.cmd run build` -> OK, build completata con warning noti/preesistenti
+- Verifiche follow-up:
+  - il blocker della suite frontend completa risulta corretto;
+  - il blocco `TASK-091` risulta ora verde su backend test, frontend test completi e build frontend;
+  - `TASK-091.4` puo essere chiuso come QA finale completata e `TASK-091.5` puo essere chiuso come fix post-QA minimo completato.
+- Limiti/note:
+  - restano warning ambiente/build non bloccanti gia presenti: Git `LF -> CRLF`, warning Flyway/H2 piu nuova della versione verificata, rumore `'D' n est pas reconnu...`, warning Mockito/ByteBuddy dynamic agent, budget Angular e dipendenza CommonJS `qrcode`
+- Stato finale: PASS WITH NOTES
+
 

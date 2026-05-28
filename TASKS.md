@@ -9546,9 +9546,9 @@ Subtask proposti:
 
 - `TASK-091.1` - Analisi funzionale e tecnica Office Location administration - DONE;
 - `TASK-091.2` - Backend Office Location admin API - DONE;
-- `TASK-091.3` - Frontend Office Location administration UI - TODO;
-- `TASK-091.4` - QA agent Office Location administration - TODO;
-- `TASK-091.5` - Fix post-QA Office Location administration - TODO.
+- `TASK-091.3` - Frontend Office Location administration UI - DONE;
+- `TASK-091.4` - QA agent Office Location administration - DONE;
+- `TASK-091.5` - Fix post-QA Office Location administration - DONE.
 
 Nota:
 
@@ -9676,7 +9676,7 @@ Completato:
 
 #### TASK-091.4 - QA agent Office Location administration
 
-Stato: TODO
+Stato: DONE
 
 Tipo: QA / Regression / Security / Documentation
 
@@ -9710,7 +9710,7 @@ Regole:
 
 #### TASK-091.5 - Fix post-QA Office Location administration
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Backend / Frontend / Fix
 
