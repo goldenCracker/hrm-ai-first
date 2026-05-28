@@ -218,14 +218,10 @@ export class AuditLogAdministrationComponent implements OnDestroy {
   }
 
   private buildQuery(user: AuthenticatedUser): AuditLogAdministrationQuery {
-    const tenantId = this.isPlatformUser(user)
-      ? this.tenantFilter()
-      : user.tenantId;
-
     return {
       page: this.pageIndex(),
       size: this.pageSize(),
-      ...(tenantId ? { tenantId } : {}),
+      ...(this.isPlatformUser(user) && this.tenantFilter() ? { tenantId: this.tenantFilter() } : {}),
       ...(this.fromFilter() ? { from: this.fromFilter() } : {}),
       ...(this.toFilter() ? { to: this.toFilter() } : {}),
       ...(this.actionTypeFilter() ? { actionType: this.actionTypeFilter() } : {}),

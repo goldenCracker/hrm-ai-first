@@ -267,14 +267,44 @@ class AuditLogAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
-	void auditLogAdministrationRejectsTenantCrossTenantFilter() throws Exception {
-		Tenant otherTenant = saveTenant("TASK0892_CROSS_TENANT");
+	void auditLogAdministrationForcesTenantCallerToOwnTenantWhenCrossTenantFilterIsRequested() throws Exception {
+		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		CompanyProfile companyProfile = companyProfileRepository.findById(FOUNDATION_COMPANY_PROFILE_ID).orElseThrow();
+		UserAccount actor = saveUserAccount(tenant, companyProfile, "task0894.tenant.force@example.com");
+		AuditLog tenantLog = saveAuditLog(
+				tenant,
+				companyProfile,
+				actor,
+				"CREATE",
+				"USER_ACCOUNT",
+				UUID.randomUUID(),
+				"Task 094 tenant-owned",
+				"Task 094 tenant-owned event",
+				OffsetDateTime.of(2026, 5, 26, 8, 0, 0, 0, ZoneOffset.UTC),
+				true);
+
+		Tenant otherTenant = saveTenant("TASK0894_CROSS_TENANT");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK0894_CROSS_TENANT_CP");
+		UserAccount otherActor = saveUserAccount(otherTenant, otherCompanyProfile, "task0894.other.force@example.com");
+		AuditLog otherTenantLog = saveAuditLog(
+				otherTenant,
+				otherCompanyProfile,
+				otherActor,
+				"CREATE",
+				"USER_ACCOUNT",
+				UUID.randomUUID(),
+				"Task 094 hidden-other",
+				"Task 094 hidden-other event",
+				OffsetDateTime.of(2026, 5, 26, 9, 0, 0, 0, ZoneOffset.UTC),
+				true);
 
 		mockMvc.perform(get("/api/admin/audit-logs")
 						.param("tenantId", otherTenant.getId().toString())
 						.with(tenantPermissionCaller()))
-				.andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.message").value("Cross-tenant audit administration is not allowed for caller"));
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[?(@.id=='" + tenantLog.getId() + "')]").exists())
+				.andExpect(jsonPath("$.content[?(@.id=='" + otherTenantLog.getId() + "')]").isEmpty())
+				.andExpect(jsonPath("$.content[*].tenant.id").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is(FOUNDATION_TENANT_ID.toString()))));
 	}
 
 	@Test

@@ -71,4 +71,31 @@ describe('AuditLogAdministrationService', () => {
       'findAuditLogs'
     ]);
   });
+
+  it('omits tenantId when the frontend does not provide it', () => {
+    service.findAuditLogs({
+      page: 0,
+      size: 20,
+      actionType: 'LOGIN_SUCCESS'
+    }).subscribe();
+
+    const request = httpTestingController.expectOne((httpRequest) =>
+      httpRequest.url === '/api/admin/audit-logs'
+      && httpRequest.params.get('page') === '0'
+      && httpRequest.params.get('size') === '20'
+      && httpRequest.params.get('actionType') === 'LOGIN_SUCCESS'
+      && !httpRequest.params.has('tenantId')
+    );
+
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      content: [],
+      page: 0,
+      size: 20,
+      totalElements: 0,
+      totalPages: 0,
+      first: true,
+      last: true
+    });
+  });
 });

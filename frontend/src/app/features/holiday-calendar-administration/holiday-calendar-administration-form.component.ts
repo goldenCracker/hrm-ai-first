@@ -568,10 +568,12 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
               this.tenantOptions.set(tenantOptions);
               this.calendar.set(detail);
 
-              const tenantIdForProfiles = detail?.tenant?.id
-                ?? (isPlatformScope ? '' : authenticatedUser.tenantId);
+              const tenantIdForProfiles = isPlatformScope
+                ? detail?.tenant?.id ?? ''
+                : authenticatedUser.tenantId;
 
               this.currentTenantLabel.set(detail?.tenant
+                && (isPlatformScope || detail.tenant.id === authenticatedUser.tenantId)
                 ? this.referenceValue(detail.tenant)
                 : (isPlatformScope ? '' : authenticatedUser.tenantId));
 
@@ -636,20 +638,26 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
 
   private populateEditForm(authenticatedUser: AuthenticatedUser, detail: HolidayCalendarAdministrationCalendarDetail): void {
     const scope: HolidayCalendarScope = this.platformScope() ? detail.scope : 'COMPANY_PROFILE';
+    const tenantId = this.platformScope()
+      ? detail.tenant?.id ?? ''
+      : authenticatedUser.tenantId;
+    const tenantLabel = this.platformScope()
+      ? detail.tenant ? this.referenceValue(detail.tenant) : ''
+      : this.currentTenantLabel();
     this.form.reset({
       name: detail.name,
       countryId: detail.country.id,
       year: String(detail.year),
       scope,
-      tenantId: detail.tenant?.id ?? (!this.platformScope() ? authenticatedUser.tenantId : ''),
-      tenantLabel: detail.tenant ? this.referenceValue(detail.tenant) : this.currentTenantLabel(),
+      tenantId,
+      tenantLabel,
       companyProfileId: detail.companyProfile?.id ?? ''
     });
     this.selectedCountryIdSignal.set(detail.country.id);
 
     if (!this.platformScope()) {
-      this.form.controls.tenantId.setValue(detail.tenant?.id ?? authenticatedUser.tenantId);
-      this.form.controls.tenantLabel.setValue(detail.tenant ? this.referenceValue(detail.tenant) : this.currentTenantLabel());
+      this.form.controls.tenantId.setValue(authenticatedUser.tenantId);
+      this.form.controls.tenantLabel.setValue(this.currentTenantLabel());
     }
     this.form.updateValueAndValidity({ emitEvent: false });
   }
@@ -678,6 +686,9 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
 
     return this.companyProfileAdministrationService.findCompanyProfiles(tenantId, COMPANY_PROFILE_LOOKUP_QUERY).pipe(
       map((page) => {
+        if (!this.platformScope() && page.content[0]?.tenant) {
+          this.applyCurrentTenantLabel(page.content[0].tenant);
+        }
         const options = page.content.map((companyProfile: CompanyProfileAdministrationCompanyProfileListItem) => ({
           id: companyProfile.id,
           code: companyProfile.code,
@@ -721,6 +732,9 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
       .pipe(finalize(() => this.companyProfilesLoading.set(false)))
       .subscribe({
         next: (page) => {
+          if (!this.platformScope() && page.content[0]?.tenant) {
+            this.applyCurrentTenantLabel(page.content[0].tenant);
+          }
           const options = page.content.map((companyProfile) => ({
             id: companyProfile.id,
             code: companyProfile.code,
@@ -793,6 +807,18 @@ export class HolidayCalendarAdministrationFormComponent implements OnDestroy {
   private referenceLabel(options: readonly LookupOption[], id: string): string {
     const match = options.find((option) => option.id === id);
     return match ? this.referenceValue(match) : id;
+  }
+
+  private applyCurrentTenantLabel(tenant: { id: string; code: string; name: string }): void {
+    if (tenant.id !== this.currentTenantId()) {
+      return;
+    }
+
+    const label = this.referenceValue(tenant);
+    this.currentTenantLabel.set(label);
+    if (!this.platformScope()) {
+      this.form.controls.tenantLabel.setValue(label);
+    }
   }
 
   private notifyApiError(

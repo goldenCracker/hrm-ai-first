@@ -27,11 +27,14 @@ describe('AuditLogAdministrationComponent', () => {
     expect(compiled.textContent).toContain('LOGIN_SUCCESS - Accesso riuscito');
     expect(compiled.textContent).toContain('admin@example.com');
     expect(compiled.textContent).toContain('Tenant view');
+    expect(compiled.querySelector('#auditLogTenantFilter')).toBeNull();
     expect(compiled.querySelector('.data-table-actions-header')).toBeNull();
     expect(service.findAuditLogs).toHaveBeenCalledWith(expect.objectContaining({
       page: 0,
-      size: 20,
-      tenantId: 'tenant-1'
+      size: 20
+    }));
+    expect(service.findAuditLogs).toHaveBeenCalledWith(expect.not.objectContaining({
+      tenantId: expect.any(String)
     }));
   });
 
@@ -43,6 +46,7 @@ describe('AuditLogAdministrationComponent', () => {
     fixture.detectChanges();
 
     const component = fixture.componentInstance as unknown as AuditLogAdministrationComponentTestApi;
+    expect(fixture.nativeElement.querySelector('#auditLogTenantFilter')).toBeTruthy();
     expect(service.findAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
       page: 0,
       size: 20

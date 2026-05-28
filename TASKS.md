@@ -2,8 +2,8 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.91
-Ultimo aggiornamento: 2026-05-27
+Versione: 3.92
+Ultimo aggiornamento: 2026-05-28
 Stato: In avanzamento
 
 ---
@@ -10023,9 +10023,34 @@ Dipendenze:
 
 Stato: TODO
 
-### TASK-094 - Implementare Cross-tenant admin UI
+### TASK-094 - Fix tenant isolation per audit log explorer e Holiday Calendars admin UI
 
-Stato: TODO
+Stato: DONE
+
+Tipo: Backend / Frontend / Security / Testing
+
+Obiettivo:
+
+Correggere le regressioni di tenant isolation emerse su superfici amministrative tenant-aware:
+
+- Platform Admin puo vedere audit log cross-tenant e usare il filtro `tenantId`;
+- Tenant Admin puo vedere solo audit log del proprio tenant;
+- il frontend deve mostrare e usare il filtro tenant solo ai caller platform;
+- un caller tenant-scoped non deve poter forzare altri tenant via query param, filtro UI o chiamata API manuale.
+- durante la validazione manuale multi-tenant e stato rilevato anche che un Tenant Admin `TE002 / IGESA` poteva vedere/modificare un calendario festivita `TE001 / Foundation`; anche `/admin/holiday-calendars` deve quindi forzare il tenant del caller lato backend su list/detail/create/update/delete e sulle holidays figlie.
+
+Output:
+
+- backend `AuditLogAdministrationService` riallineato al pattern tenant-aware esistente, forzando `caller.tenantId()` per caller non platform e lasciando `tenantId` opzionale solo ai platform caller;
+- test backend dedicati aggiornati per coprire: lista tenant-scoped, vista cross-tenant platform, filtro `tenantId` platform e tentativo di `tenantId` esterno da parte di tenant admin senza esposizione cross-tenant;
+- frontend audit log explorer aggiornato per non inviare piu `tenantId` quando il caller e tenant-scoped, mantenendo il filtro tenant visibile solo per caller `PLATFORM_*`;
+- test frontend component/service aggiornati per confermare assenza del filtro tenant per tenant admin e omissione del query param `tenantId` quando non richiesto;
+- backend `HolidayCalendarAdministrationService` aggiornato per filtrare la lista sul tenant del caller, bloccare detail/update/activate/deactivate/delete/holidays cross-tenant e forzare il tenant del caller in create/update per utenti tenant-scoped;
+- frontend Holiday Calendar form aggiornato affinche, per caller tenant-scoped, la lookup dei company profile e il tenant del form derivino dal caller autenticato e non dal record eventualmente incoerente;
+- test backend Holiday Calendar aggiunti per tenant list isolation, platform cross-tenant, detail cross-tenant negato, create tenant forzato al caller, create global negato a tenant e company profile di altro tenant negato;
+- test frontend Holiday Calendar aggiunto sul caso stale/cross-tenant per confermare lookup company profile sul tenant autenticato;
+- nota dati dev: il record `Italia` resta salvato su `TE001 / Foundation` con country `TN` e va corretto separatamente se deve appartenere a `TE002 / IGESA`;
+- nessuna modifica a RBAC/security fuori scope, nessuna nuova libreria, nessun redesign.
 
 ## FASE 3 - STABILIZATION
 
@@ -10105,6 +10130,7 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 | 3.90 | 2026-05-27 | Completato `TASK-090.4 - SMTP test email action`: aggiunti endpoint backend `POST /api/admin/smtp-configurations/{id}/test-email`, audit senza secret, dialog frontend dedicato, validazione destinatario, feedback UI, fix contrattuale minimo sul lookup `smtpEncryptionType` e suite backend/frontend/build verdi; `TASK-090.5` resta aperto per la QA finale separata. |
 | 3.89 | 2026-05-27 | Riallineato lo stato documentale di `TASK-090`: `TASK-090.1` e `TASK-090.2` marcati `DONE`, aggiunta nota sulla QA backend orchestrata con esito `PASS_WITH_NOTES` registrata in `docs/qa/QA-REPORTS.md`, mantenendo `TASK-090.5` aperto come QA finale complessiva del blocco. |
 | 3.88 | 2026-05-27 | Chiarita la governance step-by-step dell'orchestratore per `TASK-090`: coordinamento prompt, conferma esplicita di Ottavio prima di ogni step successivo, QA Agent dopo backend/frontend e QA finale, senza rendere automatico il flusso orchestrato. |
+| 3.92 | 2026-05-28 | Completato `TASK-094 - Fix tenant isolation per audit log explorer e Holiday Calendars admin UI`: il backend `GET /api/admin/audit-logs` forza ora il tenant del caller per utenti tenant-scoped; la validazione manuale multi-tenant ha inoltre rilevato e corretto un leak critico su `/api/admin/holiday-calendars`, dove un Tenant Admin `TE002 / IGESA` vedeva un calendario `TE001 / Foundation`; aggiornati enforcement backend, lookup frontend company profile tenant-scoped e test backend/frontend senza modificare RBAC fuori scope. |
 | 3.87 | 2026-05-27 | Introdotte le guide operative riutilizzabili `Analysis Agent` e `QA Agent`, collegate alla governance prompt e all'orchestratore opt-in; confermato che Backend Agent e Frontend Agent restano governati da `backend/AGENTS.md` e `frontend/AGENTS.md`. |
 | 3.86 | 2026-05-27 | Aggiunta `docs/ai-prompts/orchestrator-guide.md` al perimetro di `TASK-090.1` e chiarito che l'orchestratore agenti resta opzionale, disattivato di default e attivabile solo su richiesta esplicita di Ottavio; `TASK-090` resta solo primo candidato/sperimentazione senza cambiare il flusso standard del progetto. |
 | 3.85 | 2026-05-27 | Aggiunto `TASK-090 - SMTP configuration tenant-scoped administration` come contenitore operativo con subtasks `TASK-090.1`..`TASK-090.5`, includendo analisi documentale, backend admin API, frontend UI, test email action e QA agent separato; creato il perimetro documentale senza modifiche backend/frontend runtime. |

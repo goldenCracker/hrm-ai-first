@@ -95,6 +95,33 @@ describe('HolidayCalendarAdministrationFormComponent', () => {
     });
   });
 
+  it('uses the authenticated tenant when a tenant admin opens a stale cross-tenant detail', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    const service = createHolidayService();
+    const fixture = await createFixture(service, true, {
+      id: 'calendar-cross-tenant',
+      country: { id: 'country-1', code: 'IT', name: 'Italy' },
+      year: 2026,
+      name: 'Cross tenant stale detail',
+      scope: 'COMPANY_PROFILE',
+      tenant: { id: 'tenant-2', code: 'TENANT_2', name: 'Tenant 2' },
+      companyProfile: { id: 'company-foreign', code: 'CP999', name: 'Foreign Company' },
+      active: true,
+      createdAt: '2026-05-10T09:00:00Z',
+      updatedAt: '2026-05-15T10:00:00Z'
+    });
+    await stabilizeFixture(fixture);
+
+    const component = fixture.componentInstance as any;
+    const companyProfileService = TestBed.inject(CompanyProfileAdministrationService) as unknown as ReturnType<typeof createCompanyProfileService>;
+
+    expect(companyProfileService.findCompanyProfiles).toHaveBeenCalledWith('tenant-1', { page: 0, size: 100 });
+    expect(companyProfileService.findCompanyProfiles).not.toHaveBeenCalledWith('tenant-2', expect.anything());
+    expect(component.form.controls.tenantId.getRawValue()).toBe('tenant-1');
+    expect(component.form.controls.tenantLabel.getRawValue()).toBe('Tenant 1 (TENANT_1)');
+  });
+
   it('blocks submit when tenant admin does not select a company profile', async () => {
     window.localStorage.setItem('hrflow.language', 'it');
 

@@ -4860,4 +4860,65 @@ Nota operativa:
   - restano warning ambiente/build non bloccanti gia presenti: Git `LF -> CRLF`, warning Flyway/H2 piu nuova della versione verificata, rumore `'D' n est pas reconnu...`, warning Mockito/ByteBuddy dynamic agent, budget Angular e dipendenza CommonJS `qrcode`
 - Stato finale: PASS WITH NOTES
 
+### TASK-094 - QA tenant isolation audit log explorer e Holiday Calendars admin UI
+
+- Data: 2026-05-28
+- Branch: `task-094-fix-audit-log-tenant-isolation`
+- Task: `TASK-094 - QA tenant isolation audit log explorer e Holiday Calendars admin UI`
+- Agente/Modello usato:
+  - Modello consigliato dal prompt: GPT-5.3 Codex
+  - QA/regressione: Codex nel contesto corrente
+- Scope QA verificato:
+  - enforcement backend tenant-aware su `GET /api/admin/audit-logs`
+  - copertura test backend per caller platform e tenant-scoped
+  - comportamento frontend della pagina `/admin/audit-logs`
+  - enforcement backend tenant-aware su `/api/admin/holiday-calendars` e holidays figlie
+  - comportamento frontend della lookup company profile nel form `/admin/holiday-calendars`
+  - assenza di modifiche RBAC/route/sidebar fuori scope
+  - coerenza documentale `TASKS.md` / `ROADMAP.md`
+- Aree/file verificati:
+  - backend runtime: `backend/src/main/java/com/odsoftware/hrm/service/AuditLogAdministrationService.java`
+  - backend test: `backend/src/test/java/com/odsoftware/hrm/AuditLogAdministrationControllerTests.java`
+  - backend Holiday Calendar runtime: `backend/src/main/java/com/odsoftware/hrm/service/HolidayCalendarAdministrationService.java`
+  - backend Holiday Calendar test: `backend/src/test/java/com/odsoftware/hrm/HolidayCalendarAdministrationControllerTests.java`
+  - backend security invariata: `backend/src/main/java/com/odsoftware/hrm/config/SecurityConfig.java`
+  - frontend runtime: `frontend/src/app/features/audit-log-administration/audit-log-administration.component.ts`, `frontend/src/app/features/audit-log-administration/audit-log-administration.component.html`, `frontend/src/app/features/audit-log-administration/audit-log-administration.service.ts`
+  - frontend test: `frontend/src/app/features/audit-log-administration/audit-log-administration.component.spec.ts`, `frontend/src/app/features/audit-log-administration/audit-log-administration.service.spec.ts`
+  - frontend Holiday Calendar runtime/test: `frontend/src/app/features/holiday-calendar-administration/holiday-calendar-administration-form.component.ts`, `frontend/src/app/features/holiday-calendar-administration/holiday-calendar-administration-form.component.spec.ts`
+  - route/sidebar invariati: `frontend/src/app/app.routes.ts`, `frontend/src/app/layout/sidebar/app-sidebar.component.ts`
+  - documentazione: `TASKS.md`, `ROADMAP.md`
+- Analisi eseguita:
+  - verificato che `AuditLogAdministrationService.resolveAuthorizedTenantFilter(...)` lasci `tenantId` opzionale solo ai caller platform e forzi sempre `caller.tenantId()` per caller non platform, rendendo il backend la fonte di verita;
+  - verificato che `findAuditLogs(...)` usi il tenant autorizzato risolto dal service, quindi un tenant admin che passa manualmente `tenantId` di un altro tenant non ottiene dati cross-tenant;
+  - verificato che il test backend `auditLogAdministrationAllowsPlatformCallerAcrossTenantsAndOptionalTenantFilter` mantenga la copertura del caso platform cross-tenant con filtro opzionale;
+  - verificato che il test backend `auditLogAdministrationForcesTenantCallerToOwnTenantWhenCrossTenantFilterIsRequested` copra esplicitamente il tentativo di forzare `tenantId` esterno con esito limitato al tenant del caller;
+  - verificato che il frontend mostri il filtro tenant solo in `platformScope()` e che `buildQuery(...)` non invii piu `tenantId` quando il caller e tenant-scoped;
+  - durante la validazione manuale multi-tenant e stato diagnosticato un bug critico in Holiday Calendars: `/api/auth/me` per `lucifero@msstn.net` restituiva correttamente `TENANT_ADMIN` su `TE002 / IGESA SRL` con company profile IGESA, ma `GET /api/admin/holiday-calendars` con lo stesso token restituiva un calendario `COMPANY_PROFILE` di `TE001 / Foundation Tenant`;
+  - impatto confermato: un Tenant Admin `TE002 / IGESA` vedeva il calendario `Italia` salvato su `TE001 / Foundation`, company profile `80000000-0000-0000-0000-000000000001`;
+  - root cause Holiday Calendar: `HolidayCalendarAdministrationService` non applicava tenant scope su list/detail/holidays e risolveva `tenantId` / `companyProfileId` direttamente dal payload in create/update;
+  - fix backend Holiday Calendar: list filtrata sul tenant del caller per utenti tenant-scoped, detail/update/activate/deactivate/delete/holidays bloccati se cross-tenant, create/update con tenant forzato al caller e `GLOBAL` negato ai tenant-scoped;
+  - fix frontend Holiday Calendar: per caller tenant-scoped il form carica la lookup company profile usando sempre il tenant autenticato e non il tenant del record, evitando che un dettaglio stale/cross-tenant guidi la lookup;
+  - verificato che route, sidebar e matcher RBAC dell endpoint restino invariati fuori scope, con accesso ancora governato da `permissions:view` lato frontend e `TENANT.PERMISSION.READ|MANAGE` / `PLATFORM.PERMISSION.READ|MANAGE` lato backend.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch verificata `task-094-fix-audit-log-tenant-isolation`
+  - `cd backend && .\mvnw.cmd -Dtest=HolidayCalendarAdministrationControllerTests test` -> OK, `30` test, `0` failure, `0` error, `0` skipped
+  - `cd backend && .\mvnw.cmd test` -> OK, `681` test, `0` failure, `0` error, `0` skipped
+  - `cd frontend && npm.cmd test -- --watch=false --include src/app/features/holiday-calendar-administration/holiday-calendar-administration-form.component.spec.ts` -> OK, `1` file test passed, `10` test passed
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `94` file test passed, `795` test passed
+  - `cd frontend && npm.cmd run build` -> OK, build completata con warning noti/non bloccanti
+- Findings:
+  - nessun bug bloccante o regressione funzionale rilevata nel perimetro `TASK-094`
+  - `NOTE` - il record dati dev `Italia` resta salvato su `TE001 / Foundation` con country `TN`; dopo la patch non deve piu essere visibile a `TE002 / IGESA`, ma va corretto separatamente se deve appartenere a IGESA o all Italia reale
+  - `NOTE` - restano warning non bloccanti gia presenti nell ambiente: Flyway/H2 version warning, rumore `'D' n est pas reconnu...`, warning Mockito/ByteBuddy dynamic agent, warning Angular su budget e dipendenza CommonJS `qrcode`
+- Esito verifiche QA:
+  - backend confermato come fonte di verita per il tenant scope dell audit explorer;
+  - un tenant admin non puo ottenere audit log cross-tenant nemmeno forzando `tenantId` nella request;
+  - un platform admin mantiene vista cross-tenant e filtro `tenantId`;
+  - il frontend non espone il filtro tenant ai tenant admin e non invia `tenantId` per caller tenant-scoped;
+  - backend Holiday Calendar confermato come fonte di verita per list/detail/create/update/delete e holidays figlie;
+  - un tenant admin non puo leggere o mutare calendari festivita di altri tenant;
+  - la lookup company profile del form Holiday Calendar resta tenant-scoped per caller tenant;
+  - non risultano modifiche RBAC, permessi o route fuori scope.
+- Stato finale: PASS WITH NOTES
+
 

@@ -24,6 +24,7 @@ import com.odsoftware.hrm.repository.calendar.HolidayRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
+import com.odsoftware.hrm.security.CurrentCaller;
 import com.odsoftware.hrm.security.CurrentCallerService;
 import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDate;
@@ -33,6 +34,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,8 +84,9 @@ public class HolidayCalendarAdministrationService {
 			Integer page,
 			Integer size,
 			String search) {
+		CurrentCaller caller = currentCaller();
 		Page<HolidayCalendar> holidayCalendars = holidayCalendarRepository.findAll(
-				holidayCalendarSpecification(countryId, year, active, search),
+				holidayCalendarSpecification(countryId, year, active, search, caller),
 				MasterDataQuerySupport.buildPageable(
 						page,
 						size,
@@ -296,7 +299,8 @@ public class HolidayCalendarAdministrationService {
 			UUID countryId,
 			Integer year,
 			Boolean active,
-			String search) {
+			String search,
+			CurrentCaller caller) {
 		Specification<HolidayCalendar> searchSpecification = MasterDataQuerySupport.searchSpecification(
 				search,
 				"name",
@@ -318,6 +322,9 @@ public class HolidayCalendarAdministrationService {
 			if (active != null) {
 				predicate = criteriaBuilder.and(predicate, criteriaBuilder.equal(root.get("active"), active));
 			}
+			if (!caller.isPlatformUser()) {
+				predicate = criteriaBuilder.and(predicate, criteriaBuilder.equal(root.get("tenant").get("id"), caller.tenantId()));
+			}
 			if (searchSpecification == null) {
 				return predicate;
 			}
@@ -327,8 +334,10 @@ public class HolidayCalendarAdministrationService {
 	}
 
 	private HolidayCalendar findHolidayCalendar(UUID calendarId) {
-		return holidayCalendarRepository.findById(calendarId)
+		HolidayCalendar holidayCalendar = holidayCalendarRepository.findById(calendarId)
 				.orElseThrow(() -> new ResourceNotFoundException("Holiday calendar not found: " + calendarId));
+		assertCallerCanAccessCalendar(holidayCalendar);
+		return holidayCalendar;
 	}
 
 	private Holiday findHoliday(UUID calendarId, UUID holidayId) {
@@ -431,30 +440,50 @@ public class HolidayCalendarAdministrationService {
 			HolidayCalendarScope requestedScope,
 			UUID tenantId,
 			UUID companyProfileId) {
-		HolidayCalendarScope scope = requestedScope == null ? HolidayCalendarScope.GLOBAL : requestedScope;
+		CurrentCaller caller = currentCaller();
+		HolidayCalendarScope scope = requestedScope == null
+				? (caller.isPlatformUser() ? HolidayCalendarScope.GLOBAL : HolidayCalendarScope.TENANT)
+				: requestedScope;
 		return switch (scope) {
 			case GLOBAL -> {
+				if (!caller.isPlatformUser()) {
+					throw new AccessDeniedException("Global holiday calendar administration is not allowed for tenant-scoped caller");
+				}
 				if (tenantId != null || companyProfileId != null) {
 					throw new InvalidRequestException("Global holiday calendar cannot reference tenant or company profile");
 				}
 				yield new HolidayCalendarContext(HolidayCalendarScope.GLOBAL, null, null);
 			}
 			case TENANT -> {
-				Tenant tenant = findTenant(tenantId);
+				Tenant tenant = findTenant(caller.isPlatformUser() ? tenantId : caller.tenantId());
 				if (companyProfileId != null) {
 					throw new InvalidRequestException("Tenant holiday calendar cannot reference company profile");
 				}
 				yield new HolidayCalendarContext(HolidayCalendarScope.TENANT, tenant, null);
 			}
 			case COMPANY_PROFILE -> {
-				Tenant tenant = findTenant(tenantId);
+				Tenant tenant = findTenant(caller.isPlatformUser() ? tenantId : caller.tenantId());
 				CompanyProfile companyProfile = findCompanyProfile(companyProfileId);
 				if (!tenant.getId().equals(companyProfile.getTenant().getId())) {
+					if (!caller.isPlatformUser()) {
+						throw new AccessDeniedException("Cross-tenant holiday calendar administration is not allowed for caller");
+					}
 					throw new InvalidRequestException("Company profile does not belong to tenant: " + companyProfileId);
 				}
 				yield new HolidayCalendarContext(HolidayCalendarScope.COMPANY_PROFILE, tenant, companyProfile);
 			}
 		};
+	}
+
+	private void assertCallerCanAccessCalendar(HolidayCalendar holidayCalendar) {
+		CurrentCaller caller = currentCaller();
+		if (caller.isPlatformUser()) {
+			return;
+		}
+		Tenant tenant = holidayCalendar.getTenant();
+		if (tenant == null || !caller.tenantId().equals(tenant.getId())) {
+			throw new AccessDeniedException("Cross-tenant holiday calendar administration is not allowed for caller");
+		}
 	}
 
 	private void validateHolidayRequest(HolidayCalendar holidayCalendar, LocalDate startDate, LocalDate endDate, UUID holidayId) {
@@ -596,6 +625,10 @@ public class HolidayCalendarAdministrationService {
 		return holidayCalendar.getTenant() == null
 				? currentCallerService.requireCurrentCaller().tenantId()
 				: holidayCalendar.getTenant().getId();
+	}
+
+	private CurrentCaller currentCaller() {
+		return currentCallerService.requireCurrentCaller();
 	}
 
 	private UUID targetTenantId(HolidayCalendar holidayCalendar) {

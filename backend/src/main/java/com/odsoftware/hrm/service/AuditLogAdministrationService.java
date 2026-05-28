@@ -22,7 +22,6 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -200,9 +199,6 @@ public class AuditLogAdministrationService {
 		CurrentCaller caller = currentCaller();
 		if (caller.isPlatformUser()) {
 			return tenantId;
-		}
-		if (tenantId != null && !caller.tenantId().equals(tenantId)) {
-			throw new AccessDeniedException("Cross-tenant audit administration is not allowed for caller");
 		}
 		return caller.tenantId();
 	}

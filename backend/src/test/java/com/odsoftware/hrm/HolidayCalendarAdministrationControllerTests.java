@@ -140,7 +140,8 @@ class HolidayCalendarAdministrationControllerTests {
 				.andExpect(jsonPath("$.country.id").value(ITALY_COUNTRY_ID.toString()))
 				.andExpect(jsonPath("$.year").value(2026))
 				.andExpect(jsonPath("$.name").value("Tunisia 2026"))
-				.andExpect(jsonPath("$.scope").value("GLOBAL"))
+				.andExpect(jsonPath("$.scope").value("TENANT"))
+				.andExpect(jsonPath("$.tenant.id").value(FOUNDATION_TENANT_ID.toString()))
 				.andExpect(jsonPath("$.active").value(true))
 				.andReturn();
 
@@ -175,7 +176,7 @@ class HolidayCalendarAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void holidayCalendarAdministrationRejectsDuplicateCountryYear() throws Exception {
-		saveCalendar(2026, "Existing Calendar");
+		saveFoundationTenantCalendar(2026, "Existing Calendar");
 
 		mockMvc.perform(postJson("/api/admin/holiday-calendars", calendarRequest(ITALY_COUNTRY_ID, 2026, "Duplicate Calendar"))
 						.with(holidayTenantCaller()))
@@ -219,6 +220,100 @@ class HolidayCalendarAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void holidayCalendarAdministrationFiltersTenantCallerToOwnTenant() throws Exception {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		HolidayCalendar ownCalendar = saveTenantCalendar(foundationTenant, null, 2041, "Task 095 Tenant Own");
+		HolidayCalendar globalCalendar = saveCalendar(2041, "Task 095 Global Hidden");
+		Tenant otherTenant = saveTenant("TASK095_OTHER");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK095_OTHER_CP");
+		HolidayCalendar otherCalendar = saveTenantCalendar(otherTenant, otherCompanyProfile, 2041, "Task 095 Tenant Other");
+
+		MvcResult result = mockMvc.perform(get("/api/admin/holiday-calendars")
+						.param("year", "2041")
+						.with(holidayTenantCaller()))
+				.andExpect(status().isOk())
+				.andReturn();
+
+		String response = result.getResponse().getContentAsString();
+		assertThat(response).contains(ownCalendar.getId().toString());
+		assertThat(response).doesNotContain(globalCalendar.getId().toString(), otherCalendar.getId().toString());
+	}
+
+	@Test
+	@WithMockUser
+	void holidayCalendarAdministrationAllowsPlatformCallerAcrossTenants() throws Exception {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		HolidayCalendar ownCalendar = saveTenantCalendar(foundationTenant, null, 2042, "Task 095 Platform Foundation");
+		Tenant otherTenant = saveTenant("TASK095_PLATFORM_OTHER");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK095_PLATFORM_CP");
+		HolidayCalendar otherCalendar = saveTenantCalendar(otherTenant, otherCompanyProfile, 2042, "Task 095 Platform Other");
+
+		MvcResult result = mockMvc.perform(get("/api/admin/holiday-calendars")
+						.param("year", "2042")
+						.with(holidayPlatformCaller()))
+				.andExpect(status().isOk())
+				.andReturn();
+
+		assertThat(result.getResponse().getContentAsString())
+				.contains(ownCalendar.getId().toString(), otherCalendar.getId().toString());
+	}
+
+	@Test
+	@WithMockUser
+	void holidayCalendarAdministrationRejectsTenantCallerReadingOtherTenantDetail() throws Exception {
+		Tenant otherTenant = saveTenant("TASK095_DETAIL_OTHER");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK095_DETAIL_CP");
+		HolidayCalendar otherCalendar = saveTenantCalendar(otherTenant, otherCompanyProfile, 2043, "Task 095 Detail Other");
+
+		mockMvc.perform(get("/api/admin/holiday-calendars/{calendarId}", otherCalendar.getId()).with(holidayTenantCaller()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@WithMockUser
+	void holidayCalendarAdministrationForcesTenantScopeToCallerTenantOnCreate() throws Exception {
+		Tenant otherTenant = saveTenant("TASK095_FORCE_OTHER");
+
+		mockMvc.perform(postJson(
+						"/api/admin/holiday-calendars",
+						calendarRequest(ITALY_COUNTRY_ID, 2044, "Task 095 Forced Tenant", "TENANT", otherTenant.getId(), null))
+						.with(holidayTenantCaller()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.scope").value("TENANT"))
+				.andExpect(jsonPath("$.tenant.id").value(FOUNDATION_TENANT_ID.toString()));
+	}
+
+	@Test
+	@WithMockUser
+	void holidayCalendarAdministrationRejectsTenantCallerCreatingGlobalCalendar() throws Exception {
+		mockMvc.perform(postJson(
+						"/api/admin/holiday-calendars",
+						calendarRequest(ITALY_COUNTRY_ID, 2045, "Task 095 Global Denied", "GLOBAL", null, null))
+						.with(holidayTenantCaller()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@WithMockUser
+	void holidayCalendarAdministrationRejectsTenantCallerCreatingForOtherTenantCompanyProfile() throws Exception {
+		Tenant otherTenant = saveTenant("TASK095_CP_OTHER");
+		CompanyProfile otherCompanyProfile = saveCompanyProfile(otherTenant, "TASK095_CP");
+
+		mockMvc.perform(postJson(
+						"/api/admin/holiday-calendars",
+						calendarRequest(
+								ITALY_COUNTRY_ID,
+								2046,
+								"Task 095 Other Company",
+								"COMPANY_PROFILE",
+								otherTenant.getId(),
+								otherCompanyProfile.getId()))
+						.with(holidayTenantCaller()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@WithMockUser
 	void holidayCalendarAdministrationRejectsCompanyProfileScopedCalendarWhenCountryDoesNotMatchCompanyProfile() throws Exception {
 		CompanyProfile companyProfile = companyProfileRepository.findById(UUID.fromString("80000000-0000-0000-0000-000000000001")).orElseThrow();
 		Country mismatchingCountry = countryRepository.findAll().stream()
@@ -243,7 +338,7 @@ class HolidayCalendarAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void holidayCalendarAdministrationCreatesHolidayWithinCalendarYear() throws Exception {
-		HolidayCalendar holidayCalendar = saveCalendar(2026, "Italy 2026");
+		HolidayCalendar holidayCalendar = saveFoundationTenantCalendar(2026, "Italy 2026");
 
 		mockMvc.perform(postJson("/api/admin/holiday-calendars/" + holidayCalendar.getId() + "/holidays",
 						holidayRequest("Republic Day", "2026-06-02", "2026-06-02", "FIXED", "FIXED_DATE"))
@@ -260,7 +355,7 @@ class HolidayCalendarAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void holidayCalendarAdministrationRejectsMissingHolidayStartDate() throws Exception {
-		HolidayCalendar holidayCalendar = saveCalendar(2026, "Italy 2026");
+		HolidayCalendar holidayCalendar = saveFoundationTenantCalendar(2026, "Italy 2026");
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("name", "Missing Start");
 		request.put("endDate", "2026-06-02");
@@ -276,7 +371,7 @@ class HolidayCalendarAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void holidayCalendarAdministrationRejectsMissingHolidayEndDate() throws Exception {
-		HolidayCalendar holidayCalendar = saveCalendar(2026, "Italy 2026");
+		HolidayCalendar holidayCalendar = saveFoundationTenantCalendar(2026, "Italy 2026");
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("name", "Missing End");
 		request.put("startDate", "2026-06-02");
@@ -292,7 +387,7 @@ class HolidayCalendarAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void holidayCalendarAdministrationRejectsHolidayWhenEndDatePrecedesStartDate() throws Exception {
-		HolidayCalendar holidayCalendar = saveCalendar(2026, "Italy 2026");
+		HolidayCalendar holidayCalendar = saveFoundationTenantCalendar(2026, "Italy 2026");
 
 		mockMvc.perform(postJson("/api/admin/holiday-calendars/" + holidayCalendar.getId() + "/holidays",
 						holidayRequest("Invalid Range", "2026-06-03", "2026-06-01", "FIXED", "FIXED_DATE"))
@@ -304,7 +399,7 @@ class HolidayCalendarAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void holidayCalendarAdministrationRejectsHolidayOutsideCalendarYear() throws Exception {
-		HolidayCalendar holidayCalendar = saveCalendar(2026, "Italy 2026");
+		HolidayCalendar holidayCalendar = saveFoundationTenantCalendar(2026, "Italy 2026");
 
 		mockMvc.perform(postJson("/api/admin/holiday-calendars/" + holidayCalendar.getId() + "/holidays",
 						holidayRequest("Outside Year", "2026-12-31", "2027-01-01", "MOBILE", "MANUAL"))
@@ -316,7 +411,7 @@ class HolidayCalendarAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void holidayCalendarAdministrationSupportsMultiDayHoliday() throws Exception {
-		HolidayCalendar holidayCalendar = saveCalendar(2026, "Tunisia 2026");
+		HolidayCalendar holidayCalendar = saveFoundationTenantCalendar(2026, "Tunisia 2026");
 
 		mockMvc.perform(postJson("/api/admin/holiday-calendars/" + holidayCalendar.getId() + "/holidays",
 						holidayRequest("Aid al-Fitr", "2026-03-20", "2026-03-21", "MOBILE", "MANUAL"))
@@ -332,7 +427,7 @@ class HolidayCalendarAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void holidayCalendarAdministrationRejectsOverlapWithinSameCalendar() throws Exception {
-		HolidayCalendar holidayCalendar = saveCalendar(2026, "Tunisia 2026");
+		HolidayCalendar holidayCalendar = saveFoundationTenantCalendar(2026, "Tunisia 2026");
 		saveHoliday(holidayCalendar, "Aid Existing", LocalDate.of(2026, 3, 20), LocalDate.of(2026, 3, 21));
 
 		mockMvc.perform(postJson("/api/admin/holiday-calendars/" + holidayCalendar.getId() + "/holidays",
@@ -345,7 +440,7 @@ class HolidayCalendarAdministrationControllerTests {
 	@Test
 	@WithMockUser
 	void holidayCalendarAdministrationUpdatesHolidayExcludingSelfFromOverlapCheck() throws Exception {
-		HolidayCalendar holidayCalendar = saveCalendar(2026, "Tunisia 2026");
+		HolidayCalendar holidayCalendar = saveFoundationTenantCalendar(2026, "Tunisia 2026");
 		Holiday holiday = saveHoliday(holidayCalendar, "Aid Existing", LocalDate.of(2026, 3, 20), LocalDate.of(2026, 3, 21));
 
 		mockMvc.perform(putJson(
@@ -482,7 +577,7 @@ class HolidayCalendarAdministrationControllerTests {
 				"TENANT.HOLIDAY_CALENDAR.CREATE",
 				"TENANT.HOLIDAY_CALENDAR.UPDATE");
 		String accessToken = issueToken(userAccount);
-		HolidayCalendar holidayCalendar = saveCalendar(2032, "Task 089 Holiday Calendar");
+		HolidayCalendar holidayCalendar = saveFoundationTenantCalendar(2032, "Task 089 Holiday Calendar");
 
 		MvcResult result = mockMvc.perform(postJson(
 						"/api/admin/holiday-calendars/" + holidayCalendar.getId() + "/holidays",
@@ -582,6 +677,57 @@ class HolidayCalendarAdministrationControllerTests {
 		holidayCalendar.setScope(HolidayCalendarScope.GLOBAL);
 		holidayCalendar.setActive(true);
 		return holidayCalendarRepository.saveAndFlush(holidayCalendar);
+	}
+
+	private HolidayCalendar saveFoundationTenantCalendar(Integer year, String name) {
+		return saveTenantCalendar(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(), null, year, name);
+	}
+
+	private HolidayCalendar saveTenantCalendar(Tenant tenant, CompanyProfile companyProfile, Integer year, String name) {
+		Country country = countryRepository.findById(ITALY_COUNTRY_ID).orElseThrow();
+		HolidayCalendar holidayCalendar = new HolidayCalendar();
+		holidayCalendar.setCountry(country);
+		holidayCalendar.setYear(year);
+		holidayCalendar.setName(name);
+		holidayCalendar.setScope(companyProfile == null ? HolidayCalendarScope.TENANT : HolidayCalendarScope.COMPANY_PROFILE);
+		holidayCalendar.setTenant(tenant);
+		holidayCalendar.setCompanyProfile(companyProfile);
+		holidayCalendar.setActive(true);
+		return holidayCalendarRepository.saveAndFlush(holidayCalendar);
+	}
+
+	private Tenant saveTenant(String codePrefix) {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		Tenant tenant = new Tenant();
+		String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+		tenant.setCode((codePrefix + "_" + suffix).substring(0, Math.min(50, codePrefix.length() + 1 + suffix.length())));
+		tenant.setName(codePrefix + " Tenant");
+		tenant.setLegalName(codePrefix + " Legal Tenant");
+		tenant.setDefaultCountry(foundationTenant.getDefaultCountry());
+		tenant.setDefaultCurrency(foundationTenant.getDefaultCurrency());
+		tenant.setMfaRequired(false);
+		tenant.setActive(true);
+		return tenantRepository.saveAndFlush(tenant);
+	}
+
+	private CompanyProfile saveCompanyProfile(Tenant tenant, String codePrefix) {
+		CompanyProfile foundationCompanyProfile = companyProfileRepository.findById(UUID.fromString("80000000-0000-0000-0000-000000000001"))
+				.orElseThrow();
+		Country country = countryRepository.findById(ITALY_COUNTRY_ID).orElseThrow();
+		CompanyProfile companyProfile = new CompanyProfile();
+		String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+		companyProfile.setTenant(tenant);
+		companyProfile.setCompanyProfileType(foundationCompanyProfile.getCompanyProfileType());
+		companyProfile.setCode((codePrefix + "_" + suffix).substring(0, Math.min(50, codePrefix.length() + 1 + suffix.length())));
+		companyProfile.setLegalName(codePrefix + " Legal");
+		companyProfile.setTradeName(codePrefix + " Trade");
+		companyProfile.setEmail("holiday-" + suffix.toLowerCase(Locale.ROOT) + "@example.com");
+		companyProfile.setPhone("+390000000000");
+		companyProfile.setCountry(country);
+		companyProfile.setStreet("Holiday Street");
+		companyProfile.setStreetNumber("1");
+		companyProfile.setActive(true);
+		return companyProfileRepository.saveAndFlush(companyProfile);
 	}
 
 	private Holiday saveHoliday(HolidayCalendar holidayCalendar, String name, LocalDate startDate, LocalDate endDate) {
