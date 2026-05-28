@@ -174,7 +174,7 @@
                 autocomplete="one-time-code"
                 maxlength="6"
                 [placeholder]="otpPlaceholder"
-                [disabled]="verifyLoading() || resendLoading()"
+                [disabled]="isOtpSubmitDisabled()"
                 [attr.aria-invalid]="otpFieldState() === 'error'"
                 [attr.aria-describedby]="mfaInlineErrorKey() ? 'loginMfaCodeError' : 'loginMfaExpiry'"
                 (input)="handleOtpInput($event)"
@@ -186,17 +186,23 @@
                 </p>
               }
 
+              @if (showExpiredCodeMessage()) {
+                <p class="login-otp-error" role="alert">
+                  {{ i18n.t('auth.mfa.errors.expiredSignInAgain') }}
+                </p>
+              }
+
               <app-checkbox
                 id="loginRememberDevice"
                 formControlName="rememberDevice"
                 [label]="i18n.t('auth.mfa.rememberDevice')"
                 [helpText]="i18n.t('auth.mfa.rememberDeviceHelp')"
-                [disabled]="verifyLoading() || resendLoading()" />
+                [disabled]="isOtpSubmitDisabled()" />
 
               <button
                 class="kt-btn kt-btn-primary w-full login-submit-button"
                 type="submit"
-                [disabled]="verifyLoading() || resendLoading()"
+                [disabled]="isOtpSubmitDisabled()"
                 [attr.aria-busy]="verifyLoading()"
               >
                 @if (verifyLoading()) {
@@ -213,7 +219,7 @@
                     <button
                       class="login-resend-button"
                       type="button"
-                      [disabled]="verifyLoading() || resendLoading() || resendCountdown() > 0"
+                      [disabled]="isResendDisabled()"
                       [attr.aria-busy]="resendLoading()"
                       (click)="resendEmailCode()"
                     >

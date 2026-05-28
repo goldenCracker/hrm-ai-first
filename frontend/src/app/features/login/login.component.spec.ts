@@ -200,8 +200,60 @@ describe('LoginComponent', () => {
     const resendButton = findButtonByText(fixture.nativeElement, 'Reinvia codice');
     expect(resendButton).not.toBeNull();
     expect(resendButton?.disabled).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('Codice valido per 10:00');
+    expect(fixture.nativeElement.textContent).toContain('Questo codice scade tra 10:00');
     expect(fixture.nativeElement.textContent).toContain('Reinvia disponibile tra 60s');
+  });
+
+  it('shows the expired message and disables OTP actions when the challenge timer reaches zero', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+    vi.useFakeTimers();
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse('challenge-id', 10_000)))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    vi.advanceTimersByTime(10_000);
+    fixture.detectChanges();
+
+    expect(findButtonByText(fixture.nativeElement, 'Verifica codice')?.disabled).toBe(true);
+    expect(findButtonByText(fixture.nativeElement, 'Reinvia codice')?.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain(
+      'Il codice e scaduto. Effettua nuovamente l accesso per ricevere un nuovo codice.'
+    );
+  });
+
+  it('does not call verify when the challenge is already expired', async () => {
+    window.localStorage.setItem('hrflow.language', 'it');
+    vi.useFakeTimers();
+
+    const authService = createAuthServiceMock({
+      login: vi.fn(() => of(createEmailMfaResponse('challenge-id', 1_000)))
+    });
+
+    const fixture = await createLoginFixture(authService);
+    fixture.detectChanges();
+
+    setLoginCredentials(fixture, 'user@example.com', 'Secret1!');
+    submitForm(fixture, 'form');
+    fixture.detectChanges();
+
+    vi.advanceTimersByTime(1_000);
+    fixture.detectChanges();
+
+    setMfaCode(fixture, '123456');
+    submitForm(fixture, 'form');
+
+    expect(authService.verifyEmailOtp).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Il codice e scaduto. Effettua nuovamente l accesso per ricevere un nuovo codice.'
+    );
   });
 
   it('sanitizes OTP input and blocks non-numeric characters', async () => {
@@ -487,7 +539,7 @@ function createAuthServiceMock(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function createEmailMfaResponse(challengeId = 'challenge-id'): MfaRequiredLoginResponse {
+function createEmailMfaResponse(challengeId = 'challenge-id', expiresInMs = 600_000): MfaRequiredLoginResponse {
   return {
     status: 'MFA_REQUIRED',
     accessToken: null,
@@ -498,7 +550,7 @@ function createEmailMfaResponse(challengeId = 'challenge-id'): MfaRequiredLoginR
       challengeId,
       method: 'EMAIL_OTP',
       availableMethods: [mfaMethodOption('EMAIL_OTP', 'u***@example.com')],
-      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
       resendAvailableAt: new Date(Date.now() + 60_000).toISOString(),
       destinationMasked: 'u***@example.com'
     }

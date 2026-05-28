@@ -156,6 +156,9 @@ export class LoginComponent implements OnInit, OnDestroy {
       this.backToLogin();
       return;
     }
+    if (this.isCurrentChallengeExpired()) {
+      return;
+    }
 
     this.mfaSubmitted = true;
     const code = this.normalizeOtpCode(this.mfaForm.controls.code.value);
@@ -206,7 +209,7 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   protected resendEmailCode(): void {
     const challenge = this.mfaChallenge();
-    if (!challenge || challenge.method !== 'EMAIL_OTP' || this.resendCountdown() > 0) {
+    if (!challenge || challenge.method !== 'EMAIL_OTP' || this.resendCountdown() > 0 || this.isCurrentChallengeExpired()) {
       return;
     }
 
@@ -307,6 +310,18 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   protected currentInlineMfaError(): string {
     return this.mfaInlineErrorKey() ? this.i18n.t(this.mfaInlineErrorKey()!) : '';
+  }
+
+  protected showExpiredCodeMessage(): boolean {
+    return this.isCurrentChallengeExpired();
+  }
+
+  protected isOtpSubmitDisabled(): boolean {
+    return this.verifyLoading() || this.resendLoading() || this.isCurrentChallengeExpired();
+  }
+
+  protected isResendDisabled(): boolean {
+    return this.verifyLoading() || this.resendLoading() || this.resendCountdown() > 0 || this.isCurrentChallengeExpired();
   }
 
   protected otpFieldClasses(): Record<string, boolean> {
@@ -472,7 +487,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     }
 
     if (message === LoginComponent.challengeNoLongerValidMessage) {
-      return { key: 'auth.mfa.errors.expired', kind: 'danger', blocking: true, inline: false };
+      return { key: 'auth.mfa.errors.expiredSignInAgain', kind: 'danger', blocking: true, inline: false };
     }
 
     if (
@@ -486,7 +501,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     if (message === LoginComponent.challengeNotPendingMessage) {
       return {
         key: this.isCurrentChallengeExpired() || context === 'resend'
-          ? 'auth.mfa.errors.expired'
+          ? 'auth.mfa.errors.expiredSignInAgain'
           : 'auth.mfa.errors.attemptsExceeded',
         kind: 'danger',
         blocking: true,
