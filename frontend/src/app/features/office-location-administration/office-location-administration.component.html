@@ -1,0 +1,132 @@
+<section class="kt-container-fixed py-4 office-location-admin-page" aria-labelledby="office-location-admin-title">
+  <div class="office-location-admin-layout">
+    <header class="office-location-admin-page-header">
+      <div class="office-location-admin-heading">
+        <span class="office-location-admin-eyebrow">{{ i18n.t('nav.governance') }}</span>
+        <h1 id="office-location-admin-title" class="text-xl font-semibold text-mono">
+          {{ i18n.t('officeLocationAdministration.title') }}
+        </h1>
+        <p class="office-location-admin-subtitle">{{ i18n.t('officeLocationAdministration.subtitle') }}</p>
+      </div>
+
+      <div class="office-location-admin-page-actions" role="group" [attr.aria-label]="i18n.t('officeLocationAdministration.actions.toolbar')">
+        @if (modulePermissions().canCreate) {
+          <app-button
+            variant="primary"
+            size="sm"
+            icon="ki-filled ki-plus"
+            [label]="i18n.t('officeLocationAdministration.actions.create')"
+            [disabled]="loading()"
+            (pressed)="createOfficeLocation()" />
+        }
+      </div>
+    </header>
+
+    <section class="kt-card office-location-admin-list-card" aria-labelledby="office-location-admin-list-title">
+      <div class="office-location-admin-list-toolbar">
+        <div class="office-location-admin-list-heading">
+          <h2 id="office-location-admin-list-title" class="office-location-admin-list-title">
+            {{ i18n.t('officeLocationAdministration.list.title') }}
+          </h2>
+          <div class="office-location-admin-list-meta-row">
+            <p class="office-location-admin-list-meta">{{ i18n.t('officeLocationAdministration.list.subtitle') }}</p>
+            <span class="office-location-admin-record-count">
+              {{ pageData().totalElements }} {{ i18n.t('dataTable.pagination.results') }}
+            </span>
+          </div>
+        </div>
+
+        <label class="office-location-admin-table-search">
+          <span class="office-location-admin-search-label">{{ i18n.t('roleAdministration.searchLabel') }}</span>
+          <input
+            class="kt-input office-location-admin-search-input"
+            type="search"
+            [disabled]="loading()"
+            [value]="searchInput()"
+            [placeholder]="i18n.t('officeLocationAdministration.searchPlaceholder')"
+            (input)="updateSearch($event)" />
+        </label>
+      </div>
+
+      <app-filter-panel [activeFilterCount]="activeFilterCount()" [disabled]="loading()">
+        <div class="office-location-admin-filters-panel">
+          <div class="office-location-admin-filters">
+            <div class="office-location-admin-filter-item">
+              <app-lookup-select
+                id="officeLocationAdministrationCompanyProfileFilter"
+                [label]="i18n.t('officeLocationAdministration.filters.companyProfile')"
+                [placeholder]="i18n.t('officeLocationAdministration.filters.placeholders.companyProfile')"
+                [searchPlaceholder]="i18n.t('lookupSelect.searchPlaceholder')"
+                [disabled]="loading()"
+                [clearable]="true"
+                [options]="companyProfileFilterOptions()"
+                [closedLabelBuilder]="filterClosedLabelBuilder"
+                [optionLabelBuilder]="filterOptionLabelBuilder"
+                [ngModel]="companyProfileFilter()"
+                (ngModelChange)="updateCompanyProfileFilter($event)" />
+            </div>
+
+            <div class="office-location-admin-filter-item">
+              <app-lookup-select
+                id="officeLocationAdministrationTypeFilter"
+                [label]="i18n.t('officeLocationAdministration.filters.officeLocationType')"
+                [placeholder]="i18n.t('officeLocationAdministration.filters.placeholders.officeLocationType')"
+                [searchPlaceholder]="i18n.t('lookupSelect.searchPlaceholder')"
+                [disabled]="loading()"
+                [clearable]="true"
+                [options]="officeLocationTypeFilterOptions()"
+                [closedLabelBuilder]="filterClosedLabelBuilder"
+                [optionLabelBuilder]="filterOptionLabelBuilder"
+                [ngModel]="officeLocationTypeFilter()"
+                (ngModelChange)="updateOfficeLocationTypeFilter($event)" />
+            </div>
+
+            <div class="office-location-admin-filter-item">
+              <app-lookup-select
+                id="officeLocationAdministrationActiveFilter"
+                [label]="i18n.t('officeLocationAdministration.filters.active')"
+                [placeholder]="i18n.t('officeLocationAdministration.filters.placeholders.active')"
+                [searchPlaceholder]="i18n.t('lookupSelect.searchPlaceholder')"
+                [disabled]="loading()"
+                [clearable]="true"
+                [options]="activeFilterOptions()"
+                [closedLabelBuilder]="activeFilterLabelBuilder"
+                [optionLabelBuilder]="activeFilterLabelBuilder"
+                [ngModel]="activeFilter()"
+                (ngModelChange)="updateActiveFilter($event)" />
+            </div>
+          </div>
+
+          @if (activeFilterCount() > 0) {
+            <div class="office-location-admin-filter-actions">
+              <app-button
+                variant="outline"
+                size="sm"
+                icon="ki-filled ki-cross"
+                [label]="i18n.t('officeLocationAdministration.filters.reset')"
+                [disabled]="loading()"
+                (pressed)="resetFilters()" />
+            </div>
+          }
+        </div>
+      </app-filter-panel>
+
+      <app-data-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [rowActions]="rowActions()"
+        [actionsColumnSticky]="'right'"
+        [pageData]="pageData()"
+        [pageSizeOptions]="pageSizeOptions"
+        [loading]="loading()"
+        [hasError]="hasError()"
+        [errorMessageKey]="'officeLocationAdministration.errors.load'"
+        [emptyMessageKey]="tableEmptyMessageKey()"
+        (rowAction)="handleRowAction($event)"
+        (previousPage)="goToPreviousPage()"
+        (nextPage)="goToNextPage()"
+        (pageChange)="goToPage($event)"
+        (pageSizeChange)="updatePageSize($event)" />
+    </section>
+  </div>
+</section>

@@ -118,6 +118,12 @@ const SIDEBAR_NAVIGATION: readonly SidebarNavNode[] = [
         permissionModule: 'company-profiles'
       },
       {
+        id: 'governance-office-locations',
+        titleKey: 'nav.officeLocations',
+        route: '/admin/office-locations',
+        permissionModule: 'office-locations'
+      },
+      {
         id: 'governance-configuration',
         titleKey: 'nav.configuration',
         children: [
@@ -566,6 +572,7 @@ export class AppSidebarComponent {
                 'master-data',
                 'tenants',
                 'company-profiles',
+                'office-locations',
                 'smtp-configurations',
                 'employees',
                 'roles',

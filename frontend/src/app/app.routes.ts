@@ -33,6 +33,9 @@ import { MyLeaveRequestsComponent } from './features/my-leave-requests/my-leave-
 import { MyDocumentsComponent } from './features/my-documents/my-documents.component';
 import { MyProfileComponent } from './features/my-profile/my-profile.component';
 import { MySecurityComponent } from './features/my-security/my-security.component';
+import { OfficeLocationAdministrationComponent } from './features/office-location-administration/office-location-administration.component';
+import { OfficeLocationAdministrationDetailComponent } from './features/office-location-administration/office-location-administration-detail.component';
+import { OfficeLocationAdministrationFormComponent } from './features/office-location-administration/office-location-administration-form.component';
 import { RoleAdministrationComponent } from './features/role-administration/role-administration.component';
 import { RolePermissionMatrixComponent } from './features/role-permissions/role-permission-matrix.component';
 import { SmtpConfigurationAdministrationComponent } from './features/smtp-configuration-administration/smtp-configuration-administration.component';
@@ -175,6 +178,42 @@ export const routes: Routes = [
             canActivate: [permissionGuard],
             data: {
               permissionModule: 'company-profiles',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'office-locations',
+            component: OfficeLocationAdministrationComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'office-locations',
+              requiredAction: 'view'
+            }
+          },
+          {
+            path: 'office-locations/new',
+            component: OfficeLocationAdministrationFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'office-locations',
+              requiredAction: 'create'
+            }
+          },
+          {
+            path: 'office-locations/:id/edit',
+            component: OfficeLocationAdministrationFormComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'office-locations',
+              requiredAction: 'update'
+            }
+          },
+          {
+            path: 'office-locations/:id',
+            component: OfficeLocationAdministrationDetailComponent,
+            canActivate: [permissionGuard],
+            data: {
+              permissionModule: 'office-locations',
               requiredAction: 'view'
             }
           },

@@ -1,0 +1,149 @@
+.office-location-admin-page {
+  display: block;
+}
+
+.office-location-admin-layout {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.office-location-admin-page-header {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.office-location-admin-heading {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.office-location-admin-eyebrow {
+  color: var(--color-primary, #203070);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.office-location-admin-subtitle,
+.office-location-admin-list-meta {
+  color: var(--color-text-muted, #64748b);
+}
+
+.office-location-admin-list-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid var(--color-border, #e9ecef);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+}
+
+.office-location-admin-list-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--color-border, #e9ecef);
+  background: var(--color-background, #ffffff);
+}
+
+.office-location-admin-list-heading {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.office-location-admin-list-meta-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.office-location-admin-record-count {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.875rem;
+}
+
+.office-location-admin-table-search {
+  display: grid;
+  gap: 0.35rem;
+  min-width: min(100%, 18rem);
+}
+
+.office-location-admin-search-label {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.office-location-admin-search-input {
+  min-height: 2.375rem;
+}
+
+.office-location-admin-page-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.office-location-admin-filters-panel {
+  display: grid;
+  gap: 1rem;
+  padding: 0 1.25rem 1.25rem;
+}
+
+.office-location-admin-filters {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.office-location-admin-filter-item {
+  min-width: 0;
+}
+
+.office-location-admin-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+:host ::ng-deep app-filter-panel {
+  border-bottom: 1px solid var(--color-border, #e9ecef);
+}
+
+:host ::ng-deep app-filter-panel .filter-panel {
+  background: #ffffff;
+}
+
+@media (max-width: 960px) {
+  .office-location-admin-page-header,
+  .office-location-admin-list-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .office-location-admin-table-search {
+    min-width: 0;
+  }
+
+  .office-location-admin-list-toolbar {
+    padding: 1rem;
+  }
+
+  .office-location-admin-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .office-location-admin-filters-panel {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}

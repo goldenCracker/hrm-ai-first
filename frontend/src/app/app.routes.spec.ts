@@ -6,6 +6,7 @@ import { AuditLogAdministrationComponent } from './features/audit-log-administra
 import { LeaveRequestAbsenceOverviewComponent } from './features/leave-request-administration/leave-request-absence-overview.component';
 import { LeaveRequestAdministrationDetailComponent } from './features/leave-request-administration/leave-request-administration-detail.component';
 import { MyProfileComponent } from './features/my-profile/my-profile.component';
+import { OfficeLocationAdministrationDetailComponent } from './features/office-location-administration/office-location-administration-detail.component';
 import { PasswordRecoveryRequestComponent } from './features/password-recovery/password-recovery-request.component';
 import { PasswordRecoveryResetComponent } from './features/password-recovery/password-recovery-reset.component';
 import { SmtpConfigurationAdministrationDetailComponent } from './features/smtp-configuration-administration/smtp-configuration-administration-detail.component';
@@ -106,6 +107,33 @@ describe('app routes', () => {
     expect(smtpConfigurationsDetailRoute?.component).toBe(SmtpConfigurationAdministrationDetailComponent);
     expect(smtpConfigurationsDetailRoute?.data).toEqual({
       permissionModule: 'smtp-configurations',
+      requiredAction: 'view'
+    });
+  });
+
+  it('registers office location routes with office location permissions', () => {
+    const rootChildren = findChildren(routes, '');
+    const adminChildren = findChildren(rootChildren, 'admin');
+    const officeLocationsRoute = findRoute(adminChildren, 'office-locations');
+    const officeLocationsCreateRoute = findRoute(adminChildren, 'office-locations/new');
+    const officeLocationsEditRoute = findRoute(adminChildren, 'office-locations/:id/edit');
+    const officeLocationsDetailRoute = findRoute(adminChildren, 'office-locations/:id');
+
+    expect(officeLocationsRoute?.data).toEqual({
+      permissionModule: 'office-locations',
+      requiredAction: 'view'
+    });
+    expect(officeLocationsCreateRoute?.data).toEqual({
+      permissionModule: 'office-locations',
+      requiredAction: 'create'
+    });
+    expect(officeLocationsEditRoute?.data).toEqual({
+      permissionModule: 'office-locations',
+      requiredAction: 'update'
+    });
+    expect(officeLocationsDetailRoute?.component).toBe(OfficeLocationAdministrationDetailComponent);
+    expect(officeLocationsDetailRoute?.data).toEqual({
+      permissionModule: 'office-locations',
       requiredAction: 'view'
     });
   });

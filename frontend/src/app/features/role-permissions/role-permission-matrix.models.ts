@@ -57,6 +57,7 @@ export type RolePermissionScopeCode = 'PLATFORM' | 'TENANT';
 export type RolePermissionResourceCode =
   | 'TENANT'
   | 'COMPANY_PROFILE'
+  | 'OFFICE_LOCATION'
   | 'USER'
   | 'USER_MFA'
   | 'ROLE'

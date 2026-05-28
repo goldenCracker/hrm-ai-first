@@ -119,6 +119,28 @@ describe('PermissionSummaryService', () => {
     expect(summary.isFrozen).toBe(false);
   });
 
+  it('supports office location administration permissions', () => {
+    const summary = service.summaryForModule({
+      id: 'user-1',
+      tenantId: 'tenant-1',
+      email: 'qa@example.com',
+      userType: 'TENANT_ADMIN',
+      permissions: [
+        'TENANT.OFFICE_LOCATION.READ',
+        'TENANT.OFFICE_LOCATION.CREATE',
+        'TENANT.OFFICE_LOCATION.UPDATE',
+        'TENANT.OFFICE_LOCATION.DELETE'
+      ]
+    }, 'office-locations');
+
+    expect(summary.canView).toBe(true);
+    expect(summary.canCreate).toBe(true);
+    expect(summary.canUpdate).toBe(true);
+    expect(summary.canDelete).toBe(true);
+    expect(summary.hasAnyPermission).toBe(true);
+    expect(summary.isFrozen).toBe(false);
+  });
+
   it('supports smtp configuration administration permissions', () => {
     const summary = service.summaryForModule({
       id: 'user-1',

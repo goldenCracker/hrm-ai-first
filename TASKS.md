@@ -9632,7 +9632,7 @@ Completato:
 
 #### TASK-091.3 - Frontend Office Location administration UI
 
-Stato: TODO
+Stato: DONE
 
 Tipo: Frontend / Admin UI / i18n / Testing
 
@@ -9664,6 +9664,15 @@ Test minimi:
 - permission visibility;
 - i18n `it/fr/en`;
 - coerenza visuale rispetto ai pattern admin esistenti.
+
+Completato:
+
+- introdotta la feature Angular `Office Location administration` con pagine lista, dettaglio, create ed edit su `/admin/office-locations`, `/admin/office-locations/new`, `/admin/office-locations/:id` e `/admin/office-locations/:id/edit`;
+- introdotti menu/sidebar sotto `Governance`, visibility frontend basata su permessi `OFFICE_LOCATION` e aggiornamenti ai moduli di permission summary / role permission matrix;
+- introdotta lista paginata con filtri `search`, `companyProfileId`, `officeLocationTypeId`, `active`, mantenendo il pattern visuale delle liste admin esistenti con riferimento principale `Employee administration`;
+- introdotti dettaglio, action bar e lifecycle admin con activate/deactivate/delete protetto da confirm dialog e gestione messaggi di errore coerente, incluso `409 Conflict`;
+- introdotto form create/edit che riusa `app-phone-field` per `phoneDialCode` + `phoneNationalNumber` e `app-lookup-select` per i lookup tenant/companyProfile/type/geografia, senza reintrodurre `phone` libero come input principale;
+- introdotti i18n `it/fr/en` e test frontend dedicati su route, sidebar, permission summary e feature `Office Location administration`.
 
 #### TASK-091.4 - QA agent Office Location administration
 

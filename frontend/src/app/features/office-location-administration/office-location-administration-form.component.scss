@@ -1,0 +1,107 @@
+.office-location-form-page {
+  display: block;
+}
+
+.office-location-form-layout {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.office-location-form-page-header {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.office-location-form-heading {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.office-location-form-eyebrow {
+  color: var(--color-primary, #203070);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.office-location-form-subtitle,
+.office-location-form-state,
+.office-location-form-field small {
+  color: var(--color-text-muted, #64748b);
+}
+
+.office-location-form-page-actions,
+.office-location-form-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.office-location-form-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.office-location-form-card {
+  align-content: start;
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.office-location-form-card-wide {
+  grid-column: 1 / -1;
+}
+
+.office-location-form-card-title {
+  color: var(--color-text-default, #0f172a);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.office-location-form-field-help {
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.75rem;
+  margin: 0;
+}
+
+.office-location-form-address-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.office-location-form-actions {
+  justify-content: flex-end;
+}
+
+.office-location-form-state {
+  padding: 1.25rem;
+}
+
+.office-location-form-state-error {
+  border-color: var(--color-destructive, #dc2626);
+  color: var(--color-destructive, #dc2626);
+}
+
+@media (max-width: 960px) {
+  .office-location-form-page-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .office-location-form-grid,
+  .office-location-form-address-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .office-location-form-card-wide {
+    grid-column: auto;
+  }
+}

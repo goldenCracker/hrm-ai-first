@@ -4666,4 +4666,66 @@ Nota operativa:
   - il foundation contract read-only continua a esporre il solo `phone`; il fix corrente non amplia lo scope oltre il backend admin
 - Stato finale: PASS WITH NOTES
 
+### TASK-091.3 - Frontend Office Location administration UI
+
+- Data: 2026-05-28
+- Branch: `task-091-3-office-location-administration-ui`
+- Task: `TASK-091.3 - Frontend Office Location administration UI`
+- Agente/Modello usato:
+  - Modello consigliato dal prompt: GPT-5.4
+  - QA/regressione: Codex nel contesto corrente
+- Aree/file verificati:
+  - feature frontend: `frontend/src/app/features/office-location-administration/*`
+  - routing/menu: `frontend/src/app/app.routes.ts`, `frontend/src/app/layout/sidebar/app-sidebar.component.ts`
+  - RBAC frontend: `frontend/src/app/core/authorization/permission-summary.models.ts`, `frontend/src/app/core/authorization/permission-summary.service.ts`
+  - permission matrix: `frontend/src/app/features/role-permissions/role-permission-matrix.models.ts`, `frontend/src/app/features/role-permissions/role-permission-matrix.component.ts`
+  - i18n: `frontend/src/app/core/i18n/i18n.messages.ts`
+  - test frontend: `app.routes.spec.ts`, `app-sidebar.component.spec.ts`, `permission-summary.service.spec.ts`, `office-location-administration.component.spec.ts`, `office-location-administration-detail.component.spec.ts`, `office-location-administration-form.component.spec.ts`
+  - documentazione: `TASKS.md`, `ROADMAP.md`, `docs/analysis/office-location-administration-analysis.md`
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch corretto `task-091-3-office-location-administration-ui`
+  - `git diff --check` -> OK senza errori di patch; solo warning Git noti `LF -> CRLF`
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `94` file test passed, `779` test passed
+  - `cd frontend && npm.cmd run build` -> OK, build completata con warning noti/preesistenti su budget e dipendenza CommonJS `qrcode`
+- Verifiche QA confermate:
+  - scope frontend rispettato: nessuna modifica backend, nessuna migration, nessun redesign
+  - route admin Office Location presenti: lista, create, detail, edit sotto `/admin/office-locations*`
+  - menu/sidebar sotto `Governance` presente con label `Sedi aziendali`
+  - resource frontend dedicato `OFFICE_LOCATION` introdotto in permission summary e role permission matrix
+  - i18n `it/fr/en` presente per route, menu, lista, dettaglio, form e feedback
+  - `app-phone-field` riusato con `phoneDialCode` + `phoneNationalNumber` come modello primario
+  - `app-lookup-select` riusato per company profile, office location type e lookup geografici
+- Findings:
+  - `MAJOR` - il dettaglio Office Location mostra comunque l azione secondaria `activate/deactivate` anche a utenti che non hanno permesso `UPDATE`. In `detailSecondaryActions()` non esiste alcun gate su `modulePermissions().canUpdate`, mentre `detailPrimaryAction()` e `detailDestructiveActions()` applicano gia il controllo corretto. Impatto: la visibility frontend RBAC non e coerente con lo scope richiesto; un utente read-only vede un azione amministrativa che poi non puo eseguire. Riferimento: `frontend/src/app/features/office-location-administration/office-location-administration-detail.component.ts`.
+  - `MAJOR` - nel form la lookup del `GlobalZipCode` per paesi esteri viene disabilitata finche non e selezionata un `Area`, anche se `regionId`, `areaId` e `globalZipCodeId` sono documentati come opzionali e la query backend supporta gia filtri opzionali. `zipCodeLookup` costruisce correttamente filtri con `regionId` / `areaId` opzionali, ma `zipLookupDisabled` blocca a priori la ricerca se per un paese estero non e valorizzato `areaId`. Impatto: non e possibile selezionare CAP validi a livello paese/regione per sedi estere quando l area non e usata o non e ancora selezionata. Riferimento: `frontend/src/app/features/office-location-administration/office-location-administration-form.component.ts`.
+  - `NOTE` - i test coprono route, sidebar, permission summary, create/update base, 409 delete e composizione telefono, ma non coprono ancora i due casi sopra: visibility RBAC del lifecycle nel dettaglio e lookup CAP estero senza `Area`.
+- Raccomandazione minima:
+  - correggere in follow-up il gating delle azioni secondarie nel dettaglio allineandolo a `canUpdate`
+  - rivedere la logica `zipLookupDisabled` per permettere lookup CAP estero coerenti con i filtri opzionali gia supportati dal backend, aggiungendo test frontend dedicati
+- Stato finale: FAIL
+
+### TASK-091.3 - Frontend Office Location administration UI - Follow-up fix post-QA
+
+- Data: 2026-05-28
+- Branch: `task-091-3-office-location-administration-ui`
+- Task: fix post-QA frontend su `TASK-091.3`
+- Agente/Modello usato:
+  - Modello consigliato dal prompt: GPT-5.3 Codex
+  - Esecuzione: Codex nel contesto corrente con skill locale `angular-developer`
+- Fix applicati:
+  - aggiunto gating RBAC anche alle azioni secondarie `activate/deactivate` del dettaglio Office Location, allineandole alla visibilita `OFFICE_LOCATION.UPDATE`
+  - rimossa la dipendenza forzata da `areaId` per abilitare la lookup `GlobalZipCode` nel form estero, mantenendo `countryId` come requisito minimo e lasciando `regionId` / `areaId` opzionali come filtri quando presenti
+  - aggiunti test frontend dedicati per utente read-only nel dettaglio e per lookup CAP estero attivabile con solo `countryId`
+- Comandi eseguiti:
+  - `git diff --check` -> OK senza errori di patch; solo warning Git noti `LF -> CRLF`
+  - `cd frontend && npm.cmd test -- --watch=false` -> OK, `94` file test passed, `781` test passed
+  - `cd frontend && npm.cmd run build` -> OK, build completata con warning noti/preesistenti su budget e dipendenza CommonJS `qrcode`
+- Verifiche follow-up:
+  - il rilievo `MAJOR` sulle azioni `activate/deactivate` visibili a utenti read-only risulta corretto
+  - il rilievo `MAJOR` sul lookup `GlobalZipCode` estero bloccato senza `Area` risulta corretto
+  - i nuovi test di regressione coprono entrambi i casi segnalati dal QA precedente
+- Limiti/note:
+  - restano warning build non bloccanti gia presenti: budget iniziale Angular, budget SCSS `my-leave-requests.component.scss`, dipendenza CommonJS `qrcode`
+- Stato finale: PASS WITH NOTES
+
 

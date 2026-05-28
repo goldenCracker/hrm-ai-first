@@ -36,6 +36,7 @@ describe('AppSidebarComponent', () => {
                 'TENANT.HOLIDAY_CALENDAR.READ',
                 'PLATFORM.TENANT.READ',
                 'TENANT.COMPANY_PROFILE.READ',
+                'TENANT.OFFICE_LOCATION.READ',
                 'TENANT.SMTP_CONFIGURATION.READ',
                 'TENANT.ROLE.READ',
                 'TENANT.USER.READ',
@@ -65,6 +66,7 @@ describe('AppSidebarComponent', () => {
               { path: 'holiday-calendars', component: DummyRouteComponent },
               { path: 'tenants', component: DummyRouteComponent },
               { path: 'company-profiles', component: DummyRouteComponent },
+              { path: 'office-locations', component: DummyRouteComponent },
               { path: 'smtp-configurations', component: DummyRouteComponent },
               { path: 'roles', component: DummyRouteComponent },
               { path: 'users', component: DummyRouteComponent },
@@ -112,15 +114,22 @@ describe('AppSidebarComponent', () => {
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/master-data"]')).toBeTruthy();
     const masterDataLink = compiled.querySelector<HTMLAnchorElement>('a[href="/master-data"]');
     const companyProfilesLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/company-profiles"]');
+    const officeLocationsLink = compiled.querySelector<HTMLAnchorElement>('a[href="/admin/office-locations"]');
     const masterDataToCompanyProfilePosition = companyProfilesLink
       ? masterDataLink?.compareDocumentPosition(companyProfilesLink) ?? 0
       : 0;
 
     expect(masterDataLink).toBeTruthy();
     expect(companyProfilesLink).toBeTruthy();
+    expect(officeLocationsLink).toBeTruthy();
     expect(companyProfilesLink?.getAttribute('data-sidebar-level')).toBe('1');
+    expect(officeLocationsLink?.getAttribute('data-sidebar-level')).toBe('1');
     expect(companyProfilesLink?.closest('.app-sidebar-subtree--level-2')).toBeNull();
+    expect(officeLocationsLink?.closest('.app-sidebar-subtree--level-2')).toBeNull();
     expect(companyProfilesLink?.closest('.app-sidebar-subtree--level-1')).toBe(
+      masterDataLink?.closest('.app-sidebar-subtree--level-1')
+    );
+    expect(officeLocationsLink?.closest('.app-sidebar-subtree--level-1')).toBe(
       masterDataLink?.closest('.app-sidebar-subtree--level-1')
     );
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/smtp-configurations"]')).toBeTruthy();
@@ -229,6 +238,7 @@ describe('AppSidebarComponent', () => {
               { path: 'holiday-calendars', component: DummyRouteComponent },
               { path: 'tenants', component: DummyRouteComponent },
               { path: 'company-profiles', component: DummyRouteComponent },
+              { path: 'office-locations', component: DummyRouteComponent },
               { path: 'smtp-configurations', component: DummyRouteComponent },
               { path: 'roles', component: DummyRouteComponent },
               { path: 'users', component: DummyRouteComponent },
@@ -449,5 +459,43 @@ describe('AppSidebarComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/company-profiles"]')).toBeTruthy();
+  });
+
+  it('shows office locations in the sidebar for platform office location permissions', async () => {
+    TestBed.resetTestingModule();
+    window.localStorage.setItem('hrflow.language', 'it');
+
+    await TestBed.configureTestingModule({
+      imports: [AppSidebarComponent],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            loadAuthenticatedUser: () => of({
+              id: 'user-1',
+              tenantId: 'tenant-1',
+              email: 'platform@example.com',
+              userType: 'PLATFORM_SUPER_ADMIN',
+              permissions: ['PLATFORM.OFFICE_LOCATION.READ']
+            })
+          }
+        },
+        provideRouter([
+          { path: '', component: DummyRouteComponent },
+          {
+            path: 'admin',
+            children: [
+              { path: 'office-locations', component: DummyRouteComponent }
+            ]
+          }
+        ])
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppSidebarComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector<HTMLAnchorElement>('a[href="/admin/office-locations"]')).toBeTruthy();
   });
 });

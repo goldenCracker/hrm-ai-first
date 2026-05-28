@@ -1,0 +1,158 @@
+<section class="kt-container-fixed py-4 office-location-detail-page" aria-labelledby="office-location-detail-title">
+  <div class="office-location-detail-layout">
+    <header class="office-location-detail-page-header">
+      <div class="office-location-detail-heading">
+        <span class="office-location-detail-eyebrow">{{ i18n.t('nav.governance') }}</span>
+        <h1 id="office-location-detail-title" class="text-xl font-semibold text-mono">{{ detailTitle() }}</h1>
+        <p class="office-location-detail-subtitle">{{ i18n.t('officeLocationAdministration.detail.subtitle') }}</p>
+      </div>
+    </header>
+
+    <app-detail-action-bar
+      [ariaLabel]="i18n.t('officeLocationAdministration.detail.actions')"
+      [backLabel]="i18n.t('officeLocationAdministration.actions.back')"
+      [secondaryActions]="detailSecondaryActions()"
+      [primaryAction]="detailPrimaryAction()"
+      [destructiveActions]="detailDestructiveActions()"
+      (backPressed)="goBack()"
+      (actionPressed)="handleDetailAction($event)" />
+
+    <app-detail-content>
+      @if (loading()) {
+        <section class="kt-card office-location-detail-state" role="status" aria-live="polite">
+          {{ i18n.t('officeLocationAdministration.detail.loading') }}
+        </section>
+      } @else if (hasError()) {
+        <section class="kt-card office-location-detail-state office-location-detail-state-error" role="alert">
+          {{ i18n.t('officeLocationAdministration.errors.detailLoad') }}
+        </section>
+      } @else if (officeLocation(); as detail) {
+        <div class="office-location-detail-grid">
+          <section class="kt-card office-location-detail-card" aria-labelledby="office-location-detail-main" data-testid="office-location-detail-card-main">
+            <header class="office-location-detail-card-header">
+              <div class="office-location-detail-card-heading">
+                <span class="office-location-detail-card-icon" aria-hidden="true">
+                  <i class="ki-filled ki-bank"></i>
+                </span>
+                <h2 id="office-location-detail-main" class="office-location-detail-card-title">
+                  {{ i18n.t('officeLocationAdministration.detail.main') }}
+                </h2>
+              </div>
+            </header>
+            <div class="office-location-detail-card-body office-location-detail-card-body-split">
+              <dl class="office-location-detail-fields">
+                @for (field of mainFields(detail); track field.labelKey) {
+                  <div class="office-location-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+              <section class="office-location-detail-inline-panel" aria-labelledby="office-location-detail-status">
+                <div class="office-location-detail-inline-panel-header">
+                  <h3 id="office-location-detail-status" class="office-location-detail-inline-panel-title">
+                    {{ i18n.t('officeLocationAdministration.detail.status') }}
+                  </h3>
+                  <span [class]="activeBadgeClass(detail)" data-testid="office-location-active-badge">
+                    {{ activeBadgeLabel(detail) }}
+                  </span>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section class="kt-card office-location-detail-card" aria-labelledby="office-location-detail-context" data-testid="office-location-detail-card-context">
+            <header class="office-location-detail-card-header">
+              <div class="office-location-detail-card-heading">
+                <span class="office-location-detail-card-icon" aria-hidden="true">
+                  <i class="ki-filled ki-profile-circle"></i>
+                </span>
+                <h2 id="office-location-detail-context" class="office-location-detail-card-title">
+                  {{ i18n.t('officeLocationAdministration.detail.context') }}
+                </h2>
+              </div>
+            </header>
+            <div class="office-location-detail-card-body office-location-detail-card-body-split">
+              <dl class="office-location-detail-fields">
+                @for (field of contextFields(detail); track field.labelKey) {
+                  <div class="office-location-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+              <section class="office-location-detail-inline-panel office-location-detail-inline-panel-muted" aria-labelledby="office-location-detail-audit">
+                <div class="office-location-detail-inline-panel-header">
+                  <h3 id="office-location-detail-audit" class="office-location-detail-inline-panel-title">
+                    {{ i18n.t('officeLocationAdministration.detail.audit') }}
+                  </h3>
+                </div>
+                <dl class="office-location-detail-inline-fields">
+                  @for (field of auditFields(detail); track field.labelKey) {
+                    <div class="office-location-detail-field">
+                      <dt>{{ i18n.t(field.labelKey) }}</dt>
+                      <dd>{{ field.value }}</dd>
+                    </div>
+                  }
+                </dl>
+              </section>
+            </div>
+          </section>
+
+          <section class="kt-card office-location-detail-card" aria-labelledby="office-location-detail-contacts" data-testid="office-location-detail-card-contacts">
+            <header class="office-location-detail-card-header">
+              <div class="office-location-detail-card-heading">
+                <span class="office-location-detail-card-icon" aria-hidden="true">
+                  <i class="ki-filled ki-phone"></i>
+                </span>
+                <h2 id="office-location-detail-contacts" class="office-location-detail-card-title">
+                  {{ i18n.t('officeLocationAdministration.detail.contacts') }}
+                </h2>
+              </div>
+            </header>
+            <div class="office-location-detail-card-body">
+              <dl class="office-location-detail-fields">
+                @for (field of contactFields(detail); track field.labelKey) {
+                  <div class="office-location-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          </section>
+
+          <section class="kt-card office-location-detail-card" aria-labelledby="office-location-detail-address" data-testid="office-location-detail-card-address">
+            <header class="office-location-detail-card-header">
+              <div class="office-location-detail-card-heading">
+                <span class="office-location-detail-card-icon" aria-hidden="true">
+                  <i class="ki-filled ki-geolocation"></i>
+                </span>
+                <h2 id="office-location-detail-address" class="office-location-detail-card-title">
+                  {{ i18n.t('officeLocationAdministration.detail.address') }}
+                </h2>
+              </div>
+            </header>
+            <div class="office-location-detail-card-body">
+              <dl class="office-location-detail-fields">
+                @for (field of addressFields(detail); track field.labelKey) {
+                  <div class="office-location-detail-field">
+                    <dt>{{ i18n.t(field.labelKey) }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          </section>
+        </div>
+      }
+    </app-detail-content>
+
+    @if (pendingConfirmation(); as confirmation) {
+      <app-confirm-dialog
+        [config]="confirmation.config"
+        (confirmed)="confirmPendingAction()"
+        (cancelled)="cancelPendingAction()" />
+    }
+  </div>
+</section>

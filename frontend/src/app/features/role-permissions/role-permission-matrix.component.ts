@@ -28,6 +28,7 @@ const PERMISSION_PAGE_SIZE = 100;
 const RESOURCE_ORDER: readonly RolePermissionResourceCode[] = [
   'MASTER_DATA',
   'COMPANY_PROFILE',
+  'OFFICE_LOCATION',
   'EMPLOYEE',
   'TENANT',
   'ROLE',
@@ -45,6 +46,7 @@ const VISIBLE_RESOURCES = new Set<RolePermissionResourceCode>(RESOURCE_ORDER);
 const MODULE_LABELS: Record<RolePermissionResourceCode, I18nKey> = {
   TENANT: 'rolePermissions.modules.tenant',
   COMPANY_PROFILE: 'rolePermissions.modules.companyProfile',
+  OFFICE_LOCATION: 'rolePermissions.modules.officeLocation',
   USER: 'rolePermissions.modules.user',
   USER_MFA: 'rolePermissions.modules.userMfa',
   ROLE: 'rolePermissions.modules.role',

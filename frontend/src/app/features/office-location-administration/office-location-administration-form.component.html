@@ -1,0 +1,252 @@
+<section class="kt-container-fixed py-4 office-location-form-page" aria-labelledby="office-location-form-title">
+  <div class="office-location-form-layout">
+    <header class="office-location-form-page-header">
+      <div class="office-location-form-heading">
+        <span class="office-location-form-eyebrow">{{ i18n.t('nav.governance') }}</span>
+        <h1 id="office-location-form-title" class="text-xl font-semibold text-mono">{{ i18n.t(titleKey()) }}</h1>
+        <p class="office-location-form-subtitle">{{ i18n.t(subtitleKey()) }}</p>
+      </div>
+
+      <div class="office-location-form-page-actions" role="group" [attr.aria-label]="i18n.t('officeLocationAdministration.form.actions.toolbar')">
+        <app-button
+          variant="secondary"
+          size="sm"
+          icon="ki-filled ki-arrow-left"
+          [label]="i18n.t('officeLocationAdministration.actions.back')"
+          (pressed)="goBack()" />
+        @if (hasError()) {
+          <app-button
+            variant="secondary"
+            size="sm"
+            icon="ki-filled ki-arrows-circle"
+            [label]="i18n.t('rolePermissions.actions.retry')"
+            (pressed)="retry()" />
+        }
+      </div>
+    </header>
+
+    @if (loading()) {
+      <section class="kt-card office-location-form-state" role="status" aria-live="polite">
+        {{ i18n.t('officeLocationAdministration.form.loading') }}
+      </section>
+    } @else if (hasError()) {
+      <section class="kt-card office-location-form-state office-location-form-state-error" role="alert">
+        {{ i18n.t('officeLocationAdministration.form.errors.load') }}
+      </section>
+    } @else {
+      <form class="office-location-form-grid" [formGroup]="form" (ngSubmit)="submit()">
+        <section class="kt-card office-location-form-card" aria-labelledby="office-location-form-main">
+          <h2 id="office-location-form-main" class="office-location-form-card-title">
+            {{ i18n.t('officeLocationAdministration.form.main.title') }}
+          </h2>
+
+          <app-input
+            formControlName="codeLabel"
+            [label]="i18n.t('masterData.columns.code')"
+            [helpText]="mode() === 'create' ? i18n.t('officeLocationAdministration.form.code.generated') : ''" />
+
+          <app-input
+            formControlName="name"
+            [label]="i18n.t('officeLocationAdministration.fields.name')"
+            [labelRequired]="true"
+            [required]="true"
+            [errorText]="validationMessage('name')" />
+
+          <app-checkbox
+            [label]="i18n.t('masterData.columns.active')"
+            [checked]="activeValue()"
+            [disabled]="true"
+            [helpText]="i18n.t('officeLocationAdministration.form.activeReadonly')" />
+        </section>
+
+        <section class="kt-card office-location-form-card" aria-labelledby="office-location-form-context">
+          <h2 id="office-location-form-context" class="office-location-form-card-title">
+            {{ i18n.t('officeLocationAdministration.form.context.title') }}
+          </h2>
+
+          @if (canEditTenant()) {
+            <app-lookup-select
+              formControlName="tenantId"
+              [label]="i18n.t('officeLocationAdministration.fields.tenant')"
+              [labelRequired]="true"
+              [required]="true"
+              [placeholder]="i18n.t('officeLocationAdministration.form.placeholders.tenant')"
+              [options]="tenantLookupOptions()"
+              [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+              [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+              [errorText]="validationMessage('tenantId')"
+              (valueChange)="selectTenant($event)" />
+          } @else {
+            <app-input
+              formControlName="tenantLabel"
+              [label]="i18n.t('officeLocationAdministration.fields.tenant')" />
+          }
+
+          <app-lookup-select
+            formControlName="companyProfileId"
+            [label]="i18n.t('officeLocationAdministration.fields.companyProfile')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('officeLocationAdministration.form.placeholders.companyProfile')"
+            [options]="companyProfileLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('companyProfileId')" />
+
+          <app-lookup-select
+            formControlName="officeLocationTypeId"
+            [label]="i18n.t('officeLocationAdministration.fields.officeLocationType')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('officeLocationAdministration.form.placeholders.officeLocationType')"
+            [options]="officeLocationTypeLookupOptions()"
+            [closedLabelBuilder]="referenceLookupClosedLabelBuilder"
+            [optionLabelBuilder]="referenceLookupOptionLabelBuilder"
+            [errorText]="validationMessage('officeLocationTypeId')" />
+
+          <app-lookup-select
+            formControlName="countryId"
+            [label]="i18n.t('masterData.columns.country')"
+            [labelRequired]="true"
+            [required]="true"
+            [placeholder]="i18n.t('officeLocationAdministration.form.placeholders.country')"
+            [options]="countryLookupOptions()"
+            [closedLabelBuilder]="countryLookupClosedLabelBuilder"
+            [optionLabelBuilder]="countryLookupOptionLabelBuilder"
+            [errorText]="validationMessage('countryId')"
+            (optionChange)="selectCountryOption($event)" />
+        </section>
+
+        <section class="kt-card office-location-form-card" aria-labelledby="office-location-form-contacts">
+          <h2 id="office-location-form-contacts" class="office-location-form-card-title">
+            {{ i18n.t('officeLocationAdministration.form.contacts.title') }}
+          </h2>
+
+          <app-email-field
+            [control]="form.controls.email"
+            [label]="i18n.t('userAdministration.columns.email')"
+            [submitted]="submitted()" />
+
+          <app-phone-field
+            formControlName="phone"
+            [selectedCountryCode]="selectedCountryCode()"
+            [dialCodeLookup]="countryPhoneLookup"
+            [errorText]="validationMessage('phone')"
+            [helpText]="i18n.t('officeLocationAdministration.form.phone.note')" />
+        </section>
+
+        <section class="kt-card office-location-form-card office-location-form-card-wide" aria-labelledby="office-location-form-address">
+          <h2 id="office-location-form-address" class="office-location-form-card-title">
+            {{ i18n.t('officeLocationAdministration.form.address.title') }}
+          </h2>
+
+          <div class="office-location-form-address-grid">
+            <app-input
+              formControlName="street"
+              [label]="i18n.t('officeLocationAdministration.fields.street')"
+              [labelRequired]="true"
+              [required]="true"
+              [errorText]="validationMessage('street')" />
+
+            <app-input
+              formControlName="streetNumber"
+              [label]="i18n.t('officeLocationAdministration.fields.streetNumber')"
+              [labelRequired]="true"
+              [required]="true"
+              [errorText]="validationMessage('streetNumber')" />
+
+            @if (isForeignCountrySelected()) {
+              <app-lookup-select
+                formControlName="regionId"
+                [label]="i18n.t('masterData.columns.region')"
+                [clearable]="true"
+                [placeholder]="i18n.t('officeLocationAdministration.form.placeholders.region')"
+                [searchPlaceholder]="i18n.t('officeLocationAdministration.form.placeholders.region')"
+                [loadPage]="regionLookup"
+                [reloadKey]="regionLookupReloadKey()"
+                [initialOption]="selectedRegionInitialOption()"
+                [disabled]="regionLookupDisabled()"
+                [createEnabled]="canCreateRegion()"
+                [createDisabled]="false"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createRegion')"
+                (optionChange)="selectRegionOption($event)"
+                (createRequested)="openRegionCreateDialog()" />
+
+              <app-lookup-select
+                formControlName="areaId"
+                [label]="i18n.t(areaLabelKey())"
+                [clearable]="true"
+                [placeholder]="i18n.t('officeLocationAdministration.form.placeholders.area')"
+                [searchPlaceholder]="i18n.t('officeLocationAdministration.form.placeholders.area')"
+                [loadPage]="areaLookup"
+                [reloadKey]="areaLookupReloadKey()"
+                [initialOption]="selectedAreaInitialOption()"
+                [disabled]="!selectedRegionIdSignal().trim()"
+                [createEnabled]="geographyCreateEnabled() && isForeignCountrySelected()"
+                [createDisabled]="!canCreateArea()"
+                [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createArea')"
+                (optionChange)="selectAreaOption($event)"
+                (createRequested)="openAreaCreateDialog()" />
+            }
+
+            <app-lookup-select
+              formControlName="globalZipCodeId"
+              [label]="i18n.t('masterData.columns.postalCode')"
+              [clearable]="true"
+              [disabled]="zipLookupDisabled()"
+              [placeholder]="i18n.t('officeLocationAdministration.form.placeholders.globalZipCode')"
+              [searchPlaceholder]="i18n.t('officeLocationAdministration.form.placeholders.globalZipCode')"
+              [loadPage]="zipCodeLookup"
+              [reloadKey]="zipLookupReloadKey()"
+              [initialOption]="selectedGlobalZipCodeInitialOption()"
+              [createEnabled]="geographyCreateEnabled() && isForeignCountrySelected()"
+              [createDisabled]="!canCreateZipCode()"
+              [createLabel]="i18n.t('companyProfileAdministration.geography.actions.createZip')"
+              (optionChange)="selectGlobalZipCodeOption($event)"
+              (createRequested)="openZipCreateDialog()" />
+
+            <app-input
+              formControlName="cityLabel"
+              [label]="i18n.t('masterData.columns.city')"
+              [helpText]="i18n.t('officeLocationAdministration.form.address.cityHelp')" />
+
+            @if (showItalianProvinceField()) {
+              <app-input
+                formControlName="provinceLabel"
+                [label]="i18n.t(areaLabelKey())" />
+            }
+          </div>
+
+          <p class="office-location-form-field-help">
+            {{ i18n.t(isForeignCountrySelected() ? 'officeLocationAdministration.form.address.lookupNoteForeign' : 'officeLocationAdministration.form.address.lookupNoteItaly') }}
+          </p>
+        </section>
+
+        <div class="office-location-form-actions office-location-form-card-wide">
+          <app-button
+            variant="secondary"
+            type="button"
+            [label]="i18n.t('officeLocationAdministration.form.actions.cancel')"
+            [disabled]="saving()"
+            (pressed)="goBack()" />
+          <app-button
+            type="submit"
+            variant="primary"
+            icon="ki-filled ki-check"
+            [label]="i18n.t(submitLabelKey())"
+            [loadingLabel]="i18n.t(submitLoadingLabelKey())"
+            [loading]="saving()"
+            [disabled]="submitDisabled()" />
+        </div>
+      </form>
+    }
+  </div>
+</section>
+
+@if (geographyDialog(); as dialogConfig) {
+  <app-company-profile-geography-create-dialog
+    [config]="dialogConfig"
+    [submitting]="geographyDialogSubmitting()"
+    (cancel)="closeGeographyDialog()"
+    (submitRequested)="submitGeographyCreateDialog($event)" />
+}
