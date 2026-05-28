@@ -906,8 +906,12 @@ class HrmBackendApplicationTests {
 		assertThat(saved.getAssignedTo().getId()).isEqualTo(employee.getId());
 		assertThat(saved.getAssignedAt()).isNotNull();
 		assertThat(saved.getActive()).isTrue();
-		assertThat(deviceRepository.findByTenant_IdAndCompanyProfile_Id(FOUNDATION_TENANT_ID, FOUNDATION_COMPANY_ID)).hasSize(1);
-		assertThat(deviceRepository.findByTenant_IdAndAssignedTo_Id(FOUNDATION_TENANT_ID, employee.getId())).hasSize(1);
+		assertThat(deviceRepository.findByTenant_IdAndCompanyProfile_Id(FOUNDATION_TENANT_ID, FOUNDATION_COMPANY_ID))
+				.extracting(Device::getId)
+				.contains(saved.getId());
+		assertThat(deviceRepository.findByTenant_IdAndAssignedTo_Id(FOUNDATION_TENANT_ID, employee.getId()))
+				.extracting(Device::getId)
+				.contains(saved.getId());
 	}
 
 	@Test
@@ -1000,9 +1004,15 @@ class HrmBackendApplicationTests {
 		assertThat(saved.getDeductFromBalance()).isTrue();
 		assertThat(saved.getDeductedDays()).isEqualByComparingTo("3.000");
 		assertThat(saved.getUrgent()).isFalse();
-		assertThat(leaveRequestRepository.findByTenant_IdAndEmployee_Id(FOUNDATION_TENANT_ID, employee.getId())).hasSize(1);
-		assertThat(leaveRequestRepository.findByTenant_IdAndEmployee_IdAndStatus(FOUNDATION_TENANT_ID, employee.getId(), LeaveRequestStatus.DRAFT)).hasSize(1);
-		assertThat(leaveRequestRepository.findByTenant_IdAndCompanyProfile_Id(FOUNDATION_TENANT_ID, FOUNDATION_COMPANY_ID)).hasSize(1);
+		assertThat(leaveRequestRepository.findByTenant_IdAndEmployee_Id(FOUNDATION_TENANT_ID, employee.getId()))
+				.extracting(LeaveRequest::getId)
+				.contains(saved.getId());
+		assertThat(leaveRequestRepository.findByTenant_IdAndEmployee_IdAndStatus(FOUNDATION_TENANT_ID, employee.getId(), LeaveRequestStatus.DRAFT))
+				.extracting(LeaveRequest::getId)
+				.contains(saved.getId());
+		assertThat(leaveRequestRepository.findByTenant_IdAndCompanyProfile_Id(FOUNDATION_TENANT_ID, FOUNDATION_COMPANY_ID))
+				.extracting(LeaveRequest::getId)
+				.contains(saved.getId());
 	}
 
 	@Test
@@ -1428,18 +1438,22 @@ class HrmBackendApplicationTests {
 				.andExpect(jsonPath("$.createdAt").exists())
 				.andExpect(jsonPath("$.updatedAt").exists());
 
-		mockMvc.perform(get("/api/core-hr/contracts"))
+		mockMvc.perform(get("/api/core-hr/contracts")
+						.with(coreHrTenantCaller("TENANT.CONTRACT.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$").isArray());
-		mockMvc.perform(get("/api/core-hr/contracts/{id}", contract.getId()))
+		mockMvc.perform(get("/api/core-hr/contracts/{id}", contract.getId())
+						.with(coreHrTenantCaller("TENANT.CONTRACT.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.employee.code").value("EMP-CORE-HR-API"))
 				.andExpect(jsonPath("$.currency.code").value("EUR"));
 
-		mockMvc.perform(get("/api/core-hr/devices"))
+		mockMvc.perform(get("/api/core-hr/devices")
+						.with(coreHrTenantCaller("TENANT.DEVICE.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$").isArray());
-		mockMvc.perform(get("/api/core-hr/devices/{id}", device.getId()))
+		mockMvc.perform(get("/api/core-hr/devices/{id}", device.getId())
+						.with(coreHrTenantCaller("TENANT.DEVICE.READ")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.name").value("Task 028 API Device"))
 				.andExpect(jsonPath("$.assignedTo.code").value("EMP-CORE-HR-API"));
@@ -1586,6 +1600,123 @@ class HrmBackendApplicationTests {
 						.with(coreHrTenantCaller("TENANT.EMPLOYEE.READ")))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.message").value("Employee not found: " + otherTenantEmployee.getId()));
+	}
+
+	@Test
+	void coreHrContractReadIsTenantScoped() throws Exception {
+		Employee visibleEmployee = employeeRepository.saveAndFlush(newEmployee("EMP-CONTRACT-VISIBLE"));
+		Contract visibleContract = contractRepository.saveAndFlush(newContract(visibleEmployee, "TASK_095_2_CONTRACT_VISIBLE"));
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TE930", "Other tenant contract"));
+		CompanyProfile otherCompanyProfile = companyProfileRepository.saveAndFlush(newCompanyProfile(otherTenant, "CP930", "Other company contract"));
+		Employee otherEmployee = employeeRepository.saveAndFlush(newEmployee(otherTenant, otherCompanyProfile, "EMP-CONTRACT-HIDDEN"));
+		Contract otherContract = contractRepository.saveAndFlush(
+				newContract(otherTenant, otherCompanyProfile, otherEmployee, "TASK_095_2_CONTRACT_HIDDEN"));
+
+		String response = mockMvc.perform(get("/api/core-hr/contracts")
+						.with(coreHrTenantCaller("TENANT.CONTRACT.READ")))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		assertThat(response)
+				.contains(visibleContract.getId().toString())
+				.doesNotContain(otherContract.getId().toString());
+		mockMvc.perform(get("/api/core-hr/contracts/{id}", visibleContract.getId())
+						.with(coreHrTenantCaller("TENANT.CONTRACT.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(visibleContract.getId().toString()));
+		mockMvc.perform(get("/api/core-hr/contracts/{id}", otherContract.getId())
+						.with(coreHrTenantCaller("TENANT.CONTRACT.READ")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Contract not found: " + otherContract.getId()));
+	}
+
+	@Test
+	void coreHrDeviceReadIsTenantScoped() throws Exception {
+		Device visibleDevice = deviceRepository.saveAndFlush(newDevice("Task 095.2 visible device", "SN-TASK-095-2-VISIBLE"));
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TE931", "Other tenant device"));
+		CompanyProfile otherCompanyProfile = companyProfileRepository.saveAndFlush(newCompanyProfile(otherTenant, "CP931", "Other company device"));
+		Device otherDevice = deviceRepository.saveAndFlush(
+				newDevice(otherTenant, otherCompanyProfile, "Task 095.2 hidden device", "SN-TASK-095-2-HIDDEN"));
+
+		String response = mockMvc.perform(get("/api/core-hr/devices")
+						.with(coreHrTenantCaller("TENANT.DEVICE.READ")))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		assertThat(response)
+				.contains(visibleDevice.getId().toString())
+				.doesNotContain(otherDevice.getId().toString());
+		mockMvc.perform(get("/api/core-hr/devices/{id}", visibleDevice.getId())
+						.with(coreHrTenantCaller("TENANT.DEVICE.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(visibleDevice.getId().toString()));
+		mockMvc.perform(get("/api/core-hr/devices/{id}", otherDevice.getId())
+						.with(coreHrTenantCaller("TENANT.DEVICE.READ")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Device not found: " + otherDevice.getId()));
+	}
+
+	@Test
+	void coreHrLeaveRequestReadIsTenantScoped() throws Exception {
+		Employee visibleEmployee = employeeRepository.saveAndFlush(newEmployee("EMP-LEAVE-VISIBLE"));
+		LeaveRequestType visibleType = leaveRequestTypeRepository.saveAndFlush(newLeaveRequestType("TASK_095_2_LEAVE_VISIBLE"));
+		LeaveRequest visibleLeaveRequest = leaveRequestRepository.saveAndFlush(newLeaveRequest(visibleEmployee, visibleType));
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TE932", "Other tenant leave"));
+		CompanyProfile otherCompanyProfile = companyProfileRepository.saveAndFlush(newCompanyProfile(otherTenant, "CP932", "Other company leave"));
+		Employee otherEmployee = employeeRepository.saveAndFlush(newEmployee(otherTenant, otherCompanyProfile, "EMP-LEAVE-HIDDEN"));
+		LeaveRequestType otherType = leaveRequestTypeRepository.saveAndFlush(newLeaveRequestType("TASK_095_2_LEAVE_HIDDEN", otherTenant.getId()));
+		LeaveRequest otherLeaveRequest = leaveRequestRepository.saveAndFlush(
+				newLeaveRequest(otherTenant, otherCompanyProfile, otherEmployee, otherType));
+
+		String response = mockMvc.perform(get("/api/core-hr/leave-requests")
+						.with(coreHrTenantCaller("TENANT.LEAVE_REQUEST.READ", "TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		assertThat(response)
+				.contains(visibleLeaveRequest.getId().toString())
+				.doesNotContain(otherLeaveRequest.getId().toString());
+		mockMvc.perform(get("/api/core-hr/leave-requests/{id}", visibleLeaveRequest.getId())
+						.with(coreHrTenantCaller("TENANT.LEAVE_REQUEST.READ", "TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(visibleLeaveRequest.getId().toString()));
+		mockMvc.perform(get("/api/core-hr/leave-requests/{id}", otherLeaveRequest.getId())
+						.with(coreHrTenantCaller("TENANT.LEAVE_REQUEST.READ", "TENANT.EMPLOYEE.READ")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Leave request not found: " + otherLeaveRequest.getId()));
+	}
+
+	@Test
+	void coreHrReadAllowsPlatformCallerAcrossTenants() throws Exception {
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TE933", "Other tenant platform read"));
+		CompanyProfile otherCompanyProfile = companyProfileRepository.saveAndFlush(newCompanyProfile(otherTenant, "CP933", "Other company platform read"));
+		Employee otherEmployee = employeeRepository.saveAndFlush(newEmployee(otherTenant, otherCompanyProfile, "EMP-PLATFORM-READ"));
+		Contract otherContract = contractRepository.saveAndFlush(
+				newContract(otherTenant, otherCompanyProfile, otherEmployee, "TASK_095_2_PLATFORM_CONTRACT"));
+		Device otherDevice = deviceRepository.saveAndFlush(
+				newDevice(otherTenant, otherCompanyProfile, "Task 095.2 platform device", "SN-TASK-095-2-PLATFORM"));
+		LeaveRequestType otherType = leaveRequestTypeRepository.saveAndFlush(newLeaveRequestType("TASK_095_2_PLATFORM_LEAVE", otherTenant.getId()));
+		LeaveRequest otherLeaveRequest = leaveRequestRepository.saveAndFlush(
+				newLeaveRequest(otherTenant, otherCompanyProfile, otherEmployee, otherType));
+
+		mockMvc.perform(get("/api/core-hr/contracts/{id}", otherContract.getId())
+						.with(coreHrPlatformCaller("PLATFORM.CONTRACT.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(otherContract.getId().toString()));
+		mockMvc.perform(get("/api/core-hr/devices/{id}", otherDevice.getId())
+						.with(coreHrPlatformCaller("PLATFORM.DEVICE.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(otherDevice.getId().toString()));
+		mockMvc.perform(get("/api/core-hr/leave-requests/{id}", otherLeaveRequest.getId())
+						.with(coreHrPlatformCaller("PLATFORM.LEAVE_REQUEST.READ", "PLATFORM.EMPLOYEE.READ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(otherLeaveRequest.getId().toString()));
 	}
 
 	@Test
@@ -1895,8 +2026,12 @@ class HrmBackendApplicationTests {
 	}
 
 	private ContractType newContractType(String code) {
+		return newContractType(code, FOUNDATION_TENANT_ID);
+	}
+
+	private ContractType newContractType(String code, UUID tenantId) {
 		ContractType contractType = new ContractType();
-		contractType.setTenantId(FOUNDATION_TENANT_ID);
+		contractType.setTenantId(tenantId);
 		contractType.setCode(code);
 		contractType.setName("Task 018 Contract");
 		return contractType;
@@ -1936,8 +2071,12 @@ class HrmBackendApplicationTests {
 	}
 
 	private LeaveRequestType newLeaveRequestType(String code) {
+		return newLeaveRequestType(code, FOUNDATION_TENANT_ID);
+	}
+
+	private LeaveRequestType newLeaveRequestType(String code, UUID tenantId) {
 		LeaveRequestType leaveRequestType = new LeaveRequestType();
-		leaveRequestType.setTenantId(FOUNDATION_TENANT_ID);
+		leaveRequestType.setTenantId(tenantId);
 		leaveRequestType.setCode(code);
 		leaveRequestType.setName("Task 024 Leave Request Type");
 		leaveRequestType.setRequiresApproval(true);
@@ -1945,11 +2084,19 @@ class HrmBackendApplicationTests {
 	}
 
 	private Contract newContract(Employee employee, String contractTypeCode) {
+		return newContract(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow(),
+				employee,
+				contractTypeCode);
+	}
+
+	private Contract newContract(Tenant tenant, CompanyProfile companyProfile, Employee employee, String contractTypeCode) {
 		Contract contract = new Contract();
-		contract.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
-		contract.setCompanyProfile(companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow());
+		contract.setTenant(tenant);
+		contract.setCompanyProfile(companyProfile);
 		contract.setEmployee(employee);
-		contract.setContractType(contractTypeRepository.saveAndFlush(newContractType(contractTypeCode)));
+		contract.setContractType(contractTypeRepository.saveAndFlush(newContractType(contractTypeCode, tenant.getId())));
 		contract.setCurrency(currencyRepository.findById(FOUNDATION_CURRENCY_ID).orElseThrow());
 		contract.setStartDate(LocalDate.of(2026, 1, 1));
 		contract.setBaseSalary(new BigDecimal("42000.00"));
@@ -2000,9 +2147,17 @@ class HrmBackendApplicationTests {
 	}
 
 	private Device newDevice(String name, String serialNumber) {
+		return newDevice(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow(),
+				name,
+				serialNumber);
+	}
+
+	private Device newDevice(Tenant tenant, CompanyProfile companyProfile, String name, String serialNumber) {
 		Device device = new Device();
-		device.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
-		device.setCompanyProfile(companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow());
+		device.setTenant(tenant);
+		device.setCompanyProfile(companyProfile);
 		device.setName(name);
 		String assetCode = nextDeviceAssetCode();
 		device.setAssetCode(assetCode);
@@ -2047,9 +2202,17 @@ class HrmBackendApplicationTests {
 	}
 
 	private LeaveRequest newLeaveRequest(Employee employee, LeaveRequestType leaveRequestType) {
+		return newLeaveRequest(
+				tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(),
+				companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow(),
+				employee,
+				leaveRequestType);
+	}
+
+	private LeaveRequest newLeaveRequest(Tenant tenant, CompanyProfile companyProfile, Employee employee, LeaveRequestType leaveRequestType) {
 		LeaveRequest leaveRequest = new LeaveRequest();
-		leaveRequest.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
-		leaveRequest.setCompanyProfile(companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow());
+		leaveRequest.setTenant(tenant);
+		leaveRequest.setCompanyProfile(companyProfile);
 		leaveRequest.setEmployee(employee);
 		leaveRequest.setLeaveRequestType(leaveRequestType);
 		leaveRequest.setStartDate(LocalDate.of(2026, 6, 1));
@@ -2136,6 +2299,24 @@ class HrmBackendApplicationTests {
 						.claim("userId", userId.toString())
 						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
 						.claim("userType", "TENANT_ADMIN"))
+				.authorities(grantedAuthorities);
+	}
+
+	private RequestPostProcessor coreHrPlatformCaller(String... authorities) {
+		String[] effectiveAuthorities = authorities.length == 0
+				? new String[] {"PLATFORM.CONTRACT.READ", "PLATFORM.DEVICE.READ", "PLATFORM.LEAVE_REQUEST.READ"}
+				: authorities;
+		var grantedAuthorities = Stream.concat(
+						Stream.of("USER_TYPE_PLATFORM_SUPER_ADMIN"),
+						Stream.of(effectiveAuthorities))
+				.map(SimpleGrantedAuthority::new)
+				.map(authority -> (GrantedAuthority) authority)
+				.toList();
+		return jwt().jwt(jwt -> jwt
+						.subject("core-hr.platform.caller@example.com")
+						.claim("userId", TENANT_CALLER_USER_ID.toString())
+						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
+						.claim("userType", "PLATFORM_SUPER_ADMIN"))
 				.authorities(grantedAuthorities);
 	}
 

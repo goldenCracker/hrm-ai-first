@@ -6,6 +6,44 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-095.2 - QA backend CoreHR read-only tenant isolation hardening
+
+- Data: 2026-05-28
+- Branch: `task-095-2-corehr-readonly-tenant-isolation-hardening`
+- Task: `TASK-095.2 - Hardening backend CoreHR read-only tenant isolation`
+- Agente/Modello usato:
+  - Implementazione e QA backend: Codex nel contesto corrente con skill locale `spring-backend-developer`
+- Scenario corretto:
+  - `GET /api/core-hr/contracts` e `GET /api/core-hr/contracts/{id}` non devono restituire contratti di altri tenant a caller tenant-scoped;
+  - `GET /api/core-hr/devices` e `GET /api/core-hr/devices/{id}` non devono restituire device di altri tenant a caller tenant-scoped;
+  - `GET /api/core-hr/leave-requests` e `GET /api/core-hr/leave-requests/{id}` non devono restituire richieste leave di altri tenant a caller tenant-scoped;
+  - i caller platform con authority `PLATFORM.*` gia previste devono mantenere il comportamento cross-tenant.
+- Aree/file verificati:
+  - backend runtime: `CoreHrReadService`
+  - repository: `ContractRepository`, `DeviceRepository`, `LeaveRequestRepository`
+  - test backend: `HrmBackendApplicationTests`
+  - documentazione: `TASKS.md`, `ROADMAP.md`, `docs/qa/QA-REPORTS.md`
+- Analisi eseguita:
+  - verificato che i controller CoreHR non accettano `tenantId` client-side sui sei endpoint in scope;
+  - verificato che prima della patch `CoreHrReadService` usava `findAll()` / `findById()` per contract, device e leave request;
+  - applicato tenant scope dal `CurrentCaller` per caller tenant, usando query `tenant_id` su list e detail;
+  - preservato accesso platform cross-tenant tramite branch esplicito `caller.isPlatformUser()`, senza modificare RBAC o `SecurityConfig`;
+  - aggiunti test negativi cross-tenant list/detail per contract, device e leave request;
+  - aggiunto test platform caller cross-tenant per i tre detail endpoint.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch `task-095-2-corehr-readonly-tenant-isolation-hardening`
+  - `cd backend && .\mvnw.cmd -Dtest=HrmBackendApplicationTests test` -> primo run FAIL su 2 assert storici fragili che assumevano una sola riga tenant/company dopo aggiunta fixture; corretto il test a verificare il record salvato specifico
+  - `cd backend && .\mvnw.cmd -Dtest=HrmBackendApplicationTests test` -> OK, `80` test, `0` failure, `0` error, `0` skipped
+  - `cd backend && .\mvnw.cmd test` -> OK, suite backend completa verde, report Surefire aggregati `685` test, `0` failure, `0` error, `0` skipped
+- Esito:
+  - tenant user vede solo record del proprio tenant per contract, device e leave request CoreHR read-only;
+  - detail cross-tenant restituisce `404` senza esporre il record;
+  - platform caller resta abilitato al read cross-tenant se in possesso delle authority platform gia previste;
+  - nessuna modifica a frontend, migration, RBAC generale, `SecurityConfig`, `FoundationReadService` o `AuditLog`.
+- Note:
+  - warning ambiente Maven non bloccanti confermati: rumore `'D' n est pas reconnu...`, warning Flyway su H2 piu recente della versione verificata, warning Mockito/ByteBuddy dynamic agent.
+- Stato finale: PASS WITH NOTES
+
 ### TASK-092 - QA finale Payroll document type Master Data UI
 
 - Data: 2026-05-28

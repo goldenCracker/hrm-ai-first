@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.92
+Versione: 3.95
 Ultimo aggiornamento: 2026-05-28
 Stato: In avanzamento
 
@@ -10054,15 +10054,52 @@ Output:
 
 ## FASE 3 - STABILIZATION
 
-### TASK-095 - Configurare logging, monitoring e observability enterprise
+### TASK-095 - Multi-tenant data isolation audit and hardening
+
+Stato: IN_PROGRESS
+
+Tipo: Security / Backend / Documentation / QA
+
+Obiettivo:
+
+Auditare e hardenare l'isolamento dati multi-tenant backend-first, prima di aggiungere nuove funzionalita, garantendo che un tenant user non possa leggere, creare, modificare o cancellare dati di altri tenant tramite API dirette o payload manipolati.
+
+Subtask:
+
+- `TASK-095.1 - Backend source audit multi-tenant isolation`: DONE
+- `TASK-095.2 - Hardening backend CoreHR read-only tenant isolation`: DONE
+- `TASK-095.3 - Hardening lookup tenant-scoped and tenantId client-controlled endpoints`: TODO
+- `TASK-095.4 - AuditLog and foundation read-only isolation hardening`: TODO
+- `TASK-095.5 - QA cross-tenant end-to-end`: TODO
+
+Output `TASK-095.1`:
+
+- audit backend sorgente documentato in `docs/analysis/multi-tenant-data-isolation-audit.md`;
+- confermati moduli admin gia protetti tramite `CurrentCaller`, tenant filter e validazione FK tenant-scoped;
+- identificati endpoint Core HR read-only vulnerabili o da hardenare su contratti, device e leave request;
+- identificati service read-only legacy protetti oggi da `denyAll` ma non tenant-aware se riaperti;
+- nessuna modifica backend/frontend/migration/security config, nessun refactoring, nessun commit.
+
+Output `TASK-095.2`:
+
+- `CoreHrReadService` aggiornato per applicare il tenant effettivo del `CurrentCaller` su list/detail di `contracts`, `devices` e `leave-requests`;
+- caller tenant-scoped filtrati tramite query repository tenant-aware e detail by id risolti con ownership `id + tenant`;
+- caller platform mantenuti sul comportamento cross-tenant gia previsto dalle authority `PLATFORM.*` esistenti;
+- aggiunti metodi repository tenant-aware per `Contract`, `Device` e `LeaveRequest`;
+- aggiunti test negativi cross-tenant su list/detail CoreHR per contract, device e leave request;
+- aggiunto test di regressione platform caller cross-tenant sui tre detail endpoint;
+- nessuna modifica a frontend, migration, RBAC generale, `SecurityConfig`, `FoundationReadService` o `AuditLog`;
+- test backend eseguiti: `cd backend && .\mvnw.cmd -Dtest=HrmBackendApplicationTests test` e `cd backend && .\mvnw.cmd test`, entrambi con esito verde.
+
+### TASK-096 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-096 - Test integrato MVP enterprise completo
+### TASK-097 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-097 - A4 QR Asset Label Printing Initial Solution
+### TASK-098 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -10105,7 +10142,7 @@ Output:
 
 ## FASE 4 - FUTURE CORE HR UI ENTERPRISE
 
-### TASK-098 - UI Employee management enterprise
+### TASK-099 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -10124,6 +10161,8 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.95 | 2026-05-28 | Completato `TASK-095.2 - Hardening backend CoreHR read-only tenant isolation`: list/detail CoreHR per contratti, device e leave request ora derivano il tenant dal caller autenticato, aggiunti repository method tenant-aware e test negativi cross-tenant; suite backend Maven completa verde, nessun commit. |
+| 3.94 | 2026-05-28 | Inserito `TASK-095 - Multi-tenant data isolation audit and hardening`, completato il subtask documentale `TASK-095.1` con audit backend sorgente in `docs/analysis/multi-tenant-data-isolation-audit.md`, proposti i subtasks `TASK-095.2`..`TASK-095.5` e fatti slittare i task top-level attivi precedenti `TASK-095`..`TASK-098` a `TASK-096`..`TASK-099`, senza modifiche applicative e senza commit. |
 | 3.93 | 2026-05-28 | Riallineato il backlog assegnando `TASK-092` a `Payroll document type Master Data UI`, introdotti i subtasks orchestrati `TASK-092.1`..`TASK-092.4` per backend/frontend/allineamento form/QA e fatto slittare l attuale `UI Employee management enterprise` a `TASK-098`, senza modifiche applicative e senza commit. |
 | 3.92 | 2026-05-27 | Inserito `TASK-091 - Office Location administration` come nuovo blocco documentale/operativo derivato dalla foundation `OfficeLocation`; creata l analisi `docs/analysis/office-location-administration-analysis.md`, rinumerati i task top-level futuri da `TASK-091`..`TASK-096` a `TASK-092`..`TASK-097` e riallineati i riferimenti attivi correlati in `TASKS.md` e `ROADMAP.md`, senza modifiche backend/frontend runtime e senza commit. |
 | 3.91 | 2026-05-27 | Completato `TASK-090.5 - QA finale complessiva blocco SMTP` con riesecuzione test completi backend/frontend/build, verifica finale tenant scope/RBAC/secret handling/encryption lookup/test-email/dialog/i18n e aggiornamento report QA con esito `PASS_WITH_NOTES`; blocco `TASK-090` chiuso end-to-end. |

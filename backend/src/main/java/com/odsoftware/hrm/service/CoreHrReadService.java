@@ -46,6 +46,7 @@ import com.odsoftware.hrm.repository.document.EmployeeDocumentRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.leave.LeaveRequestRepository;
+import com.odsoftware.hrm.security.CurrentCaller;
 import com.odsoftware.hrm.security.CurrentCallerService;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -103,27 +104,41 @@ public class CoreHrReadService {
 	}
 
 	public List<ContractResponse> findContracts() {
-		return contractRepository.findAll().stream()
+		CurrentCaller caller = currentCaller();
+		List<Contract> contracts = caller.isPlatformUser()
+				? contractRepository.findAll()
+				: contractRepository.findByTenant_Id(caller.tenantId());
+		return contracts.stream()
 				.sorted(Comparator.comparing(contract -> contract.getId().toString()))
 				.map(this::toContractResponse)
 				.toList();
 	}
 
 	public ContractResponse findContractById(UUID id) {
-		return contractRepository.findById(id)
+		CurrentCaller caller = currentCaller();
+		return (caller.isPlatformUser()
+						? contractRepository.findById(id)
+						: contractRepository.findByIdAndTenant_Id(id, caller.tenantId()))
 				.map(this::toContractResponse)
 				.orElseThrow(() -> new ResourceNotFoundException("Contract not found: " + id));
 	}
 
 	public List<DeviceResponse> findDevices() {
-		return deviceRepository.findAll().stream()
+		CurrentCaller caller = currentCaller();
+		List<Device> devices = caller.isPlatformUser()
+				? deviceRepository.findAll()
+				: deviceRepository.findByTenant_Id(caller.tenantId());
+		return devices.stream()
 				.sorted(Comparator.comparing(Device::getName))
 				.map(this::toDeviceResponse)
 				.toList();
 	}
 
 	public DeviceResponse findDeviceById(UUID id) {
-		return deviceRepository.findById(id)
+		CurrentCaller caller = currentCaller();
+		return (caller.isPlatformUser()
+						? deviceRepository.findById(id)
+						: deviceRepository.findByIdAndTenant_Id(id, caller.tenantId()))
 				.map(this::toDeviceResponse)
 				.orElseThrow(() -> new ResourceNotFoundException("Device not found: " + id));
 	}
@@ -151,14 +166,21 @@ public class CoreHrReadService {
 	}
 
 	public List<LeaveRequestResponse> findLeaveRequests() {
-		return leaveRequestRepository.findAll().stream()
+		CurrentCaller caller = currentCaller();
+		List<LeaveRequest> leaveRequests = caller.isPlatformUser()
+				? leaveRequestRepository.findAll()
+				: leaveRequestRepository.findByTenant_Id(caller.tenantId());
+		return leaveRequests.stream()
 				.sorted(Comparator.comparing(leaveRequest -> leaveRequest.getId().toString()))
 				.map(this::toLeaveRequestResponse)
 				.toList();
 	}
 
 	public LeaveRequestResponse findLeaveRequestById(UUID id) {
-		return leaveRequestRepository.findById(id)
+		CurrentCaller caller = currentCaller();
+		return (caller.isPlatformUser()
+						? leaveRequestRepository.findById(id)
+						: leaveRequestRepository.findByIdAndTenant_Id(id, caller.tenantId()))
 				.map(this::toLeaveRequestResponse)
 				.orElseThrow(() -> new ResourceNotFoundException("Leave request not found: " + id));
 	}
@@ -216,6 +238,10 @@ public class CoreHrReadService {
 				.sorted(Comparator.comparing(Employee::getEmployeeCode))
 				.map(this::toEmployeeListResponse)
 				.toList();
+	}
+
+	private CurrentCaller currentCaller() {
+		return currentCallerService.requireCurrentCaller();
 	}
 
 	private EmployeeListResponse toEmployeeListResponse(Employee employee) {

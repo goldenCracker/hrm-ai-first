@@ -17,6 +17,10 @@ import static jakarta.persistence.LockModeType.PESSIMISTIC_WRITE;
 
 public interface DeviceRepository extends JpaRepository<Device, UUID>, JpaSpecificationExecutor<Device> {
 
+	List<Device> findByTenant_Id(UUID tenantId);
+
+	Optional<Device> findByIdAndTenant_Id(UUID id, UUID tenantId);
+
 	List<Device> findByTenant_IdAndCompanyProfile_Id(UUID tenantId, UUID companyProfileId);
 
 	List<Device> findByTenant_IdAndAssignedTo_Id(UUID tenantId, UUID employeeId);

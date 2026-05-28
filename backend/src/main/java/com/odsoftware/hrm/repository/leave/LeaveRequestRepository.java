@@ -17,6 +17,10 @@ import static jakarta.persistence.LockModeType.PESSIMISTIC_WRITE;
 
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID> {
 
+	List<LeaveRequest> findByTenant_Id(UUID tenantId);
+
+	Optional<LeaveRequest> findByIdAndTenant_Id(UUID id, UUID tenantId);
+
 	@EntityGraph(attributePaths = {
 			"leaveRequestType"
 	})
