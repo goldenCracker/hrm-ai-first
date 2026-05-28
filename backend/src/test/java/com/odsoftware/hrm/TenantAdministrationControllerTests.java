@@ -8,6 +8,7 @@ import com.odsoftware.hrm.entity.master.AuthenticationMethod;
 import com.odsoftware.hrm.entity.master.CompanyProfileType;
 import com.odsoftware.hrm.entity.master.Country;
 import com.odsoftware.hrm.entity.master.Currency;
+import com.odsoftware.hrm.entity.master.OfficeLocationType;
 import com.odsoftware.hrm.entity.master.UserType;
 import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
@@ -17,6 +18,7 @@ import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
+import com.odsoftware.hrm.repository.master.OfficeLocationTypeRepository;
 import com.odsoftware.hrm.repository.master.PermissionRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
@@ -82,6 +84,9 @@ class TenantAdministrationControllerTests {
 
 	@Autowired
 	private CompanyProfileTypeRepository companyProfileTypeRepository;
+
+	@Autowired
+	private OfficeLocationTypeRepository officeLocationTypeRepository;
 
 	@Autowired
 	private RoleRepository roleRepository;
@@ -202,6 +207,37 @@ class TenantAdministrationControllerTests {
 
 	@Test
 	@WithMockUser
+	void tenantAdministrationBootstrapsOfficeLocationTypesForCreatedTenant() throws Exception {
+		String expectedCode = nextTenantAutoCode();
+
+		mockMvc.perform(postJson("/api/admin/tenants", tenantRequest("Task 091 Office Type Bootstrap Tenant")).with(platformTenantAdminCaller()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.code").value(expectedCode));
+
+		Tenant createdTenant = tenantRepository.findAll().stream()
+				.filter(tenant -> expectedCode.equals(tenant.getCode()))
+				.findFirst()
+				.orElseThrow();
+
+		var foundationTypeCodes = officeLocationTypeRepository.findAll().stream()
+				.filter(type -> FOUNDATION_TENANT_ID.equals(type.getTenantId()))
+				.filter(type -> Boolean.TRUE.equals(type.getActive()))
+				.map(OfficeLocationType::getCode)
+				.toList();
+		var createdTenantTypes = officeLocationTypeRepository.findByTenantIdOrderByCodeAsc(createdTenant.getId());
+
+		assertThat(createdTenantTypes)
+				.extracting(OfficeLocationType::getCode)
+				.containsExactlyElementsOf(foundationTypeCodes);
+		assertThat(createdTenantTypes)
+				.allSatisfy(type -> {
+					assertThat(type.getName()).isNotBlank();
+					assertThat(type.getActive()).isTrue();
+				});
+	}
+
+	@Test
+	@WithMockUser
 	void tenantAdministrationBootstrapsTenantRbacForCreatedTenant() throws Exception {
 		String expectedCode = nextTenantAutoCode();
 
@@ -221,7 +257,8 @@ class TenantAdministrationControllerTests {
 		assertThat(permissionRepository.findByTenantIdOrderByCodeAsc(createdTenant.getId()))
 				.extracting(permission -> permission.getCode())
 				.isNotEmpty()
-				.allSatisfy(code -> assertThat(code).startsWith("TENANT."));
+				.allSatisfy(code -> assertThat(code).startsWith("TENANT."))
+				.contains("TENANT.OFFICE_LOCATION.READ", "TENANT.OFFICE_LOCATION.CREATE", "TENANT.OFFICE_LOCATION.UPDATE", "TENANT.OFFICE_LOCATION.DELETE");
 		assertThat(rolePermissionRepository.countByTenant_Id(createdTenant.getId())).isPositive();
 	}
 

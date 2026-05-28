@@ -4599,4 +4599,71 @@ Nota operativa:
   - build frontend: `PASS` con warning noti/preesistenti su budget e `qrcode` CommonJS
 - Stato finale: PASS
 
+### TASK-091.2 - Backend Office Location admin API
+
+- Data: 2026-05-28
+- Branch: `task-091-2-office-location-admin-api`
+- Task: `TASK-091.2 - Backend Office Location admin API`
+- Agente/Modello usato:
+  - Modello consigliato dal prompt: GPT-5.4
+  - QA/regressione: Codex nel contesto corrente con skill locale `spring-backend-developer`
+- Aree/file verificati:
+  - backend admin Office Location: `OfficeLocationAdministrationController`, `OfficeLocationAdministrationService`, DTO `officelocationadministration/*`
+  - entity/repository: `OfficeLocation`, `OfficeLocationRepository`, `EmployeeRepository`, `OfficeLocationTypeRepository`
+  - security/RBAC/bootstrap: `SecurityConfig`, `PermissionResource`, `DevPlatformAdminBootstrap`, `TenantAdministrationService`
+  - integrazione Employee/foundation: `EmployeeAdministrationService`, `FoundationReadService`, `OfficeLocationResponse`
+  - migration Flyway: `V71__seed_office_location_admin_permissions`, `V72__bootstrap_tenant_admin_office_location_rbac`, `V73__normalize_office_location_phone_and_backfill_types`
+  - test backend: `OfficeLocationAdministrationControllerTests`, `TenantAdministrationControllerTests`, `PermissionCodeTests`, `DevPlatformAdminBootstrapTests`, `HrmBackendApplicationTests`
+  - documentazione: `TASKS.md`, `ROADMAP.md`, `docs/analysis/office-location-administration-analysis.md`
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch corretto `task-091-2-office-location-admin-api`
+  - `git diff --check` -> OK senza errori di patch; solo warning Git noti `LF -> CRLF`
+  - `cd backend && .\mvnw.cmd test` -> OK, exit code `0`, suite backend completa verde
+- Verifiche QA confermate:
+  - scope backend rispettato: nessuna UI Angular, nessuna route/sidebar frontend, nessun redesign
+  - API admin presenti: list, `form-options`, detail, create, update, activate, deactivate, delete sotto `/api/admin/office-locations`
+  - RBAC dedicato `OFFICE_LOCATION` presente, con matcher `SecurityConfig` dedicati e senza riuso improprio di `MASTER_DATA` o `COMPANY_PROFILE`
+  - tenant isolation presente su list/detail/create/update/delete con controlli tenant caller, `CompanyProfile` e `OfficeLocationType`
+  - auto-code `OF###` presente e compatibile con codici legacy non numerici come `HEADQUARTER`
+  - telefono strutturato presente con `phoneDialCode` + `phoneNationalNumber` come modello target e `phone` mantenuto come bridge legacy
+  - delete fisico protetto con `409 Conflict` se la sede e referenziata da `Employee`
+  - audit amministrativo presente su create/update/activate/deactivate/delete
+  - bootstrap/backfill `OfficeLocationType` presente per tenant nuovi ed esistenti
+- Findings:
+  - `MAJOR` - `globalZipCodeId` e reso obbligatorio dai DTO admin, ma il modello/servizio e l analisi lo definiscono opzionale. `OfficeLocationAdministrationCreateRequest` e `OfficeLocationAdministrationUpdateRequest` marcano `globalZipCodeId` come `@NotNull`, mentre `OfficeLocationAdministrationService.findGlobalZipCodeForTenantAndCountry(...)` gestisce esplicitamente `null` e `OfficeLocation.globalZipCode` resta opzionale. Impatto: create/update senza CAP globale non possono passare la bean validation, in contrasto con il contratto V1 previsto e con il modello dati. Riferimenti: `backend/src/main/java/com/odsoftware/hrm/dto/officelocationadministration/OfficeLocationAdministrationCreateRequest.java`, `backend/src/main/java/com/odsoftware/hrm/dto/officelocationadministration/OfficeLocationAdministrationUpdateRequest.java`, `backend/src/main/java/com/odsoftware/hrm/service/OfficeLocationAdministrationService.java`.
+  - `MINOR` - l analisi documentale non e stata riallineata all implementazione completata di `TASK-091.2`. Il file continua a descrivere come assenti API admin, RBAC `OFFICE_LOCATION`, bootstrap `OfficeLocationType` e telefono strutturato su `OfficeLocation`, quindi non riflette piu lo stato reale del branch. Riferimento: `docs/analysis/office-location-administration-analysis.md`.
+- Limiti/note:
+  - il report QA non applica fix runtime; nessuna modifica funzionale eseguita in questa fase
+  - durante Maven restano warning ambiente noti e non bloccanti: Flyway/H2 version warning, rumore `'D' n’est pas reconnu...`, warning Mockito/ByteBuddy dynamic agent
+  - `FoundationReadService` e `OfficeLocationResponse` restano sul bridge legacy `phone`; il task corrente e comunque backend admin e non richiedeva l evoluzione del contratto foundation
+- Raccomandazione minima:
+  - correggere in follow-up i DTO admin rendendo `globalZipCodeId` opzionale e aggiungere test negativo/positivo dedicato per create/update senza CAP globale
+  - riallineare `docs/analysis/office-location-administration-analysis.md` allo stato post-implementazione di `TASK-091.2`
+- Stato finale: FAIL
+
+### TASK-091.2 - Backend Office Location admin API - Follow-up fix post-QA
+
+- Data: 2026-05-28
+- Branch: `task-091-2-office-location-admin-api`
+- Task: fix post-QA backend/documentale su `TASK-091.2`
+- Agente/Modello usato:
+  - Modello consigliato dal prompt: GPT-5.3 Codex
+  - Esecuzione: Codex nel contesto corrente con skill locale `spring-backend-developer`
+- Fix applicati:
+  - rimosso `@NotNull` da `globalZipCodeId` nei DTO create/update admin Office Location
+  - aggiunti test backend per confermare create e update senza `globalZipCodeId` quando il resto dei dati e valido
+  - riallineata l analisi `docs/analysis/office-location-administration-analysis.md` distinguendo baseline `TASK-091.1` e stato post-implementazione `TASK-091.2`
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch corretto `task-091-2-office-location-admin-api`
+  - `git diff --check` -> OK senza errori di patch; solo warning Git noti `LF -> CRLF`
+  - `cd backend && .\mvnw.cmd test` -> OK, exit code `0`, suite backend completa verde
+- Verifiche follow-up:
+  - il rilievo `MAJOR` su `globalZipCodeId` obbligatorio risulta corretto
+  - create/update Office Location accettano ora payload senza `globalZipCodeId`, mantenendo la validazione di coerenza solo quando il valore e presente
+  - il rilievo documentale `MINOR` risulta corretto con nota di aggiornamento minima e non invasiva nell analisi
+- Limiti/note:
+  - durante Maven restano warning ambiente non bloccanti: Flyway/H2 version warning, rumore `'D' n’est pas reconnu...`, warning Mockito/ByteBuddy dynamic agent
+  - il foundation contract read-only continua a esporre il solo `phone`; il fix corrente non amplia lo scope oltre il backend admin
+- Stato finale: PASS WITH NOTES
+
 

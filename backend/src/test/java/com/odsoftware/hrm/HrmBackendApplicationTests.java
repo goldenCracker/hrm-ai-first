@@ -406,7 +406,7 @@ class HrmBackendApplicationTests {
 		assertThat(roleRepository.findAll())
 				.extracting(role -> role.getCode())
 				.contains("TENANT_ADMIN", "HR_MANAGER", "SUPERVISOR");
-		assertThat(permissionRepository.count()).isEqualTo(135);
+		assertThat(permissionRepository.count()).isEqualTo(145);
 		assertThat(companyProfileTypeRepository.count()).isEqualTo(5);
 		assertThat(officeLocationTypeRepository.count()).isEqualTo(3);
 	}
@@ -648,6 +648,10 @@ class HrmBackendApplicationTests {
 						"TENANT.SMTP_CONFIGURATION.CREATE",
 						"TENANT.SMTP_CONFIGURATION.UPDATE",
 						"TENANT.SMTP_CONFIGURATION.DELETE",
+						"TENANT.OFFICE_LOCATION.READ",
+						"TENANT.OFFICE_LOCATION.CREATE",
+						"TENANT.OFFICE_LOCATION.UPDATE",
+						"TENANT.OFFICE_LOCATION.DELETE",
 						"TENANT.HOLIDAY_CALENDAR.READ",
 						"TENANT.HOLIDAY_CALENDAR.CREATE",
 						"TENANT.HOLIDAY_CALENDAR.UPDATE",

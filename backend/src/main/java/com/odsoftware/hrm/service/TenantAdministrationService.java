@@ -11,6 +11,7 @@ import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.master.CompanyProfileType;
 import com.odsoftware.hrm.entity.master.Country;
 import com.odsoftware.hrm.entity.master.Currency;
+import com.odsoftware.hrm.entity.master.OfficeLocationType;
 import com.odsoftware.hrm.entity.master.Permission;
 import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.exception.ResourceConflictException;
@@ -19,6 +20,7 @@ import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.CountryRepository;
 import com.odsoftware.hrm.repository.master.CurrencyRepository;
+import com.odsoftware.hrm.repository.master.OfficeLocationTypeRepository;
 import com.odsoftware.hrm.repository.master.PermissionRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.rbac.RolePermissionRepository;
@@ -61,6 +63,7 @@ public class TenantAdministrationService {
 	private final CountryRepository countryRepository;
 	private final CurrencyRepository currencyRepository;
 	private final CompanyProfileTypeRepository companyProfileTypeRepository;
+	private final OfficeLocationTypeRepository officeLocationTypeRepository;
 	private final RoleRepository roleRepository;
 	private final PermissionRepository permissionRepository;
 	private final RolePermissionRepository rolePermissionRepository;
@@ -73,6 +76,7 @@ public class TenantAdministrationService {
 			CountryRepository countryRepository,
 			CurrencyRepository currencyRepository,
 			CompanyProfileTypeRepository companyProfileTypeRepository,
+			OfficeLocationTypeRepository officeLocationTypeRepository,
 			RoleRepository roleRepository,
 			PermissionRepository permissionRepository,
 			RolePermissionRepository rolePermissionRepository,
@@ -83,6 +87,7 @@ public class TenantAdministrationService {
 		this.countryRepository = countryRepository;
 		this.currencyRepository = currencyRepository;
 		this.companyProfileTypeRepository = companyProfileTypeRepository;
+		this.officeLocationTypeRepository = officeLocationTypeRepository;
 		this.roleRepository = roleRepository;
 		this.permissionRepository = permissionRepository;
 		this.rolePermissionRepository = rolePermissionRepository;
@@ -134,6 +139,7 @@ public class TenantAdministrationService {
 		try {
 			Tenant savedTenant = tenantRepository.saveAndFlush(tenant);
 			bootstrapTenantCompanyProfileTypes(savedTenant.getId());
+			bootstrapTenantOfficeLocationTypes(savedTenant.getId());
 			bootstrapTenantBaselineRbac(savedTenant);
 			TenantAdministrationTenantDetailResponse response = toTenantDetailResponse(savedTenant);
 			administrativeAuditService.logCreate(
@@ -337,7 +343,6 @@ public class TenantAdministrationService {
 				|| existsByTenantColumn("device_types", "tenant_id", tenantId)
 				|| existsByTenantColumn("device_brands", "tenant_id", tenantId)
 				|| existsByTenantColumn("device_statuses", "tenant_id", tenantId)
-				|| existsByTenantColumn("office_location_types", "tenant_id", tenantId)
 				|| existsByTenantColumn("regions", "tenant_id", tenantId)
 				|| existsByTenantColumn("areas", "tenant_id", tenantId)
 				|| existsByTenantColumn("global_zip_codes", "tenant_id", tenantId);
@@ -356,6 +361,28 @@ public class TenantAdministrationService {
 				.map(type -> cloneCompanyProfileType(type, tenantId))
 				.toList();
 		companyProfileTypeRepository.saveAllAndFlush(clonedTypes);
+	}
+
+	private void bootstrapTenantOfficeLocationTypes(UUID tenantId) {
+		List<OfficeLocationType> foundationTypes = officeLocationTypeRepository.findAll().stream()
+				.filter(type -> FOUNDATION_TENANT_ID.equals(type.getTenantId()))
+				.filter(type -> Boolean.TRUE.equals(type.getActive()))
+				.sorted(Comparator.comparing(OfficeLocationType::getCode))
+				.toList();
+		if (foundationTypes.isEmpty()) {
+			return;
+		}
+
+		Set<String> existingCodes = officeLocationTypeRepository.findByTenantIdOrderByCodeAsc(tenantId).stream()
+				.map(OfficeLocationType::getCode)
+				.collect(HashSet::new, Set::add, Set::addAll);
+		List<OfficeLocationType> clonedTypes = foundationTypes.stream()
+				.filter(type -> !existingCodes.contains(type.getCode()))
+				.map(type -> cloneOfficeLocationType(type, tenantId))
+				.toList();
+		if (!clonedTypes.isEmpty()) {
+			officeLocationTypeRepository.saveAllAndFlush(clonedTypes);
+		}
 	}
 
 	private void bootstrapTenantBaselineRbac(Tenant tenant) {
@@ -456,6 +483,15 @@ public class TenantAdministrationService {
 		return clone;
 	}
 
+	private OfficeLocationType cloneOfficeLocationType(OfficeLocationType source, UUID tenantId) {
+		OfficeLocationType clone = new OfficeLocationType();
+		clone.setTenantId(tenantId);
+		clone.setCode(source.getCode());
+		clone.setName(source.getName());
+		clone.setActive(source.getActive());
+		return clone;
+	}
+
 	private Permission clonePermission(Permission source, UUID tenantId) {
 		Permission clone = new Permission();
 		clone.setTenantId(tenantId);
@@ -492,6 +528,8 @@ public class TenantAdministrationService {
 		roleRepository.flush();
 		permissionRepository.deleteByTenantId(tenantId);
 		permissionRepository.flush();
+		officeLocationTypeRepository.deleteByTenantId(tenantId);
+		officeLocationTypeRepository.flush();
 		companyProfileTypeRepository.deleteByTenantId(tenantId);
 		companyProfileTypeRepository.flush();
 	}

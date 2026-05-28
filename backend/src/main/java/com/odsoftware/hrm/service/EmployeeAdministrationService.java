@@ -134,7 +134,7 @@ public class EmployeeAdministrationService {
 				.sorted(Comparator.comparing(CompanyProfile::getCode))
 				.map(this::toCompanyProfileReference)
 				.toList();
-		List<EmployeeAdministrationOfficeOptionResponse> offices = officeLocationRepository.findByTenant_IdOrderByCode(tenantId).stream()
+		List<EmployeeAdministrationOfficeOptionResponse> offices = officeLocationRepository.findByTenant_IdAndActiveTrueOrderByCode(tenantId).stream()
 				.sorted(Comparator.comparing(OfficeLocation::getCode))
 				.map(this::toOfficeOption)
 				.toList();

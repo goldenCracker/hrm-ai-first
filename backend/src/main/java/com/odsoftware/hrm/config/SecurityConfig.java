@@ -155,6 +155,38 @@ public class SecurityConfig {
 								"TENANT.USER.MANAGE",
 								"PLATFORM.USER.DELETE",
 								"PLATFORM.USER.MANAGE"))
+						.requestMatchers(HttpMethod.GET, "/api/admin/office-locations/**")
+						.access(hasAnyAuthority(
+								"TENANT.OFFICE_LOCATION.READ",
+								"TENANT.OFFICE_LOCATION.MANAGE",
+								"PLATFORM.OFFICE_LOCATION.READ",
+								"PLATFORM.OFFICE_LOCATION.MANAGE"))
+						.requestMatchers(
+								PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/admin/office-locations/{officeLocationId}/activate"),
+								PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/admin/office-locations/{officeLocationId}/deactivate"))
+						.access(hasAnyAuthority(
+								"TENANT.OFFICE_LOCATION.UPDATE",
+								"TENANT.OFFICE_LOCATION.MANAGE",
+								"PLATFORM.OFFICE_LOCATION.UPDATE",
+								"PLATFORM.OFFICE_LOCATION.MANAGE"))
+						.requestMatchers(HttpMethod.POST, "/api/admin/office-locations", "/api/admin/office-locations/")
+						.access(hasAnyAuthority(
+								"TENANT.OFFICE_LOCATION.CREATE",
+								"TENANT.OFFICE_LOCATION.MANAGE",
+								"PLATFORM.OFFICE_LOCATION.CREATE",
+								"PLATFORM.OFFICE_LOCATION.MANAGE"))
+						.requestMatchers(HttpMethod.PUT, "/api/admin/office-locations/*")
+						.access(hasAnyAuthority(
+								"TENANT.OFFICE_LOCATION.UPDATE",
+								"TENANT.OFFICE_LOCATION.MANAGE",
+								"PLATFORM.OFFICE_LOCATION.UPDATE",
+								"PLATFORM.OFFICE_LOCATION.MANAGE"))
+						.requestMatchers(HttpMethod.DELETE, "/api/admin/office-locations/*")
+						.access(hasAnyAuthority(
+								"TENANT.OFFICE_LOCATION.DELETE",
+								"TENANT.OFFICE_LOCATION.MANAGE",
+								"PLATFORM.OFFICE_LOCATION.DELETE",
+								"PLATFORM.OFFICE_LOCATION.MANAGE"))
 						.requestMatchers(HttpMethod.GET, "/api/admin/company-profiles/**")
 						.access(hasAnyAuthority(
 								"TENANT.COMPANY_PROFILE.READ",

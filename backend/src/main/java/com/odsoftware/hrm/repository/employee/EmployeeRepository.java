@@ -30,4 +30,6 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID>, JpaSp
 	boolean existsByTenant_IdAndEmploymentStatus(UUID tenantId, String employmentStatus);
 
 	boolean existsByTenant_IdAndWorkMode(UUID tenantId, String workMode);
+
+	boolean existsByTenant_IdAndOffice_Id(UUID tenantId, UUID officeId);
 }

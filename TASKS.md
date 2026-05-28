@@ -8998,7 +8998,7 @@ Vincoli rispettati:
 
 Rinumerazione:
 - il precedente `TASK-086` diventa `TASK-087`;
-- i task top-level successivi slittano fino al precedente `TASK-094`, ora `TASK-095`.
+- i task top-level successivi slittano fino al precedente `TASK-094`, ora `TASK-096`.
 
 ### TASK-087 - Logging, health check e restart policy production-grade
 
@@ -9038,7 +9038,7 @@ Vincoli rispettati:
 
 Rinumerazione:
 - il precedente `TASK-087` diventa `TASK-088`;
-- i task top-level successivi slittano fino al precedente `TASK-095`, ora `TASK-096`.
+- i task top-level successivi slittano fino al precedente `TASK-095`, ora `TASK-097`.
 
 ### TASK-088 - LeaveRequest duration units and hourly permissions
 
@@ -9195,7 +9195,7 @@ Impatti tecnici previsti:
 - Security / compliance:
   - tenant isolation obbligatoria su lista e dettaglio;
   - policy esplicita su masking/esposizione di IP, user agent e payload JSON;
-  - cross-tenant forensics e permessi platform restano demandati ai task `TASK-092` / `TASK-093`.
+  - cross-tenant forensics e permessi platform restano demandati ai task `TASK-093` / `TASK-094`.
 
 Nota backlog:
 `TASK-089` resta un epic di consolidamento audit/security e non deve assorbire osservabilita enterprise, cross-tenant forensics o redesign RBAC. Il primo step utile e `TASK-089.1`, con output documentale e decisionale prima di aprire API/UI.
@@ -9509,7 +9509,214 @@ Regole:
 - eventuali fix emersi vanno trattati come patch correttive separate e minime;
 - esito finale `PASS` / `PASS WITH NOTES` / `FAIL`.
 
-### TASK-091 - UI Employee management enterprise
+### TASK-091 - Office Location administration
+
+Stato: TODO
+
+Tipo: Backend / Frontend / Security / QA
+
+Obiettivo:
+
+Introdurre la gestione amministrativa tenant-scoped delle sedi aziendali, riusando la foundation `OfficeLocation` esistente.
+
+Contesto:
+
+- esiste gia l entity `OfficeLocation`;
+- esiste gia la tabella `office_locations`;
+- esiste gia il repository `OfficeLocationRepository`;
+- esiste gia il DTO foundation `OfficeLocationResponse`;
+- esiste gia `GET /api/foundation/offices`;
+- esiste gia il master data tenant-scoped `OfficeLocationType`;
+- non esistono ancora API admin, UI admin, permessi dedicati `OFFICE_LOCATION` o route/sidebar dedicate.
+
+Vincoli:
+
+- riusare la foundation `OfficeLocation` esistente;
+- non introdurre in questo task documentale codice backend/frontend runtime;
+- per i task futuri includere authorities backend/frontend e matrice permessi ruolo;
+- per i nuovi record proporre auto-code backend `OF001`, `OF002`, ... con `code` non editabile da UI, preservando i codici legacy gia esistenti;
+- `OfficeLocation` deve restare sempre collegata a una `CompanyProfile` dello stesso tenant;
+- il telefono sede non deve usare `phone` libero come input principale: UI/admin model V1 devono riusare `app-phone-field` con prefisso internazionale + numero nazionale e convergere su campi backend strutturati con bridge legacy temporaneo;
+- il delete fisico futuro deve essere consentito solo se la sede non e referenziata; altrimenti il modulo deve usare la disattivazione;
+- i futuri step admin devono prevedere audit amministrativo su create/update/activate/deactivate/delete;
+- prevedere endpoint `form-options` dedicato per i dataset admin minimi, riusando i lookup geografici esistenti;
+- l orchestratore resta facoltativo, disattivato di default e attivabile solo su richiesta esplicita di Ottavio.
+
+Subtask proposti:
+
+- `TASK-091.1` - Analisi funzionale e tecnica Office Location administration - DONE;
+- `TASK-091.2` - Backend Office Location admin API - DONE;
+- `TASK-091.3` - Frontend Office Location administration UI - TODO;
+- `TASK-091.4` - QA agent Office Location administration - TODO;
+- `TASK-091.5` - Fix post-QA Office Location administration - TODO.
+
+Nota:
+
+Gli attuali task `TASK-091` e successivi slittano di una posizione. Il blocco nasce dalla foundation `OfficeLocation` gia presente nel repository e prepara un modulo CRUD amministrativo separato da future estensioni platform/cross-tenant.
+
+#### TASK-091.1 - Analisi funzionale e tecnica Office Location administration
+
+Stato: DONE
+
+Tipo: Analysis / Governance / Documentation
+
+Modello consigliato: GPT-5.5 Thinking
+
+Motivo:
+Task documentale/analitico cross-stack con impatto su backlog, numerazione task, governance, backend, frontend, RBAC e QA. 5.3 Codex resta la prima scelta operativa per i futuri subtasks implementativi `TASK-091.2` e `TASK-091.3`; 5.3 Spark e adatto solo a micro-fix documentali; 5.4 o Gemini AI restano alternative per review/QA separate.
+
+Output:
+
+- creare `docs/analysis/office-location-administration-analysis.md`;
+- aggiornare `TASKS.md` con il nuovo blocco `TASK-091` e la rinumerazione coerente dei task top-level successivi;
+- aggiornare `ROADMAP.md` inserendo `TASK-091` dopo `TASK-090`, chiarendo origine dalla foundation `OfficeLocation` e orchestratore opt-in;
+- non modificare codice backend o frontend runtime;
+- non creare migration;
+- non creare nuovi endpoint;
+- non fare commit.
+
+Verifiche richieste:
+
+- `git status --short --branch`;
+- `git diff --check`;
+- controllo manuale coerenza tra `TASKS.md`, `ROADMAP.md` e `docs/analysis/office-location-administration-analysis.md`.
+
+#### TASK-091.2 - Backend Office Location admin API
+
+Stato: DONE
+
+Tipo: Backend / Security / Testing
+
+Obiettivo:
+
+Implementare le API admin tenant-scoped per `OfficeLocation`, riusando la foundation esistente e convergendo sul modello telefono strutturato previsto dall analisi.
+
+Scope minimo:
+
+- API admin sotto `/api/admin/office-locations`;
+- `GET` lista paginata;
+- `GET` dettaglio;
+- `GET` `form-options`;
+- `POST` create;
+- `PUT` update;
+- `POST` activate;
+- `POST` deactivate;
+- `DELETE` delete fisico protetto da referenze;
+- DTO espliciti separati da entity JPA;
+- tenant isolation obbligatoria;
+- validazione che `CompanyProfile` appartenga al tenant corrente;
+- validazione che `OfficeLocationType` appartenga al tenant corrente e sia attivo;
+- validazione di coerenza geografica `country` / `region` / `area` / `globalZipCode`;
+- RBAC/authorities dedicate `OFFICE_LOCATION`;
+- matrice permessi ruolo coerente con il resource `OFFICE_LOCATION`;
+- migration/backfill schema+dati per `phoneDialCode` + `phoneNationalNumber` su `OfficeLocation`;
+- mantenimento del bridge legacy `phone` durante la transizione;
+- auto-code backend `OF###` con campo `code` non editabile da UI;
+- bootstrap/backfill `OfficeLocationType` per tenant, se mancante;
+- audit amministrativo su create/update/activate/deactivate/delete;
+- `409 Conflict` e blocco delete quando la sede e referenziata;
+- test backend dedicati.
+
+Nota:
+
+La normalizzazione telefono su `OfficeLocation` non va trattata come scope creep separato: fa parte del riallineamento minimo richiesto per evitare una nuova divergenza rispetto a `DEC-041`.
+
+Completato:
+
+- introdotte API admin sotto `/api/admin/office-locations` con lista paginata, dettaglio, `form-options`, create, update, activate, deactivate e delete protetto;
+- introdotti DTO admin espliciti, tenant isolation, validazioni `CompanyProfile` / `OfficeLocationType` / geografia e audit amministrativo;
+- introdotti RBAC `OFFICE_LOCATION`, aggiornamenti `SecurityConfig`, seed/backfill permessi tenant e matrice ruolo coerente con i pattern recenti;
+- introdotta normalizzazione telefono su `OfficeLocation` con `phoneDialCode` + `phoneNationalNumber`, bridge legacy `phone` e migration vendor-specific con backfill conservativo;
+- introdotto auto-code backend `OF###` senza riscrivere i codici legacy e bootstrap/backfill `OfficeLocationType` per tenant;
+- introdotti test backend dedicati su CRUD, RBAC, tenant isolation, telefono strutturato, `form-options`, lifecycle e delete protetto con `409 Conflict`.
+
+#### TASK-091.3 - Frontend Office Location administration UI
+
+Stato: TODO
+
+Tipo: Frontend / Admin UI / i18n / Testing
+
+Obiettivo:
+
+Implementare la UI Angular amministrativa per `OfficeLocation`, riusando rigorosamente i pattern esistenti e senza introdurre varianti visuali dedicate.
+
+Scope minimo:
+
+- sidebar sotto `Governance`, allo stesso livello di `Company Profiles`;
+- route `/admin/office-locations`;
+- pagine lista, dettaglio, create, edit;
+- lista coerente rigorosamente con `Employee administration` per font, colori, outer margin, larghezza tabella, spacing, header, filtri, loading/error state e azioni;
+- dettaglio ispirato principalmente a `Employee administration`, riusando dove coerente anche pattern `Company Profile`, `Device` e `SMTP`;
+- layout a card/sezioni, shell, header, action bar, bottoni e spacing coerenti con le pagine admin gia presenti;
+- riuso di `app-phone-field` per il telefono sede;
+- riuso di `app-lookup-select` per `CompanyProfile`, `OfficeLocationType`, `Country`, `Region`, `Area`, `GlobalZipCode`;
+- i18n completo `it/fr/en`;
+- `code` read-only in UI;
+- nessun redesign dedicato del modulo;
+- nessuna guided creation o pulsante `+` sede nella fiche `Employee`;
+- la fiche `Employee` continua a usare la sede solo come select/lookup di una sede operativa esistente, filtrata per tenant, per `CompanyProfile` quando selezionato e limitata alle sole sedi attive.
+
+Test minimi:
+
+- build/test frontend;
+- route/sidebar visibility;
+- lista/dettaglio/form;
+- permission visibility;
+- i18n `it/fr/en`;
+- coerenza visuale rispetto ai pattern admin esistenti.
+
+#### TASK-091.4 - QA agent Office Location administration
+
+Stato: TODO
+
+Tipo: QA / Regression / Security / Documentation
+
+Obiettivo:
+
+Eseguire la QA tecnica e funzionale separata del blocco `Office Location administration` dopo i task backend/frontend.
+
+Il QA deve verificare almeno:
+
+- coerenza con `docs/analysis/office-location-administration-analysis.md`;
+- backend CRUD/lifecycle;
+- RBAC `OFFICE_LOCATION` e matrice permessi ruolo;
+- tenant isolation;
+- validazioni `CompanyProfile` / `OfficeLocationType` / geografia;
+- telefono strutturato + bridge legacy `phone`;
+- blocco delete fisico su referenze e fallback operativo su disattivazione;
+- audit amministrativo;
+- UI lista/dettaglio/form;
+- coerenza visuale con pattern `Employee` e pagine admin esistenti;
+- comportamento `Employee` limitato a select/lookup sede, senza gestione sedi;
+- i18n `it/fr/en`;
+- build/test backend;
+- build/test frontend;
+- aggiornamento `docs/qa/QA-REPORTS.md`.
+
+Regole:
+
+- il QA agent non introduce nuove funzionalita;
+- eventuali fix devono essere demandati a `TASK-091.5` come patch minima separata;
+- esito finale `PASS` / `PASS WITH NOTES` / `FAIL`.
+
+#### TASK-091.5 - Fix post-QA Office Location administration
+
+Stato: TODO
+
+Tipo: Backend / Frontend / Fix
+
+Obiettivo:
+
+Applicare solo i fix minimi emersi dalla QA del blocco `TASK-091`, senza allargare lo scope e senza introdurre nuove funzionalita.
+
+Regole:
+
+- patch minima;
+- nessun redesign;
+- nessuna estensione funzionale oltre ai rilievi QA;
+- mantenere separazione netta tra fix correttivi e nuove evoluzioni future.
+
+### TASK-092 - UI Employee management enterprise
 
 Stato: TODO
 
@@ -9524,25 +9731,25 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 ## FASE 2G - PLATFORM OPERATIONS
 
-### TASK-092 - Implementare Platform Operator / Super Admin governance
+### TASK-093 - Implementare Platform Operator / Super Admin governance
 
 Stato: TODO
 
-### TASK-093 - Implementare Cross-tenant admin UI
+### TASK-094 - Implementare Cross-tenant admin UI
 
 Stato: TODO
 
 ## FASE 3 - STABILIZATION
 
-### TASK-094 - Configurare logging, monitoring e observability enterprise
+### TASK-095 - Configurare logging, monitoring e observability enterprise
 
 Stato: TODO
 
-### TASK-095 - Test integrato MVP enterprise completo
+### TASK-096 - Test integrato MVP enterprise completo
 
 Stato: TODO
 
-### TASK-096 - A4 QR Asset Label Printing Initial Solution
+### TASK-097 - A4 QR Asset Label Printing Initial Solution
 
 Stato: DONE
 
@@ -9589,6 +9796,7 @@ Output:
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.92 | 2026-05-27 | Inserito `TASK-091 - Office Location administration` come nuovo blocco documentale/operativo derivato dalla foundation `OfficeLocation`; creata l analisi `docs/analysis/office-location-administration-analysis.md`, rinumerati i task top-level futuri da `TASK-091`..`TASK-096` a `TASK-092`..`TASK-097` e riallineati i riferimenti attivi correlati in `TASKS.md` e `ROADMAP.md`, senza modifiche backend/frontend runtime e senza commit. |
 | 3.91 | 2026-05-27 | Completato `TASK-090.5 - QA finale complessiva blocco SMTP` con riesecuzione test completi backend/frontend/build, verifica finale tenant scope/RBAC/secret handling/encryption lookup/test-email/dialog/i18n e aggiornamento report QA con esito `PASS_WITH_NOTES`; blocco `TASK-090` chiuso end-to-end. |
 | 3.90 | 2026-05-27 | Completato `TASK-090.4 - SMTP test email action`: aggiunti endpoint backend `POST /api/admin/smtp-configurations/{id}/test-email`, audit senza secret, dialog frontend dedicato, validazione destinatario, feedback UI, fix contrattuale minimo sul lookup `smtpEncryptionType` e suite backend/frontend/build verdi; `TASK-090.5` resta aperto per la QA finale separata. |
 | 3.89 | 2026-05-27 | Riallineato lo stato documentale di `TASK-090`: `TASK-090.1` e `TASK-090.2` marcati `DONE`, aggiunta nota sulla QA backend orchestrata con esito `PASS_WITH_NOTES` registrata in `docs/qa/QA-REPORTS.md`, mantenendo `TASK-090.5` aperto come QA finale complessiva del blocco. |
