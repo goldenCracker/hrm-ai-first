@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.95
+Versione: 3.96
 Ultimo aggiornamento: 2026-05-28
 Stato: In avanzamento
 
@@ -10068,7 +10068,7 @@ Subtask:
 
 - `TASK-095.1 - Backend source audit multi-tenant isolation`: DONE
 - `TASK-095.2 - Hardening backend CoreHR read-only tenant isolation`: DONE
-- `TASK-095.3 - Hardening lookup tenant-scoped and tenantId client-controlled endpoints`: TODO
+- `TASK-095.3 - Hardening lookup tenant-scoped and tenantId client-controlled endpoints`: DONE
 - `TASK-095.4 - AuditLog and foundation read-only isolation hardening`: TODO
 - `TASK-095.5 - QA cross-tenant end-to-end`: TODO
 
@@ -10090,6 +10090,17 @@ Output `TASK-095.2`:
 - aggiunto test di regressione platform caller cross-tenant sui tre detail endpoint;
 - nessuna modifica a frontend, migration, RBAC generale, `SecurityConfig`, `FoundationReadService` o `AuditLog`;
 - test backend eseguiti: `cd backend && .\mvnw.cmd -Dtest=HrmBackendApplicationTests test` e `cd backend && .\mvnw.cmd test`, entrambi con esito verde.
+
+Output `TASK-095.3`:
+
+- `MasterDataGovernanceSecurityService` aggiornato per applicare tenant filter su list/detail di `roles`, `permissions`, `company-profile-types` e `office-location-types` quando il caller e tenant-scoped;
+- create/update/delete logici e delete fisici dei master data governance/security tenant-scoped ora validano il tenant richiesto rispetto al `CurrentCaller`, senza fidarsi del `tenantId` client-side per tenant caller;
+- caller platform mantenuti sul comportamento cross-tenant esplicito gia previsto dalle authority `PLATFORM.MASTER_DATA.*`;
+- aggiunti test negativi cross-tenant su list/detail per role, permission, company profile type e office location type;
+- aggiunti test negativi su payload `tenantId` manipolato per create/update/delete tenant-scoped e test positivo platform caller cross-tenant;
+- reso esplicito il setup `UserAccount` in un test di delete fisico referenziato per evitare dipendenze fragili da fixture di altri test;
+- nessuna modifica a frontend, migration, RBAC generale o `SecurityConfig`;
+- test backend eseguiti: `cd backend && .\mvnw.cmd -Dtest=MasterDataGovernanceSecurityControllerTests test` e `cd backend && .\mvnw.cmd test`, entrambi con esito verde; suite completa `688` test, `0` failure, `0` error, `0` skipped.
 
 ### TASK-096 - Configurare logging, monitoring e observability enterprise
 
@@ -10161,6 +10172,7 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.96 | 2026-05-28 | Completato `TASK-095.3 - Hardening lookup tenant-scoped and tenantId client-controlled endpoints`: governance/security master data tenant-scoped filtrati per caller tenant, payload `tenantId` cross-tenant bloccati per tenant caller, accesso platform preservato e suite backend Maven completa verde. |
 | 3.95 | 2026-05-28 | Completato `TASK-095.2 - Hardening backend CoreHR read-only tenant isolation`: list/detail CoreHR per contratti, device e leave request ora derivano il tenant dal caller autenticato, aggiunti repository method tenant-aware e test negativi cross-tenant; suite backend Maven completa verde, nessun commit. |
 | 3.94 | 2026-05-28 | Inserito `TASK-095 - Multi-tenant data isolation audit and hardening`, completato il subtask documentale `TASK-095.1` con audit backend sorgente in `docs/analysis/multi-tenant-data-isolation-audit.md`, proposti i subtasks `TASK-095.2`..`TASK-095.5` e fatti slittare i task top-level attivi precedenti `TASK-095`..`TASK-098` a `TASK-096`..`TASK-099`, senza modifiche applicative e senza commit. |
 | 3.93 | 2026-05-28 | Riallineato il backlog assegnando `TASK-092` a `Payroll document type Master Data UI`, introdotti i subtasks orchestrati `TASK-092.1`..`TASK-092.4` per backend/frontend/allineamento form/QA e fatto slittare l attuale `UI Employee management enterprise` a `TASK-098`, senza modifiche applicative e senza commit. |

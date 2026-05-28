@@ -5,15 +5,21 @@ import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.disciplinary.EmployeeDisciplinaryAction;
 import com.odsoftware.hrm.entity.employee.Employee;
 import com.odsoftware.hrm.entity.identity.UserAccount;
+import com.odsoftware.hrm.entity.master.AuthenticationMethod;
+import com.odsoftware.hrm.entity.master.CompanyProfileType;
+import com.odsoftware.hrm.entity.master.OfficeLocationType;
+import com.odsoftware.hrm.entity.master.Permission;
 import com.odsoftware.hrm.entity.master.Role;
 import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
 import com.odsoftware.hrm.repository.disciplinary.EmployeeDisciplinaryActionRepository;
 import com.odsoftware.hrm.repository.employee.EmployeeRepository;
 import com.odsoftware.hrm.repository.identity.UserAccountRepository;
+import com.odsoftware.hrm.repository.master.AuthenticationMethodRepository;
 import com.odsoftware.hrm.repository.master.CompanyProfileTypeRepository;
 import com.odsoftware.hrm.repository.master.DisciplinaryActionTypeRepository;
 import com.odsoftware.hrm.repository.master.OfficeLocationTypeRepository;
+import com.odsoftware.hrm.repository.master.PermissionRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
 import java.time.LocalDate;
@@ -21,19 +27,24 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -51,6 +62,8 @@ class MasterDataGovernanceSecurityControllerTests {
 	private static final UUID FOUNDATION_COMPANY_PROFILE_TYPE_ID = UUID.fromString("77000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_HEADQUARTER_OFFICE_LOCATION_TYPE_ID = UUID.fromString("78000000-0000-0000-0000-000000000001");
 	private static final UUID WARNING_DISCIPLINARY_ACTION_TYPE_ID = UUID.fromString("73000000-0000-0000-0000-000000000001");
+	private static final UUID TENANT_ADMIN_USER_TYPE_ID = UUID.fromString("70000000-0000-0000-0000-000000000003");
+	private static final UUID PASSWORD_ONLY_AUTHENTICATION_METHOD_ID = UUID.fromString("71000000-0000-0000-0000-000000000001");
 	private static final UUID MISSING_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
 
 	@Autowired
@@ -63,7 +76,13 @@ class MasterDataGovernanceSecurityControllerTests {
 	private UserTypeRepository userTypeRepository;
 
 	@Autowired
+	private AuthenticationMethodRepository authenticationMethodRepository;
+
+	@Autowired
 	private RoleRepository roleRepository;
+
+	@Autowired
+	private PermissionRepository permissionRepository;
 
 	@Autowired
 	private CompanyProfileTypeRepository companyProfileTypeRepository;
@@ -307,6 +326,81 @@ class MasterDataGovernanceSecurityControllerTests {
 	}
 
 	@Test
+	void masterDataGovernanceSecurityTenantCallerCannotReadOtherTenantScopedData() throws Exception {
+		Tenant otherTenant = saveTenant("TE953", "Task 095.3 other tenant");
+		Role visibleRole = saveRole("TASK0953_ROLE_VISIBLE", "Task 095.3 visible role");
+		Role hiddenRole = saveRole(otherTenant.getId(), "TASK0953_ROLE_HIDDEN", "Task 095.3 hidden role");
+		Permission visiblePermission = savePermission(FOUNDATION_TENANT_ID, "TASK0953.PERMISSION.VISIBLE", "Task 095.3 visible permission");
+		Permission hiddenPermission = savePermission(otherTenant.getId(), "TASK0953.PERMISSION.HIDDEN", "Task 095.3 hidden permission");
+		CompanyProfileType visibleCompanyProfileType = saveCompanyProfileType(FOUNDATION_TENANT_ID, "TASK0953_CPT_VISIBLE", "Task 095.3 visible company profile type");
+		CompanyProfileType hiddenCompanyProfileType = saveCompanyProfileType(otherTenant.getId(), "TASK0953_CPT_HIDDEN", "Task 095.3 hidden company profile type");
+		OfficeLocationType visibleOfficeLocationType = saveOfficeLocationType(FOUNDATION_TENANT_ID, "TASK0953_OLT_VISIBLE", "Task 095.3 visible office location type");
+		OfficeLocationType hiddenOfficeLocationType = saveOfficeLocationType(otherTenant.getId(), "TASK0953_OLT_HIDDEN", "Task 095.3 hidden office location type");
+
+		assertTenantScopedList("/api/master-data/governance-security/roles?search=TASK0953_ROLE", visibleRole.getCode(), hiddenRole.getCode());
+		assertTenantScopedList("/api/master-data/governance-security/permissions?search=TASK0953.PERMISSION", visiblePermission.getCode(), hiddenPermission.getCode());
+		assertTenantScopedList("/api/master-data/governance-security/company-profile-types?search=TASK0953_CPT", visibleCompanyProfileType.getCode(), hiddenCompanyProfileType.getCode());
+		assertTenantScopedList("/api/master-data/governance-security/office-location-types?search=TASK0953_OLT", visibleOfficeLocationType.getCode(), hiddenOfficeLocationType.getCode());
+
+		mockMvc.perform(get("/api/master-data/governance-security/roles/{id}", hiddenRole.getId())
+						.with(masterDataTenantCaller("TENANT.MASTER_DATA.READ")))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/master-data/governance-security/permissions/{id}", hiddenPermission.getId())
+						.with(masterDataTenantCaller("TENANT.MASTER_DATA.READ")))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/master-data/governance-security/company-profile-types/{id}", hiddenCompanyProfileType.getId())
+						.with(masterDataTenantCaller("TENANT.MASTER_DATA.READ")))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/master-data/governance-security/office-location-types/{id}", hiddenOfficeLocationType.getId())
+						.with(masterDataTenantCaller("TENANT.MASTER_DATA.READ")))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void masterDataGovernanceSecurityRejectsCrossTenantPayloadsForTenantCaller() throws Exception {
+		Tenant otherTenant = saveTenant("TE954", "Task 095.3 payload tenant");
+		Permission otherPermission = savePermission(otherTenant.getId(), "TASK0953.PERMISSION.UPDATE", "Task 095.3 update permission");
+		CompanyProfileType otherCompanyProfileType = saveCompanyProfileType(otherTenant.getId(), "TASK0953_CPT_DELETE", "Task 095.3 delete company profile type");
+
+		mockMvc.perform(postJson(
+						"/api/master-data/governance-security/permissions",
+						permissionRequest(otherTenant.getId(), "TASK0953.PERMISSION.CREATE", "Task 095.3 cross permission", false))
+						.with(masterDataTenantCaller("TENANT.MASTER_DATA.CREATE")))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(postJson(
+						"/api/master-data/governance-security/company-profile-types",
+						tenantAutoCodeRequest(otherTenant.getId(), "Task 095.3 cross company profile type"))
+						.with(masterDataTenantCaller("TENANT.MASTER_DATA.CREATE")))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(postJson(
+						"/api/master-data/governance-security/office-location-types",
+						tenantAutoCodeRequest(otherTenant.getId(), "Task 095.3 cross office location type"))
+						.with(masterDataTenantCaller("TENANT.MASTER_DATA.CREATE")))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(putJson(
+						"/api/master-data/governance-security/permissions/" + otherPermission.getId(),
+						permissionRequest(FOUNDATION_TENANT_ID, "TASK0953.PERMISSION.UPDATE", "Task 095.3 moved permission", false))
+						.with(masterDataTenantCaller("TENANT.MASTER_DATA.UPDATE")))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(delete("/api/master-data/governance-security/company-profile-types/{id}", otherCompanyProfileType.getId())
+						.with(csrf())
+						.with(masterDataTenantCaller("TENANT.MASTER_DATA.DELETE")))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void masterDataGovernanceSecurityAllowsPlatformCallerToManageTenantScopedPayloads() throws Exception {
+		Tenant otherTenant = saveTenant("TE955", "Task 095.3 platform tenant");
+
+		mockMvc.perform(postJson(
+						"/api/master-data/governance-security/company-profile-types",
+						tenantAutoCodeRequest(otherTenant.getId(), "Task 095.3 platform company profile type"))
+						.with(masterDataPlatformCaller("PLATFORM.MASTER_DATA.CREATE")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.tenantId").value(otherTenant.getId().toString()));
+	}
+
+	@Test
 	@WithMockUser(authorities = "TENANT.MASTER_DATA.MANAGE")
 	void masterDataGovernanceSecurityPhysicalDeleteRemovesUnreferencedSelectiveAutoCodeRecords() throws Exception {
 		UUID disciplinaryActionTypeId = createMaster(
@@ -362,7 +456,7 @@ class MasterDataGovernanceSecurityControllerTests {
 
 		Tenant tenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
 		CompanyProfile companyProfile = companyProfileRepository.findById(FOUNDATION_COMPANY_ID).orElseThrow();
-		UserAccount issuedBy = userAccountRepository.findAll().stream().findFirst().orElseThrow();
+		UserAccount issuedBy = saveUserAccount(tenant, companyProfile, "task0953.issued-by@example.com");
 		Employee employee = employeeRepository.saveAndFlush(newEmployee(tenant, companyProfile, "EMP-TASK0594-001"));
 		EmployeeDisciplinaryAction action = new EmployeeDisciplinaryAction();
 		action.setTenant(tenant);
@@ -449,12 +543,20 @@ class MasterDataGovernanceSecurityControllerTests {
 	}
 
 	private Map<String, Object> tenantAutoCodeRequest(String name) {
-		return tenantAutoCodeRequest(name, null, null, null);
+		return tenantAutoCodeRequest(FOUNDATION_TENANT_ID, name, null, null, null);
+	}
+
+	private Map<String, Object> tenantAutoCodeRequest(UUID tenantId, String name) {
+		return tenantAutoCodeRequest(tenantId, name, null, null, null);
 	}
 
 	private Map<String, Object> tenantAutoCodeRequest(String name, String nameIt, String nameFr, String nameEn) {
+		return tenantAutoCodeRequest(FOUNDATION_TENANT_ID, name, nameIt, nameFr, nameEn);
+	}
+
+	private Map<String, Object> tenantAutoCodeRequest(UUID tenantId, String name, String nameIt, String nameFr, String nameEn) {
 		Map<String, Object> request = new LinkedHashMap<>();
-		request.put("tenantId", FOUNDATION_TENANT_ID);
+		request.put("tenantId", tenantId);
 		request.put("name", name);
 		if (nameIt != null) {
 			request.put("nameIt", nameIt);
@@ -481,8 +583,12 @@ class MasterDataGovernanceSecurityControllerTests {
 	}
 
 	private Role saveRole(String code, String name) {
+		return saveRole(FOUNDATION_TENANT_ID, code, name);
+	}
+
+	private Role saveRole(UUID tenantId, String code, String name) {
 		Role role = new Role();
-		role.setTenantId(FOUNDATION_TENANT_ID);
+		role.setTenantId(tenantId);
 		role.setCode(code);
 		role.setName(name);
 		role.setDescription(name + " description");
@@ -492,9 +598,109 @@ class MasterDataGovernanceSecurityControllerTests {
 	}
 
 	private Map<String, Object> permissionRequest(String code, String name, Boolean systemPermission) {
+		return permissionRequest(FOUNDATION_TENANT_ID, code, name, systemPermission);
+	}
+
+	private Map<String, Object> permissionRequest(UUID tenantId, String code, String name, Boolean systemPermission) {
 		Map<String, Object> request = tenantRequest(code, name);
+		request.put("tenantId", tenantId);
 		request.put("systemPermission", systemPermission);
 		return request;
+	}
+
+	private void assertTenantScopedList(String path, String expectedCode, String forbiddenCode) throws Exception {
+		String response = mockMvc.perform(get(path).with(masterDataTenantCaller("TENANT.MASTER_DATA.READ")))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+		assertThat(response)
+				.contains(expectedCode)
+				.doesNotContain(forbiddenCode);
+	}
+
+	private Permission savePermission(UUID tenantId, String code, String name) {
+		Permission permission = new Permission();
+		permission.setTenantId(tenantId);
+		permission.setCode(code);
+		permission.setName(name);
+		permission.setSystemPermission(false);
+		permission.setActive(true);
+		return permissionRepository.saveAndFlush(permission);
+	}
+
+	private CompanyProfileType saveCompanyProfileType(UUID tenantId, String code, String name) {
+		CompanyProfileType companyProfileType = new CompanyProfileType();
+		companyProfileType.setTenantId(tenantId);
+		companyProfileType.setCode(code);
+		companyProfileType.setName(name);
+		companyProfileType.setActive(true);
+		return companyProfileTypeRepository.saveAndFlush(companyProfileType);
+	}
+
+	private OfficeLocationType saveOfficeLocationType(UUID tenantId, String code, String name) {
+		OfficeLocationType officeLocationType = new OfficeLocationType();
+		officeLocationType.setTenantId(tenantId);
+		officeLocationType.setCode(code);
+		officeLocationType.setName(name);
+		officeLocationType.setActive(true);
+		return officeLocationTypeRepository.saveAndFlush(officeLocationType);
+	}
+
+	private Tenant saveTenant(String code, String name) {
+		Tenant foundationTenant = tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow();
+		Tenant tenant = new Tenant();
+		tenant.setCode(code);
+		tenant.setName(name);
+		tenant.setLegalName(name + " legal");
+		tenant.setDefaultCountry(foundationTenant.getDefaultCountry());
+		tenant.setDefaultCurrency(foundationTenant.getDefaultCurrency());
+		tenant.setActive(true);
+		return tenantRepository.saveAndFlush(tenant);
+	}
+
+	private UserAccount saveUserAccount(Tenant tenant, CompanyProfile companyProfile, String email) {
+		AuthenticationMethod authenticationMethod = authenticationMethodRepository.findById(PASSWORD_ONLY_AUTHENTICATION_METHOD_ID).orElseThrow();
+		UserAccount userAccount = new UserAccount();
+		userAccount.setTenant(tenant);
+		userAccount.setCompanyProfile(companyProfile);
+		userAccount.setUserType(userTypeRepository.findById(TENANT_ADMIN_USER_TYPE_ID).orElseThrow());
+		userAccount.setAuthenticationMethod(authenticationMethod);
+		userAccount.setPrimaryTenant(tenant);
+		userAccount.setEmail(email);
+		userAccount.setPasswordHash("hashed-password-placeholder");
+		userAccount.setActive(true);
+		return userAccountRepository.saveAndFlush(userAccount);
+	}
+
+	private RequestPostProcessor masterDataTenantCaller(String... authorities) {
+		var grantedAuthorities = Stream.concat(
+						Stream.of("USER_TYPE_TENANT_ADMIN"),
+						Stream.of(authorities))
+				.map(SimpleGrantedAuthority::new)
+				.map(authority -> (GrantedAuthority) authority)
+				.toList();
+		return jwt().jwt(jwt -> jwt
+						.subject("task0953.tenant@example.com")
+						.claim("userId", UUID.fromString("00000000-0000-0000-0000-000000009531").toString())
+						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
+						.claim("userType", "TENANT_ADMIN"))
+				.authorities(grantedAuthorities);
+	}
+
+	private RequestPostProcessor masterDataPlatformCaller(String... authorities) {
+		var grantedAuthorities = Stream.concat(
+						Stream.of("USER_TYPE_PLATFORM_SUPER_ADMIN"),
+						Stream.of(authorities))
+				.map(SimpleGrantedAuthority::new)
+				.map(authority -> (GrantedAuthority) authority)
+				.toList();
+		return jwt().jwt(jwt -> jwt
+						.subject("task0953.platform@example.com")
+						.claim("userId", UUID.fromString("00000000-0000-0000-0000-000000009532").toString())
+						.claim("tenantId", FOUNDATION_TENANT_ID.toString())
+						.claim("userType", "PLATFORM_SUPER_ADMIN"))
+				.authorities(grantedAuthorities);
 	}
 
 	private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder postJson(String path, Object request) throws Exception {

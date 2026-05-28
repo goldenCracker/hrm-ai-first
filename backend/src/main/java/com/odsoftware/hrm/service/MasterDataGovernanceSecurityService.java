@@ -43,12 +43,16 @@ import com.odsoftware.hrm.repository.master.PermissionRepository;
 import com.odsoftware.hrm.repository.master.RoleRepository;
 import com.odsoftware.hrm.repository.master.SmtpEncryptionTypeRepository;
 import com.odsoftware.hrm.repository.master.UserTypeRepository;
+import com.odsoftware.hrm.security.CurrentCaller;
+import com.odsoftware.hrm.security.CurrentCallerService;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,6 +73,7 @@ public class MasterDataGovernanceSecurityService {
 	private final CompanyProfileRepository companyProfileRepository;
 	private final OfficeLocationRepository officeLocationRepository;
 	private final EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository;
+	private final CurrentCallerService currentCallerService;
 
 	public MasterDataGovernanceSecurityService(
 			TenantRepository tenantRepository,
@@ -83,7 +88,8 @@ public class MasterDataGovernanceSecurityService {
 			OfficeLocationTypeRepository officeLocationTypeRepository,
 			CompanyProfileRepository companyProfileRepository,
 			OfficeLocationRepository officeLocationRepository,
-			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository) {
+			EmployeeDisciplinaryActionRepository employeeDisciplinaryActionRepository,
+			CurrentCallerService currentCallerService) {
 		this.tenantRepository = tenantRepository;
 		this.userTypeRepository = userTypeRepository;
 		this.authenticationMethodRepository = authenticationMethodRepository;
@@ -97,6 +103,7 @@ public class MasterDataGovernanceSecurityService {
 		this.companyProfileRepository = companyProfileRepository;
 		this.officeLocationRepository = officeLocationRepository;
 		this.employeeDisciplinaryActionRepository = employeeDisciplinaryActionRepository;
+		this.currentCallerService = currentCallerService;
 	}
 
 	public MasterDataPageResponse<GlobalGovernanceMasterDataResponse> findUserTypes(Integer page, Integer size, String search) {
@@ -327,7 +334,7 @@ public class MasterDataGovernanceSecurityService {
 	}
 
 	public MasterDataPageResponse<RoleResponse> findRoles(Integer page, Integer size, String search) {
-		return findGlobalPage(
+		return findTenantPage(
 				roleRepository,
 				page,
 				size,
@@ -337,7 +344,7 @@ public class MasterDataGovernanceSecurityService {
 	}
 
 	public RoleResponse findRoleById(UUID id) {
-		return toRoleResponse(findRole(id));
+		return toRoleResponse(findTenantScopedEntity(id, roleRepository, "Role"));
 	}
 
 	@Transactional
@@ -356,7 +363,7 @@ public class MasterDataGovernanceSecurityService {
 	}
 
 	public MasterDataPageResponse<PermissionResponse> findPermissions(Integer page, Integer size, String search) {
-		return findGlobalPage(
+		return findTenantPage(
 				permissionRepository,
 				page,
 				size,
@@ -366,7 +373,7 @@ public class MasterDataGovernanceSecurityService {
 	}
 
 	public PermissionResponse findPermissionById(UUID id) {
-		return toPermissionResponse(findPermission(id));
+		return toPermissionResponse(findTenantScopedEntity(id, permissionRepository, "Permission"));
 	}
 
 	@Transactional
@@ -383,7 +390,7 @@ public class MasterDataGovernanceSecurityService {
 
 	@Transactional
 	public PermissionResponse updatePermission(UUID id, PermissionRequest request) {
-		Permission permission = findPermission(id);
+		Permission permission = findTenantScopedEntity(id, permissionRepository, "Permission");
 		validateTenant(request.tenantId());
 		String code = cleanUpper(request.code());
 		if (permissionRepository.existsByTenantIdAndCodeAndIdNot(request.tenantId(), code, id)) {
@@ -395,7 +402,7 @@ public class MasterDataGovernanceSecurityService {
 
 	@Transactional
 	public void disablePermission(UUID id) {
-		Permission permission = findPermission(id);
+		Permission permission = findTenantScopedEntity(id, permissionRepository, "Permission");
 		permission.setActive(false);
 		permissionRepository.save(permission);
 	}
@@ -484,12 +491,13 @@ public class MasterDataGovernanceSecurityService {
 		return findEntity(id, smtpEncryptionTypeRepository, "SMTP encryption type");
 	}
 
-	private Role findRole(UUID id) {
-		return findEntity(id, roleRepository, "Role");
-	}
-
-	private Permission findPermission(UUID id) {
-		return findEntity(id, permissionRepository, "Permission");
+	private <T extends BaseTenantMasterEntity> T findTenantScopedEntity(
+			UUID id,
+			org.springframework.data.jpa.repository.JpaRepository<T, UUID> repository,
+			String label) {
+		T entity = findEntity(id, repository, label);
+		assertCallerCanManageTenant(entity.getTenantId());
+		return entity;
 	}
 
 	private <T> T findEntity(UUID id, org.springframework.data.jpa.repository.JpaRepository<T, UUID> repository, String label) {
@@ -502,7 +510,7 @@ public class MasterDataGovernanceSecurityService {
 			Integer page,
 			Integer size,
 			String search) {
-		return findGlobalPage(
+		return findTenantPage(
 				repository,
 				page,
 				size,
@@ -515,7 +523,7 @@ public class MasterDataGovernanceSecurityService {
 			UUID id,
 			org.springframework.data.jpa.repository.JpaRepository<T, UUID> repository,
 			String label) {
-		return toTenantGovernanceMasterDataResponse(findEntity(id, repository, label));
+		return toTenantGovernanceMasterDataResponse(findTenantScopedEntity(id, repository, label));
 	}
 
 	private <T extends BaseTenantMasterEntity> TenantGovernanceMasterDataResponse createTenantMasterData(
@@ -559,7 +567,7 @@ public class MasterDataGovernanceSecurityService {
 			org.springframework.data.jpa.repository.JpaRepository<T, UUID> repository,
 			TenantCodeExcludingIdExists existsByTenantIdAndCodeAndIdNot,
 			String label) {
-		T entity = findEntity(id, repository, label);
+		T entity = findTenantScopedEntity(id, repository, label);
 		validateTenant(request.tenantId());
 		String code = cleanUpper(request.code());
 		if (existsByTenantIdAndCodeAndIdNot.exists(request.tenantId(), code, id)) {
@@ -575,7 +583,7 @@ public class MasterDataGovernanceSecurityService {
 			com.odsoftware.hrm.repository.master.MasterDataRepository<T> repository,
 			TenantCodeExcludingIdExists existsByTenantIdAndCodeAndIdNot,
 			String label) {
-		T entity = findEntity(id, repository, label);
+		T entity = findTenantScopedEntity(id, repository, label);
 		validateTenant(request.tenantId());
 		String code = cleanUpper(entity.getCode());
 		if (existsByTenantIdAndCodeAndIdNot.exists(request.tenantId(), code, id)) {
@@ -595,7 +603,7 @@ public class MasterDataGovernanceSecurityService {
 			UUID id,
 			org.springframework.data.jpa.repository.JpaRepository<T, UUID> repository,
 			String label) {
-		T entity = findEntity(id, repository, label);
+		T entity = findTenantScopedEntity(id, repository, label);
 		entity.setActive(false);
 		repository.save(entity);
 	}
@@ -605,7 +613,7 @@ public class MasterDataGovernanceSecurityService {
 			org.springframework.data.jpa.repository.JpaRepository<T, UUID> repository,
 			TenantEntityReferenceChecker referenceChecker,
 			String label) {
-		T entity = findEntity(id, repository, label);
+		T entity = findTenantScopedEntity(id, repository, label);
 		if (referenceChecker.isReferenced(entity)) {
 			throw physicalDeleteConflict(label);
 		}
@@ -637,6 +645,7 @@ public class MasterDataGovernanceSecurityService {
 	}
 
 	private void validateTenant(UUID tenantId) {
+		assertCallerCanManageTenant(tenantId);
 		if (!tenantRepository.existsById(tenantId)) {
 			throw new ResourceNotFoundException("Tenant not found: " + tenantId);
 		}
@@ -832,6 +841,52 @@ public class MasterDataGovernanceSecurityService {
 								size,
 						MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("code")))),
 				mapper);
+	}
+
+	private <T extends BaseTenantMasterEntity, R> MasterDataPageResponse<R> findTenantPage(
+			com.odsoftware.hrm.repository.master.MasterDataRepository<T> repository,
+			Integer page,
+			Integer size,
+			String search,
+			Specification<T> specification,
+			Function<T, R> mapper) {
+		return MasterDataQuerySupport.toPageResponse(
+				repository.findAll(
+						readableTenantSpecification(specification),
+						MasterDataQuerySupport.buildPageable(
+								page,
+								size,
+								MasterDataQuerySupport.defaultNewestFirstSort(Sort.by("code")))),
+				mapper);
+	}
+
+	private <T extends BaseTenantMasterEntity> Specification<T> readableTenantSpecification(Specification<T> specification) {
+		CurrentCaller caller = currentCallerOrNull();
+		if (caller == null || caller.isPlatformUser()) {
+			return specification;
+		}
+		Specification<T> tenantSpecification =
+				(root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("tenantId"), caller.tenantId());
+		return specification == null ? tenantSpecification : tenantSpecification.and(specification);
+	}
+
+	private void assertCallerCanManageTenant(UUID tenantId) {
+		CurrentCaller caller = currentCallerOrNull();
+		if (caller == null || caller.isPlatformUser()) {
+			return;
+		}
+		if (!caller.tenantId().equals(tenantId)) {
+			throw new AccessDeniedException("Cross-tenant governance/security master data access is not allowed for caller");
+		}
+	}
+
+	private CurrentCaller currentCallerOrNull() {
+		try {
+			return currentCallerService.requireCurrentCaller();
+		}
+		catch (AccessDeniedException exception) {
+			return null;
+		}
 	}
 
 	private <T extends BaseTenantMasterEntity> String generateNextTenantCode(

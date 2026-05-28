@@ -6,6 +6,43 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-095.3 - QA backend governance/security lookup tenant isolation hardening
+
+- Data: 2026-05-28
+- Branch: `task-095-3-lookup-tenantid-client-controlled-hardening`
+- Task: `TASK-095.3 - Hardening lookup tenant-scoped and tenantId client-controlled endpoints`
+- Agente/Modello usato:
+  - Implementazione e QA backend: Codex nel contesto corrente con skill locale `spring-backend-developer`
+- Scenario corretto:
+  - tenant caller non deve leggere `Role`, `Permission`, `CompanyProfileType` o `OfficeLocationType` di altri tenant tramite list/detail;
+  - tenant caller non deve creare, aggiornare, disabilitare o cancellare fisicamente record tenant-scoped usando `tenantId` client-side di un altro tenant;
+  - platform caller con authority `PLATFORM.MASTER_DATA.*` deve mantenere il comportamento cross-tenant esplicito gia previsto.
+- Aree/file verificati:
+  - backend runtime: `MasterDataGovernanceSecurityService`
+  - test backend: `MasterDataGovernanceSecurityControllerTests`
+  - documentazione: `TASKS.md`, `ROADMAP.md`, `docs/qa/QA-REPORTS.md`
+- Analisi eseguita:
+  - applicato tenant filter dal `CurrentCaller` su list/detail di `roles`, `permissions`, `company-profile-types` e `office-location-types` per caller tenant-scoped;
+  - aggiunto ownership check sugli update/delete logici e delete fisici tenant-scoped;
+  - aggiunta validazione del `tenantId` payload rispetto al caller per create/update tenant-scoped;
+  - preservato il comportamento platform cross-tenant senza modifiche a RBAC generale o `SecurityConfig`;
+  - aggiunti test negativi cross-tenant su list/detail e payload manipolato;
+  - reso esplicito il setup `UserAccount` di un test esistente per evitare dipendenze da fixture non garantite.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch `task-095-3-lookup-tenantid-client-controlled-hardening`
+  - `cd backend && .\mvnw.cmd -Dtest=MasterDataGovernanceSecurityControllerTests test` -> primo run FAIL su setup fragile preesistente (`userAccountRepository.findAll().stream().findFirst().orElseThrow()` senza fixture garantita)
+  - `cd backend && .\mvnw.cmd -Dtest=MasterDataGovernanceSecurityControllerTests test` -> OK, `18` test, `0` failure, `0` error, `0` skipped
+  - `cd backend && .\mvnw.cmd test` -> OK, suite backend completa verde, report Surefire aggregati `688` test, `0` failure, `0` error, `0` skipped
+  - `git diff --check` -> OK, solo warning CRLF noti
+- Esito:
+  - tenant caller vede solo record governance/security tenant-scoped del proprio tenant nei lookup in scope;
+  - detail e write cross-tenant restituiscono `403`;
+  - platform caller resta abilitato a creare record per tenant diverso quando possiede authority platform gia previste;
+  - nessuna modifica a frontend, migration, RBAC generale o `SecurityConfig`.
+- Note:
+  - warning ambiente Maven non bloccanti confermati: rumore `'D' n est pas reconnu...`, warning Flyway su H2 piu recente della versione verificata, warning Mockito/ByteBuddy dynamic agent.
+- Stato finale: PASS WITH NOTES
+
 ### TASK-095.2 - QA backend CoreHR read-only tenant isolation hardening
 
 - Data: 2026-05-28
