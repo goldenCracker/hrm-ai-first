@@ -2,6 +2,7 @@ package com.odsoftware.hrm.repository.audit;
 
 import com.odsoftware.hrm.entity.audit.AuditLog;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +20,8 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSp
 	Page<AuditLog> findAll(Specification<AuditLog> specification, Pageable pageable);
 
 	List<AuditLog> findByTenant_Id(UUID tenantId);
+
+	Optional<AuditLog> findByIdAndTenant_Id(UUID id, UUID tenantId);
 
 	boolean existsByUserAccount_Id(UUID userAccountId);
 

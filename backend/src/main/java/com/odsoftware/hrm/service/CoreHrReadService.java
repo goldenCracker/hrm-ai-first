@@ -207,14 +207,21 @@ public class CoreHrReadService {
 	}
 
 	public List<AuditLogResponse> findAuditLogs() {
-		return auditLogRepository.findAll().stream()
+		CurrentCaller caller = currentCaller();
+		List<AuditLog> auditLogs = caller.isPlatformUser()
+				? auditLogRepository.findAll()
+				: auditLogRepository.findByTenant_Id(caller.tenantId());
+		return auditLogs.stream()
 				.sorted(Comparator.comparing(AuditLog::getCreatedAt))
 				.map(this::toAuditLogResponse)
 				.toList();
 	}
 
 	public AuditLogResponse findAuditLogById(UUID id) {
-		return auditLogRepository.findById(id)
+		CurrentCaller caller = currentCaller();
+		return (caller.isPlatformUser()
+						? auditLogRepository.findById(id)
+						: auditLogRepository.findByIdAndTenant_Id(id, caller.tenantId()))
 				.map(this::toAuditLogResponse)
 				.orElseThrow(() -> new ResourceNotFoundException("Audit log not found: " + id));
 	}

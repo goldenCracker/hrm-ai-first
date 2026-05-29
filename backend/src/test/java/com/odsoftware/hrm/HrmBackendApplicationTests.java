@@ -10,6 +10,7 @@ import com.odsoftware.hrm.entity.calendar.HolidayCalendar;
 import com.odsoftware.hrm.entity.calendar.HolidayCalendarScope;
 import com.odsoftware.hrm.entity.contract.Contract;
 import com.odsoftware.hrm.entity.core.CompanyProfile;
+import com.odsoftware.hrm.entity.core.SmtpConfiguration;
 import com.odsoftware.hrm.entity.core.Tenant;
 import com.odsoftware.hrm.entity.device.Device;
 import com.odsoftware.hrm.entity.document.DocumentArea;
@@ -43,6 +44,7 @@ import com.odsoftware.hrm.entity.master.Region;
 import com.odsoftware.hrm.entity.rbac.RolePermission;
 import com.odsoftware.hrm.entity.rbac.UserRole;
 import com.odsoftware.hrm.entity.rbac.UserTenantAccess;
+import com.odsoftware.hrm.exception.ResourceNotFoundException;
 import com.odsoftware.hrm.entity.master.TimeZone;
 import com.odsoftware.hrm.repository.audit.AuditLogRepository;
 import com.odsoftware.hrm.repository.calendar.HolidayCalendarRepository;
@@ -92,6 +94,7 @@ import com.odsoftware.hrm.security.permission.PermissionAction;
 import com.odsoftware.hrm.security.permission.PermissionCode;
 import com.odsoftware.hrm.security.permission.PermissionResource;
 import com.odsoftware.hrm.security.permission.PermissionScope;
+import com.odsoftware.hrm.service.CoreHrReadService;
 import com.odsoftware.hrm.service.FoundationReadService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -100,6 +103,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -111,6 +117,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -285,6 +292,9 @@ class HrmBackendApplicationTests {
 
 	@Autowired
 	private FoundationReadService foundationReadService;
+
+	@Autowired
+	private CoreHrReadService coreHrReadService;
 
 	private static final UUID FOUNDATION_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID FOUNDATION_COMPANY_ID = UUID.fromString("80000000-0000-0000-0000-000000000001");
@@ -587,6 +597,53 @@ class HrmBackendApplicationTests {
 					assertThat(response.workingSaturday()).isFalse();
 					assertThat(response.workingSunday()).isFalse();
 				});
+	}
+
+	@Test
+	void foundationReadServiceScopesTenantCallerAndKeepsPlatformCrossTenantReadiness() {
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TASK0954F", "Task 095.4 Foundation Tenant"));
+		CompanyProfile otherCompany = companyProfileRepository.saveAndFlush(newCompanyProfile(otherTenant, "TASK0954F_COMPANY", "Task 095.4 Foundation Company"));
+		officeLocationRepository.saveAndFlush(newOfficeLocation(otherTenant, otherCompany, "TASK0954F_OFFICE", "Task 095.4 Foundation Office"));
+		smtpConfigurationRepository.saveAndFlush(newSmtpConfiguration(otherTenant, "TASK0954F_SMTP"));
+
+		try {
+			setCurrentCaller(FOUNDATION_TENANT_ID, "TENANT_ADMIN");
+
+			assertThat(foundationReadService.findTenants())
+					.extracting(response -> response.id())
+					.contains(FOUNDATION_TENANT_ID)
+					.doesNotContain(otherTenant.getId());
+			assertThat(foundationReadService.findCompanyProfiles())
+					.extracting(response -> response.id())
+					.doesNotContain(otherCompany.getId());
+			assertThat(foundationReadService.findOfficeLocations())
+					.extracting(response -> response.code())
+					.doesNotContain("TASK0954F_OFFICE");
+			assertThat(foundationReadService.findSmtpConfigurations())
+					.extracting(response -> response.code())
+					.doesNotContain("TASK0954F_SMTP");
+			assertThatThrownBy(() -> foundationReadService.findTenantById(otherTenant.getId()))
+					.isInstanceOf(ResourceNotFoundException.class);
+
+			setCurrentCaller(FOUNDATION_TENANT_ID, "PLATFORM_SUPER_ADMIN");
+
+			assertThat(foundationReadService.findTenants())
+					.extracting(response -> response.id())
+					.contains(otherTenant.getId());
+			assertThat(foundationReadService.findTenantById(otherTenant.getId()).id()).isEqualTo(otherTenant.getId());
+			assertThat(foundationReadService.findCompanyProfiles())
+					.extracting(response -> response.id())
+					.contains(otherCompany.getId());
+			assertThat(foundationReadService.findOfficeLocations())
+					.extracting(response -> response.code())
+					.contains("TASK0954F_OFFICE");
+			assertThat(foundationReadService.findSmtpConfigurations())
+					.extracting(response -> response.code())
+					.contains("TASK0954F_SMTP");
+		}
+		finally {
+			SecurityContextHolder.clearContext();
+		}
 	}
 
 	@Test
@@ -1363,6 +1420,38 @@ class HrmBackendApplicationTests {
 	}
 
 	@Test
+	void foundationAndCoreHrLegacyReadOnlyEndpointsRemainDeniedForJwtCallers() throws Exception {
+		RequestPostProcessor tenantCaller = coreHrTenantCaller(
+				"TENANT.TENANT.READ",
+				"TENANT.EMPLOYEE.READ",
+				"TENANT.AUDIT_LOG.READ",
+				"TENANT.HOLIDAY_CALENDAR.READ");
+		RequestPostProcessor platformCaller = coreHrPlatformCaller(
+				"PLATFORM.TENANT.READ",
+				"PLATFORM.EMPLOYEE.READ",
+				"PLATFORM.AUDIT_LOG.READ",
+				"PLATFORM.HOLIDAY_CALENDAR.READ");
+
+		assertForbidden("/api/foundation/tenants", tenantCaller);
+		assertForbidden("/api/foundation/company-profiles", tenantCaller);
+		assertForbidden("/api/foundation/offices", tenantCaller);
+		assertForbidden("/api/foundation/smtp-configurations", tenantCaller);
+		assertForbidden("/api/core-hr/audit-logs", tenantCaller);
+		assertForbidden("/api/core-hr/audit-logs/00000000-0000-0000-0000-000000000099", tenantCaller);
+		assertForbidden("/api/core-hr/holiday-calendars", tenantCaller);
+		assertForbidden("/api/core-hr/employee-disciplinary-actions", tenantCaller);
+
+		assertForbidden("/api/foundation/tenants", platformCaller);
+		assertForbidden("/api/foundation/company-profiles", platformCaller);
+		assertForbidden("/api/foundation/offices", platformCaller);
+		assertForbidden("/api/foundation/smtp-configurations", platformCaller);
+		assertForbidden("/api/core-hr/audit-logs", platformCaller);
+		assertForbidden("/api/core-hr/audit-logs/00000000-0000-0000-0000-000000000099", platformCaller);
+		assertForbidden("/api/core-hr/holiday-calendars", platformCaller);
+		assertForbidden("/api/core-hr/employee-disciplinary-actions", platformCaller);
+	}
+
+	@Test
 	void openApiIncludesFoundationReadEndpoints() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
@@ -1501,6 +1590,35 @@ class HrmBackendApplicationTests {
 		mockMvc.perform(get("/api/core-hr/employee-disciplinary-actions/{id}", disciplinaryAction.getId()))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.message").value("Access denied"));
+	}
+
+	@Test
+	void coreHrLegacyAuditLogReadServiceScopesTenantCallerAndKeepsPlatformReadiness() {
+		AuditLog visibleAuditLog = auditLogRepository.saveAndFlush(newAuditLog("TASK0954_VISIBLE", UUID.randomUUID()));
+		Tenant otherTenant = tenantRepository.saveAndFlush(newTenant("TE954A", "Task 095.4 audit tenant"));
+		AuditLog hiddenAuditLog = auditLogRepository.saveAndFlush(newAuditLog(otherTenant, "TASK0954_HIDDEN", UUID.randomUUID()));
+
+		try {
+			setCurrentCaller(FOUNDATION_TENANT_ID, "TENANT_ADMIN");
+
+			assertThat(coreHrReadService.findAuditLogs())
+					.extracting(response -> response.id())
+					.contains(visibleAuditLog.getId())
+					.doesNotContain(hiddenAuditLog.getId());
+			assertThat(coreHrReadService.findAuditLogById(visibleAuditLog.getId()).id()).isEqualTo(visibleAuditLog.getId());
+			assertThatThrownBy(() -> coreHrReadService.findAuditLogById(hiddenAuditLog.getId()))
+					.isInstanceOf(ResourceNotFoundException.class);
+
+			setCurrentCaller(FOUNDATION_TENANT_ID, "PLATFORM_SUPER_ADMIN");
+
+			assertThat(coreHrReadService.findAuditLogs())
+					.extracting(response -> response.id())
+					.contains(hiddenAuditLog.getId());
+			assertThat(coreHrReadService.findAuditLogById(hiddenAuditLog.getId()).id()).isEqualTo(hiddenAuditLog.getId());
+		}
+		finally {
+			SecurityContextHolder.clearContext();
+		}
 	}
 
 	@Test
@@ -2025,6 +2143,21 @@ class HrmBackendApplicationTests {
 		return office;
 	}
 
+	private SmtpConfiguration newSmtpConfiguration(Tenant tenant, String code) {
+		SmtpConfiguration smtpConfiguration = new SmtpConfiguration();
+		smtpConfiguration.setTenant(tenant);
+		smtpConfiguration.setCode(code);
+		smtpConfiguration.setHost(code.toLowerCase(Locale.ROOT) + ".smtp.example.com");
+		smtpConfiguration.setPort(587);
+		smtpConfiguration.setUsername(code.toLowerCase(Locale.ROOT));
+		smtpConfiguration.setPasswordEncrypted("encrypted-placeholder");
+		smtpConfiguration.setSmtpEncryptionType(smtpEncryptionTypeRepository.findById(STARTTLS_SMTP_ENCRYPTION_TYPE_ID).orElseThrow());
+		smtpConfiguration.setSenderEmail(code.toLowerCase(Locale.ROOT) + "@example.com");
+		smtpConfiguration.setSenderName("Task 095.4 SMTP");
+		smtpConfiguration.setActive(true);
+		return smtpConfiguration;
+	}
+
 	private ContractType newContractType(String code) {
 		return newContractType(code, FOUNDATION_TENANT_ID);
 	}
@@ -2254,8 +2387,12 @@ class HrmBackendApplicationTests {
 	}
 
 	private AuditLog newAuditLog(String entityType, UUID entityId) {
+		return newAuditLog(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow(), entityType, entityId);
+	}
+
+	private AuditLog newAuditLog(Tenant tenant, String entityType, UUID entityId) {
 		AuditLog auditLog = new AuditLog();
-		auditLog.setTenant(tenantRepository.findById(FOUNDATION_TENANT_ID).orElseThrow());
+		auditLog.setTenant(tenant);
 		auditLog.setAuditActionType(auditActionTypeRepository.findById(CREATE_AUDIT_ACTION_TYPE_ID).orElseThrow());
 		auditLog.setEntityType(entityType);
 		auditLog.setEntityId(entityId);
@@ -2278,6 +2415,23 @@ class HrmBackendApplicationTests {
 		action.setDescription("Task 027 disciplinary action description");
 		action.setIssuedBy(issuedBy);
 		return action;
+	}
+
+	private void assertForbidden(String path, RequestPostProcessor caller) throws Exception {
+		mockMvc.perform(get(path).with(caller))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.message").value("Access denied"));
+	}
+
+	private void setCurrentCaller(UUID tenantId, String userType) {
+		Jwt jwt = Jwt.withTokenValue("task-095-4-test-token")
+				.header("alg", "HS256")
+				.subject("task0954@example.com")
+				.claim("userId", TENANT_CALLER_USER_ID.toString())
+				.claim("tenantId", tenantId.toString())
+				.claim("userType", userType)
+				.build();
+		SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt, List.of()));
 	}
 
 	private RequestPostProcessor coreHrTenantCaller(String... authorities) {

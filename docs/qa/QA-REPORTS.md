@@ -6,6 +6,44 @@ Questo file raccoglie solo QA eseguiti realmente; non includere report fittizi.
 
 ## Cross-stack QA reports
 
+### TASK-095.4 - QA backend AuditLog and foundation read-only isolation hardening
+
+- Data: 2026-05-28
+- Branch: `task-095-4-auditlog-foundation-readonly-isolation-hardening`
+- Task: `TASK-095.4 - AuditLog and foundation read-only isolation hardening`
+- Agente/Modello usato:
+  - Implementazione e QA backend: Codex nel contesto corrente con skill locale `spring-backend-developer`
+- Scenario corretto:
+  - gli endpoint legacy `/api/foundation/**`, `/api/core-hr/audit-logs/**`, `/api/core-hr/holiday-calendars/**` e `/api/core-hr/employee-disciplinary-actions/**` devono restare negati anche a caller JWT tenant e platform;
+  - i read service Foundation sottostanti non devono restituire dati di altri tenant a un caller tenant-scoped se venissero riaperti in futuro;
+  - il read service legacy CoreHR audit log deve filtrare list/detail per tenant effettivo del caller tenant-scoped;
+  - caller platform mantiene la readiness cross-tenant esplicita per i service in scope.
+- Aree/file verificati:
+  - backend runtime: `FoundationReadService`, `CoreHrReadService`
+  - repository: `AuditLogRepository`, `SmtpConfigurationRepository`
+  - test backend: `HrmBackendApplicationTests`
+  - documentazione: `TASKS.md`, `ROADMAP.md`, `docs/qa/QA-REPORTS.md`
+- Analisi eseguita:
+  - verificato che `SecurityConfig` continua a negare gli endpoint legacy in scope, senza modifiche RBAC;
+  - applicato tenant scope dal `CurrentCaller` ai read Foundation per tenant, company profile, office location e SMTP configuration;
+  - applicato tenant scope dal `CurrentCaller` ai read legacy CoreHR audit log list/detail;
+  - mantenuto il comportamento cross-tenant platform nei service in scope;
+  - aggiunti test di service tenant-scoped/platform readiness e regressione `403` sugli endpoint legacy negati.
+- Comandi eseguiti:
+  - `git status --short --branch` -> OK, branch `task-095-4-auditlog-foundation-readonly-isolation-hardening`
+  - `cd backend && .\mvnw.cmd -Dtest=HrmBackendApplicationTests test` -> primo run FAIL per helper test JWT non autenticato; corretto il setup del test
+  - `cd backend && .\mvnw.cmd -Dtest=HrmBackendApplicationTests test` -> OK, `83` test, `0` failure, `0` error, `0` skipped
+  - `cd backend && .\mvnw.cmd test` -> primo run interrotto per timeout locale a `120s`, senza esito funzionale
+  - `cd backend && .\mvnw.cmd test` -> OK, suite backend completa verde, report Surefire aggregati `691` test, `0` failure, `0` error, `0` skipped
+- Esito:
+  - tenant caller non riceve dati Foundation o CoreHR audit log di altri tenant a livello service;
+  - platform caller conserva la readiness cross-tenant prevista nei service in scope;
+  - endpoint legacy Foundation/CoreHR restano non esposti via HTTP con `403`;
+  - nessuna modifica a frontend, migration, RBAC generale o `SecurityConfig`.
+- Note:
+  - warning ambiente Maven non bloccanti confermati: rumore `'D' n est pas reconnu...`, warning Flyway su H2 piu recente della versione verificata, warning Mockito/ByteBuddy dynamic agent.
+- Stato finale: PASS WITH NOTES
+
 ### TASK-095.3 - QA backend governance/security lookup tenant isolation hardening
 
 - Data: 2026-05-28

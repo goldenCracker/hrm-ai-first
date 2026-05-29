@@ -13,6 +13,8 @@ public interface SmtpConfigurationRepository extends JpaRepository<SmtpConfigura
 
 	Optional<SmtpConfiguration> findByTenant_IdAndCode(UUID tenantId, String code);
 
+	List<SmtpConfiguration> findByTenant_IdOrderByCode(UUID tenantId);
+
 	boolean existsByTenant_IdAndCode(UUID tenantId, String code);
 
 	boolean existsByTenant_IdAndCodeAndIdNot(UUID tenantId, String code, UUID id);

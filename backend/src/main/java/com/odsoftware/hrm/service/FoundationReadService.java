@@ -19,9 +19,12 @@ import com.odsoftware.hrm.repository.core.CompanyProfileRepository;
 import com.odsoftware.hrm.repository.core.OfficeLocationRepository;
 import com.odsoftware.hrm.repository.core.SmtpConfigurationRepository;
 import com.odsoftware.hrm.repository.core.TenantRepository;
+import com.odsoftware.hrm.security.CurrentCaller;
+import com.odsoftware.hrm.security.CurrentCallerService;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,50 +36,81 @@ public class FoundationReadService {
 	private final CompanyProfileRepository companyProfileRepository;
 	private final OfficeLocationRepository officeLocationRepository;
 	private final SmtpConfigurationRepository smtpConfigurationRepository;
+	private final CurrentCallerService currentCallerService;
 
 	public FoundationReadService(
 			TenantRepository tenantRepository,
 			CompanyProfileRepository companyProfileRepository,
 			OfficeLocationRepository officeLocationRepository,
-			SmtpConfigurationRepository smtpConfigurationRepository) {
+			SmtpConfigurationRepository smtpConfigurationRepository,
+			CurrentCallerService currentCallerService) {
 		this.tenantRepository = tenantRepository;
 		this.companyProfileRepository = companyProfileRepository;
 		this.officeLocationRepository = officeLocationRepository;
 		this.smtpConfigurationRepository = smtpConfigurationRepository;
+		this.currentCallerService = currentCallerService;
 	}
 
 	public List<TenantResponse> findTenants() {
-		return tenantRepository.findAll().stream()
+		CurrentCaller caller = currentCallerOrNull();
+		List<Tenant> tenants = caller == null || caller.isPlatformUser()
+				? tenantRepository.findAll()
+				: tenantRepository.findById(caller.tenantId()).stream().toList();
+		return tenants.stream()
 				.sorted(Comparator.comparing(Tenant::getCode))
 				.map(this::toTenantResponse)
 				.toList();
 	}
 
 	public TenantResponse findTenantById(UUID id) {
-		return tenantRepository.findById(id)
+		CurrentCaller caller = currentCallerOrNull();
+		return (caller == null || caller.isPlatformUser()
+						? tenantRepository.findById(id)
+						: tenantRepository.findById(id).filter(tenant -> tenant.getId().equals(caller.tenantId())))
 				.map(this::toTenantResponse)
 				.orElseThrow(() -> new ResourceNotFoundException("Tenant not found: " + id));
 	}
 
 	public List<CompanyProfileResponse> findCompanyProfiles() {
-		return companyProfileRepository.findAll().stream()
+		CurrentCaller caller = currentCallerOrNull();
+		List<CompanyProfile> companyProfiles = caller == null || caller.isPlatformUser()
+				? companyProfileRepository.findAll()
+				: companyProfileRepository.findByTenant_IdOrderByCode(caller.tenantId());
+		return companyProfiles.stream()
 				.sorted(Comparator.comparing(CompanyProfile::getCode))
 				.map(this::toCompanyProfileResponse)
 				.toList();
 	}
 
 	public List<OfficeLocationResponse> findOfficeLocations() {
-		return officeLocationRepository.findAll().stream()
+		CurrentCaller caller = currentCallerOrNull();
+		List<OfficeLocation> officeLocations = caller == null || caller.isPlatformUser()
+				? officeLocationRepository.findAll()
+				: officeLocationRepository.findByTenant_IdOrderByCode(caller.tenantId());
+		return officeLocations.stream()
 				.sorted(Comparator.comparing(OfficeLocation::getCode))
 				.map(this::toOfficeLocationResponse)
 				.toList();
 	}
 
 	public List<SmtpConfigurationResponse> findSmtpConfigurations() {
-		return smtpConfigurationRepository.findAll().stream()
+		CurrentCaller caller = currentCallerOrNull();
+		List<SmtpConfiguration> smtpConfigurations = caller == null || caller.isPlatformUser()
+				? smtpConfigurationRepository.findAll()
+				: smtpConfigurationRepository.findByTenant_IdOrderByCode(caller.tenantId());
+		return smtpConfigurations.stream()
 				.sorted(Comparator.comparing(SmtpConfiguration::getCode))
 				.map(this::toSmtpConfigurationResponse)
 				.toList();
+	}
+
+	private CurrentCaller currentCallerOrNull() {
+		try {
+			return currentCallerService.requireCurrentCaller();
+		}
+		catch (AccessDeniedException exception) {
+			return null;
+		}
 	}
 
 	private TenantResponse toTenantResponse(Tenant tenant) {

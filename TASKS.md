@@ -2,7 +2,7 @@
 
 ## Progetto HRM AI-first
 
-Versione: 3.96
+Versione: 3.97
 Ultimo aggiornamento: 2026-05-28
 Stato: In avanzamento
 
@@ -10069,7 +10069,7 @@ Subtask:
 - `TASK-095.1 - Backend source audit multi-tenant isolation`: DONE
 - `TASK-095.2 - Hardening backend CoreHR read-only tenant isolation`: DONE
 - `TASK-095.3 - Hardening lookup tenant-scoped and tenantId client-controlled endpoints`: DONE
-- `TASK-095.4 - AuditLog and foundation read-only isolation hardening`: TODO
+- `TASK-095.4 - AuditLog and foundation read-only isolation hardening`: DONE
 - `TASK-095.5 - QA cross-tenant end-to-end`: TODO
 
 Output `TASK-095.1`:
@@ -10101,6 +10101,19 @@ Output `TASK-095.3`:
 - reso esplicito il setup `UserAccount` in un test di delete fisico referenziato per evitare dipendenze fragili da fixture di altri test;
 - nessuna modifica a frontend, migration, RBAC generale o `SecurityConfig`;
 - test backend eseguiti: `cd backend && .\mvnw.cmd -Dtest=MasterDataGovernanceSecurityControllerTests test` e `cd backend && .\mvnw.cmd test`, entrambi con esito verde; suite completa `688` test, `0` failure, `0` error, `0` skipped.
+
+Output `TASK-095.4`:
+
+- mantenuti invariati i `denyAll` esistenti su `/api/foundation/**`, `/api/core-hr/audit-logs/**`, `/api/core-hr/holiday-calendars/**` e `/api/core-hr/employee-disciplinary-actions/**`;
+- `FoundationReadService` aggiornato per derivare il tenant dal `CurrentCaller` quando presente: caller tenant-scoped vede solo tenant, company profile, office location e SMTP configuration del proprio tenant;
+- mantenuta la readiness platform/legacy sui read foundation quando non e presente un caller tenant-scoped, senza esporre gli endpoint perche restano negati da `SecurityConfig`;
+- `CoreHrReadService` aggiornato per applicare tenant filter su list/detail legacy degli audit log quando il caller e tenant-scoped;
+- caller platform mantenuti sul comportamento cross-tenant esplicito per audit log legacy;
+- aggiunti metodi repository tenant-aware per `AuditLog` detail e `SmtpConfiguration` list;
+- aggiunti test su service tenant-scoped e platform readiness per Foundation e CoreHR audit log;
+- aggiunti test di regressione che confermano `403` per tenant e platform JWT caller sugli endpoint legacy negati in scope;
+- nessuna modifica a frontend, migration, RBAC generale o `SecurityConfig`;
+- test backend eseguiti: `cd backend && .\mvnw.cmd -Dtest=HrmBackendApplicationTests test` e `cd backend && .\mvnw.cmd test`, entrambi con esito verde; suite completa `691` test, `0` failure, `0` error, `0` skipped.
 
 ### TASK-096 - Configurare logging, monitoring e observability enterprise
 
@@ -10172,6 +10185,7 @@ La UI Employee deve usare il modello geografico indirizzi stabilizzato e i patte
 
 | Versione | Data | Descrizione |
 |---|---|---|
+| 3.97 | 2026-05-28 | Completato `TASK-095.4 - AuditLog and foundation read-only isolation hardening`: confermati `denyAll` sugli endpoint legacy, hardenati i read service Foundation e CoreHR audit log con tenant scope dal caller, aggiunti test negativi/di readiness e suite backend Maven completa verde. |
 | 3.96 | 2026-05-28 | Completato `TASK-095.3 - Hardening lookup tenant-scoped and tenantId client-controlled endpoints`: governance/security master data tenant-scoped filtrati per caller tenant, payload `tenantId` cross-tenant bloccati per tenant caller, accesso platform preservato e suite backend Maven completa verde. |
 | 3.95 | 2026-05-28 | Completato `TASK-095.2 - Hardening backend CoreHR read-only tenant isolation`: list/detail CoreHR per contratti, device e leave request ora derivano il tenant dal caller autenticato, aggiunti repository method tenant-aware e test negativi cross-tenant; suite backend Maven completa verde, nessun commit. |
 | 3.94 | 2026-05-28 | Inserito `TASK-095 - Multi-tenant data isolation audit and hardening`, completato il subtask documentale `TASK-095.1` con audit backend sorgente in `docs/analysis/multi-tenant-data-isolation-audit.md`, proposti i subtasks `TASK-095.2`..`TASK-095.5` e fatti slittare i task top-level attivi precedenti `TASK-095`..`TASK-098` a `TASK-096`..`TASK-099`, senza modifiche applicative e senza commit. |
